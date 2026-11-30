@@ -1,4 +1,17 @@
 using Plots, Test
+
+@testset "plotly() when Plots isn't loaded in Main" begin
+    code = """
+    module NotMain
+    using Plots
+    plotly()
+    print(Plots.backend_name())
+    end
+    """
+    cmd = `$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`
+    @test readchomp(cmd) == "plotly"
+end
+
 Sys.isunix() && Plots.with(:plotly) do
     @testset "Basic" begin
         @test backend() == Plots.PlotlyBackend()
