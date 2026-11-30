@@ -801,6 +801,11 @@
             "affiliation": "@JuliaComputing",
             "name": "Παναγιώτης Γεωργακόπουλος",
             "type": "Other"
+        },
+        {
+            "name": "Jonathan W. Chen",
+            "orcid": "0000-0001-5283-243X",
+            "type": "Other"
         }
     ],
     "upload_type": "software"
