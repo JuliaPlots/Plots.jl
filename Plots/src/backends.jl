@@ -574,9 +574,9 @@ _post_imports(::PlotlyBackend) = @eval begin
     const PlotlyKaleido = Main.PlotlyKaleido
     # FIXME: in Plots `2.0`, `plotly` backend should be re-named to `plotlybase`
     # so that we can trigger include on `@require` instead of this
-    if PLOTS_DEFAULT_BACKEND != "plotly" && !Main.Plots._plotly_included[]
+    if PLOTS_DEFAULT_BACKEND != "plotly" && !_plotly_included[]
         include(_path(:plotly))
-        Main.Plots._plotly_included[] = true
+        _plotly_included[] = true
     end
     include(_path(:plotlybase))
 end
@@ -602,9 +602,9 @@ function _initialize_backend(pkg::PlotlyBackend)
         # as a result, we cannot rely on the `@require` mechanism for loading glue code
         # this is why it must be done here.
         # Only include plotly.jl if not already included
-        if PLOTS_DEFAULT_BACKEND != "plotly" && !Main.Plots._plotly_included[]
+        if PLOTS_DEFAULT_BACKEND != "plotly" && !_plotly_included[]
             @eval include(_path(:plotly))
-            Main.Plots._plotly_included[] = true
+            _plotly_included[] = true
         end
     end
     return @static if isdefined(Base.Experimental, :register_error_hint)
