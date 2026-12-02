@@ -36,6 +36,19 @@ end
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
     @test added(plot(y; yerror = [0.5 1])) == [1, 2]
 end
+@testset "error bars with a ribbon or fillrange" begin
+    # the error bars do not take the ribbon or fill of their data series, #4457
+    x = 1:10
+    for kw in ((; ribbon = 0.5), (; fillrange = 0)), err in (:xerror, :yerror)
+        pl = plot(x, x; kw..., err => 0.1)
+        data, bars = pl[1].series_list
+        @test data[:fillrange] ≢ nothing
+        @test bars[:fillrange] ≡ nothing
+        @test bars[:ribbon] ≡ nothing
+        @test length(bars[:x]) == 3length(x)
+    end
+end
+
 @testset "complex numbers" begin
     # each column of a complex matrix is a series in the complex plane, #4989
     pl = plot([[1 + 0.5im, 0.5 + 1im] [2 + 2im, 3 + 3im]])
