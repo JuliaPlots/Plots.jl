@@ -1539,6 +1539,8 @@ end
     grid --> false
     ()
 end
+# so that a matrix from a user recipe with `seriestype := :spy` is wrapped in a Surface
+RecipesPipeline.is_surface(::Type{Val{:spy}}) = true
 
 @specialize
 
