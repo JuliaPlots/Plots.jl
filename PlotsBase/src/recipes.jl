@@ -1178,7 +1178,10 @@ Commons.@attributes function error_style!(plotattributes::AKW)
         RecipesPipeline.reset_kw!(plotattributes, :marker_z)
     haskey(plotattributes, :line_z) && RecipesPipeline.reset_kw!(plotattributes, :line_z)
 
-    msc = if (msc = plotattributes[:markerstrokecolor]) ≡ :match
+    msc = if !PlotsBase.is_explicit(plotattributes, :markerstrokecolor) &&
+            PlotsBase.is_explicit(plotattributes, :linecolor)
+        plotattributes[:linecolor]
+    elseif (msc = plotattributes[:markerstrokecolor]) ≡ :match
         plotattributes[:subplot][:foreground_color_subplot]
     elseif msc ≡ :auto
         PlotsBase.get_series_color(
@@ -1194,7 +1197,7 @@ Commons.@attributes function error_style!(plotattributes::AKW)
     seriestype := :path
     markerstrokecolor --> msc
     markercolor --> msc
-    linecolor --> msc
+    linecolor := msc
     linewidth --> plotattributes[:markerstrokewidth]
     label --> ""
 end

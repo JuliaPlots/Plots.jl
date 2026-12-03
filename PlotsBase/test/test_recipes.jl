@@ -41,6 +41,12 @@ end
     idx = [s.attr_index for s in PlotsBase.DataSeries.series_segments(eb)]
     @test PlotsBase._cycle.(Ref(eb[:linecolor]), idx) == PlotsBase.plot_color.([:red, :green, :blue])
     @test PlotsBase._cycle.(Ref(eb[:linealpha]), idx) == [0.2, 0.6, 1]
+
+    # markerstrokecolor colors the bar and caps over linecolor, which it takes when not set
+    eb = plot(1:3; yerror = 1, linecolor = :red, markerstrokecolor = :blue)[1][2]
+    @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
+    eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
+    @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
 end
 @testset "complex numbers" begin
     # each column of a complex matrix is a series in the complex plane, #4989
