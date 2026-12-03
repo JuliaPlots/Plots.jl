@@ -1,4 +1,5 @@
-# colors chosen by according to https://arxiv.org/abs/2107.02270
+# colors chosen according to https://arxiv.org/abs/2107.02270,
+# and names taken from Table 1 therein.
 const petroff6_palette = [
     colorant"#5790FC", # blue
     colorant"#F89C20", # orange
