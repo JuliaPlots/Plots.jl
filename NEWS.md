@@ -51,6 +51,8 @@
 ### Fixed
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas (#5097)
+- GR backend: `contour` and `contourf` take `x`, `y` and `z` as vectors of scattered points, where they threw, and
+  `surface` keeps points that already lie on a grid instead of interpolating them (#5042)
 - `markershape = :auto` and `linestyle = :auto` cycle through the shapes and styles in their usual order, starting
   from `:circle` and `:solid`, where they went alphabetically and gave `:+` and `:cross`, which look alike, to the
   first and third series (#5005)
