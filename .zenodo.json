@@ -823,6 +823,12 @@
         {
             "name": "Harish Jayaraj",
             "type": "Other"
+        },
+        {
+            "affiliation": "Leiden University",
+            "name": "Tobias Dijkhuis",
+            "orcid": "0009-0009-2498-6429",
+            "type": "Other"
         }
     ],
     "upload_type": "software"
