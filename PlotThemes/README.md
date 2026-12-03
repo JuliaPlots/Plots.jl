@@ -31,6 +31,9 @@ Currently the following themes are available:
 - `:dracula`
 - `:rose_pine`
 - `:rose_pine_dawn`
+- `:petroff6`
+- `:petroff8`
+- `:petroff10`
 
 
 When using Plots, a theme can be set using the `theme` function:

@@ -46,6 +46,7 @@ include("sheet.jl")
 include("dao.jl")
 include("dracula.jl")
 include("rose_pine.jl")
+include("petroff.jl")
 
 const _themes = Dict{Symbol, PlotTheme}(
     [
@@ -70,6 +71,9 @@ const _themes = Dict{Symbol, PlotTheme}(
         :dracula => _dracula,
         :rose_pine => _rose_pine,
         :rose_pine_dawn => _rose_pine_dawn,
+        :petroff6 => _petroff6,
+        :petroff8 => _petroff8,
+        :petroff10 => _petroff10,
     ]
 )
 
