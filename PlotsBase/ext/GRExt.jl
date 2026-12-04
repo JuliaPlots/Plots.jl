@@ -649,8 +649,12 @@ end
 
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
-    GR.setborderwidth(strokewidth)
-    gr_set_bordercolor(get_markerstrokecolor(series, i))
+    msc = get_markerstrokecolor(series, i)
+    # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
+    # and the shapes drawn as lines take their width from it
+    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
+    GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth : 0)
+    gr_set_bordercolor(msc)
     gr_set_markercolor(get_markercolor(series, clims, i))
     gr_set_transparency(get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
@@ -1012,6 +1016,19 @@ end
 
 gr_set_gradient(series::Series) =
     (color = get_colorgradient(series)) ≢ nothing && gr_set_gradient(color)
+
+# GR colors a surface by where its z lies on the z axis, so pass that through `clims`
+function gr_set_surface_gradient(series::Series, clims)
+    lo, hi = gr_z_axislims(series[:subplot])
+    grad = get_colorgradient(series)
+    (grad ≡ nothing || !(clims[1] < clims[2]) || (lo, hi) == clims) && return
+    series[:subplot][:zaxis][:scale] ≡ :identity || return
+    for (i, t) in enumerate(range(0, 1; length = 256))
+        c = grad[clamp((lo + t * (hi - lo) - clims[1]) / (clims[2] - clims[1]), 0, 1)]
+        GR.setcolorrep(999 + i, red(c), green(c), blue(c))
+    end
+    return
+end
 
 # this is our new display func... set up the viewport_canvas, compute bounding boxes, and display each subplot
 function gr_display(plt::Plot, dpi_factor = 1, display = true)
@@ -2342,6 +2359,7 @@ end
 function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     if (st = series[:seriestype]) ≡ :surface
+        gr_set_surface_gradient(series, clims)
         if ndims(x) == ndims(y) == ndims(z) == 2
             GR.gr3.surface(x', y', z, GR.OPTION_3D_MESH)
         else
