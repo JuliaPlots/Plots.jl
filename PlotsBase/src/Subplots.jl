@@ -96,7 +96,9 @@ function get_series_color(c, sp::Subplot, n::Int, seriestype)
     elseif isa(c, Int)
         _getattr(sp, :color_palette, c)
     elseif c isa RecipesBase.CyclingAttribute
-        c[idx]
+        # a cycled list colors the points in turn, as it does for other attributes
+        v = get_series_color(c.value, sp, n, seriestype)
+        return c.value isa AbstractArray ? RecipesBase.cycle(v) : v
     else
         c
     end

@@ -54,7 +54,7 @@ function Commons._getattr(series::Series, key::Symbol, i::Union{Nothing, Number}
     ret = if attr isa PlotUtils.ColorGradient && i !== nothing
         clims = get_clims(series)
         get(attr, i, clims)
-    elseif (attr isa AVec || attr isa PlotUtils.ColorPalette) && i !== nothing
+    elseif (attr isa AVec || attr isa PlotUtils.ColorPalette || attr isa CyclingAttribute) && i !== nothing
         attr[i]
     elseif attr isa AMat
         getindex(attr, :, i)

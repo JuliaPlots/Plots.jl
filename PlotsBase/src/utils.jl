@@ -91,15 +91,18 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     for s in (:line, :marker, :fill)
         csym, asym = Symbol(s, :color), Symbol(s, :alpha)
         plotattributes[csym] = if plotattributes[csym] ≡ :auto
-            plot_color(
+            get_series_color(
                 if Commons.has_black_border_for_default(stype) && s ≡ :line
                     sp[:foreground_color_subplot]
                 else
                     scolor
-                end
+                end,
+                sp,
+                plotIndex,
+                stype,
             )
         elseif plotattributes[csym] ≡ :match
-            plot_color(scolor)
+            get_series_color(scolor, sp, plotIndex, stype)
         else
             get_series_color(plotattributes[csym], sp, plotIndex, stype)
         end
