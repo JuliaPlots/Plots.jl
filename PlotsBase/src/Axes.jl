@@ -623,6 +623,7 @@ PlotsBase.expand_extrema!(axis::Axis, v::Number) = expand_extrema!(axis[:extrema
 # these shouldn't impact the extrema
 PlotsBase.expand_extrema!(axis::Axis, ::Nothing) = axis[:extrema]
 PlotsBase.expand_extrema!(axis::Axis, ::Bool) = axis[:extrema]
+PlotsBase.expand_extrema!(axis::Axis, v::PlotsBase.RecipesBase.CyclingAttribute) = expand_extrema!(axis, v.value)
 
 function PlotsBase.expand_extrema!(
         axis::Axis,
