@@ -150,6 +150,16 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
+    with(:gr) do
+        pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        fills = [plot_color(m[1]) for m in eachmatch(r"<circle[^>]* fill=\"(#[0-9a-f]{6})\"", svg)]
+        # 10 lies halfway between 1 and 100 on a log scale
+        c = PlotsBase.get_colorgradient(pl[1][1])[0.5]
+        @test all(f -> abs(f(fills[2]) - f(c)) < 0.01, (red, green, blue))
+    end
+end
 
 @userplot CBarDemo
 @recipe function f(cb::CBarDemo)

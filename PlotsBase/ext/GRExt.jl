@@ -634,7 +634,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     xs, ys = getindex.(xs_ys, 1), getindex.(xs_ys, 2)
 
     # draw the interior
-    mc = get_markercolor(series, clims, i)
+    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     gr_set_fill(mc)
     gr_set_transparency(mc, get_markeralpha(series, i))
     GR.fillarea(xs, ys)
@@ -651,7 +651,7 @@ end
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     GR.setborderwidth(strokewidth)
     gr_set_bordercolor(get_markerstrokecolor(series, i))
-    gr_set_markercolor(get_markercolor(series, clims, i))
+    gr_set_markercolor(get_markercolor(series, clims, i, gr_colorbar_scale(series)))
     gr_set_transparency(get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
     GR.setmarkersize(0.3msize / gr_nominal_size(series))
@@ -1261,6 +1261,9 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
 end
 
 remap(x, lo, hi) = (x - lo) / (hi - lo)
+# `line_z`, `fill_z` and `marker_z` take their colors on the scale of the colorbar
+gr_colorbar_scale(series) = series[:subplot][:colorbar_scale]
+
 get_z_normalized(z, clims...) = isnan(z) ? 256 / 255 : remap(clamp(z, clims...), clims...)
 
 function gr_clims(sp, args...)
@@ -1421,7 +1424,7 @@ function gr_add_legend(sp, leg, viewport_area)
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
             clims = gr_clims(sp, series)
-            lc = get_linecolor(series, clims)
+            lc = get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
             ls = get_linestyle(series)
             la = get_linealpha(series)
@@ -1430,7 +1433,7 @@ function gr_add_legend(sp, leg, viewport_area)
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
 
             if ((st ≡ :shape || series[:fillrange] ≢ nothing) && series[:ribbon] ≡ nothing)
-                (fc = get_fillcolor(series, clims)) |> gr_set_fill
+                (fc = get_fillcolor(series, clims, 1, gr_colorbar_scale(series))) |> gr_set_fill
                 gr_set_fillstyle(get_fillstyle(series, 0))
                 l, r = xpos + lft, xpos + rgt
                 b, t = ypos + bot, ypos + top
@@ -2208,14 +2211,14 @@ function gr_draw_segments(series, x, y, z, fillrange, clims)
         is3d = st ≡ :path3d && z ≢ nothing
         is2d = st ≡ :path || st ≡ :straightline
         if is2d && fillrange ≢ nothing
-            (fc = get_fillcolor(series, clims, i)) |> gr_set_fillcolor
+            (fc = get_fillcolor(series, clims, i, gr_colorbar_scale(series))) |> gr_set_fillcolor
             gr_set_fillstyle(get_fillstyle(series, i))
             fx = _cycle(x, vcat(rng, reverse(rng)))
             fy = vcat(_cycle(fr_from, rng), _cycle(fr_to, reverse(rng)))
             gr_set_transparency(fc, get_fillalpha(series, i))
             GR.fillarea(fx, fy)
         end
-        (lc = get_linecolor(series, clims, i)) |> gr_set_fillcolor
+        (lc = get_linecolor(series, clims, i, gr_colorbar_scale(series))) |> gr_set_fillcolor
         gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
         gr_set_transparency(lc, get_linealpha(series, i))
         arrow = series[:arrow] isa Arrow ? series[:arrow] : Arrow(:none, :simple, 1.0, 1.0)
@@ -2292,7 +2295,7 @@ function gr_draw_shapes(series, clims)
             xseg, yseg = x[rng], y[rng]
 
             # draw the interior
-            fc = get_fillcolor(series, clims, i)
+            fc = get_fillcolor(series, clims, i, gr_colorbar_scale(series))
             gr_set_fill(fc)
             fs = get_fillstyle(series, i)
             gr_set_fillstyle(fs)
@@ -2300,7 +2303,7 @@ function gr_draw_shapes(series, clims)
             GR.fillarea(xseg, yseg)
 
             # draw the shapes
-            lc = get_linecolor(series, clims, i)
+            lc = get_linecolor(series, clims, i, gr_colorbar_scale(series))
             gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
             gr_set_transparency(lc, get_linealpha(series, i))
             GR.polyline(xseg, yseg)
@@ -2386,7 +2389,7 @@ function gr_draw_surface(series, x, y, z, clims)
                 throw
         end
         fillalpha = get_fillalpha(series)
-        facecolor = map(i -> set_RGBA_alpha(fillalpha, get_fillcolor(series, clims, i)), eachindex(cns))
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, get_fillcolor(series, clims, i, gr_colorbar_scale(series))), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
         GR.setbordercolorind(gr_getcolorind(get_linecolor(series)))
         GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
