@@ -181,6 +181,8 @@ end
     mc(v) = [s[:markercolor] for s in scatter(data4; markercolor = v)[1].series_list]
     @test mc(RecipesBase.cycle([:red :blue])) == mc([:red :blue]) == PlotsBase.plot_color.([:red, :blue, :red, :blue])
     @test plot(data4; fillrange = RecipesBase.cycle([0.1, 0.2]))[1][1][:fillrange] == RecipesBase.cycle([0.1, 0.2])
+    rib = plot(data4; ribbon = (RecipesBase.cycle(mat), RecipesBase.cycle(mat)))[1][2][:ribbon]
+    @test rib == (RecipesBase.cycle(mat[:, 2]), RecipesBase.cycle(mat[:, 2]))
     @test PlotsBase.cycle ≡ RecipesBase.cycle
 end
 
