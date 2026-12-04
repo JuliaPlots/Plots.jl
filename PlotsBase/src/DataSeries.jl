@@ -48,6 +48,7 @@ Base.getindex(series::Series, k::Symbol) = series.plotattributes[k]
 Base.setindex!(series::Series, v, k::Symbol) = (series.plotattributes[k] = v)
 Base.get(series::Series, k::Symbol, v) = get(series.plotattributes, k, v)
 Base.push!(series::Series, args...) = extend_series!(series, args...)
+Base.push!(series::Series, p::Pair) = (push!(series.plotattributes, p); series)
 Base.append!(series::Series, args...) = extend_series!(series, args...)
 function Commons._getattr(series::Series, key::Symbol, i::Union{Nothing, Number} = nothing)
     attr = series[key]
