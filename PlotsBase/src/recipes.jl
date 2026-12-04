@@ -554,6 +554,8 @@ end
 is_3d(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:hexbin}}) = true
+# so that a matrix from a user recipe with `seriestype := :spy` is wrapped in a Surface
+RecipesPipeline.is_surface(::Type{Val{:spy}}) = true
 # ---------------------------------------------------------------------------
 # Histograms
 
