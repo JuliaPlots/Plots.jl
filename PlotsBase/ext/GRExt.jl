@@ -649,8 +649,11 @@ end
 
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
-    GR.setborderwidth(strokewidth)
-    gr_set_bordercolor(get_markerstrokecolor(series, i))
+    msc = get_markerstrokecolor(series, i)
+    # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out
+    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
+    GR.setborderwidth(msa > 0 ? strokewidth : 0)
+    gr_set_bordercolor(msc)
     gr_set_markercolor(get_markercolor(series, clims, i))
     gr_set_transparency(get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
