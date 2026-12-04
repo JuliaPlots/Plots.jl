@@ -35,6 +35,18 @@ end
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
     @test added(plot(y; yerror = [0.5 1])) == [1, 2]
+
+    # an error bar takes the values of its data point (#5097)
+    eb = plot(1:3; yerror = 1, linecolor = [:red, :green, :blue], seriesalpha = [0.2, 0.6, 1])[1][2]
+    idx = [s.attr_index for s in PlotsBase.DataSeries.series_segments(eb)]
+    @test PlotsBase._cycle.(Ref(eb[:linecolor]), idx) == PlotsBase.plot_color.([:red, :green, :blue])
+    @test PlotsBase._cycle.(Ref(eb[:linealpha]), idx) == [0.2, 0.6, 1]
+
+    # markerstrokecolor colors the bar and caps over linecolor, which it takes when not set
+    eb = plot(1:3; yerror = 1, linecolor = :red, markerstrokecolor = :blue)[1][2]
+    @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
+    eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
+    @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
 end
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
