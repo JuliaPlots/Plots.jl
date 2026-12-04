@@ -239,6 +239,7 @@ _py_handle_surface(z::Surface) = z.surf
 _py_color(s) = _py_color(parse(Colorant, string(s)))
 _py_color(c::Colorant) = [red(c), green(c), blue(c), alpha(c)]  # NOTE: returning a tuple fails `PythonPlot`
 _py_color(cs::AVec) = map(_py_color, cs)
+_py_color(c::PlotsBase.RecipesBase.CyclingAttribute) = _py_color(c.value)
 _py_color(grad::PlotUtils.AbstractColorList) = _py_color(color_list(grad))
 _py_color(c::Colorant, α) = _py_color(plot_color(c, α))
 
@@ -931,7 +932,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
             n = length(dim1)
-            args = if typeof(fillrange) <: Union{Real, AVec}
+            args = if typeof(fillrange) <: Union{Real, AVec, PlotsBase.RecipesBase.CyclingAttribute}
                 dim1, _getvalue(fillrange, rng), dim2
             elseif is_2tuple(fillrange)
                 dim1, _getvalue(fillrange[1], rng), _getvalue(fillrange[2], rng)
