@@ -6,6 +6,8 @@
         @test_throws ArgumentError check_contour_levels(1.0)
         @test_throws ArgumentError check_contour_levels((1, 2, 3))
         @test_throws ArgumentError check_contour_levels(-3)
+        @test check_contour_levels([3 6]) ≡ nothing
+        @test_throws ArgumentError check_contour_levels([3 -1])
     end
 end
 
@@ -59,5 +61,58 @@ end
     @testset "Set of levels" begin
         levels = [-1, 0.25, 0, 0.25, 1]
         @test contour(x, y, z, levels = levels)[1][1].plotattributes[:levels] == levels
+    end
+
+    @testset "One per series" begin
+        pl = contour(x, y, [z, 2z], levels = [3 6])
+        @test [s[:levels] for s in pl[1].series_list] == [3, 6]
+    end
+end
+
+@testset "contour levels given as a range" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4806
+    z = [x^2 + y^2 for x in -5:5, y in -5:5]  # `maximum(z)` is 50, above every level below
+    with(:gr) do
+        for levels in (5:5:40, range(5, 40, length = 8), collect(5:5:40))
+            @test png(contourf(-5:5, -5:5, z; levels), tempname()) isa AbstractString
+        end
+    end
+end
+
+@testset "drawing does not mutate the given levels" begin
+    given = collect(5:5:40)
+    pl = contourf(-5:5, -5:5, [x^2 + y^2 for x in -5:5, y in -5:5]; levels = given)
+    with(:gr) do
+        png(pl, tempname())
+    end
+    @test given == 5:5:40
+    @test pl.series_list[1][:levels] == 5:5:40
+end
+
+@testset "GR contour of scattered points (#5042)" begin
+    x, y = 10rand(100), 10rand(100)
+    with(:gr) do
+        for f in (contour, contourf)
+            @test png(f(x, y, sin.(x) .* cos.(y)), tempname()) isa AbstractString
+        end
+        # points on a grid are kept, in any order
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x, y = repeat(1:4, outer = 3), repeat(1:3, inner = 4)
+        @test GRExt.gr_gridit(reverse(x), reverse(y), reverse(x + 10y)) == (1:4, 1:3, x + 10y)
+    end
+end
+
+@testset "GR colors of contourf" begin
+    z = reshape(1.0:100, 10, 10)
+    with(:gr) do
+        # github.com/JuliaPlots/Plots.jl/issues/4950
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        pl = contourf(1:10, 1:10, z; levels = [0, 20, 30, 45, 100])
+        @test GRExt.gr_colorbar_colors(pl[1][1], (1, 100)) == [1_000, 1_085, 1_170, 1_255]
+        # github.com/JuliaPlots/Plots.jl/issues/5043
+        fn = tempname() * ".png"
+        png(contourf(1:10, 1:10, z; clims = (20, 80), axis = false, grid = false, colorbar = false), fn)
+        px = load(fn)[end ÷ 2, end ÷ 8]
+        @test all(f -> f(px) < 0.1, (red, green, blue))
     end
 end

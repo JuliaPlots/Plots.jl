@@ -1,6 +1,6 @@
 module Colorbars
 
-export colorbar_style, update_clims, hascolorbar
+export colorbar_style, update_clims, hascolorbar, colorbar_border, colorbar_tick_line
 export get_colorbar_ticks, _update_subplot_colorbars
 
 import ..Surfaces
@@ -54,16 +54,12 @@ function update_clims(
         op = process_clims(sp[:clims]),
     )::Tuple{Float64, Float64}
     zmin, zmax = Commons.get_clims(sp)
-    old_zmin, old_zmax = zmin, zmax
     if series[:colorbar_entry]::Bool
         zmin, zmax = _update_clims(zmin, zmax, update_clims(series, op)...)
     else
         update_clims(series, op)
     end
-    isnan(zmin) && isnan(old_zmin) && isnan(zmax) && isnan(old_zmax) ||
-        zmin == old_zmin && zmax == old_zmax ||
-        update_clims(sp)
-    return zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
+    return sp[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
 end
 
 """
@@ -120,6 +116,36 @@ function colorbar_style(series::Series)
     else
         nothing
     end
+end
+
+"""
+    colorbar_border(sp::Subplot)
+
+Resolve the border (frame) drawn around the colorbar of `sp` into a `(color, width)` tuple.
+
+`width` is `:auto` whenever the backend should keep its own default: this is the case when
+neither `colorbar_border_width` nor `colorbar_border_color` were set. Setting the color alone
+is enough to request a border, which then defaults to a width of `1`.
+"""
+function colorbar_border(sp::Subplot)
+    width = sp[:colorbar_border_width]
+    width ≡ :auto && sp.attr[:colorbar_border_color] ≢ :match && (width = 1)
+    return sp[:colorbar_border_color], width
+end
+
+"""
+    colorbar_tick_line(sp::Subplot)
+
+Resolve the tick marks of the colorbar of `sp` into a `(color, width)` tuple.
+
+`width` is `:auto` whenever the backend should keep its own default, which is the case when neither
+`colorbar_tick_line_width` nor `colorbar_tick_color` were set. Setting the color alone is enough to
+request styled tick marks, which then default to a width of `1`.
+"""
+function colorbar_tick_line(sp::Subplot)
+    width = sp[:colorbar_tick_line_width]
+    width ≡ :auto && sp.attr[:colorbar_tick_color] ≢ :match && (width = 1)
+    return sp[:colorbar_tick_color], width
 end
 
 hascolorbar(series::Series) = colorbar_style(series) ≢ nothing

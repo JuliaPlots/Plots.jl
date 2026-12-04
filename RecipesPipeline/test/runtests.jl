@@ -93,6 +93,8 @@ end
     @test typeof(res) <: Formatted
     @test res.data == [Dates.value(Dates.Date(2001))]
     @test res.formatter(Dates.value(Dates.Date(2001))) == "2001-01-01"
+    @test res.inverse(Dates.value(Dates.Date(2001))) == Dates.Date(2001)
+    @test res.inverse(Dates.value(Dates.Date(2001)) + 0.5) == Dates.DateTime(2001, 1, 1, 12)
 
     res = _apply_type_recipe(plotattributes, [[Dates.Date(2001)]], :x)
     @test typeof(res) <: Formatted
@@ -107,6 +109,12 @@ end
 
     @test _apply_type_recipe(plotattributes, Test1.([1, 2, 3]), :x) == [2.0, 3.0, 4.0]
     @test _apply_type_recipe(plotattributes, [Test1.([1, 2, 3])], :x) == [[2.0, 3.0, 4.0]]
+    # the element type need not say it is a vector of vectors
+    @test _apply_type_recipe(plotattributes, Any[Test1.([1, 2, 3]), Test1.([4])], :x) ==
+        [[2.0, 3.0, 4.0], [5.0]]
+    res = _apply_type_recipe(plotattributes, Any[[Dates.Date(2001)], [Dates.Date(2002)]], :x)
+    @test typeof(res) <: Formatted
+    @test res.data == [[Dates.value(Dates.Date(2001))], [Dates.value(Dates.Date(2002))]]
 
     struct Test2 <: Number
         val::Float64
@@ -140,6 +148,55 @@ end
     sd = _prepare_series_data(skipmissing(1:5))
     @test length(sd) == 5
     # TODO String, Volume etc
+end
+
+@testset "takes_positions" begin
+    import RecipesPipeline: _series_data_vector
+
+    # nothing opts in here, the series types that do live in `PlotsBase`
+    for st in (:path, :scatter, :bar, :heatmap)
+        @test !takes_positions(st)
+    end
+    @test !takes_positions(Dict{Symbol, Any}())  # defaults to `:path`
+
+    RecipesPipeline.takes_positions(::Type{Val{:at_positions}}) = true
+    @test takes_positions(:at_positions)
+    @test takes_positions(Dict{Symbol, Any}(:seriestype => :at_positions))
+
+    # a lone position becomes a one element series once a series type opts in
+    pa = Dict{Symbol, Any}(:seriestype => :at_positions)
+    for v in (0.73, 3, -2, 1 // 2)
+        @test _series_data_vector(v, pa) == [_prepare_series_data([v])]
+    end
+
+    # everything else is unchanged: an integer asks for that many empty series, and any
+    # other lone number is still an error
+    pa = Dict{Symbol, Any}(:seriestype => :path)
+    @test _series_data_vector(3, pa) == [zeros(0) for _ in 1:3]
+    @test_throws ErrorException _series_data_vector(0.73, pa)
+end
+
+@testset "treats_y_as_x" begin
+    import RecipesPipeline: SliceIt, Formatted
+
+    # nothing opts in here, the series types that do live in `PlotsBase`
+    for st in (:path, :scatter, :bar, :heatmap)
+        @test !treats_y_as_x(st)
+    end
+    @test !treats_y_as_x(Dict{Symbol, Any}())  # defaults to `:path`
+
+    RecipesPipeline.treats_y_as_x(::Type{Val{:along_x}}) = true
+    @test treats_y_as_x(:along_x)
+    @test treats_y_as_x(Dict{Symbol, Any}(:seriestype => :along_x))
+
+    # a formatter the `y` data carries follows it to the axis it is drawn against
+    fmt(v) = string(v)
+    for (st, key) in ((:path, :y_formatted), (:along_x, :x_formatted))
+        pa = Dict{Symbol, Any}(:seriestype => st)
+        RecipesBase.apply_recipe(pa, SliceIt, nothing, Formatted([1.0, 2.0], fmt), nothing)
+        @test pa[key].formatter ≡ fmt
+        @test !haskey(pa, key ≡ :x_formatted ? :y_formatted : :x_formatted)
+    end
 end
 
 @testset "unzip" begin

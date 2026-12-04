@@ -37,8 +37,21 @@ _prepare_series_data(c::RecipesBase.CyclingAttribute) = c
 # default: assume x represents a single series
 _series_data_vector(x, plotattributes) = [_prepare_series_data(x)]
 
+# a lone position, e.g. `vline(0.73)` or a recipe setting `seriestype := :vline`
+_series_data_vector(x::Real, plotattributes) =
+if takes_positions(plotattributes)
+    [_prepare_series_data([x])]
+else
+    [_prepare_series_data(x)]
+end
+
 # fixed number of blank series
-_series_data_vector(n::Integer, plotattributes) = [zeros(0) for i in 1:n]
+_series_data_vector(n::Integer, plotattributes) =
+if takes_positions(plotattributes)
+    [_prepare_series_data([n])]
+else
+    [zeros(0) for i in 1:n]
+end
 
 # vector of data points is a single series
 _series_data_vector(v::AVec{<:DataPoint}, plotattributes) = [_prepare_series_data(v)]
@@ -108,6 +121,13 @@ end
 # ensure we dispatch to the slicer
 struct SliceIt end
 
+# the axis keeps the formatter of the type, its default, and the inverse to call a
+# user provided formatter with the values as they were given
+function _unformat!(plotattributes, letter, f::Formatted)
+    plotattributes[Symbol(letter, :_formatted)] = Formatted(nothing, f.formatter, f.inverse)
+    return f.data
+end
+
 # The `SliceIt` recipe finishes user and type recipe processing.
 # It splits processed data into individual series data, stores in copied `plotattributes`
 # for each series and returns no arguments.
@@ -115,18 +135,12 @@ struct SliceIt end
     @nospecialize
     nice_error = (x isa AbstractVector) && (y isa AbstractMatrix) # only check in the trivial case
     # handle data with formatting attached
-    if typeof(x) <: Formatted
-        xformatter := x.formatter
-        x = x.data
-    end
-    if typeof(y) <: Formatted
-        yformatter := y.formatter
-        y = y.data
-    end
-    if typeof(z) <: Formatted
-        zformatter := z.formatter
-        z = z.data
-    end
+    typeof(x) <: Formatted && (x = _unformat!(plotattributes, :x, x))
+    # a formatter attached to the data follows the data, which `vline` and the
+    # histograms draw against the x axis
+    typeof(y) <: Formatted &&
+        (y = _unformat!(plotattributes, treats_y_as_x(plotattributes) ? :x : :y, y))
+    typeof(z) <: Formatted && (z = _unformat!(plotattributes, :z, z))
 
     xs = _series_data_vector(x, plotattributes)
     ys = _series_data_vector(y, plotattributes)

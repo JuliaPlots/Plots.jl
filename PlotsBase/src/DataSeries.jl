@@ -48,13 +48,14 @@ Base.getindex(series::Series, k::Symbol) = series.plotattributes[k]
 Base.setindex!(series::Series, v, k::Symbol) = (series.plotattributes[k] = v)
 Base.get(series::Series, k::Symbol, v) = get(series.plotattributes, k, v)
 Base.push!(series::Series, args...) = extend_series!(series, args...)
+Base.push!(series::Series, p::Pair) = (push!(series.plotattributes, p); series)
 Base.append!(series::Series, args...) = extend_series!(series, args...)
 function Commons._getattr(series::Series, key::Symbol, i::Union{Nothing, Number} = nothing)
     attr = series[key]
     ret = if attr isa PlotUtils.ColorGradient && i !== nothing
         clims = get_clims(series)
         get(attr, i, clims)
-    elseif (attr isa AVec || attr isa PlotUtils.ColorPalette) && i !== nothing
+    elseif (attr isa AVec || attr isa PlotUtils.ColorPalette || attr isa CyclingAttribute) && i !== nothing
         attr[i]
     elseif attr isa AMat
         getindex(attr, :, i)
@@ -106,7 +107,9 @@ extend_series!(series::Series, xi, yi, zi) = (
 
 function extend_series_data!(series::Series, v, letter)
     copy_series!(series, letter)
-    d = extend_by_data!(series[letter], v)
+    # `extend_by_data!` can only extend in place when the data is mutable, a range has to
+    # be replaced by the vector it returns
+    series[letter] = d = extend_by_data!(series[letter], v)
     expand_extrema!(series[:subplot][Commons.get_attr_symbol(letter, :axis)], d)
     return d
 end
@@ -298,11 +301,11 @@ function series_segments(series::Series, seriestype::Symbol = :path; check = fal
     segments = if has_attribute_segments(series)
         (
             if seriestype ≡ :shape
-                    (SeriesSegment(segment, j),)
+                (SeriesSegment(segment, j),)
             elseif seriestype in (:scatter, :scatter3d)
-                    (SeriesSegment(i:i, i) for i in segment)
+                (SeriesSegment(i:i, i) for i in segment)
             else
-                    (SeriesSegment(i:(i + 1), i) for i in first(segment):(last(segment) - 1))
+                (SeriesSegment(i:(i + 1), i) for i in first(segment):(last(segment) - 1))
             end for (j, segment) in enumerate(nan_segments)
         ) |> Iterators.flatten
     else

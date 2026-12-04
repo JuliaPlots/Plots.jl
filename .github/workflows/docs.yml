@@ -27,9 +27,9 @@ jobs:
       DOCUMENTER_KEY: ${{secrets.DOCUMENTER_KEY}}
       GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@latest
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - run: bash -c '. ci/build-docs.sh; install_ubuntu_deps'
       - run: bash -c '. ci/build-docs.sh; install_and_precompile_julia_deps'
       - run: bash -c '. ci/build-docs.sh; build_documenter_docs'

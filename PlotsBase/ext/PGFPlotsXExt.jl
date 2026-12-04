@@ -30,11 +30,11 @@ PlotsBase.@extension_static PGFPlotsXBackend pgfplotsx
 const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
-        :annotationrotation,
-        :annotationhalign,
-        :annotationfontsize,
-        :annotationfontfamily,
-        :annotationcolor,
+        :annotation_font_rotation,
+        :annotation_font_halign,
+        :annotation_font_size,
+        :annotation_font_family,
+        :annotation_font_color,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,
@@ -66,35 +66,35 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :title,
         :window_title,
         :guide,
-        :widen,
+        :limits_modifiers,
         :lims,
         :ticks,
         :scale,
         :flip,
-        :titlefontfamily,
-        :titlefontsize,
-        :titlefonthalign,
-        :titlefontvalign,
-        :titlefontrotation,
-        :titlefontcolor,
+        :title_font_family,
+        :title_font_size,
+        :title_font_halign,
+        :title_font_valign,
+        :title_font_rotation,
+        :title_font_color,
         :legend_font_family,
-        :legend_font_pointsize,
+        :legend_font_size,
         :legend_font_halign,
         :legend_font_valign,
         :legend_font_rotation,
         :legend_font_color,
-        :tickfontfamily,
-        :tickfontsize,
-        :tickfonthalign,
-        :tickfontvalign,
-        :tickfontrotation,
-        :tickfontcolor,
-        :guidefontfamily,
-        :guidefontsize,
-        :guidefonthalign,
-        :guidefontvalign,
-        :guidefontrotation,
-        :guidefontcolor,
+        :tick_font_family,
+        :tick_font_size,
+        :tick_font_halign,
+        :tick_font_valign,
+        :tick_font_rotation,
+        :tick_font_color,
+        :guide_font_family,
+        :guide_font_size,
+        :guide_font_halign,
+        :guide_font_valign,
+        :guide_font_rotation,
+        :guide_font_color,
         :grid,
         :gridalpha,
         :gridstyle,
@@ -103,9 +103,23 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :legend_title,
         :colorbar,
         :colorbar_title,
-        :colorbar_titlefontsize,
-        :colorbar_titlefontcolor,
-        :colorbar_titlefontrotation,
+        :colorbar_title_font_size,
+        :colorbar_title_font_color,
+        :colorbar_title_font_rotation,
+        :colorbar_scale,
+        :colorbar_ticks,
+        :colorbar_formatter,
+        :colorbar_tick_color,
+        :colorbar_tick_line_width,
+        :colorbar_tick_font,
+        :colorbar_tick_font_family,
+        :colorbar_tick_font_size,
+        :colorbar_tick_font_color,
+        :colorbar_tick_font_rotation,
+        :colorbar_border_color,
+        :colorbar_border_width,
+        :colorbar_width,
+        :colorbar_height,
         :colorbar_entry,
         :fill,
         :fill_z,
@@ -113,18 +127,19 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :marker_z,
         :levels,
         :legend_column,
+        :legend_order,
         :legend_title,
         :legend_title_font_color,
-        :legend_title_font_pointsize,
+        :legend_title_font_size,
         :ribbon,
         :quiver,
         :orientation,
         :overwrite_figure,
         :polar,
         :plot_title,
-        :plot_titlefontcolor,
-        :plot_titlefontrotation,
-        :plot_titlefontsize,
+        :plot_title_font_color,
+        :plot_title_font_rotation,
+        :plot_title_font_size,
         :plot_titlevspan,
         :aspect_ratio,
         :normalize,
@@ -149,7 +164,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :mirror,
         :rotation,
         :showaxis,
-        :tickfontrotation,
+        :tick_font_rotation,
         :draw_arrow,
     ]
 )
@@ -196,6 +211,8 @@ const _pgfplotsx_markers = [
 ]
 const _pgfplotsx_scales = [:identity, :ln, :log2, :log10]
 PlotsBase.is_marker_supported(::PGFPlotsXBackend, shape::Shape) = true
+# any other keyword goes on to pgfplots
+PlotsBase.is_extra_kwarg_supported(::PGFPlotsXBackend, k) = true
 
 # additional constants
 const _pgfplotsx_series_ids = KW()
@@ -283,6 +300,52 @@ curly(obj) = "{$(string(obj))}"
 latex_formatter(formatter::Symbol) = formatter in (:plain, :latex) ? formatter : :latex
 latex_formatter(formatter::Function) = formatter
 
+# values outside of the domain of a scale (`log` of a non-positive number) are handed over as
+# `NaN`, which pgfplots leaves blank
+function pgfx_scaled_value(sf, v)
+    sv = sf(v)
+    return isfinite(sv) ? sv : NaN
+end
+
+# series types which pgfplots colors through `point meta`
+pgfx_meta_colored(series) =
+    series[:seriestype] in (:heatmap, :surface, :wireframe, :contour, :contour3d)
+
+# pgfplots maps `point meta` linearly onto the colormap, hence log scaled colors are obtained by
+# handing over log scaled meta data and limits: `heatmap` and `surface` are the series types
+# writing such a scaled `meta` column, any other one keeps the whole axis linear, as its colors
+# are resolved either from unscaled `point meta` (contours, `wireframe`) or against the unscaled
+# color limits (`marker_z` & friends)
+pgfx_meta_scaled(series) =
+    series[:seriestype] in (:heatmap, :surface) ||
+    !(pgfx_meta_colored(series) || hascolorbar(series))
+
+function pgfx_colorbar_scale_func(sp)
+    (
+        (scale = sp[:colorbar_scale]) ∈ _log_scales &&
+            all(pgfx_meta_scaled, series_list(sp))
+    ) || return identity
+    sf = RecipesPipeline.scale_func(scale)
+    return v -> pgfx_scaled_value(sf, v)
+end
+
+# color limits mapped through the colorbar scale, falling back to the extrema of the scaled data
+# whenever a limit is out of the domain of the scale (non-positive data on a log scale)
+function pgfx_colorbar_limits(sp)
+    (sf = pgfx_colorbar_scale_func(sp)) ≡ identity && return get_clims(sp)
+    cmin, cmax = map(sf, get_clims(sp))
+    (isnan(cmin) || isnan(cmax)) || return cmin, cmax
+    zmin, zmax = Inf, -Inf
+    for series in series_list(sp)
+        (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
+        for v in Iterators.map(sf, handle_surface(z))
+            isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+        end
+    end
+    isfinite(zmin) && isfinite(zmax) || return 0.0, 1.0  # nothing left to scale
+    return isnan(cmin) ? zmin : cmin, isnan(cmax) ? zmax : cmax
+end
+
 PlotsBase.labelfunc(scale::Symbol, backend::PGFPlotsXBackend) =
     PlotsBase.labelfunc_tex(scale)
 
@@ -313,6 +376,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     "draw opacity" => alpha(cstr),
                 ),
                 "show background rectangle" => nothing,
+                "tight background" => nothing,
             )
         end
 
@@ -340,22 +404,23 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             bpad = bottompad(sp) + sp[:bottom_margin]
             dx += lpad
             dy += tpad
-            title_cstr = plot_color(sp[:titlefontcolor])
+            title_cstr = plot_color(sp[:title_font_color])
             bgc_inside = plot_color(sp[:background_color_inside])
             update_clims(sp)
+            cbar_min, cbar_max = pgfx_colorbar_limits(sp)
             axis_opt = Options(
-                "point meta max" => get_clims(sp)[2],
-                "point meta min" => get_clims(sp)[1],
+                "point meta max" => cbar_max,
+                "point meta min" => cbar_min,
                 "legend cell align" => "left",
                 "legend columns" => pgfx_legend_col(sp[:legend_column]),
                 "title" => sp[:title],
                 "title style" => Options(
                     pgfx_get_title_pos(sp[:titlelocation])...,
-                    "font" => pgfx_font(sp[:titlefontsize], pgfx_thickness_scaling(sp)),
+                    "font" => pgfx_font(sp[:title_font_size], pgfx_thickness_scaling(sp)),
                     "color" => title_cstr,
                     "draw opacity" => alpha(title_cstr),
-                    "rotate" => sp[:titlefontrotation],
-                    "align" => pgfx_halign(sp[:titlefonthalign]),
+                    "rotate" => sp[:title_font_rotation],
+                    "align" => pgfx_halign(sp[:title_font_halign]),
                 ),
                 "legend style" => pgfx_get_legend_style(sp),
                 "axis background/.style" =>
@@ -367,6 +432,11 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             )
             sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
             sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            if (order = sp[:legend_order]) ≡ :reversed
+                push!(axis_opt, "reverse legend" => nothing)
+            elseif order isa AVec
+                @maxlog_warn "pgfplotsx can only reverse the legend, ignoring legend_order=$order"
+            end
             for letter in (:x, :y, :z)
                 if letter ≢ :z || RecipesPipeline.is3d(sp)
                     pgfx_axis!(axis_opt, sp, letter)
@@ -400,7 +470,15 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
 
             if hascolorbar(sp)
                 formatter = latex_formatter(sp[:colorbar_formatter])
-                cticks = curly(join(get_colorbar_ticks(sp; formatter = formatter)[1], ','))
+                cbar_ticks, cbar_labels = get_colorbar_ticks(sp; formatter = formatter)
+                # the colorbar axis carries the scaled meta values, hence its ticks have to be
+                # scaled as well, keeping the unscaled values as labels
+                if (cbar_sf = pgfx_colorbar_scale_func(sp)) ≢ identity
+                    keep = findall(t -> isfinite(cbar_sf(t)), cbar_ticks)
+                    isempty(cbar_labels) || (cbar_labels = cbar_labels[keep])
+                    cbar_ticks = map(cbar_sf, cbar_ticks[keep])
+                end
+                cticks = curly(join(cbar_ticks, ','))
                 letter = sp[:colorbar] ≡ :top ? :x : :y
 
                 colorbar_style = push!(
@@ -409,6 +487,20 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     "$(letter)tick" => cticks,
                     "$(letter)ticklabel style" => pgfx_get_colorbar_ticklabel_style(sp),
                 )
+
+                # pgfplots labels the ticks itself, so the computed labels are only handed over
+                # when they were asked for through `colorbar_ticks` or `colorbar_formatter`, or
+                # when the tick positions were scaled
+                if !isempty(cbar_labels) && (
+                        cbar_sf ≢ identity ||
+                            sp[:colorbar_ticks] ∉ (:auto, :native, true) ||
+                            sp[:colorbar_formatter] ≢ :auto
+                    )
+                    push!(
+                        colorbar_style,
+                        "$(letter)ticklabels" => curly(join(cbar_labels, ',')),
+                    )
+                end
 
                 if sp[:colorbar] ≡ :top
                     push!(
@@ -426,6 +518,38 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                         "$(letter)ticklabels" => "{,,}",
                     )
                 end
+
+                # tick marks
+                tick_color, tick_width = colorbar_tick_line(sp)
+                tick_width ≡ :auto || push!(
+                    colorbar_style,
+                    "$(letter)tick style" => pgfx_linestyle(
+                        pgfx_thickness_scaling(sp) * tick_width,
+                        tick_color,
+                        1,
+                    ),
+                )
+
+                # bar size, given as a fraction of the plot area
+                (cbw = sp[:colorbar_width]) ≡ :auto || push!(
+                    colorbar_style,
+                    "width" => "$(cbw)*\\pgfkeysvalueof{/pgfplots/parent axis width}",
+                )
+                (cbh = sp[:colorbar_height]) ≡ :auto || push!(
+                    colorbar_style,
+                    "height" => "$(cbh)*\\pgfkeysvalueof{/pgfplots/parent axis height}",
+                )
+
+                # border around the bar
+                border_color, border_width = colorbar_border(sp)
+                border_width ≡ :auto || push!(
+                    colorbar_style,
+                    "axis line style" => pgfx_linestyle(
+                        pgfx_thickness_scaling(sp) * border_width,
+                        border_color,
+                        1,
+                    ),
+                )
 
                 push!(
                     axis_opt,
@@ -550,6 +674,7 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
     for (k, segment) in enumerate(segments)
         i, rng = segment.attr_index, segment.range
         segment_opt = pgfx_linestyle(opt, i)
+        series[:seriestype] ≡ :shape && (segment_opt = merge(segment_opt, pgfx_fillstyle(opt, i)))
         if opt[:markershape] ≢ :none
             if (marker = _getattr(opt, :markershape, i)) isa Shape
                 scale_factor = 0.00125
@@ -655,7 +780,7 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         push!(
             axis,
             PGFPlotsX.PlotInc(  # additional plot
-                pgfx_marker(opt, length(segments) + 1),
+                pgfx_marker(opt, length(opt[:y])),
                 PGFPlotsX.Coordinates(tuple((last(opt[:x]), last(opt[:y])))),
             ),
         )
@@ -685,6 +810,14 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         "z buffer" => "sort",
         "opacity" => something(get_fillalpha(series), 1.0),
     )
+    if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
+        # `surf` colors by the z coordinate, which has to be replaced by scaled meta data
+        x, y, z = pgfx_series_arguments(series, opt)
+        push!(series_opt, "point meta" => "\\thisrow{meta}")
+        table = Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
+        push!(axis, series_func(series_opt, table))
+        return pgfx_add_legend!(axis, series, opt)
+    end
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
@@ -704,7 +837,8 @@ function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func
         "opacity" => something(get_fillalpha(series), 1.0),
     )
     args = pgfx_series_arguments(series, opt)
-    meta = map(r -> any(!isfinite, r) ? NaN : r[3], zip(args...))
+    sf = pgfx_colorbar_scale_func(series[:subplot])
+    meta = map(r -> any(!isfinite, r) ? NaN : sf(r[3]), zip(args...))
     for arg in args
         arg[(!isfinite).(arg)] .= 0
     end
@@ -806,7 +940,7 @@ function pgfx_add_series!(::Val{:quiver}, axis, series_opt, series, series_func,
 end
 
 function pgfx_add_series!(::Val{:shape}, axis, series_opt, series, series_func, opt)
-    series_opt = merge(push!(series_opt, "area legend" => nothing), pgfx_fillstyle(opt))
+    push!(series_opt, "area legend" => nothing)
     return pgfx_add_series!(Val(:path), axis, series_opt, series, series_func, opt)
 end
 
@@ -989,7 +1123,7 @@ function pgfx_get_legend_style(sp)
             "fill" => cstr,
             "fill opacity" => alpha(cstr),
             "text opacity" => alpha(plot_color(sp[:legend_font_color])),
-            "font" => pgfx_font(sp[:legend_font_pointsize], pgfx_thickness_scaling(sp)),
+            "font" => pgfx_font(sp[:legend_font_size], pgfx_thickness_scaling(sp)),
             "text" => plot_color(sp[:legend_font_color]),
             "cells" => Options(
                 "anchor" => get(
@@ -1021,12 +1155,12 @@ pgfx_get_title_pos(s::Symbol) = get(
 )
 
 function pgfx_get_ticklabel_style(sp, axis)
-    cstr = plot_color(axis[:tickfontcolor])
+    cstr = plot_color(axis[:tick_font_color])
     opt = Options(
-        "font" => pgfx_font(axis[:tickfontsize], pgfx_thickness_scaling(sp)),
+        "font" => pgfx_font(axis[:tick_font_size], pgfx_thickness_scaling(sp)),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
-        "rotate" => axis[:tickfontrotation],
+        "rotate" => axis[:tick_font_rotation],
     )
     # aligning rotated tick labels to ticks
     if RecipesPipeline.is3d(sp)
@@ -1051,21 +1185,21 @@ function pgfx_get_ticklabel_style(sp, axis)
 end
 
 function pgfx_get_colorbar_ticklabel_style(sp)
-    cstr = plot_color(sp[:colorbar_tickfontcolor])
+    cstr = plot_color(sp[:colorbar_tick_font_color])
     return Options(
-        "font" => pgfx_font(sp[:colorbar_tickfontsize], pgfx_thickness_scaling(sp)),
+        "font" => pgfx_font(sp[:colorbar_tick_font_size], pgfx_thickness_scaling(sp)),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
-        "rotate" => sp[:colorbar_tickfontrotation],
+        "rotate" => sp[:colorbar_tick_font_rotation],
     )
 end
 function pgfx_get_colorbar_title_style(sp)
-    cstr = plot_color(sp[:colorbar_titlefontcolor])
+    cstr = plot_color(sp[:colorbar_title_font_color])
     return Options(
-        "font" => pgfx_font(sp[:colorbar_titlefontsize], pgfx_thickness_scaling(sp)),
+        "font" => pgfx_font(sp[:colorbar_title_font_size], pgfx_thickness_scaling(sp)),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
-        "rotate" => sp[:colorbar_titlefontrotation],
+        "rotate" => sp[:colorbar_title_font_rotation],
     )
 end
 
@@ -1231,10 +1365,13 @@ function pgfx_add_annotation!(
     cstr = val.font.color
     ann_opt = merge(
         Options(
-            get((hcenter = "", left = "right", right = "left"), val.font.halign, "") =>
-                nothing,
-            get((vcenter = "", top = "below", bottom = "above"), val.font.valign, "") =>
-                nothing,
+            join(
+                (
+                    get((vcenter = "", top = "below", bottom = "above"), val.font.valign, ""),
+                    get((hcenter = "", left = "right", right = "left"), val.font.halign, ""),
+                ),
+                ' '
+            ) => nothing,
             "color" => cstr,
             "draw opacity" => float(alpha(cstr)),  # float(...): convert N0f8
             "rotate" => val.font.rotation,
@@ -1404,17 +1541,17 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     end
 
     # add label font
-    cstr = plot_color(axis[:guidefontcolor])
+    cstr = plot_color(axis[:guide_font_color])
     push!(
         opt,
         "$(letter)label style" => Options(
             labelpos => nothing,
-            "at" => "{(ticklabel cs:$(get((left = 0, right = 1), axis[:guidefonthalign], 0.5)))}",
+            "at" => "{(ticklabel cs:$(get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
             "anchor" => "near ticklabel",
-            "font" => pgfx_font(axis[:guidefontsize], pgfx_thickness_scaling(sp)),
+            "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
             "color" => cstr,
             "draw opacity" => alpha(cstr),
-            "rotate" => axis[:guidefontrotation],
+            "rotate" => axis[:guide_font_rotation],
         ),
     )
 

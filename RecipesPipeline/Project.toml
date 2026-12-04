@@ -13,9 +13,12 @@ PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 [sources]
 RecipesBase = {path = "../RecipesBase"}
 
+[workspace]
+projects = ["test"]
+
 [compat]
 NaNMath = "1"
 PlotUtils = "1"
-RecipesBase = "1.4.0"
+RecipesBase = "1.4"
 PrecompileTools = "1"
-julia = "1.10"
+julia = "1.12"
