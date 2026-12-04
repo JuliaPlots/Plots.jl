@@ -150,6 +150,18 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR colors a surface by its clims (#3289)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        pl = surface(1:4, 1:4, *; clims = (-4, 4))
+        PlotsBase.prepare_output(pl)
+        GRExt.gr_set_surface_gradient(pl[1][1], (-4, 4))
+        # z runs from 1 to 16, so z = 1 is above the middle of the gradient and all from z = 4 its top
+        c = PlotsBase.get_colorgradient(pl[1][1])[5 / 8]
+        @test GR.inqcolor(1_000) == sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
+        @test GR.inqcolor(1_052) == GR.inqcolor(1_255)
+    end
+end
 
 @userplot CBarDemo
 @recipe function f(cb::CBarDemo)
