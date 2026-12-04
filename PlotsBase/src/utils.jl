@@ -187,10 +187,12 @@ function _slice_series_attrs!(
         commandIndex::Int,
     )
     for k in keys(_series_defaults)
-        # skip ribbon matrix slicing - let make_fillrange_from_ribbon handle it
+        # a ribbon matrix gives each series its column, without cycling
         # (CyclingAttribute ribbons are still sliced via slice_arg dispatch)
-        k ≡ :ribbon && get(plotattributes, k, nothing) isa AMat && continue
-        if haskey(plotattributes, k)
+        if k ≡ :ribbon && (v = get(plotattributes, k, nothing)) isa AMat
+            m, n = axes(v)
+            plotattributes[k] = size(v, 1) == 1 ? v[first(m), n[commandIndex]] : v[:, n[commandIndex]]
+        elseif haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
         elseif (v = _series_defaults[k]) isa AMat  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
