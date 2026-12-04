@@ -18,6 +18,17 @@ using OffsetArrays
     let pl = plot(LegendPlot(); legend = :inline, ymirror = true)
         @test pl[1][:legend_position] ≡ :inline
     end
+
+    struct SpyPlot end
+    @recipe function f(::SpyPlot)
+        seriestype := :spy
+        1:3, 1:2, [1 0 0; 0 0 2]
+    end
+    let pl = plot(SpyPlot())
+        @test pl[1][1][:seriestype] ≡ :scatter
+        @test pl[1][1][:x] == [1, 3]
+        @test pl[1][1][:y] == [1, 2]
+    end
 end
 
 @testset "Series" begin
