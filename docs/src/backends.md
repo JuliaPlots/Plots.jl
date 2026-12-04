@@ -280,7 +280,19 @@ pl2 = plot((1:5).^2, tex_output_standalone = true)
 savefig(pl,  "myline.tikz")    # produces a tikzpicture environment that can be included in other documents
 savefig(pl2, "myparabola.tex") # produces a standalone document that compiles by itself including preamble
 ```
-Saving as `.tikz` file has the advantage, that you can use `\includegraphics` to rescale your plot without changing the size of the fonts.
+For a single axis, LaTeX's `tikzscale` package can resize the plot without changing the
+font sizes. Opt out of the backend's generated axis dimensions, which would otherwise
+override the dimensions requested by LaTeX:
+
+```julia
+pl = plot(1:5; extra_kwargs = Dict(:subplot => Dict(:omit_axis_size => true)))
+savefig(pl, "myline.tikz")
+```
+
+Load `tikzscale` after `pgfplots` and use
+`\includegraphics[width=8cm,height=5cm]{myline.tikz}`. This does not change the default
+axis sizing of other plots.
+
 The default LaTeX output is intended to be included as a figure in another document and will not compile by itself.
 If you include these figures in another LaTeX document you need to have the correct preamble.
 The preamble of a plot can be shown using `Plots.pgfx_preamble(pl)` or copied from the standalone output.

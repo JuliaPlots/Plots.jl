@@ -17,6 +17,33 @@ function get_pgf_axes(pl)
 end
 
 with(:pgfplotsx) do
+    @testset "Opt out of generated axis dimensions" begin
+        _, output = create_plot(1:5; size = (560, 360))
+        axis_size(key) = Regex("(?:\\[|, )" * key * "=\\{[^}]+\\}")
+        tex = String(output)
+        @test occursin(axis_size("width"), tex)
+        @test occursin(axis_size("height"), tex)
+
+        _, output = create_plot(
+            1:5; extra_kwargs = Dict(:subplot => Dict(:omit_axis_size => true))
+        )
+        tex = String(output)
+        @test occursin(raw"\begin{axis}", tex)
+        @test !occursin(axis_size("width"), tex)
+        @test !occursin(axis_size("height"), tex)
+        @test !occursin("omit_axis_size", tex)
+
+        _, output = create_plot(
+            1:5;
+            extra_kwargs = Dict(
+                :subplot => Dict(:omit_axis_size => true, "width" => "5cm"),
+            ),
+        )
+        tex = String(output)
+        @test occursin(", width={5cm}", tex)
+        @test !occursin(axis_size("height"), tex)
+    end
+
     pl = plot(1:5)
     axis = first(get_pgf_axes(pl))
     @test pl.o.the_plot isa PGFPlotsX.TikzDocument

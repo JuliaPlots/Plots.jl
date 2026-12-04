@@ -430,8 +430,12 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "xshift" => string(dx),
                 "yshift" => string(-dy),
             )
-            sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
-            sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            extra_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
+            # Leave axis sizing to LaTeX when requested (e.g. by tikzscale).
+            if pop!(extra_sp_opt, :omit_axis_size, false) !== true
+                sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
+                sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            end
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -572,7 +576,6 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             else
                 PGFPlotsX.Axis
             end
-            extra_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
             axis = axisf(merge(axis_opt, Options(extra_sp_opt...)))
             extra_sp ≢ nothing && push!(axis, wraptuple(extra_sp)...)
             if sp[:legend_title] ≢ nothing
