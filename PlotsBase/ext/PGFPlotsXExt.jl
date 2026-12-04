@@ -780,7 +780,7 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         push!(
             axis,
             PGFPlotsX.PlotInc(  # additional plot
-                pgfx_marker(opt, length(segments) + 1),
+                pgfx_marker(opt, length(opt[:y])),
                 PGFPlotsX.Coordinates(tuple((last(opt[:x]), last(opt[:y])))),
             ),
         )
