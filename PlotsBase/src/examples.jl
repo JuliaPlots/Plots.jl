@@ -803,7 +803,6 @@ const _examples = PlotExample[
     ),
     PlotExample( # 48
         "Vectors of markershapes and segments",
-        :(using Base.Iterators: cycle, take),
         quote
             yv = ones(9)
             ys = [1; 1; NaN; ones(6)]
@@ -812,9 +811,9 @@ const _examples = PlotExample[
             plt_color_rows = plot(
                 y,
                 seriestype = [:path :path :scatter :scatter],
-                markershape = collect(take(cycle((:utriangle, :rect)), 9)),
+                markershape = cycle([:utriangle, :rect]),
                 markersize = 8,
-                color = collect(take(cycle((:red, :black)), 9)),
+                color = cycle([:red, :black]),
             )
 
             plt_z_cols = plot(

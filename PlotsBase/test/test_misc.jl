@@ -175,6 +175,13 @@ end
         @test plot(data4; ribbon = RecipesBase.cycle(mat)) |> get_ribbon == [0.1(2(i - 1) + 1), 0.2i]
         # @test sp[i][:ribbon] == ([0.1(2(i - 1) + 1), 0.2i], [0.1(2(i - 1) + 1), 0.2i])
     end
+    # a cycled vector goes along the points of each series, a row across the series
+    sc = scatter(1:4; markercolor = RecipesBase.cycle([:red, :blue]))[1][1]
+    @test PlotsBase.get_markercolor.(Ref(sc), 1:4) == PlotsBase.plot_color.([:red, :blue, :red, :blue])
+    mc(v) = [s[:markercolor] for s in scatter(data4; markercolor = v)[1].series_list]
+    @test mc(RecipesBase.cycle([:red :blue])) == mc([:red :blue]) == PlotsBase.plot_color.([:red, :blue, :red, :blue])
+    @test plot(data4; fillrange = RecipesBase.cycle([0.1, 0.2]))[1][1][:fillrange] == RecipesBase.cycle([0.1, 0.2])
+    @test PlotsBase.cycle ≡ RecipesBase.cycle
 end
 
 @testset "Extract subplot" begin  # github.com/JuliaPlots/Plots.jl/issues/4045
