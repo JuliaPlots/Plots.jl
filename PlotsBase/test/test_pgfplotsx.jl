@@ -1,6 +1,6 @@
 using Test, PlotsBase, Unitful, LaTeXStrings
 using RecipesBase: cycle
-const PGFPlotsX = Base.get_extension(PlotsBase, :PGFPlotsXExt).PGFPlotsX
+const PGFPlotsX = PlotsBase.get_backend_module(:PGFPlotsX)[1].PGFPlotsX
 
 function create_plot(args...; kwargs...)
     pl = plot(args...; kwargs...)
@@ -40,6 +40,11 @@ with(:pgfplotsx) do
         @test haskey(series[3].options.dict, "forget plot")
         @test haskey(series[4].options.dict, "forget plot")
         @test !haskey(series[5].options.dict, "forget plot")
+        reversed(pl) = haskey(first(get_pgf_axes(pl)).options.dict, "reverse legend")
+        @test !reversed(plot(rand(5, 2)))
+        @test reversed(plot(rand(5, 2), legend_order = :reversed))
+        pl = plot(rand(5, 2), legend_order = [2, 1])
+        @test_logs (:warn, r"can only reverse") get_pgf_axes(pl)
     end
 
     @testset "3D docs example" begin
@@ -180,6 +185,11 @@ with(:pgfplotsx) do
             ylim = (0, 1),
             leg = false,
         ) isa PlotsBase.Plot
+
+        # a bar or shape of its own color for each value (#5278)
+        pl = bar(1:3, color = [:red, :green, :blue])
+        shapes = filter(x -> x isa PGFPlotsX.Plot && haskey(x.options.dict, "fill"), first(get_pgf_axes(pl)).contents)
+        @test [s.options["fill"] for s in shapes] == PlotsBase.plot_color.([:red, :green, :blue])
     end
 
     @testset "Histogram 2D" begin
@@ -199,6 +209,64 @@ with(:pgfplotsx) do
 
         @test wireframe(xs, ys, z, aspect_ratio = 1) isa PlotsBase.Plot
         # TODO: clims are wrong
+    end
+
+    @testset "Colorbar style" begin
+        pl = heatmap(
+            rand(10, 10);
+            colorbar_width = 0.08,
+            colorbar_height = 0.5,
+            colorbar_border_color = :red,
+            colorbar_border_width = 2,
+        )
+        style = first(get_pgf_axes(pl))["colorbar style"]
+        @test style["width"] == "0.08*\\pgfkeysvalueof{/pgfplots/parent axis width}"
+        @test style["height"] == "0.5*\\pgfkeysvalueof{/pgfplots/parent axis height}"
+        @test style["axis line style"]["color"] == PlotsBase.plot_color(:red)
+        @test style["axis line style"]["line width"] == 2
+
+        # backend defaults are kept when nothing is requested
+        style = first(get_pgf_axes(heatmap(rand(10, 10))))["colorbar style"]
+        @test !haskey(style.dict, "width")
+        @test !haskey(style.dict, "height")
+        @test !haskey(style.dict, "axis line style")
+        @test !haskey(style.dict, "ytick style")
+        @test !haskey(style.dict, "yticklabels")
+
+        # tick marks
+        style = first(
+            get_pgf_axes(
+                heatmap(
+                    rand(10, 10);
+                    colorbar_tick_color = :blue,
+                    colorbar_tick_line_width = 2,
+                ),
+            ),
+        )["colorbar style"]
+        @test style["ytick style"]["color"] == PlotsBase.plot_color(:blue)
+        @test style["ytick style"]["line width"] == 2
+
+        # custom tick labels and a custom formatter must reach the colorbar
+        style = first(
+            get_pgf_axes(
+                heatmap(rand(10, 10); colorbar_ticks = ([0.2, 0.8], ["lo", "hi"])),
+            ),
+        )["colorbar style"]
+        @test style["yticklabels"] == "{lo,hi}"
+        style = first(
+            get_pgf_axes(heatmap(rand(10, 10); colorbar_formatter = x -> "test")),
+        )["colorbar style"]
+        @test occursin("test", style["yticklabels"])
+
+        # a log colorbar scale maps the colors, not only the labels
+        z = reshape(collect(0.01:0.01:1), 10, 10)
+        axis = first(get_pgf_axes(heatmap(z; colorbar_scale = :log10)))
+        @test axis["point meta min"] ≈ -2
+        @test axis["point meta max"] ≈ 0
+        @test axis["colorbar style"]["ytick"] == "{-2.0,-1.0,0.0}"
+        axis = first(get_pgf_axes(heatmap(z)))
+        @test axis["point meta min"] ≈ 0.01
+        @test axis["point meta max"] ≈ 1
     end
 
     @testset "Contours" begin
@@ -416,25 +484,25 @@ with(:pgfplotsx) do
     end
 
     @testset "Titlefonts" begin
-        pl = plot(1:5, title = "Test me", titlefont = (2, :left))
+        pl = plot(1:5, title = "Test me", title_font = (2, :left))
         @test pl[1][:title] == "Test me"
-        @test pl[1][:titlefontsize] == 2
-        @test pl[1][:titlefonthalign] ≡ :left
+        @test pl[1][:title_font_size] == 2
+        @test pl[1][:title_font_halign] ≡ :left
         ax_opt = first(get_pgf_axes(pl)).options
         @test ax_opt["title"] == "Test me"
         @test(haskey(ax_opt.dict, "title style")) isa Test.Pass
-        pl = plot(1:5, plot_title = "Test me", plot_titlefont = (2, :left))
+        pl = plot(1:5, plot_title = "Test me", plot_title_font = (2, :left))
         @test pl[:plot_title] == "Test me"
-        @test pl[:plot_titlefontsize] == 2
-        @test pl[:plot_titlefonthalign] ≡ :left
+        @test pl[:plot_title_font_size] == 2
+        @test pl[:plot_title_font_halign] ≡ :left
         pl = heatmap(
             rand(3, 3),
             colorbar_title = "Test me",
-            colorbar_titlefont = (12, :right),
+            colorbar_title_font = (12, :right),
         )
         @test pl[1][:colorbar_title] == "Test me"
-        @test pl[1][:colorbar_titlefontsize] == 12
-        @test pl[1][:colorbar_titlefonthalign] ≡ :right
+        @test pl[1][:colorbar_title_font_size] == 12
+        @test pl[1][:colorbar_title_font_halign] ≡ :right
     end
 
     @testset "Latexify - LaTeXStrings" begin

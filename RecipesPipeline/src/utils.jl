@@ -125,7 +125,9 @@ Base.eltype(vol::Volume{T}) where {T} = T
 struct Formatted{T}
     data::T
     formatter::Function
+    inverse::Function  # from the numbers back to the values as they were given
 end
+Formatted(data, formatter) = Formatted(data, formatter, identity)
 
 # -------------------------------
 # ## 3D seriestypes
@@ -155,6 +157,28 @@ for st in (
 end
 is3d(st::Symbol) = is3d(Val{st})
 is3d(plotattributes::AbstractDict) = is3d(get(plotattributes, :seriestype, :path))
+
+"""
+    takes_positions(::Type{Val{:myseriestype}})
+
+Returns `true` if `myseriestype` reads its data as positions to draw at, so that a lone
+number is a one element series rather than a request for that many empty series.
+"""
+takes_positions(st) = false
+takes_positions(st::Symbol) = takes_positions(Val{st})
+takes_positions(plotattributes::AbstractDict) =
+    takes_positions(get(plotattributes, :seriestype, :path))
+
+"""
+    treats_y_as_x(::Type{Val{:myseriestype}})
+
+Returns `true` if `myseriestype` reads its data from the `y` argument but draws it against
+the x axis, as `vline` and the histograms do.
+"""
+treats_y_as_x(st) = false
+treats_y_as_x(st::Symbol) = treats_y_as_x(Val{st})
+treats_y_as_x(plotattributes::AbstractDict) =
+    treats_y_as_x(get(plotattributes, :seriestype, :path))
 
 """
     is_surface(::Type{Val{:myseriestype}})

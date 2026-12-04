@@ -9,8 +9,21 @@ const _label_func_tex = Dict{Symbol, Function}(
 )
 labelfunc_tex(scale::Symbol) = get(_label_func_tex, scale, convert_sci_unicode)
 
+# a user provided function is called with the values as they were given, e.g. `Date`s,
+# while the ticks are placed as the formatter of their type would
+struct TypedFormatter{F <: Function} <: Function
+    formatter::F
+    type::Formatted
+end
+(f::TypedFormatter)(x) = f.formatter(f.type.inverse(x))
+
+typed_formatter(formatter::Function, type::Formatted) =
+    formatter ≡ type.formatter ? formatter : TypedFormatter(formatter, type)
+typed_formatter(formatter, type) = formatter
+
 function optimal_ticks_and_labels(ticks, alims, scale, formatter)
     amin, amax = alims
+    typeformatter = formatter isa TypedFormatter ? formatter.type.formatter : formatter
 
     # scale the limits
     sf, invsf, noop = scale_inverse_scale_func(scale)
@@ -24,7 +37,7 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
     # TODO: maybe: non-trivial scale (:ln, :log2, :log10) for date/datetime
 
     if ticks ≡ nothing && noop
-        if formatter == RecipesPipeline.dateformatter
+        if typeformatter == RecipesPipeline.dateformatter
             # optimize_datetime_ticks returns ticks and labels(!) based on
             # integers/floats corresponding to the DateTime type. Thus, the axes
             # limits, which resulted from converting the Date type to integers,
@@ -34,10 +47,12 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
             ticks, labels =
                 optimize_datetime_ticks(864.0e5 * amin, 864.0e5 * amax; k_min = 2, k_max = 4)
             # Now the ticks are converted back to floats corresponding to Dates.
-            return ticks / 864.0e5, labels
-        elseif formatter == RecipesPipeline.datetimeformatter
-            return optimize_datetime_ticks(amin, amax; k_min = 2, k_max = 4)
+            ticks /= 864.0e5
+        elseif typeformatter == RecipesPipeline.datetimeformatter
+            ticks, labels = optimize_datetime_ticks(amin, amax; k_min = 2, k_max = 4)
         end
+        ticks ≡ nothing ||
+            return ticks, formatter isa TypedFormatter ? get_labels(formatter, ticks, scale) : labels
     end
 
     # get a list of well-laid-out ticks
@@ -50,17 +65,8 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
             scale,
         ) |> first
     elseif typeof(ticks) <: Int
-        optimize_ticks(
-            sf(amin),
-            sf(amax);
-            k_min = ticks, # minimum number of ticks
-            k_max = ticks, # maximum number of ticks
-            k_ideal = ticks,
-            # `strict_span = false` rewards cases where the span of the
-            # chosen  ticks is not too much bigger than amin - amax:
-            strict_span = false,
-            scale,
-        ) |> first
+        # NOTE: `axis_limits` expands the limits to the span returned here
+        optimize_int_ticks(sf(amin), sf(amax), ticks; scale) |> first
     else
         map(sf, filter(t -> amin ≤ t ≤ amax, ticks))
     end
@@ -75,30 +81,34 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
     return unscaled_ticks, labels
 end
 
-Commons.get_ticks(ticks::Symbol, cvals::T, dvals, args...) where {T} =
+# a formatter given as a function labels the discrete values too
+discrete_labels(dvals, formatter::Function) = map(string ∘ formatter, dvals)
+discrete_labels(dvals, formatter) = string.(dvals)
+
+Commons.get_ticks(ticks::Symbol, cvals::T, dvals, alims, scale, formatter) where {T} =
 if ticks ≡ :none
     T[], String[]
 elseif !isempty(dvals)
     n = length(dvals)
     if ticks ≡ :all || n < 16
-        cvals, string.(dvals)
+        cvals, discrete_labels(dvals, formatter)
     else
         Δ = ceil(Int, n / 10)
         rng = Δ:Δ:n
-        cvals[rng], string.(dvals[rng])
+        cvals[rng], discrete_labels(dvals[rng], formatter)
     end
 else
-    optimal_ticks_and_labels(nothing, args...)
+    optimal_ticks_and_labels(nothing, alims, scale, formatter)
 end
 
 Commons.get_ticks(ticks::AVec, cvals, dvals, args...) =
     optimal_ticks_and_labels(ticks, args...)
-Commons.get_ticks(ticks::Int, dvals, cvals, args...) =
+Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter) =
 if isempty(dvals)
-    optimal_ticks_and_labels(ticks, args...)
+    optimal_ticks_and_labels(ticks, alims, scale, formatter)
 else
     rng = round.(Int, range(1, stop = length(dvals), length = ticks))
-    cvals[rng], string.(dvals[rng])
+    cvals[rng], discrete_labels(dvals[rng], formatter)
 end
 
 get_labels(formatter::Symbol, scaled_ticks, scale) =

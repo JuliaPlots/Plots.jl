@@ -75,6 +75,51 @@ end
     @test PlotsBase.get_ticks(p3[1], p3[1][:xaxis])[2] == string.('A':'Z')
 end
 
+@testset "Integer number of ticks" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5738: `ticks = n` requests `n` ticks, which
+    # `optimize_ticks` honors with a span wider than the data - the limits must be expanded
+    # accordingly, else the outermost ticks are clipped by the backend
+    for n in 3:8
+        pl = plot(sin, -π, π; xticks = n, yticks = n)
+        for letter in (:x, :y)
+            ticks, labels = PlotsBase.get_ticks(pl[1], letter)
+            amin, amax = PlotsBase.axis_limits(pl[1], letter)
+            @test length(ticks) == length(labels) == n
+            @test all(amin .≤ ticks .≤ amax)  # all requested ticks are visible
+        end
+    end
+
+    # ticks must be laid out over the unexpanded limits, else they disagree with the
+    # expansion computed from them - which was only visible on log scales
+    for scale in (:log10, :log2, :ln), n in 3:8
+        pl = plot(exp, 1, 10; yscale = scale, yticks = n)
+        ticks, = PlotsBase.get_ticks(pl[1], :y)
+        amin, amax = PlotsBase.axis_limits(pl[1], :y)
+        @test length(ticks) == n
+        @test all(amin .≤ ticks .≤ amax)
+    end
+
+    # user limits win over the tick count, `limits_modifiers = :none` does not
+    pl = plot(sin, -π, π; xticks = 5, xlims = (-3, 3))
+    @test PlotsBase.xlims(pl) == (-3, 3)
+
+    pl = plot(sin, -π, π; xticks = 5, limits_modifiers = :none)
+    ticks, = PlotsBase.get_ticks(pl[1], :x)
+    amin, amax = PlotsBase.xlims(pl)
+    @test length(ticks) == 5 && all(amin .≤ ticks .≤ amax)
+
+    # no data can be hidden by the expansion
+    pl = plot(sin, -π, π; xticks = 5)
+    amin, amax = PlotsBase.xlims(pl)
+    @test amin ≤ -π && amax ≥ π
+
+    # discrete axes index the categories instead (and must not swap ticks and labels)
+    pl = plot('A':'M', 1:13; xticks = 3)
+    ticks, labels = PlotsBase.get_ticks(pl[1], :x)
+    @test ticks isa AbstractVector{<:Real}
+    @test labels == ["A", "G", "M"]
+end
+
 @testset "Ticks getter functions" begin
     ticks1 = ([1, 2, 3], ("a", "b", "c"))
     ticks2 = ([4, 5], ("e", "f"))
@@ -89,23 +134,23 @@ end
     default_widen(from, to) =
         PlotsBase.Axes.scale_lims(from, to, PlotsBase.Axes.default_widen_factor)
 
-    pl = plot(1:5, xlims = :symmetric, widen = false)
+    pl = plot(1:5, limits_modifiers = (symmetric = true,))
     @test PlotsBase.xlims(pl) == (-5, 5)
 
     pl = plot(1:3)
     @test PlotsBase.xlims(pl) == default_widen(1, 3)
 
-    pl = plot([1.05, 2.0, 2.95], ylims = :round)
+    pl = plot([1.05, 2.0, 2.95], ylimits_modifiers = (round = true,))
     @test PlotsBase.ylims(pl) == (1, 3)
 
     for x in (1:3, -10:10), xlims in ((1, 5), [1, 5])
         pl = plot(x; xlims)
         @test PlotsBase.xlims(pl) == (1, 5)
-        pl = plot(x; xlims, widen = true)
+        pl = plot(x; xlims, limits_modifiers = :widen)
         @test PlotsBase.xlims(pl) == default_widen(1, 5)
     end
 
-    pl = plot(1:5, lims = :symmetric, widen = false)
+    pl = plot(1:5, limits_modifiers = (symmetric = true,))
     @test PlotsBase.xlims(pl) == PlotsBase.ylims(pl) == (-5, 5)
 
     for xlims in (0, 0.0, false, true, plot())
@@ -117,22 +162,81 @@ end
         @test plims == default_widen(1, 5)
     end
 
+    @testset "limits modifiers" begin
+        # github.com/JuliaPlots/Plots.jl/issues/3556
+        xl(; kw...) = PlotsBase.xlims(plot(1:5; kw...))
+
+        @test xl() == default_widen(1, 5)                              # `:auto`
+        @test xl(xlimits_modifiers = :round) == (1, 5)
+        @test xl(xlimits_modifiers = (:widen, :round)) == (0, 6)
+
+        # applied left to right, so these two differ
+        @test xl(xlimits_modifiers = (:symmetric, :widen)) == default_widen(-5, 5)
+        @test xl(xlimits_modifiers = (:widen, :symmetric)) == (-5.12, 5.12)
+
+        # `:widen` takes a factor
+        @test xl(xlimits_modifiers = (widen = 1.2,)) ==
+            PlotsBase.Axes.scale_lims(1, 5, 1.2)
+        @test xl(xlimits_modifiers = (symmetric = true, widen = 1.2)) ==
+            PlotsBase.Axes.scale_lims(-5, 5, 1.2)
+
+        # a modifier can be switched off individually
+        @test xl(xlimits_modifiers = (widen = false,)) == (1, 5)
+        @test xl(xlimits_modifiers = (symmetric = true, widen = false)) == (-5, 5)
+
+        # every spelling of "off"
+        for off in (:none, nothing, (), NamedTuple())
+            @test xl(xlimits_modifiers = off) == (1, 5)
+        end
+
+        # letterless fans out to every axis
+        pl = plot(1:5, limits_modifiers = :symmetric)
+        @test PlotsBase.xlims(pl) == PlotsBase.ylims(pl) == (-5, 5)
+
+        # a row gives each subplot its own
+        for kw in ((; ylimits_modifiers = [:symmetric :none]), (; limits_modifiers = [:symmetric :none]))
+            pl = plot([1 2; 3 1; 2 3]; layout = 2, kw...)
+            @test PlotsBase.ylims(pl[1]) == (-3, 3)
+            @test PlotsBase.ylims(pl[2]) == (1, 3)
+        end
+
+        # an explicit chain beats limits given by the user, `:auto` yields to them
+        @test PlotsBase.xlims(plot(1:5; xlims = (1, 5))) == (1, 5)
+        @test PlotsBase.xlims(
+            plot(1:5; xlims = (1, 5), xlimits_modifiers = :widen),
+        ) == default_widen(1, 5)
+
+        # `lims` takes limits only now, rounding and symmetrizing are modifiers
+        for gone in (:round, :symmetric)
+            @test_logs (:warn, r"Invalid limits for x axis") match_mode = :any xl(
+                xlims = gone,
+            )
+        end
+
+        for bad in (:typo, (:widen, 1.2), (typo = true,), [:widen, :round])
+            @test_logs (:warn, r"Invalid xlimits modifier") match_mode = :any xl(
+                xlimits_modifiers = bad,
+            )
+        end
+    end
+
+
     @testset "#4379" begin
         for ylims in ((-5, :auto), [-5, :auto])
-            pl = plot([-2, 3], ylims = ylims, widen = false)
+            pl = plot([-2, 3], ylims = ylims, limits_modifiers = :none)
             @test PlotsBase.ylims(pl) == (-5.0, 3.0)
         end
         for ylims in ((:auto, 4), [:auto, 4])
-            pl = plot([-2, 3], ylims = ylims, widen = false)
+            pl = plot([-2, 3], ylims = ylims, limits_modifiers = :none)
             @test PlotsBase.ylims(pl) == (-2.0, 4.0)
         end
 
         for xlims in ((-3, :auto), [-3, :auto])
-            pl = plot([-2, 3], [-1, 1], xlims = xlims, widen = false)
+            pl = plot([-2, 3], [-1, 1], xlims = xlims, limits_modifiers = :none)
             @test PlotsBase.xlims(pl) == (-3.0, 3.0)
         end
         for xlims in ((:auto, 4), [:auto, 4])
-            pl = plot([-2, 3], [-1, 1], xlims = xlims, widen = false)
+            pl = plot([-2, 3], [-1, 1], xlims = xlims, limits_modifiers = :none)
             @test PlotsBase.xlims(pl) == (-2.0, 4.0)
         end
     end
@@ -141,6 +245,40 @@ end
 @testset "3D Axis" begin
     ql = quiver([1, 2], [2, 1], [3, 4], quiver = ([1, -1], [0, 0], [1, -0.5]), arrow = true)
     @test ql[1][:projection] == "3d"
+
+    @testset "#3419 - `aspect_ratio` must not alter 3D limits" begin
+        # `RecipesPipeline.is3d(:sp)` dispatched on a `Symbol` and so always returned
+        # `false`, letting the *2D* aspect correction - which derives its factor from the
+        # plot area's pixel width / height - leak into 3D subplots and silently widen the
+        # `x` / `y` limits.
+        x, y = range(0, 10, length = 10), range(0, 1, length = 10)
+        z = [xi * yi for xi in x, yi in y]
+        for ar in (:none, :equal, 1)
+            pl = surface(x, y, z, aspect_ratio = ar)
+            PlotsBase.prepare_output(pl)  # `plotarea` is degenerate until laid out
+            @test PlotsBase.xlims(pl) == (0, 10)
+            @test PlotsBase.ylims(pl) == (0, 1)
+            @test PlotsBase.zlims(pl) == (0, 10)
+        end
+    end
+
+    @testset "#1949 - `aspect_ratio = :equal` in 3D" begin
+        x, y = range(0, 10, length = 10), range(0, 1, length = 10)
+        pl = surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = :equal)
+        # GR's 3D box stays a cube, but the 2D correction no longer shrinks it
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        vp = GRExt.GRViewport(0.1, 0.9, 0.1, 0.9)
+        GRExt.gr_update_viewport_ratio!(vp, pl[1])
+        @test (vp.xmin, vp.xmax, vp.ymin, vp.ymax) == (0.1, 0.9, 0.1, 0.9)
+        # PythonPlot sizes the box by the axis spans, for equal units as in plotly
+        haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+            pl = surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = :equal)
+            PlotsBase.prepare_output(pl)
+            box = PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_box_aspect())
+            spans = collect(PlotsBase.Axes.axis_spans(pl[1]))
+            @test box ./ box[1] ≈ spans ./ spans[1]
+        end
+    end
 end
 
 @testset "Twinx" begin
@@ -151,6 +289,56 @@ end
     @test twpl[:left_margin] == 2PlotsBase.cm
     @test twpl[:top_margin] == 2PlotsBase.cm
     @test twpl[:bottom_margin] == 2PlotsBase.cm
+end
+
+@testset "GR twins keep the plot area of their subplot (#5763)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        function vp(sp)
+            v = first(GRExt.gr_plotarea_viewport(sp, 600PlotsBase.px, 400PlotsBase.px, canvas))
+            return v.xmin, v.xmax, v.ymin, v.ymax
+        end
+        function twinned(twin, kw = (;), twin_kw = (;))
+            pl = scatter(1:3; kw...)
+            plot!(twin(pl), 1:3; twin_kw...)
+            PlotsBase.prepare_output(pl)
+            return pl
+        end
+        for kw in ((; zcolor = 1:3), (; legend = :outerright), (; aspect_ratio = :equal))
+            pl = twinned(twiny, kw)
+            @test vp(pl[2]) == vp(pl[1])
+        end
+        # the colorbar of a twin narrows both, and goes beyond the y axis of the twin
+        pl = twinned(twinx, (;), (; line_z = 1:3))
+        @test vp(pl[2]) == vp(pl[1])
+        @test vp(pl[1])[2] < vp(twinned(twinx)[1])[2]
+        @test GRExt.gr_right_axes_width(pl[1]) > 0
+        @test GRExt.gr_right_axes_width(scatter(1:3; zcolor = 1:3)[1]) == 0
+    end
+end
+
+@testset "PythonPlot twins keep the plot area of their subplot" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        PythonPlotExt = Base.get_extension(PlotsBase, :PythonPlotExt)
+        box(sp) = PythonPlot.pyconvert(Vector{Float64}, sp.o.get_position(original = false).bounds)
+        function twinned(twin, kw = (;), twin_kw = (;))
+            p = scatter(1:3; kw...)
+            plot!(twin(p), 1:3; twin_kw...)
+            PlotsBase.prepare_output(p)
+            return p
+        end
+        for kw in ((; zcolor = 1:3), (; aspect_ratio = :equal))
+            pl = twinned(twiny, kw)
+            @test box(pl[2]) == box(pl[1])
+        end
+        # the colorbar of a twin narrows both, and goes beyond the y axis of the twin
+        pl = twinned(twinx, (;), (; line_z = 1:3))
+        @test box(pl[2]) == box(pl[1])
+        cbar = PythonPlotExt._py_bbox(pl[2].attr[:cbar_ax])
+        @test PlotsBase.left(cbar) > PlotsBase.right(PythonPlotExt._py_bbox_axis(pl[2].o, :y))
+        @test box(pl[1])[3] < box(twinned(twinx)[1])[3]
+    end
 end
 
 @testset "Axis-aliases" begin
@@ -164,7 +352,7 @@ end
     pl = plot(1:2, xtick = [1.25, 1.5, 1.75])
     @test pl[1][:xaxis][:ticks] == [1.25, 1.5, 1.75]
     pl = plot(1:2, xlabelfontsize = 4)
-    @test pl[1][:xaxis][:guidefontsize] == 4
+    @test pl[1][:xaxis][:guide_font_size] == 4
     pl = plot(1:2, xgα = 0.07)
     @test pl[1][:xaxis][:gridalpha] ≈ 0.07
     pl = plot(1:2, xgridls = :dashdot)
@@ -193,7 +381,7 @@ end
     pl = plot(1:2, tick = [1.25, 1.5, 1.75])
     @test compare(pl, :ticks, [1.25, 1.5, 1.75], ==)
     pl = plot(1:2, labelfontsize = 4)
-    @test compare(pl, :guidefontsize, 4, ==)
+    @test compare(pl, :guide_font_size, 4, ==)
     pl = plot(1:2, gα = 0.07)
     @test compare(pl, :gridalpha, 0.07, ≈)
     pl = plot(1:2, gridls = :dashdot)
@@ -208,6 +396,19 @@ end
     @test compare(pl, :minorgridlinewidth, 0.01, ≈)
     pl = plot(1:2, tickor = :out)
     @test compare(pl, :tick_direction, :out, ===)
+end
+
+@testset "Grid per subplot" begin
+    grids(pl, g = :grid, l = :x) = [pl[i][Symbol(l, :axis)][g] for i in 1:2]
+    y = [1 2; 3 1; 2 3]
+    @test grids(plot(y; layout = 2, xgrid = [true false])) == [true, false]
+    @test grids(plot(y; layout = 2, xgrid = [true false]), :gridlinewidth) ==
+        fill(default(:gridlinewidth), 2)
+    @test grids(plot(y; layout = 2, grid = [false true]), :grid, :y) == [false, true]
+    @test grids(plot(y; layout = 2, grid = [:x :y])) == [true, false]
+    @test grids(plot(y; layout = 2, grid = [:x :y]), :grid, :y) == [false, true]
+    @test grids(plot(y; layout = 2, xminorgrid = [true false]), :minorgrid) == [true, false]
+    @test grids(plot(y; layout = 2, xgrid = [2 3]), :gridlinewidth) == [2, 3]
 end
 
 @testset "scale_lims!" begin
@@ -243,34 +444,77 @@ end
     @test pl[1][:yaxis][:formatter] ≡ :none
 end
 
+@testset "formatters" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5762
+    fmt(v) = "$v!"
+    axis(pl, letter) = pl[1][PlotsBase.Commons.get_attr_symbol(letter, :axis)][:formatter]
+
+    # `vline` and the histograms read their data from `y` but draw it against the x axis,
+    # which used to send a `yformatter` there too
+    for st in (:vline, :vspan, :histogram, :barhist, :stephist, :scatterhist, :path, :hline)
+        pl = plot(randn(20); seriestype = st, yformatter = fmt)
+        @test axis(pl, :y) ≡ fmt
+        @test axis(pl, :x) ≡ :auto
+
+        pl = plot(randn(20); seriestype = st, xformatter = fmt)
+        @test axis(pl, :x) ≡ fmt
+        @test axis(pl, :y) ≡ :auto
+    end
+
+    # a formatter the data carries follows the data, wherever it is drawn
+    dates = Date(2020, 1, 1) .+ Day.(0:40)
+    for (st, letter) in
+        ((:vline, :x), (:vspan, :x), (:histogram, :x), (:stephist, :x), (:hline, :y))
+        pl = plot(dates; seriestype = st)
+        @test axis(pl, letter) ≡ RecipesPipeline.dateformatter
+        @test axis(pl, letter ≡ :x ? :y : :x) ≡ :auto
+    end
+    @test axis(plot(dates, 1:41), :x) ≡ RecipesPipeline.dateformatter
+    @test axis(plot(1:41, dates), :y) ≡ RecipesPipeline.dateformatter
+
+    # the two are independent
+    pl = histogram(dates; yformatter = fmt)
+    @test axis(pl, :x) ≡ RecipesPipeline.dateformatter
+    @test axis(pl, :y) ≡ fmt
+
+    # a user provided function is called with the dates, on the ticks of the dates
+    xtks(pl) = PlotsBase.get_ticks(pl[1], pl[1][:xaxis])
+    ticks = first(xtks(plot(dates, 1:41)))
+    md(d) = Dates.format(d, "u d")
+    for pl in (
+            plot(dates, 1:41; xformatter = md),
+            plot!(plot(dates, 1:41); xformatter = md),
+            vline!(plot(dates, 1:41; xformatter = md), [dates[10]]),
+        )
+        @test xtks(pl) == (ticks, ["Dec 31", "Jan 11", "Jan 22", "Feb 2"])
+    end
+
+    pl = histogram(randn(100); yformatter = v -> "$v \$")
+    sp = pl[1]
+    @test PlotsBase.get_ticks(sp, sp[:yaxis])[2] |> first |> endswith(" \$")
+end
+
 @testset "minor ticks" begin
-    # FIXME in 2.0: this is awful to read, because `minorticks` represent the number of `intervals`
-    for minor_intervals in (:auto, :none, nothing, false, true, 0, 1, 2, 3, 4, 5)
-        n_minor_ticks_per_major = if minor_intervals isa Bool
-            minor_intervals ? PlotsBase.Ticks.DEFAULT_MINOR_INTERVALS[] - 1 : 0
-        elseif minor_intervals ≡ :auto
-            PlotsBase.Ticks.DEFAULT_MINOR_INTERVALS[] - 1
-        elseif minor_intervals ≡ :none || minor_intervals isa Nothing
+    # `minorticks = n` asks for `n` minor ticks between two major ticks
+    for minorticks in (:auto, :none, nothing, false, true, 0, 1, 2, 3, 4, 5)
+        n_minor_ticks_per_major = if minorticks isa Bool
+            minorticks ? PlotsBase.Ticks.DEFAULT_MINOR_TICKS[] : 0
+        elseif minorticks ≡ :auto
+            PlotsBase.Ticks.DEFAULT_MINOR_TICKS[]
+        elseif minorticks ≡ :none || minorticks isa Nothing
             0
         else
-            max(0, minor_intervals - 1)
+            minorticks
         end
-        pl = plot(1:4; minorgrid = true, minorticks = minor_intervals)
+        pl = plot(1:4; minorgrid = true, minorticks)
         sp = first(pl)
         for axis in (:xaxis, :yaxis)
             ticks = PlotsBase.get_ticks(sp, sp[axis], update = false)
             n_expected_minor_ticks = (length(first(ticks)) - 1) * n_minor_ticks_per_major
             minor_ticks = PlotsBase.get_minor_ticks(sp, sp[axis], ticks)
-            n_minor_ticks = if minor_intervals isa Bool
-                if minor_intervals
-                    length(minor_ticks)
-                else
-                    @test minor_ticks isa Nothing
-                    0
-                end
-            elseif minor_intervals ≡ :auto
-                length(minor_ticks)
-            elseif minor_intervals ≡ :none || minor_intervals isa Nothing
+            n_minor_ticks = if minorticks ≡ false ||
+                    minorticks ≡ :none ||
+                    minorticks isa Nothing
                 @test minor_ticks isa Nothing
                 0
             else
@@ -280,6 +524,41 @@ end
             @test n_minor_ticks == n_expected_minor_ticks
         end
     end
+end
+
+@testset "log minor ticks" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5789
+    function minors(ylims, yticks; kw...)
+        pl = plot([1, 1]; yscale = :log10, minorgrid = true, ylims, yticks, kw...)
+        sp = first(pl)
+        t = PlotsBase.get_ticks(sp, sp[:yaxis], update = false)
+        first(t), PlotsBase.get_minor_ticks(sp, sp[:yaxis], t)
+    end
+
+    for (lims, ticks) in (
+            ((1, 1000), [1, 10, 100, 1000]),          # majors one decade apart
+            ((1, 10_000), [1, 100, 10_000]),          # two
+            ((1, 1_000_000), [1, 1000, 1_000_000]),   # three
+        )
+        majors, mt = minors(lims, ticks)
+        @test allunique(mt)
+        @test !any(x -> any(m -> isapprox(x, m; rtol = 1.0e-9), majors), mt)
+    end
+
+    # a decade boundary between two majors is a minor tick, and `:auto` still puts the
+    # usual eight in a decade
+    majors, mt = minors((1, 10_000), [1, 100, 10_000])
+    @test 10 ∈ mt
+    @test 1000 ∈ mt
+    _, mt = minors((1, 1000), [1, 10, 100, 1000])
+    @test count(x -> 1 < x < 10, mt) == 8
+    for n in (1, 3)
+        _, mt = minors((1, 1000), [1, 10, 100, 1000]; yminorticks = n)
+        @test count(x -> 1 < x < 10, mt) == n
+    end
+    # they reach the limits beyond the outer majors, however many decades apart, #4652
+    _, mt = minors((1.0e4, 2.0e10), [1.0e6, 1.0e9])
+    @test all(t -> any(m -> m ≈ t, mt), (2.0e4, 1.0e5, 1.0e10, 2.0e10))
 end
 
 @testset "axis guides (labels)" begin

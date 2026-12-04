@@ -36,7 +36,7 @@ const _ggplot2 = [
     :bglegend => _ggplot_colors[:gray92],
     :fglegend => :white,
     :fgguide => :black,
-    :widen => true,
+    :limits_modifiers => :widen,
     ## Axes / Ticks
     #framestyle => :grid,
     #foreground_color_tick => _ggplot_colors[:gray20], # tick color not yet implemented
@@ -55,7 +55,7 @@ const _ggplot2 = [
     :minorgridlinewidth => 0.5, # * 0.5
     :foreground_color_minor_grid => :white,
     #foreground_color_minortick=>:white, ## not yet implemented
-    :minorticks => 2,
+    :minorticks => 1,
     ## Lines and markers
     :markerstrokealpha => 0,
     :markerstrokewidth => 0,

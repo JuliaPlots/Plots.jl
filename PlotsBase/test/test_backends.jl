@@ -1,3 +1,18 @@
+@testset "extension registry" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5191
+    for pkg in TEST_PACKAGES
+        ext, concrete = PlotsBase.get_backend_module(pkg)
+        @test ext ≡ PlotsBase.extension(Symbol(pkg, :Ext))
+        @test nameof(ext) ≡ Symbol(pkg, :Ext)
+        @test concrete ≡ typeof(PlotsBase.backend_instance(Symbol(lowercase(string(pkg)))))
+    end
+    # a non backend extension registers itself the same way
+    @test nameof(PlotsBase.extension(:UnitfulExt)) ≡ :UnitfulExt
+    @test PlotsBase.extension(:NotAnExt) ≡ nothing
+    @test (@test_logs (:error, r"is not loaded yet") PlotsBase.get_backend_module(:NotAPkg)) ≡
+        (nothing, nothing)
+end
+
 @testset "UnicodePlots" begin
     with(:unicodeplots) do
         @test backend() == PlotsBase.backend_instance(:unicodeplots)
@@ -7,6 +22,7 @@
         # lets just make sure it runs without error
         pl = plot(rand(10))
         @test show(io, pl) isa Nothing
+        @test !pl[:warn_on_unsupported]  # unless the plot asks for the warnings
 
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
@@ -46,11 +62,17 @@ end
 
 is_pkgeval() || @testset "PlotlyJS" begin
     with(:plotlyjs) do
-        PlotlyJSExt = Base.get_extension(PlotsBase, :PlotlyJSExt)
+        PlotlyJSExt = PlotsBase.get_backend_module(:PlotlyJS)[1]
         @test backend() == PlotlyJSExt.PlotlyJSBackend()
         pl = plot(rand(10))
         @test pl isa Plot
-        display(pl)
+        # electron can take longer to start than `Blink` waits for it, the second time less
+        try
+            display(pl)
+        catch
+            sleep(10)
+            display(pl)
+        end
     end
 end
 
@@ -69,4 +91,176 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
     PlotsBase.test_examples(be; skip, callback, disp = is_ci(), strict = true)  # `ci` display for coverage
     closeall()
+end
+
+@testset "GR colorbar_ticks horizontal" begin
+    with(:gr) do
+        p = heatmap(rand(10, 10); colorbar = :top, colorbar_ticks = [0.3, 0.6, 0.9])
+        io = IOContext(IOBuffer(), :color => true)
+        @test show(io, p) isa Nothing
+    end
+end
+
+@testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(rand(3, 3); foreground_color = :red)
+        PlotsBase.prepare_output(pl)
+        outline = pl[1].attr[:cbar_handle].outline.get_edgecolor()
+        @test PythonPlot.pyconvert(Vector{Float64}, outline) == [1, 0, 0, 1]
+    end
+end
+
+@testset "GR keeps room for the tick labels of a colorbar (#4946)" begin
+    with(:gr) do
+        function pad(z)
+            pl = heatmap(z; size = (800, 200))
+            PlotsBase.prepare_output(pl)
+            return pl[1].minpad[3]
+        end
+        @test pad([-0.0004 0.0004]) > pad([0 1])
+    end
+end
+
+@testset "GR arrows on flipped and log axes (#5744)" begin
+    with(:gr) do
+        function points(x; kw...)
+            pl = plot(x, [1, 10]; arrow = :both, framestyle = :none, ticks = false, legend = false, xlims = (1, 10), kw...)
+            return [m[1] for m in eachmatch(r"points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        end
+        @test points([2, 10]; xflip = true) == points([9, 1])
+        @test points([√10, 10]; xscale = :log10) == points([5.5, 10])
+    end
+end
+
+@testset "GR arrows on 3d paths (#4953)" begin
+    with(:gr) do
+        function points(; kw...)
+            pl = plot([0, 1, 2], [0, 1, 0], [0, 1, 2]; framestyle = :none, ticks = false, grid = false, legend = false, kw...)
+            return [m[1] for m in eachmatch(r"points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        end
+        path = only(points())
+        # the tip of the head is the end of the path
+        @test any(p -> occursin(last(split(path)), p), setdiff(points(arrow = true), [path]))
+    end
+end
+@testset "GR draws the polar axes over a polar heatmap (#5759)" begin
+    with(:gr) do
+        pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@userplot CBarDemo
+@recipe function f(cb::CBarDemo)
+    seriestype := :heatmap
+    colorbar_width := 0.15
+    colorbar_border_color := :red
+    return cb.args[1]
+end
+
+@testset "colorbar styling" begin
+    # the backends must keep their own defaults when nothing is requested
+    @test PlotsBase.colorbar_border(heatmap(rand(10, 10))[1]) == (colorant"black", :auto)
+    @test PlotsBase.colorbar_tick_line(heatmap(rand(10, 10))[1]) == (colorant"black", :auto)
+    # setting the tick color alone is enough to request styled tick marks
+    @test PlotsBase.colorbar_tick_line(
+        heatmap(rand(10, 10); colorbar_tick_color = :blue)[1],
+    ) == (:blue, 1)
+    @test PlotsBase.colorbar_tick_line(
+        heatmap(rand(10, 10); colorbar_tick_line_width = 3)[1],
+    )[2] == 3
+    # the names used by the maintainer QA script must all resolve
+    sp = heatmap(
+        rand(10, 10);
+        colorbar_tick_color = :blue,
+        colorbar_tick_line_width = 2,
+        colorbar_bordercolor = :green,
+        colorbar_borderlinewidth = 2,
+        colorbar_tick_font = (10, :red, 30.0),
+    )[1]
+    @test PlotsBase.colorbar_tick_line(sp) == (:blue, 2)
+    @test PlotsBase.colorbar_border(sp) == (:green, 2)
+    # `colorbar_tick_font` is magic and expands into the tick font attributes
+    @test sp[:colorbar_tick_font_size] == 10
+    @test sp[:colorbar_tick_font_color] == colorant"red"
+    @test sp[:colorbar_tick_font_rotation] == 30.0
+    # the canonical names are fully underscored, the shorter spellings are aliases
+    for (canonical, alias) in (
+            (:colorbar_tick_color, :colorbar_tickcolor),
+            (:colorbar_tick_line_width, :colorbar_ticklinewidth),
+            (:colorbar_border_width, :colorbar_borderlinewidth),
+            (:colorbar_tick_font, :colorbar_tickfont),
+            (:colorbar_title_font, :colorbar_titlefont),
+            (:colorbar_font_family, :colorbar_fontfamily),
+            (:colorbar_tick_font_size, :colorbar_tickfontsize),
+            (:colorbar_title_font_color, :colorbar_titlefontcolor),
+        )
+        @test canonical ∈ keys(PlotsBase._subplot_defaults) ∪ PlotsBase.Commons._all_magic_attrs
+        @test alias ∈ PlotsBase.Commons.aliases(canonical)
+    end
+    @test :colorkey_tickcolor ∈ PlotsBase.Commons.aliases(:colorbar_tick_color)
+    # the compact font spellings keep working, magic and individual
+    sp = heatmap(
+        rand(10, 10);
+        colorbar_tickfont = (9, :green),
+        colorbar_titlefontsize = 14,
+        colorbartickfontrotation = 45,
+        colorbar_fontfamily = "helvetica",
+    )[1]
+    @test sp[:colorbar_tick_font_size] == 9
+    @test sp[:colorbar_tick_font_color] == colorant"green"
+    @test sp[:colorbar_tick_font_rotation] == 45
+    @test sp[:colorbar_title_font_size] == 14
+    @test sp[:colorbar_font_family] == "helvetica"
+    @test PlotsBase.colorbartickfont(sp).pointsize == 9
+    @test PlotsBase.colorbartitlefont(sp).pointsize == 14
+    # setting the color alone is enough to request a border
+    @test PlotsBase.colorbar_border(heatmap(rand(10, 10); colorbar_border_color = :red)[1]) ==
+        (:red, 1)
+    @test PlotsBase.colorbar_border(
+        heatmap(rand(10, 10); colorbar_border_width = 3)[1],
+    )[2] == 3
+    # aliases
+    @test PlotsBase.colorbar_border(heatmap(rand(10, 10); cbborder_width = 2)[1])[2] == 2
+    @test heatmap(rand(10, 10); cbwidth = 0.1)[1][:colorbar_width] == 0.1
+    @test heatmap(rand(10, 10); cbar_height = 0.5)[1][:colorbar_height] == 0.5
+
+    # the styled colorbar must render for 2d, 3d and horizontal colorbars
+    for be in (:gr, :pythonplot)
+        be ∈ values(TEST_BACKENDS) || continue
+        with(be) do
+            io = IOContext(IOBuffer(), :color => true)
+            for kw in (
+                    (; colorbar_border_color = :red, colorbar_border_width = 2),
+                    (; colorbar_width = 0.1, colorbar_height = 0.5),
+                    (; colorbar_width = 0.1, colorbar_title = "cbar"),
+                    (; colorbar = :top, colorbar_width = 0.5, colorbar_height = 0.05),
+                )
+                @test show(io, heatmap(rand(10, 10); kw...)) isa Nothing
+                @test show(io, surface(1:10, 1:10, (x, y) -> x * y; kw...)) isa Nothing
+            end
+
+            kw = (;
+                colorbar_width = 0.12,
+                colorbar_height = 0.6,
+                colorbar_border_color = :red,
+                colorbar_border_width = 2,
+            )
+            z = exp.(10rand(10, 10))
+            # log scaled colorbar
+            @test show(io, heatmap(z; colorbar_scale = :log10, kw...)) isa Nothing
+            # layouts
+            @test show(io, plot(heatmap(z; kw...), plot(1:5); layout = (1, 2))) isa Nothing
+            # recipes
+            @test show(io, cbardemo(rand(10, 10))) isa Nothing
+            # a custom formatter must reach the colorbar labels
+            @test show(io, heatmap(z; colorbar_formatter = x -> "test")) isa Nothing
+            @test show(io, heatmap(z; colorbar_tick_color = :blue, colorbar_tick_line_width = 2)) isa
+                Nothing
+            # several series sharing a single colorbar
+            @test show(io, scatter(rand(10, 3), rand(10, 3); marker_z = rand(10, 3), kw...)) isa
+                Nothing
+        end
+    end
 end

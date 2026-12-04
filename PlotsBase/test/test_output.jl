@@ -41,7 +41,7 @@ end
 
 with(:unicodeplots) do
     @test_save :txt
-    UnicodePlots = Base.get_extension(PlotsBase, :UnicodePlotsExt).UnicodePlots
+    UnicodePlots = PlotsBase.get_backend_module(:UnicodePlots)[1].UnicodePlots
     if UnicodePlots.get_font_face() ≢ nothing
         @test_save :png
     end
@@ -62,6 +62,10 @@ if Sys.isunix()
         @test_save :png
         @test_save :svg
         @test_save :html
+
+        pl = plot(1:2)
+        @test startswith(sprint(io -> PlotsBase.pdf(pl, io)), "%PDF")
+        @test startswith(sprint(io -> PlotsBase.svg(pl, io)), "<svg")
     end
 end
 
@@ -101,6 +105,34 @@ end
         pl.attr[:html_output_format] = :txt
         PlotsBase._show(io, MIME("text/html"), pl)
     end
+end
+
+@testset "title location and gap" begin
+    with(:gr) do
+        for loc in (:left, :center, :right)
+            io = PipeBuffer()
+            pl = plot(1:2; title = "t", titlelocation = loc, title_gap = 3PlotsBase.mm)
+            PlotsBase._show(io, MIME("image/png"), pl)
+            @test length(io.data) > 10
+        end
+        # twin axes: title must anchor above the top axis (exercises the inset/twin path)
+        let io = PipeBuffer()
+            pl = plot(1:2; title = "t", legend = false)
+            twiny(pl)
+            PlotsBase._show(io, MIME("image/png"), pl)
+            @test length(io.data) > 10
+        end
+    end
+end
+
+@testset "overwrite" begin
+    pl, fn = plot(1:2), tempname() * ".png"
+    @test savefig(pl, fn) == fn
+    @test savefig(pl, fn) == fn
+    @test_throws ArgumentError savefig(pl, fn; overwrite = false)
+    @test_throws ArgumentError savefig(pl, first(splitext(fn)); overwrite = false)  # with the extension added
+    @test_throws ArgumentError with(() -> savefig(pl, fn), PlotsBase.SAVEFIG_OVERWRITE => false)
+    @test with(() -> savefig(pl, fn; overwrite = true), PlotsBase.SAVEFIG_OVERWRITE => false) == fn
 end
 
 @testset "size error handling" begin

@@ -25,12 +25,12 @@ PlotsBase.@extension_static GRBackend gr
 const _gr_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
-        :annotationrotation,
-        :annotationhalign,
-        :annotationfontsize,
-        :annotationfontfamily,
-        :annotationcolor,
-        :annotationvalign,
+        :annotation_font_rotation,
+        :annotation_font_halign,
+        :annotation_font_size,
+        :annotation_font_family,
+        :annotation_font_color,
+        :annotation_font_valign,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,
@@ -62,35 +62,35 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :title,
         :window_title,
         :guide,
-        :widen,
+        :limits_modifiers,
         :lims,
         :ticks,
         :scale,
         :flip,
-        :titlefontfamily,
-        :titlefontsize,
-        :titlefonthalign,
-        :titlefontvalign,
-        :titlefontrotation,
-        :titlefontcolor,
+        :title_font_family,
+        :title_font_size,
+        :title_font_halign,
+        :title_font_valign,
+        :title_font_rotation,
+        :title_font_color,
         :legend_font_family,
-        :legend_font_pointsize,
+        :legend_font_size,
         :legend_font_halign,
         :legend_font_valign,
         :legend_font_rotation,
         :legend_font_color,
-        :tickfontfamily,
-        :tickfontsize,
-        :tickfonthalign,
-        :tickfontvalign,
-        :tickfontrotation,
-        :tickfontcolor,
-        :guidefontfamily,
-        :guidefontsize,
-        :guidefonthalign,
-        :guidefontvalign,
-        :guidefontrotation,
-        :guidefontcolor,
+        :tick_font_family,
+        :tick_font_size,
+        :tick_font_halign,
+        :tick_font_valign,
+        :tick_font_rotation,
+        :tick_font_color,
+        :guide_font_family,
+        :guide_font_size,
+        :guide_font_halign,
+        :guide_font_valign,
+        :guide_font_rotation,
+        :guide_font_color,
         :grid,
         :gridalpha,
         :gridstyle,
@@ -99,37 +99,53 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :legend_title,
         :colorbar,
         :colorbar_title,
-        :colorbar_titlefont,
-        :colorbar_titlefontsize,
-        :colorbar_titlefontrotation,
-        :colorbar_titlefontcolor,
+        :colorbar_title_font,
+        :colorbar_title_font_size,
+        :colorbar_title_font_rotation,
+        :colorbar_title_font_color,
         :colorbar_entry,
         :colorbar_scale,
+        :colorbar_ticks,
+        :colorbar_formatter,
+        :colorbar_tick_color,
+        :colorbar_tick_line_width,
+        :colorbar_tick_font,
+        :colorbar_tick_font_family,
+        :colorbar_tick_font_size,
+        :colorbar_tick_font_halign,
+        :colorbar_tick_font_valign,
+        :colorbar_tick_font_rotation,
+        :colorbar_tick_font_color,
+        :colorbar_border_color,
+        :colorbar_border_width,
+        :colorbar_width,
+        :colorbar_height,
         :clims,
         :fill,
         :fill_z,
-        :fontfamily,
-        :fontfamily_subplot,
+        :font_family,
+        :font_family_subplot,
         :line_z,
         :marker_z,
         :legend_column,
+        :legend_order,
         :legend_font,
         :legend_title,
         :legend_title_font_color,
         :legend_title_font_family,
         :legend_title_font_rotation,
-        :legend_title_font_pointsize,
-        :legend_title_font_valigm,
+        :legend_title_font_size,
+        :legend_title_font_valign,
         :levels,
         :line,
         :ribbon,
         :quiver,
         :overwrite_figure,
         :plot_title,
-        :plot_titlefontcolor,
-        :plot_titlefontfamily,
-        :plot_titlefontrotation,
-        :plot_titlefontsize,
+        :plot_title_font_color,
+        :plot_title_font_family,
+        :plot_title_font_rotation,
+        :plot_title_font_size,
         :plot_titlelocation,
         :plot_titlevspan,
         :polar,
@@ -154,10 +170,10 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :mirror,
         :rotation,
         :showaxis,
-        :tickfonthalign,
+        :tick_font_halign,
         :formatter,
         :mirror,
-        :guidefont,
+        :guide_font,
     ]
 )
 const _gr_seriestypes = [
@@ -180,6 +196,8 @@ const _gr_markers = vcat(Commons._all_markers, :pixel)
 const _gr_scales = [:identity, :ln, :log2, :log10]
 
 PlotsBase.is_marker_supported(::GRBackend, shape::Shape) = true
+PlotsBase.is_extra_kwarg_supported(::GRBackend, k) =
+    k in (:legend_hfactor, :legend_wfactor, :nx, :ny, :display_option)
 
 # https://github.com/jheinen/GR.jl - significant contributions by @jheinen
 
@@ -326,9 +344,33 @@ end
 set_RGBA_alpha(alpha, c::RGBA) = RGBA(red(c), green(c), blue(c), alpha)
 set_RGBA_alpha(alpha::Nothing, c::RGBA) = c
 
+# GR hands out its 900 color indices (80 to 979) once per session and answers with its nearest
+# color after that, so a color it lacks then takes an index the current plot does not draw with
+const gr_plot_colors = BitSet()
+const gr_recycled_color = Ref(979)
+
+gr_byte(x) = clamp(floor(Int, 255float(x) + 0.5), 0, 255)
+gr_rgb(c) = gr_byte(red(c)) | gr_byte(green(c)) << 8 | gr_byte(blue(c)) << 16
+
 function gr_getcolorind(c)
     gr_set_transparency(float(alpha(c)))
-    return convert(Int, GR.inqcolorfromrgb(red(c), green(c), blue(c)))
+    ind = convert(Int, GR.inqcolorfromrgb(red(c), green(c), blue(c)))
+    if GR.inqcolor(ind) != gr_rgb(c)
+        ind = gr_recycle_color()
+        GR.setcolorrep(ind, red(c), green(c), blue(c))
+    end
+    80 ≤ ind ≤ 979 && push!(gr_plot_colors, ind)
+    return ind
+end
+
+function gr_recycle_color()
+    issubset(80:979, gr_plot_colors) && empty!(gr_plot_colors)
+    ind = gr_recycled_color[]
+    while true
+        ind = ind == 979 ? 80 : ind + 1
+        ind in gr_plot_colors || break
+    end
+    return gr_recycled_color[] = ind
 end
 
 gr_set_linecolor(c::Colorant) = GR.setlinecolorind(gr_getcolorind(c))
@@ -359,6 +401,17 @@ end
 gr_set_projectiontype(sp) = GR.setprojectiontype(gr_projections[sp[:projection_type]])
 
 # --------------------------------------------------------------------------------------
+
+# `GR.drawarrow` draws without the flip and the log of the axes, so it is given the
+# coordinates with them applied and the scale turned off
+function gr_drawarrow(x1, y1, x2, y2)
+    scale = Int(GR.inqscale())
+    (x1, y1), (x2, y2) = GR.wctondc(x1, y1), GR.wctondc(x2, y2)
+    GR.setscale(0)
+    GR.drawarrow(GR.ndctowc(x1, y1)..., GR.ndctowc(x2, y2)...)
+    GR.setscale(scale)
+    return
+end
 
 # draw line segments, splitting x/y into contiguous/finite segments
 # note: this can be used for shapes by passing func `GR.fillarea`
@@ -398,11 +451,11 @@ function gr_polyline(
             func(x[istart:iend], y[istart:iend])
             if draw_head
                 gr_set_arrowstyle(arrowstyle)
-                GR.drawarrow(x[iend - 1], y[iend - 1], x[iend], y[iend])
+                gr_drawarrow(x[iend - 1], y[iend - 1], x[iend], y[iend])
             end
             if draw_tail
                 gr_set_arrowstyle(arrowstyle)
-                GR.drawarrow(x[istart + 1], y[istart + 1], x[istart], y[istart])
+                gr_drawarrow(x[istart + 1], y[istart + 1], x[istart], y[istart])
             end
         else
             break
@@ -444,21 +497,34 @@ end
 
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
-if (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) &&
-        match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
-    GR.inqtextext(x, y, s)
-else
-    GR.inqtext(x, y, s)
+    begin
+    coords =
+    if (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) &&
+            match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
+        GR.inqtextext(x, y, s)
+    else
+        GR.inqtext(x, y, s)
+    end
+    xs, ys = coords
+    if any(v -> !(v isa Real && isfinite(v)), xs) || any(v -> !(v isa Real && isfinite(v)), ys)
+        return map(_ -> 0.0, xs), map(_ -> 0.0, ys)
+    end
+    return coords
 end
 
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
-if (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) &&
-        match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
-    GR.textext(x, y, s)
-else
-    GR.text(x, y, s)
+if x isa Real && y isa Real && isfinite(x) && isfinite(y)
+    if (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) &&
+            match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
+        GR.textext(x, y, s)
+    else
+        GR.text(x, y, s)
+    end
 end
+
+# a polar heatmap fills the circle, so its grid and ticks are drawn after it
+gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, series_list(sp))
 
 function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     GR.savestate()
@@ -608,9 +674,12 @@ end
 
 gr_set_fill(c) = (gr_set_fillcolor(c); GR.setfillintstyle(GR.INTSTYLE_SOLID); nothing)
 
-# this stores the conversion from a font pointsize to "percentage of window height"
+# this stores the conversion from a font pointsize to "percentage of the larger window side"
 # (which is what GR uses). `s` can be a Series, Subplot or Plot
 gr_point_mult(s) = 1.5get_thickness_scaling(s) * px / pt / maximum(get_size(s))
+
+# the length of one GR normalized unit, along either side
+gr_unit(s) = maximum(get_size(s)) * px
 
 # set the font attributes.
 function gr_set_font(
@@ -651,19 +720,55 @@ function gr_viewport_from_bbox(sp::Subplot{GRBackend}, bb::BoundingBox, w, h, vp
         vp_canvas.ymax * (1 - bottom(bb) / h),
         vp_canvas.ymax * (1 - top(bb) / h),
     )
-    hascolorbar(sp) && (viewport.xmax -= 0.1(1 + 0.5gr_is3d(sp)))
+    twins = PlotsBase.twins(sp)
+    if (i = findfirst(hascolorbar, twins)) ≢ nothing
+        viewport.xmax -= gr_cbar_reserved_width(twins[i], width(viewport)) + gr_right_axes_width(sp)
+    end
     return viewport
 end
+
+# the y axes on the right of the plot area come before the colorbar
+gr_right_axes_width(sp) =
+    maximum(s -> s[:yaxis][:mirror] ? 0.02 + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
 
 # change so we're focused on the viewport area
 
 # in case someone wants to modify these hardcoded factors
 const gr_cbar_width = Ref(0.03)
 const gr_cbar_offsets = Ref((0.02, 0.07))
+# space kept on the right of the colorbar for its tick labels and title, in normalized
+# device coordinates (the `0..1` square `GR` maps the canvas onto)
+const gr_cbar_label_space = Ref(0.05)
+
+# thickness of the colorbar, in normalized device coordinates: `colorbar_width` is given
+# as a fraction of the plot area width
+gr_cbar_thickness(sp::Subplot, plotarea_width) =
+    (w = sp[:colorbar_width]) ≡ :auto ? gr_cbar_width[] : w * plotarea_width
+
+# horizontal space taken away from the subplot to make room for the colorbar,
+# its tick labels and its title
+function gr_cbar_reserved_width(sp::Subplot, subplot_width)
+    reserved = 0.1(1 + 0.5gr_is3d(sp))
+    sp[:colorbar_width] ≡ :auto && return reserved
+    offset = gr_cbar_offsets[][gr_is3d(sp) ? 2 : 1]
+    # `subplot_width` overestimates the plot area width (which is only known once the
+    # colorbar has been accounted for), hence the reserved space is never too small
+    return max(
+        reserved,
+        offset + gr_cbar_thickness(sp, subplot_width) + gr_cbar_label_space[],
+    )
+end
 
 function gr_set_viewport_cmap(sp::Subplot, vp::GRViewport)
     offset = gr_cbar_offsets[][gr_is3d(sp) ? 2 : 1]
-    args = vp.xmax + offset, vp.xmax + offset + gr_cbar_width[], vp.ymin, vp.ymax
+    y_min, y_max = if (h = sp[:colorbar_height]) ≡ :auto
+        vp.ymin, vp.ymax
+    else  # `colorbar_height` is a fraction of the plot area height, centered on it
+        half = 0.5h * height(vp)
+        ycenter(vp) - half, ycenter(vp) + half
+    end
+    x_min = vp.xmax + offset + gr_right_axes_width(sp)
+    args = x_min, x_min + gr_cbar_thickness(sp, width(vp)), y_min, y_max
     GR.setviewport(args...)
     return GRViewport(args...)
 end
@@ -703,14 +808,14 @@ function gr_contour_levels(series::Series, clims)
 end
 
 function gr_colorbar_colors(series::Series, clims)
-    colors = if iscontour(series)
+    colors = if isfilledcontour(series)
+        # GR.contourf spreads the colors evenly over the bands, whatever their levels
+        n = length(gr_contour_levels(series, clims))
+        step = n > 1 ? 255 / (n - 1) : 0.0
+        [1_000 + floor(Int, step * i) for i in 0:(n - 1)]
+    elseif iscontour(series)
         levels = gr_contour_levels(series, clims)
-        zrange = if isfilledcontour(series)
-            ignorenan_extrema(levels)  # GR.contourf uses a color range according to supplied levels
-        else
-            clims  # GR.contour uses a color range according to data range
-        end
-        @. 1_000 + 255 * (levels - zrange[1]) / (zrange[2] - zrange[1])
+        @. 1_000 + 255 * (levels - clims[1]) / (clims[2] - clims[1])  # GR.contour uses a color range according to data range
     else
         1_000:1_255  # 256 values
     end
@@ -770,10 +875,10 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         # GR implicitly uses the maximal z value as the highest level
         if last(levels) < z_max
             @maxlog_warn "GR: highest contour level less than maximal z value is not supported."
-            # replace levels, rather than assign to last(levels), to ensure type
-            # promotion in case levels is an integer array
-            pop!(levels)
-            push!(levels, z_max)
+            # rebuild rather than mutate: `levels` is the series' own vector, and it is a
+            # range when the user gave one. `vcat` also promotes integer levels to the
+            # type of `z_max`
+            levels = vcat(levels[begin:(end - 1)], z_max)
         end
         colors = gr_colorbar_colors(last(series), clims)
         for (from, to, color) in zip(levels[1:(end - 1)], levels[2:end], colors)
@@ -801,16 +906,75 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     end
 
     if _has_ticks(sp[:colorbar_ticks])
-        z_tick = 0.5GR.tick(z_min, z_max)
-        gr_set_line(1, :solid, plot_color(:black), sp)
+        gr_set_line(
+            (tick_lw = sp[:colorbar_tick_line_width]) ≡ :auto ? 1 : tick_lw,
+            :solid,
+            plot_color(sp[:colorbar_tick_color]),
+            sp,
+        )
         (yscale = sp[:colorbar_scale]) ∈ _log_scales && GR.setscale(gr_y_log_scales[yscale])
-        # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
-        GR.axes(0, z_tick, x_max, z_min, 0, 1, gr_colorbar_tick_size[])
+
+        if sp[:colorbar_ticks] ≡ :native ||
+                (sp[:colorbar_ticks] isa Union{Symbol, Bool} && sp[:colorbar_formatter] ≡ :auto)
+            # Preserve GR's native auto-tick appearance for the default path: `GR.axes` labels
+            # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
+            z_tick = 0.5GR.tick(z_min, z_max)
+            # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
+            GR.axes(0, z_tick, x_max, z_min, 0, 1, gr_colorbar_tick_size[])
+        else
+            ticks_vals, ticks_labels = get_colorbar_ticks(sp)
+            if !isempty(ticks_vals)
+                cb_pos = sp[:colorbar]
+                is_horizontal = cb_pos in (:top, :bottom)
+                ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
+                tick_labels =
+                    isempty(ticks_labels) ? nothing :
+                    [GR.GRTickLabel(cv, string(dv), 0) for (cv, dv) in zip(ticks_vals, ticks_labels)]
+
+                GR.savestate()
+                gr_set_font(colorbartickfont(sp), sp)
+                axis = if is_horizontal
+                    GR.axis(
+                        "X";
+                        min = x_min,
+                        max = x_max,
+                        org = x_min,
+                        position = z_min,
+                        ticks = ticks,
+                        tick_size = gr_colorbar_tick_size[],
+                        tick_labels = tick_labels,
+                        draw_axis_line = 0,
+                    )
+                else
+                    GR.axis(
+                        "Y";
+                        min = z_min,
+                        max = z_max,
+                        org = z_min,
+                        position = x_max,
+                        ticks = ticks,
+                        tick_size = gr_colorbar_tick_size[],
+                        tick_labels = tick_labels,
+                        draw_axis_line = 0,
+                    )
+                end
+                GR.drawaxis(axis)  # the axis carries its own `X` / `Y` spec
+                GR.restorestate()
+            end
+        end
+    end
+
+    border_color, border_width = colorbar_border(sp)
+    if border_width ≢ :auto && border_width > 0
+        gr_set_transparency(1)
+        gr_viewport_bbox(vp_cmap, sp, border_color, border_width)
     end
 
     title = gr_colorbar_title(sp)
     gr_set_font(title.font, sp; halign = :center, valign = :top)
-    gr_text(vp.xmax + 0.1, ycenter(vp), title.str)
+    # shift the title by the extra thickness requested through `colorbar_width`
+    extra_width = gr_cbar_thickness(sp, width(vp)) - gr_cbar_width[]
+    gr_text(vp.xmax + 0.1 + extra_width + gr_right_axes_width(sp), ycenter(vp), title.str)
 
     GR.restorestate()
     return nothing
@@ -851,7 +1015,7 @@ gr_set_gradient(series::Series) =
 
 # this is our new display func... set up the viewport_canvas, compute bounding boxes, and display each subplot
 function gr_display(plt::Plot, dpi_factor = 1, display = true)
-    display && GR.clearws()
+    display && (GR.clearws(); empty!(gr_plot_colors))
 
     # collect some monitor/display sizes in meters and pixels
     dsp_width_meters, dsp_height_meters, dsp_width_px, dsp_height_px = GR.inqdspsize()
@@ -889,7 +1053,7 @@ gr_set_tickfont(sp, ax::Axis; kw...) = gr_set_font(
     tickfont(ax),
     sp;
     rotation = ax[:rotation],
-    color = ax[:tickfontcolor],
+    color = ax[:tick_font_color],
     kw...,
 )
 
@@ -899,7 +1063,7 @@ function gr_set_tickfont(sp, letter::Symbol; kw...)
         tickfont(axis),
         sp;
         rotation = axis[:rotation],
-        color = axis[:tickfontcolor],
+        color = axis[:tick_font_color],
         kw...,
     )
 end
@@ -985,21 +1149,21 @@ end
 
 function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
     dpi = sp.plt[:thickness_scaling]
-    width, height = sp_size = get_size(sp)
+    unit = gr_unit(sp)
 
-    # add margin given by the user
+    # the margin given by the user, nothing else, so `0mm` leaves no border
     padding = (
-        left = Ref(2mm + sp[:left_margin]),
-        top = Ref(2mm + sp[:top_margin]),
-        right = Ref(2mm + sp[:right_margin]),
-        bottom = Ref(2mm + sp[:bottom_margin]),
+        left = Ref(sp[:left_margin]),
+        top = Ref(sp[:top_margin]),
+        right = Ref(sp[:right_margin]),
+        bottom = Ref(sp[:bottom_margin]),
     )
 
     # add margin for title
     if (title = sp[:title]) |> !isempty
         gr_set_font(titlefont(sp), sp)
         l = last(gr_text_size(title))
-        padding.top[] += 1mm + height * l * px
+        padding.top[] += sp[:title_gap] + l * unit
     end
 
     xaxis, yaxis, zaxis = axes = sp[:xaxis], sp[:yaxis], sp[:zaxis]
@@ -1018,7 +1182,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 valign = ax[:mirror] ? :bottom : :top,
             )
             l = 0.01 + last(gr_get_ticks_size(tc, rot))
-            m = max(m, 1mm + height * l * px)
+            m = max(m, 1mm + l * unit)
         end
         if m > 0mm
             (xaxis[:mirror] || yaxis[:mirror]) && (padding.top[] += m)
@@ -1034,7 +1198,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 valign = (:top, :vcenter, :bottom)[sign(rot) + 2],
             )
             l = 0.01 + first(gr_get_ticks_size(zticks, rot))
-            padding[zaxis[:mirror] ? :right : :left][] += 1mm + width * l * px
+            padding[zaxis[:mirror] ? :right : :left][] += 1mm + l * unit
         end
 
         # add margin for x or y label
@@ -1043,7 +1207,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
             (guide = PlotsBase.get_guide(ax)) |> isempty && continue
             gr_set_font(guidefont(ax), sp)
             l = last(gr_text_size(guide))
-            m = max(m, 1mm + height * l * px)
+            m = max(m, 1mm + l * unit)
         end
         if m > 0mm
             # NOTE: `xaxis` arbitrary here ?
@@ -1053,7 +1217,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         if (guide = PlotsBase.get_guide(zaxis)) |> !isempty
             gr_set_font(guidefont(zaxis), sp)
             l = last(gr_text_size(guide))
-            padding[mirrored(zaxis, :right) ? :right : :left][] += 1mm + height * l * px  # NOTE: why `height` here ?
+            padding[mirrored(zaxis, :right) ? :right : :left][] += 1mm + l * unit
         end
     else
         # Add margin for x/y ticks & labels
@@ -1064,12 +1228,12 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 gr_set_tickfont(sp, ax)
                 ts = gr_get_ticks_size(tc, ax[:rotation])
                 l = 0.01 + (isy ? first(ts) : last(ts))
-                padding[ax[:mirror] ? a : b][] += 1mm + sp_size[isy ? 1 : 2] * l * px
+                padding[ax[:mirror] ? a : b][] += 1mm + l * unit
             end
             if (guide = PlotsBase.get_guide(ax)) |> !isempty
                 gr_set_font(guidefont(ax), sp)
                 l = last(gr_text_size(guide))
-                padding[mirrored(ax, a) ? a : b][] += 1mm + height * l * px  # NOTE: using `height` is arbitrary
+                padding[mirrored(ax, a) ? a : b][] += 1mm + l * unit
             end
         end
     end
@@ -1077,10 +1241,15 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         padding.right[] += @static if false
             sz = gr_text_size(title)
             l = is_horizontal(title) ? first(sz) : last(sz)
-            l * width * px
+            l * unit
         else
             4mm
         end
+    end
+    if hascolorbar(sp) && _has_ticks(sp[:colorbar_ticks])
+        gr_set_font(colorbartickfont(sp), sp)
+        l = first(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
+        padding.right[] += max(0, 0.01 + l - gr_cbar_label_space[]) * unit
     end
 
     return sp.minpad = (
@@ -1109,15 +1278,29 @@ function gr_clims(sp, args...)
     return lo, hi
 end
 
-function gr_viewport_bbox(vp, sp, color)
+function gr_viewport_bbox(vp, sp, color, lw = 1)
     GR.savestate()
     GR.selntran(0)
     GR.setscale(0)
-    gr_set_line(1, :solid, plot_color(color), sp)
+    gr_set_line(lw, :solid, plot_color(color), sp)
     GR.drawrect(vp.xmin, vp.xmax, vp.ymin, vp.ymax)
     GR.selntran(1)
     GR.restorestate()
     return nothing
+end
+
+# the plot area as drawn, narrowed by the colorbar, the legend and the aspect ratio, and for
+# a twin that of the subplot it overlays
+function gr_plotarea_viewport(sp, w, h, vp_canvas)
+    if PlotsBase.istwin(sp)
+        vp = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
+        return vp, gr_get_legend_geometry(vp, sp)
+    end
+    vp = gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas)
+    leg = gr_get_legend_geometry(vp, sp)
+    gr_update_viewport_legend!(vp, sp, leg)
+    gr_update_viewport_ratio!(vp, sp)
+    return vp, leg
 end
 
 function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
@@ -1125,12 +1308,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
 
     # the viewports for this subplot and the whole plot
     vp_sp = gr_viewport_from_bbox(sp, bbox(sp), w, h, vp_canvas)
-    vp_plt = gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas)
-
-    # update plot viewport
-    leg = gr_get_legend_geometry(vp_plt, sp)
-    gr_update_viewport_legend!(vp_plt, sp, leg)
-    gr_update_viewport_ratio!(vp_plt, sp)
+    vp_plt, leg = gr_plotarea_viewport(sp, w, h, vp_canvas)
 
     # fill in the plot area background
     gr_fill_plotarea(sp, vp_plt)
@@ -1157,6 +1335,11 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
     for series in series_list(sp)
         gr_add_series(sp, series)
         gr_update_colorbar!(cbar, series)
+    end
+
+    if gr_polar_heatmap(sp)
+        gr_set_viewport_polar(vp_plt)
+        gr_polaraxes(axis_limits(sp, :y)..., sp)
     end
 
     # draw the colorbar
@@ -1228,15 +1411,14 @@ function gr_add_legend(sp, leg, viewport_area)
         gr_set_font(legendfont(sp), sp; halign = :left, valign = :center)
 
         lft, rgt, bot, top = -leg.space - leg.span, -leg.space, -0.4leg.dy, 0.4leg.dy
-        lfps = sp[:legend_font_pointsize]
+        lfps = sp[:legend_font_size]
 
         min_lw = DEFAULT_LINEWIDTH[] / gr_lw_clamp_factor[]
         max_lw = DEFAULT_LINEWIDTH[] * gr_lw_clamp_factor[]
 
         nentry = 1
 
-        for series in series_list(sp)
-            should_add_to_legend(series) || continue
+        for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
             clims = gr_clims(sp, series)
             lc = get_linecolor(series, clims)
@@ -1423,17 +1605,11 @@ function gr_get_legend_geometry(vp, sp)
     # deal with layout
     column_layout = if legend_column == -1
         (1, has_title + nseries)
-    elseif legend_column > nseries && nseries != 0 # catch plot_title here
-        @maxlog_warn "n° of legend_column=$legend_column is larger than n° of series=$nseries"
-        (1 + has_title, nseries)
-    elseif legend_column == 0
-        @maxlog_warn "n° of legend_column=$legend_column. Assuming vertical layout."
-        vertical = true
-        (has_title + nseries, 1)
     else
-        (ceil(Int64, nseries / legend_column) + has_title, legend_column)
+        ncols = PlotsBase.legend_ncols(sp, nseries)
+        vertical |= legend_column < 1  # `0` and below `-1` fall back to one column
+        (ceil(Int64, nseries / ncols) + has_title, ncols)
     end
-    #println(column_layout)
 
     base_factor = width(vp) / 45  # determines legend box base width (arbitrarily based on `width`)
 
@@ -1525,7 +1701,7 @@ function gr_update_viewport_legend!(vp, sp, leg)
 end
 
 gr_update_viewport_ratio!(vp, sp) =
-if (ratio = get_aspect_ratio(sp)) ≢ :none
+if (ratio = get_aspect_ratio(sp)) ≢ :none && !gr_is3d(sp)
     ratio ≡ :equal && (ratio = 1)
     x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
     viewport_ratio = width(vp) / height(vp)
@@ -1606,7 +1782,7 @@ function gr_draw_axes(sp, vp)
         r = gr_set_viewport_polar(vp)
         # rmin, rmax = GR.adjustrange(ignorenan_minimum(r), ignorenan_maximum(r))
         rmin, rmax = axis_limits(sp, :y)
-        gr_polaraxes(rmin, rmax, sp)
+        gr_polar_heatmap(sp) || gr_polaraxes(rmin, rmax, sp)
     elseif sp[:framestyle] ≢ :none
         foreach(letter -> gr_draw_axis_minorgrid(sp, letter, vp), (:x, :y))
         foreach(letter -> gr_draw_axis_grid(sp, letter, vp), (:x, :y))
@@ -1845,11 +2021,11 @@ function gr_label_axis(sp, letter, vp)
         mirror = ax[:mirror]
         GR.savestate()
         guide_position = ax[:guide_position]
-        rotation = float(ax[:guidefontrotation])  # github.com/JuliaPlots/Plots.jl/issues/3089
+        rotation = float(ax[:guide_font_rotation])  # github.com/JuliaPlots/Plots.jl/issues/3089
         if letter ≡ :x
             # default rotation = 0. should yield GR.setcharup(0, 1) i.e. 90°
-            xpos = xposition(vp, position(ax[:guidefonthalign]))
-            halign = alignment(ax[:guidefonthalign])
+            xpos = xposition(vp, position(ax[:guide_font_halign]))
+            halign = alignment(ax[:guide_font_halign])
             ypos, valign = if guide_position ≡ :top || (guide_position ≡ :auto && mirror)
                 vp.ymax + 0.015 + (mirror ? gr_axis_height(sp, ax) : 0.015), :top
             else
@@ -1857,8 +2033,8 @@ function gr_label_axis(sp, letter, vp)
             end
         else
             rotation += 90  # default rotation = 0. should yield GR.setcharup(-1, 0) i.e. 180°
-            ypos = yposition(vp, position(ax[:guidefontvalign]))
-            halign = alignment(ax[:guidefontvalign])
+            ypos = yposition(vp, position(ax[:guide_font_valign]))
+            halign = alignment(ax[:guide_font_valign])
             xpos, valign = if guide_position ≡ :right || (guide_position ≡ :auto && mirror)
                 vp.xmax + 0.03 + mirror * gr_axis_width(sp, ax), :bottom
             else
@@ -1885,7 +2061,7 @@ function gr_label_axis_3d(sp, letter)
             halign = (:left, :hcenter, :right)[sign(ax[:rotation]) + 2],
             valign = ax[:mirror] ? :bottom : :top,
             rotation = ax[:rotation],
-            # color = ax[:guidefontcolor],
+            # color = ax[:guide_font_color],
         )
         ag = 0.5(amin + amax)
         ng = ax[:mirror] ? n1 : n0
@@ -1909,17 +2085,24 @@ end
 gr_add_title(sp, vp_plt, vp_sp) =
 if (title = sp[:title]) |> !isempty
     GR.savestate()
+    title_gap_ndc = sp[:title_gap] / gr_unit(sp)
+    # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks
+    top_axis =
+        mirrored(sp[:xaxis], :top) ||
+        any(isp -> parent(isp) === sp && mirrored(isp[:xaxis], :top), sp.plt.inset_subplots)
+    title_y, title_valign =
+        top_axis ? (vp_sp.ymax, :top) : (vp_plt.ymax + title_gap_ndc, :bottom)
     xpos, ypos, halign, valign = if (loc = sp[:titlelocation]) ≡ :left
-        vp_plt.xmin, vp_sp.ymax, :left, :top
+        vp_plt.xmin, title_y, :left, title_valign
     elseif loc ≡ :center
-        xcenter(vp_plt), vp_sp.ymax, :center, :top
+        xcenter(vp_plt), title_y, :center, title_valign
     elseif loc ≡ :right
-        vp_plt.xmax, vp_sp.ymax, :right, :top
+        vp_plt.xmax, title_y, :right, title_valign
     else
         xposition(vp_plt, loc[1]),
             yposition(vp_plt, loc[2]),
-            sp[:titlefonthalign],
-            sp[:titlefontvalign]
+            sp[:title_font_halign],
+            sp[:title_font_valign]
     end
     gr_set_font(titlefont(sp), sp; halign, valign)
     gr_text(xpos, ypos, title)
@@ -2035,15 +2218,23 @@ function gr_draw_segments(series, x, y, z, fillrange, clims)
         (lc = get_linecolor(series, clims, i)) |> gr_set_fillcolor
         gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
         gr_set_transparency(lc, get_linealpha(series, i))
+        arrow = series[:arrow] isa Arrow ? series[:arrow] : Arrow(:none, :simple, 1.0, 1.0)
+        arrowside, arrowstyle, arrowsize =
+            arrow.side, arrow.style, (arrow.headlength + arrow.headwidth) / 2
         if is3d
             GR.polyline3d(x[rng], y[rng], z[rng])
+            # `GR.drawarrow` is 2d, so it takes the path as projected onto the canvas, where
+            # the window is `-1..1` as for the labels of the axes
+            if arrowside ≢ :none
+                w = GR.wc3towc.(x[rng], y[rng], z[rng])
+                window, scale = GR.inqwindow(), Int(GR.inqscale())
+                GR.setwindow(-1, 1, -1, 1)
+                GR.setscale(0)
+                gr_polyline(first.(w), getindex.(w, 2), (_, _) -> nothing; arrowside, arrowstyle, arrowsize)
+                GR.setwindow(window...)
+                GR.setscale(scale)
+            end
         elseif is2d
-            arrow =
-                series[:arrow] isa Arrow ? series[:arrow] : Arrow(:none, :simple, 1.0, 1.0)
-
-            arrowside, arrowstyle, arrowsize =
-                arrow.side, arrow.style, (arrow.headlength + arrow.headwidth) / 2
-
             gr_polyline(x[rng], y[rng]; arrowside, arrowstyle, arrowsize)
         end
     end
@@ -2118,13 +2309,27 @@ function gr_draw_shapes(series, clims)
     return
 end
 
+# scattered points are interpolated onto a grid, points already on a grid are only sorted onto it
+function gr_gridit(x, y, z, nx = 200, ny = 200)
+    xs, ys = sort(unique(x)), sort(unique(y))
+    length(xs) * length(ys) == length(z) && allunique(zip(x, y)) || return GR.gridit(x, y, z, nx, ny)
+    zs = Matrix{Float64}(undef, length(xs), length(ys))
+    for (xi, yi, zi) in zip(x, y, z)
+        zs[searchsortedfirst(xs, xi), searchsortedfirst(ys, yi)] = zi
+    end
+    return xs, ys, vec(zs)
+end
+
 function gr_draw_contour(series, x, y, z, clims)
     GR.setprojectiontype(0)
     GR.setspace(clims[1], clims[2], 0, 90)
     gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
     gr_set_transparency(get_fillalpha(series))
+    length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
     if series[:fillrange] ≢ nothing
+        # GR leaves what is below the lowest level blank, so values below `clims` take its color
+        series[:levels] isa Integer && (h[1] = min(h[1], ignorenan_minimum(z)))
         GR.contourf(x, y, h, z, Int(series[:contour_labels] == true))
     else
         black = plot_color(:black)
@@ -2145,7 +2350,7 @@ function gr_draw_surface(series, x, y, z, clims)
             # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
             nx, ny = get(e_kwargs, :nx, 200), get(e_kwargs, :ny, 200)
             if length(x) == length(y) == length(z) && nx > 0 && ny > 0
-                x, y, z = GR.gridit(x, y, z, nx, ny)
+                x, y, z = gr_gridit(x, y, z, nx, ny)
             end
             d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
             fc = fillcolor isa Colorant ? fillcolor : first(fillcolor)
@@ -2163,7 +2368,7 @@ function gr_draw_surface(series, x, y, z, clims)
         if series[:connections] isa AbstractVector{<:AbstractVector{<:Integer}}
             # Combination of any polygon types
             cns = map(cns -> [length(cns), cns...], series[:connections])
-        elseif series[:connections] isa AbstractVector{NTuple{N, <:Integer}} where {N}
+        elseif series[:connections] isa AbstractVector{<:NTuple{N, Integer}} where {N}
             # Only N-gons - connections have to be 1-based (indexing)
             N = length(series[:connections][1])
             cns = map(cns -> [N, cns...], series[:connections])
@@ -2181,13 +2386,8 @@ function gr_draw_surface(series, x, y, z, clims)
                 ArgumentError |>
                 throw
         end
-        facecolor = if series[:fillcolor] isa AbstractArray
-            series[:fillcolor]
-        else
-            fill(series[:fillcolor], length(cns))
-        end
         fillalpha = get_fillalpha(series)
-        facecolor = map(fc -> set_RGBA_alpha(fillalpha, fc), facecolor)
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, get_fillcolor(series, clims, i)), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
         GR.setbordercolorind(gr_getcolorind(get_linecolor(series)))
         GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
@@ -2220,6 +2420,7 @@ function gr_draw_heatmap(series, x, y, z, clims)
     w, h = length(x) - 1, length(y) - 1
     sp = series[:subplot]
     if !ispolar(series) &&
+            x isa AbstractVector &&
             PlotsBase.is_uniformly_spaced(x) &&
             PlotsBase.is_uniformly_spaced(y)
         # For uniformly spaced data use GR.drawimage, which can be
@@ -2257,6 +2458,19 @@ function gr_draw_heatmap(series, x, y, z, clims)
             GR.setwindow(-rad_max, rad_max, -rad_max, rad_max)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
             GR.nonuniformpolarcellarray(rad2deg.(x), y, w, h, rgba)
+        elseif x isa AbstractMatrix  # a curvilinear grid, with the corners of each cell
+            GR.setfillintstyle(GR.INTSTYLE_SOLID)
+            GR.setlinetype(GR.LINETYPE_SOLID)
+            GR.setlinewidth(1)
+            for j in axes(rgba, 2), i in axes(rgba, 1)
+                corners = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1), (i, j))
+                xs, ys = [x[c...] for c in corners], [y[c...] for c in corners]
+                GR.setfillcolorind(Int(rgba[i, j]))
+                GR.fillarea(xs, ys)
+                # outlined in its own color, so no seams show between neighbours
+                GR.setlinecolorind(Int(rgba[i, j]))
+                GR.polyline(xs, ys)
+            end
         else
             GR.nonuniformcellarray(x, y, w, h, rgba)
         end

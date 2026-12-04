@@ -1,12 +1,18 @@
 module Ticks
 
-export _has_ticks, _transform_ticks, get_minor_ticks
+export _has_ticks, _transform_ticks, get_minor_ticks, optimize_int_ticks
 export no_minor_intervals, num_minor_intervals, ticks_type
 
+using PlotUtils: optimize_ticks
 using ..Commons
 using ..Dates
 
-const DEFAULT_MINOR_INTERVALS = Ref(5)  # 5 intervals -> 4 ticks
+const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
+
+# `(ticks, viewmin, viewmax)`: `n` ticks only fit the wider span `viewmin, viewmax`, which
+# `axis_limits` expands the limits to, else the outermost ticks are clipped
+optimize_int_ticks(smin, smax, n::Int; scale = :identity) =
+    optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
 
 ticks_type(ticks::AVec{<:Real}) = :ticks
 ticks_type(ticks::AVec{<:AbstractString}) = :labels
@@ -36,26 +42,24 @@ _transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Dates.TimeType} =
 _transform_ticks(ticks::NTuple{2, Any}, axis) = (_transform_ticks(ticks[1], axis), ticks[2])
 
 function num_minor_intervals(axis)
-    # FIXME: `minorticks` should be fixed in `2.0` to be the number of ticks, not intervals
-    # see github.com/JuliaPlots/Plots.jl/pull/4528
-    n_intervals = axis[:minorticks]
-    return if !(n_intervals isa Bool) && n_intervals isa Integer && n_intervals ≥ 0
-        max(1, n_intervals)  # 0 intervals makes no sense
+    n_ticks = axis[:minorticks]
+    return if !(n_ticks isa Bool) && n_ticks isa Integer && n_ticks ≥ 0
+        n_ticks + 1  # `n` minor ticks cut a major interval into `n + 1` pieces
     else   # `:auto` or `true`
         if (base = get(_log_scale_bases, axis[:scale], nothing)) == 10
             Int(base - 1)
         else
-            DEFAULT_MINOR_INTERVALS[]
+            DEFAULT_MINOR_TICKS[] + 1
         end
     end::Int
 end
 
 no_minor_intervals(axis) =
-if (n_intervals = axis[:minorticks]) ≡ false
+if (n_ticks = axis[:minorticks]) ≡ false
     true  # must be tested with `===` since Bool <: Integer
-elseif n_intervals ∈ (:none, nothing)
+elseif n_ticks ∈ (:none, nothing)
     true
-elseif (n_intervals ≡ :auto && !axis[:minorgrid])
+elseif (n_ticks ≡ :auto && !axis[:minorgrid])
     true
 else
     false
@@ -73,7 +77,7 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
     # add one phantom tick either side of the ticks to ensure minor ticks extend to the axis limits
     if (log_scaled = scale ∈ _log_scales)
         sub = round(Int, log(base, ticks[2] / ticks[1]))
-        ticks = [ticks[1] / base; ticks; ticks[end] * base]
+        ticks = [ticks[1] * (ticks[1] / ticks[2]); ticks; ticks[end] * (ticks[end] / ticks[end - 1])]
     else
         sub = 1  # unused
         ratio = length(ticks) > 2 ? (ticks[3] - ticks[2]) / (ticks[2] - ticks[1]) : 1
@@ -89,12 +93,16 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
         hi = ticks[i]
         (isfinite(lo) && isfinite(hi) && hi > lo) || continue
         if log_scaled
-            for e in 1:sub
+            # a pair can span several decades, not all pairs the same, so the count has
+            # to be taken per pair rather than once for the whole axis
+            for e in 1:round(Int, log(base, hi / lo))
                 lo_ = lo * base^(e - 1)
                 hi_ = lo_ * base
                 step = (hi_ - lo_) / n_minor_intervals
-                rng = (lo_ + (e > 1 ? 0 : step)):step:(hi_ - (e < sub ? 0 : step / 2))
-                append!(minorticks, collect(rng))
+                # a decade boundary inside the pair is itself a minor tick, the ones
+                # bounding the pair are major ticks
+                e > 1 && push!(minorticks, lo_)
+                append!(minorticks, collect((lo_ + step):step:(hi_ - step / 2)))
             end
         else
             step = (hi - lo) / n_minor_intervals
