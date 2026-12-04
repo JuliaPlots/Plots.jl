@@ -811,9 +811,9 @@ const _examples = PlotExample[
             plt_color_rows = plot(
                 y,
                 seriestype = [:path :path :scatter :scatter],
-                markershape = cycle([:utriangle, :rect]),
+                markershape = [isodd(i) ? :utriangle : :rect for i in 1:9],
                 markersize = 8,
-                color = cycle([:red, :black]),
+                color = [isodd(i) ? :red : :black for i in 1:9],
             )
 
             plt_z_cols = plot(
