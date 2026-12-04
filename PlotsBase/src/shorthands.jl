@@ -508,6 +508,19 @@ julia> areaplot(1:3, [1 2 3; 7 8 9; 4 5 6], seriescolor = [:red :green :blue], f
 """ areaplot
 
 @doc """
+    vectorfieldplot([x, y,] f)
+    vectorfieldplot!([x, y,] f)
+
+Draw the vector field `f(x, y) = (u, v)` as arrows on the grid of `x` and `y`, by default 11 points across
+`xlims` and `ylims`, or -5 to 5. The longest arrow is one grid step long, while `quiver(x, y, quiver = f)`
+draws the vectors at their own length.
+# Examples
+```julia-repl
+julia> vectorfieldplot((x, y) -> (-y, x))
+```
+""" vectorfieldplot
+
+@doc """
     lens!([plot,] x, y, inset = (sp_index, bbox(x1, x2, y1, y2)))
 
 Magnify a region of a plot given by `x` and `y`.

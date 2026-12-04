@@ -278,3 +278,18 @@ end
     pl = mesh3d([0, 1, 2, 0], [0, 0, 1, 2], [0, 2, 0, 1]; connections = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4)])
     @test show(IOBuffer(), MIME("image/png"), pl) isa Nothing
 end
+
+@testset "vectorfieldplot" begin
+    # the longest arrow spans the smallest grid step
+    s = vectorfieldplot(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
+    @test maximum(hypot.(s[:quiver]...)) ≈ 1
+    @test s[:quiver][2] ≈ repeat(0:2:4, inner = 3) / hypot(1, 4)
+    # the grid follows the limits
+    s = vectorfieldplot((x, y) -> (1, 0); xlims = (0, 1))[1][1]
+    @test s[:quiver][1] ≈ fill(0.1, 11 * 11)
+    @test all(iszero, vectorfieldplot((x, y) -> (0, 0))[1][1][:quiver][1])
+    pl = plot(1:2)
+    vectorfieldplot!(pl, (x, y) -> (-y, x))
+    @test length(pl.series_list) == 2
+    @test_throws ArgumentError vectorfieldplot(1:2, (x, y) -> (x, y))
+end
