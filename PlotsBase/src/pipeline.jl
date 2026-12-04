@@ -107,6 +107,9 @@ function _add_errorbar_kw(kw_list::Vector{KW}, kw::AKW)
                 errkw[:seriestype] = esym
                 errkw[:label] = ""
                 errkw[:primary] = false
+                # the ribbon or fill of the data series is not the error bars' one
+                errkw[:ribbon] = nothing
+                errkw[:fillrange] = nothing
                 push!(kw_list, errkw)
             end
         end
