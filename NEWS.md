@@ -49,6 +49,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- GR backend: a fully transparent marker stroke (`markerstrokealpha = 0` or `markerstrokecolor = :transparent`) is left
+  out, where it was drawn opaque (#2494)
 - GR backend: `contour` and `contourf` take `x`, `y` and `z` as vectors of scattered points, where they threw, and
   `surface` keeps points that already lie on a grid instead of interpolating them (#5042)
 - `markershape = :auto` and `linestyle = :auto` cycle through the shapes and styles in their usual order, starting
