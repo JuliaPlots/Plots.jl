@@ -650,9 +650,10 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
-    # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out
+    # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
+    # and the shapes drawn as lines take their width from it
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
-    GR.setborderwidth(msa > 0 ? strokewidth : 0)
+    GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth : 0)
     gr_set_bordercolor(msc)
     gr_set_markercolor(get_markercolor(series, clims, i))
     gr_set_transparency(get_markeralpha(series, i))

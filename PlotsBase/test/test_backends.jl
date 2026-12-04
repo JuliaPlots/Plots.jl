@@ -161,9 +161,12 @@ end
 
 @testset "GR leaves out a transparent marker stroke (#2494)" begin
     with(:gr) do
-        stroke(; kw...) = match(r"<circle[^>]* stroke=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, kw...)))[1]
+        svg(; kw...) = sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, kw...))
+        stroke(; kw...) = match(r"<circle[^>]* stroke=\"([^\"]*)\"", svg(; kw...))[1]
         @test stroke() == "#ff0000"
         @test stroke(; msa = 0) == stroke(; msc = :transparent) == "none"
+        width(; kw...) = match(r"<line[^>]* stroke-width:([\d.]+)", svg(; markershape = :+, kw...))[1]
+        @test width(; msa = 0) == width()
     end
 end
 
