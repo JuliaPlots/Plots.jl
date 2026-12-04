@@ -87,15 +87,15 @@ function Base.getindex(c::CyclingAttribute{<:CyclingContainerTypes}, args...)
 end
 
 function _cycling_index(v, i::Int)
-    n = length(v)
-    return firstindex(v) + mod(i - 1, n)
+    f = firstindex(v)
+    return f + mod(i - f, length(v))
 end
 
 Base.getindex(c::CyclingAttribute{<:CyclingContainerTypes}, i::Int) = Base.getindex(c.value, _cycling_index(c.value, i))
-Base.getindex(c::CyclingAttribute{<:CyclingContainerTypes}, i::StepRange) = map(i) do j
+Base.getindex(c::CyclingAttribute{<:CyclingContainerTypes}, i::AbstractVector{Int}) = map(i) do j
     Base.getindex(c.value, _cycling_index(c.value, j))
 end
-Base.getindex(c::CyclingAttribute, i::StepRange) = map(i) do j
+Base.getindex(c::CyclingAttribute, i::AbstractVector{Int}) = map(i) do j
     Base.getindex(c.value, _cycling_index(c.value, j))
 end
 

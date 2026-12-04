@@ -27,4 +27,10 @@ using RecipesBase, Test
     @test c4[2] == 2
     @test c4[3] == 1
     @test c4[4] == 2
+    # an index is the array's own, and any range of them cycles
+    c5 = cycle(Base.IdentityUnitRange(-1:2))
+    @test c5[2:-1:-1] == [2, 1, 0, -1]
+    @test c5[3] == -1
+    @test c1[1:3] == [:red, :green, :red]
+    @test cycle(0)[1:2] == [0, 0]
 end
