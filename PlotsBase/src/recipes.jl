@@ -993,7 +993,8 @@ end
             # a vector gives each bin a value of its own, running along x first
             for attr in _segmenting_vector_attributes
                 v = plotattributes[attr]
-                v isa AVec && (plotattributes[attr] = _cycle(v, LinearIndices(w)[i, j]))
+                v isa Union{AVec, RecipesBase.CyclingAttribute{<:AVec}} &&
+                    (plotattributes[attr] = v[LinearIndices(w)[i, j]])
             end
             primary := n == 1
             x := [cx[k] for f in faces for k in f]
