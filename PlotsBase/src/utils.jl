@@ -187,9 +187,9 @@ function _slice_series_attrs!(
         commandIndex::Int,
     )
     for k in keys(_series_defaults)
-        # a ribbon matrix gives each series its column, without cycling
+        # a ribbon matrix of several columns gives each series its own, without cycling
         # (CyclingAttribute ribbons are still sliced via slice_arg dispatch)
-        if k ≡ :ribbon && (v = get(plotattributes, k, nothing)) isa AMat
+        if k ≡ :ribbon && (v = get(plotattributes, k, nothing)) isa AMat && size(v, 2) > 1
             m, n = axes(v)
             plotattributes[k] = size(v, 1) == 1 ? v[first(m), n[commandIndex]] : v[:, n[commandIndex]]
         elseif haskey(plotattributes, k)
