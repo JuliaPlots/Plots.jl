@@ -128,23 +128,23 @@ julia> getattr(pl[1][:yaxis], :lims)
 :auto
 ```
 """
-getattr(plt::Plot, attr::Symbol) = _getattr(plt, plt.subplots, plt.series_list, attr)
-getattr(sp::Subplot, attr::Symbol) = _getattr(sp.plt, [sp], sp.series_list, attr)
+getattr(plt::Plot, attr::Symbol) = _plot_getattr(plt, plt.subplots, plt.series_list, attr)
+getattr(sp::Subplot, attr::Symbol) = _plot_getattr(sp.plt, [sp], sp.series_list, attr)
 getattr(series::Series, attr::Symbol) =
-    _getattr(series[:subplot].plt, [series[:subplot]], [series], attr)
+    _plot_getattr(series[:subplot].plt, [series[:subplot]], [series], attr)
 function getattr(axis::Axis, attr::Symbol)
     sps = axis.sps
     series = mapreduce(sp -> sp.series_list, vcat, sps; init = Series[])
-    return _getattr(first(sps).plt, sps, series, attr; letter = axis[:letter])
+    return _plot_getattr(first(sps).plt, sps, series, attr; letter = axis[:letter])
 end
 
 _one_or_row(f, xs) = length(xs) == 1 ? f(only(xs)) : permutedims(map(f, xs))
 
-function _getattr(plt::Plot, subplots, series_list, attr::Symbol; letter = nothing)
+function _plot_getattr(plt::Plot, subplots, series_list, attr::Symbol; letter = nothing)
     attr = get(Commons._keyAliases, attr, attr)
     # a magic attribute is read back as the attributes it sets
     haskey(Commons._magic_components, attr) && return NamedTuple(
-        c => _getattr(plt, subplots, series_list, c; letter) for
+        c => _plot_getattr(plt, subplots, series_list, c; letter) for
             c in Commons._magic_components[attr]
     )
 
@@ -165,7 +165,7 @@ function _getattr(plt::Plot, subplots, series_list, attr::Symbol; letter = nothi
                 "`$attr` asks the $l axis, this is the $letter axis. Use `$base` or `$(Symbol(letter, base))`.",
             ),
         )
-        return _getattr(plt, subplots, series_list, base; letter = l)
+        return _plot_getattr(plt, subplots, series_list, base; letter = l)
     elseif attr ∈ Commons._axis_attrs
         # no letter to go on, so answer for every axis at once
         return _one_or_row(subplots) do sp

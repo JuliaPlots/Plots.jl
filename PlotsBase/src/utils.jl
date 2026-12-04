@@ -91,15 +91,18 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     for s in (:line, :marker, :fill)
         csym, asym = Symbol(s, :color), Symbol(s, :alpha)
         plotattributes[csym] = if plotattributes[csym] ≡ :auto
-            plot_color(
+            get_series_color(
                 if Commons.has_black_border_for_default(stype) && s ≡ :line
                     sp[:foreground_color_subplot]
                 else
                     scolor
-                end
+                end,
+                sp,
+                plotIndex,
+                stype,
             )
         elseif plotattributes[csym] ≡ :match
-            plot_color(scolor)
+            get_series_color(scolor, sp, plotIndex, stype)
         else
             get_series_color(plotattributes[csym], sp, plotIndex, stype)
         end
@@ -156,7 +159,9 @@ function slice_arg(v::AMat, idx::Int)
     return size(v, 1) == 1 ? v[first(m), n[c]] : v[:, n[c]]
 end
 slice_arg(wrapper::InputWrapper, idx) = wrapper.obj
-slice_arg(v::NTuple{2, AMat}, idx::Int) = slice_arg(v[1], idx), slice_arg(v[2], idx)
+slice_arg(v::NTuple{2, Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}}, idx::Int) = slice_arg(v[1], idx), slice_arg(v[2], idx)
+slice_arg(v::RecipesBase.CyclingAttribute{<:AMat}, idx::Int) = RecipesBase.cycle(slice_arg(v.value, idx))
+slice_arg(v::RecipesBase.CyclingAttribute, idx) = v
 slice_arg(v, idx) = v
 
 """
@@ -185,7 +190,12 @@ function _slice_series_attrs!(
         commandIndex::Int,
     )
     for k in keys(_series_defaults)
-        if haskey(plotattributes, k)
+        # a ribbon matrix of several columns gives each series its own, without cycling
+        # (CyclingAttribute ribbons are still sliced via slice_arg dispatch)
+        if k ≡ :ribbon && (v = get(plotattributes, k, nothing)) isa AMat && size(v, 2) > 1
+            m, n = axes(v)
+            plotattributes[k] = size(v, 1) == 1 ? v[first(m), n[commandIndex]] : v[:, n[commandIndex]]
+        elseif haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
         elseif (v = _series_defaults[k]) isa AMat  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
@@ -353,7 +363,7 @@ end
 function make_fillrange_side(y::AVec, rib)
     frs = zeros(axes(y))
     for (i, yi) in pairs(y)
-        frs[i] = yi + _cycle(rib, i)
+        frs[i] = yi + _getvalue(rib, i)
     end
     return frs
 end
@@ -669,9 +679,6 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
     for arg in args
         # change backend ?
         arg isa Symbol && if arg ∈ backends()
-            if (pkg = backend_package_name(arg)) ≢ nothing  # :plotly
-                @eval Main import $pkg
-            end
             Base.invokelatest(backend, arg)
         end
 
@@ -976,7 +983,7 @@ function _guess_best_legend_position(xl, yl, plt, weight = 100)
         for (i, lim) in enumerate(Iterators.product(xl, yl))
             lim = lim ./ scale
             for ix in eachindex(x)
-                xi, yi = x[ix], _cycle(y, ix + yoffset)
+                xi, yi = x[ix], _getvalue(y, ix + yoffset)
                 # ignore y points outside quadrant visible quadrant
                 xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
                 xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue
