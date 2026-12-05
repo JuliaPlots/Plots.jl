@@ -564,6 +564,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     push!(axis_opt, "unit vector ratio" => ar ≡ :equal ? 1 : join(ar, ' '))
                 end
                 push!(axis_opt, "view" => tuple(sp[:camera]))
+            elseif (ar = get_aspect_ratio(sp)) ≢ :none
+                # shrink the axis as the other backends do, rather than change the limits
+                push!(axis_opt, "unit vector ratio" => "1 $(ar ≡ :equal ? 1 : ar)", "unit rescale keep size" => "false")
             end
             axisf = if sp[:projection] ≡ :polar
                 # push!(axis_opt, "xmin" => 90)
