@@ -137,6 +137,11 @@ end
         svg(title) = sprint(show, MIME("image/svg+xml"), plot(1:3; title, title_font = (20, "times"), ticks = false))
         @test !occursin("<image", svg(L"\alpha"))
         @test occursin("<text", svg("plain"))  # other text keeps the font
+        # as does a character beyond latin-1 in pdf, such as the minus (#3004)
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        needs(s; pdf = true) = (GRExt.gr_printing_pdf[] = pdf; ret = GRExt.gr_needs_outline(s, 0); GRExt.gr_printing_pdf[] = false; ret)
+        @test needs("−4") && !needs("−4"; pdf = false) && !needs("4")
+        @test !GRExt.gr_needs_outline("−4", 3)
     end
 end
 @testset "GR arrows on 3d paths (#4953)" begin

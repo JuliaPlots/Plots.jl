@@ -496,11 +496,16 @@ function gr_polyline3d(x, y, z, func = GR.polyline3d)
 end
 
 const gr_font_prec = Ref((232, 3))
+const gr_printing_pdf = Ref(false)
 
-# GR draws a formula in a font of string precision as a small raster image, so it takes the outline
+# in a font of string precision GR draws a formula as a small raster image, and in pdf or ps has no glyph
+# for a character beyond latin-1 such as the minus `−`, so such text takes the outline
+gr_needs_outline(s, prec = last(gr_font_prec[])) =
+    prec ≠ 3 && (occursin(r"\$[^\$]+?\$", s) || (gr_printing_pdf[] && any(>('\u00ff'), s)))
+
 function gr_formula_outline(f, s)
     id, prec = gr_font_prec[]
-    (switch = prec ≠ 3 && occursin(r"\$[^\$]+?\$", s)) && GR.settextfontprec(id, 3)
+    (switch = gr_needs_outline(s, prec)) && GR.settextfontprec(id, 3)
     ret = f()
     switch && GR.settextfontprec(id, prec)
     return ret
@@ -2532,7 +2537,12 @@ for (mime, fmt) in (
             gr_display(plt, dpi_factor, false)
 
             GR.beginprint(filepath)
-            gr_display(plt, dpi_factor)
+            gr_printing_pdf[] = $fmt in ("pdf", "ps")
+            try
+                gr_display(plt, dpi_factor)
+            finally
+                gr_printing_pdf[] = false
+            end
             GR.endprint()
         end
         write(io, read(filepath, String))
