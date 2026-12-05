@@ -1406,6 +1406,30 @@ end
 end
 @deps quiver shape path
 
+struct VectorField
+    args::Tuple
+end
+
+@recipe function f(vf::VectorField)  # COV_EXCL_LINE
+    xs, ys, fun = if length(vf.args) == 1
+        lims(l) = l isa Tuple{Real, Real} ? l : (-5, 5)
+        x_lims, y_lims = lims(get(plotattributes, :xlims, nothing)), lims(get(plotattributes, :ylims, nothing))
+        range(x_lims..., length = 11), range(y_lims..., length = 11), only(vf.args)
+    else
+        vf.args
+    end
+    x, y = vec([xi for xi in xs, _ in ys]), vec([yi for _ in xs, yi in ys])
+    uv = fun.(x, y)
+    # the longest arrow spans the smallest grid step
+    gap(v) = minimum(diff(sort(unique(v))); init = Inf)
+    scale = min(gap(xs), gap(ys)) / maximum(v -> hypot(v[1], v[2]), uv; init = 0.0)
+    isfinite(scale) || (scale = 1)
+    seriestype := :quiver
+    quiver := (scale .* first.(uv), scale .* last.(uv))
+    aspect_ratio --> :equal
+    x, y
+end
+
 # --------------------------------------------------------------------
 # 1 argument
 # --------------------------------------------------------------------
