@@ -49,6 +49,10 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     gplr = groupedbar(data, bar_position = :stack)
     @test NaNMath.maximum(gplr[1][1][:y]) == 22
     @test NaNMath.maximum(gplr[1][end][:y]) == 12
+    # each group gets its own annotations (#5398)
+    pl = groupedbar(["A", "A", "B"], [1, 2, 3]; group = ["2020", "2021", "2020"], series_annotations = [1, 2, 3])
+    anns = [s[:series_annotations] for s in pl[1].series_list]
+    @test [[t.str for t in a.strs] for a in filter(!isnothing, anns)] == [["1", "3"], ["2", ""]]
 end # testset
 
 @testset "dendrogram" begin
