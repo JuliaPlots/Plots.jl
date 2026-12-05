@@ -280,7 +280,20 @@ pl2 = plot((1:5).^2, tex_output_standalone = true)
 savefig(pl,  "myline.tikz")    # produces a tikzpicture environment that can be included in other documents
 savefig(pl2, "myparabola.tex") # produces a standalone document that compiles by itself including preamble
 ```
-Saving as `.tikz` file has the advantage, that you can use `\includegraphics` to rescale your plot without changing the size of the fonts.
+For a single axis, LaTeX's `tikzscale` package can resize the plot without changing the
+font sizes. Omit the backend's generated axis dimensions, which would otherwise
+override the dimensions requested by LaTeX:
+
+```julia
+pl = plot(1:5; extra_kwargs = Dict(:subplot => Dict(:omit => ("width", "height"))))
+savefig(pl, "myline.tikz")
+```
+
+Load `tikzscale` after `pgfplots` and use
+`\includegraphics[width=8cm,height=5cm]{myline.tikz}`. This workflow is for single-axis
+figures. Omitting dimensions does not recompute the Plots layout: for example, a
+multi-subplot figure still has the axis offsets calculated for the original layout.
+
 The default LaTeX output is intended to be included as a figure in another document and will not compile by itself.
 If you include these figures in another LaTeX document you need to have the correct preamble.
 The preamble of a plot can be shown using `Plots.pgfx_preamble(pl)` or copied from the standalone output.
@@ -303,12 +316,21 @@ surface(range(-3,3, length=30), range(-3,3, length=30),
         extra_kwargs =:subplot)
 ```
 
-Further more additional commands or strings can be added via the special `add` keyword.
-This adds a square to a normal line plot:
+Use the special `:add` key to append commands or strings. This adds a square to a normal line plot:
 
 ```@example backends
 plot(1:5, add = raw"\draw (1,2) rectangle (2,3);", extra_kwargs = :subplot)
 ```
+
+Use the special `:omit` key to remove options. It accepts a string or symbol,
+or a tuple or vector of those names. In symbols, underscores denote spaces
+(for example, `:line_width` means `"line width"`).
+`:plot` targets the TikZ picture, `:subplot` targets the axis, and `:series`
+targets every plot command generated for the series, including when a line is
+split at a missing point.
+Omission takes precedence over generated and explicitly supplied options. Names
+that are not present are ignored. Only top-level keys are removed; nested styles,
+legend entries, and commands appended with `:add` are not modified.
 
 ## [UnicodePlots](https://github.com/JuliaPlots/UnicodePlots.jl)
 Simple and lightweight. Plot directly in your terminal. You won't produce anything publication quality, but for a quick look at your data it is awesome. Allows plotting over a headless node (SSH).
