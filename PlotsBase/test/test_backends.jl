@@ -158,7 +158,7 @@ end
         # 10 lies halfway between 1 and 100 on a log scale
         c = PlotsBase.get_colorgradient(pl[1][1])[0.5]
         @test all(f -> abs(f(fills[2]) - f(c)) < 0.01, (red, green, blue))
-     end
+    end
 end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
