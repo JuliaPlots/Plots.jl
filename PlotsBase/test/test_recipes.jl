@@ -122,6 +122,18 @@ end
     end
 end
 
+@testset "image axes" begin
+    img = rand(RGB, 4, 6)
+    # x and y are the pixel centers, as in `plot(img)`
+    for m in (img, Gray.(img))
+        s = plot(1:6, 1:4, m)[1][1]
+        @test extrema(s[:x]) == (0.5, 6.5)
+        @test extrema(s[:y]) == (0.5, 4.5)
+    end
+    @test extrema(plot(0:6, 0:4, img)[1][1][:x]) == (0, 6)
+    @test extrema(plot([0, 1], [0, 1], img)[1][1][:x]) == (0, 1)
+end
+
 @testset "offset heatmap" begin
     # github.com/JuliaPlots/Plots.jl/issues/4623
     pl = heatmap(OffsetMatrix(rand(11, 11), -5:5, -5:5))
