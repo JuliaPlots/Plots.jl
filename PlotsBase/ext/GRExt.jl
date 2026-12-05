@@ -2297,6 +2297,30 @@ function gr_draw_markers(
     return
 end
 
+# GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
+# span, where the edges added are out of sight
+function gr_clip_polygon(x, y, sp)
+    all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y)) || return x, y
+    (xlo, xhi), (ylo, yhi) = map(l -> (a = axis_limits(sp, l); a .+ (-1, 1) .* (a[2] - a[1])), (:x, :y))
+    all(xi -> xlo ≤ xi ≤ xhi, x) && all(yi -> ylo ≤ yi ≤ yhi, y) && return x, y
+    pts = collect(zip(float.(x), float.(y)))
+    for (k, lim, keep) in ((1, xlo, ≥), (1, xhi, ≤), (2, ylo, ≥), (2, yhi, ≤))
+        clipped = empty(pts)
+        for (i, p) in enumerate(pts)
+            q = pts[mod1(i - 1, length(pts))]
+            if keep(p[k], lim) ≠ keep(q[k], lim)
+                t = (lim - q[k]) / (p[k] - q[k])
+                push!(clipped, q .+ t .* (p .- q))
+            end
+            keep(p[k], lim) && push!(clipped, p)
+        end
+        isempty(clipped) && return eltype(x)[], eltype(y)[]
+        pts = clipped
+    end
+    push!(pts, first(pts))
+    return first.(pts), last.(pts)
+end
+
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     for segment in series_segments(series, :shape)
@@ -2306,7 +2330,8 @@ function gr_draw_shapes(series, clims)
             rng = vcat(rng, rng[1])
 
             # get the segments
-            xseg, yseg = x[rng], y[rng]
+            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot])
+            length(xseg) > 2 || continue
 
             # draw the interior
             fc = get_fillcolor(series, clims, i)
