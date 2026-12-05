@@ -182,6 +182,17 @@ end
     end
 end
 
+@testset "GR keeps the tick label offsets in wide plots (#5036)" begin
+    with(:gr) do
+        function pad(w)
+            pl = plot(1:3; ylabel = "y", size = (w, 400))
+            PlotsBase.prepare_output(pl)
+            return pl[1].minpad[1].value
+        end
+        @test pad(3000) ≈ pad(600)
+    end
+end
+
 @testset "colorbar styling" begin
     # the backends must keep their own defaults when nothing is requested
     @test PlotsBase.colorbar_border(heatmap(rand(10, 10))[1]) == (colorant"black", :auto)
