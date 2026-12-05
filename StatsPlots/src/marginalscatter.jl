@@ -41,31 +41,42 @@
     linecolor --> PlotsBase.fg_color(plotattributes)
 
     if density
+        # the density of each sample, as in `marginalhist`
         trim := true
         seriestype := :density
+        @series begin
+            subplot := 1
+            bottom_margin --> 0mm
+            y := x
+            xlims --> xlims
+        end
+        @series begin
+            permute := (:x, :y)
+            subplot := 3
+            left_margin --> 0mm
+            y := y
+            ylims --> ylims
+        end
     else
         seriestype := :scatter
-    end
-
-    # upper scatter
-    @series begin
-        subplot := 1
-        bottom_margin --> 0mm
-        showaxis := :x
-        x := x
-        y := ones(y |> size)
-        xlims --> xlims
-        ylims --> (0.95, 1.05)
-    end
-
-    # right scatter
-    @series begin
-        showaxis := :y
-        subplot := 3
-        left_margin --> 0mm
-        # bins := edges2
-        y := y
-        x := ones(x |> size)
+        # upper scatter
+        @series begin
+            subplot := 1
+            bottom_margin --> 0mm
+            showaxis := :x
+            x := x
+            y := ones(y |> size)
+            xlims --> xlims
+            ylims --> (0.95, 1.05)
+        end
+        # right scatter
+        @series begin
+            showaxis := :y
+            subplot := 3
+            left_margin --> 0mm
+            y := y
+            x := ones(x |> size)
+        end
     end
 end
 
