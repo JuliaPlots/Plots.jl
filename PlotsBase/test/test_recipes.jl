@@ -20,6 +20,21 @@ using OffsetArrays
     end
 end
 
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
