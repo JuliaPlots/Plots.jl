@@ -685,6 +685,10 @@ gr_point_mult(s) = 1.5get_thickness_scaling(s) * px / pt / maximum(get_size(s))
 # the length of one GR normalized unit, along either side
 gr_unit(s) = maximum(get_size(s)) * px
 
+# the offsets of tick labels and guides are given in normalized units of a plot 600 px wide,
+# this keeps their length in any other plot size
+gr_offset_scale(s) = 600 / maximum(get_size(s))
+
 # set the font attributes.
 function gr_set_font(
         f::Font,
@@ -733,7 +737,7 @@ end
 
 # the y axes on the right of the plot area come before the colorbar
 gr_right_axes_width(sp) =
-    maximum(s -> s[:yaxis][:mirror] ? 0.02 + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
+    maximum(s -> s[:yaxis][:mirror] ? 0.02gr_offset_scale(s) + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
 
 # change so we're focused on the viewport area
 
@@ -1244,7 +1248,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 isy = ax[:letter] ≡ :y
                 gr_set_tickfont(sp, ax)
                 ts = gr_get_ticks_size(tc, ax[:rotation])
-                l = 0.01 + (isy ? first(ts) : last(ts))
+                l = 0.01gr_offset_scale(sp) + (isy ? first(ts) : last(ts))
                 padding[ax[:mirror] ? a : b][] += 1mm + l * unit
             end
             if (guide = PlotsBase.get_guide(ax)) |> !isempty
@@ -1931,7 +1935,7 @@ function gr_label_ticks(sp, letter, ticks)
     _, (oamin, oamax) = map(l -> axis_limits(sp, l), letters)
 
     gr_set_tickfont(sp, letter)
-    out_factor = ifelse(ax[:tick_direction] ≡ :out, 1.5, 1)
+    out_factor = ifelse(ax[:tick_direction] ≡ :out, 1.5, 1) * gr_offset_scale(sp)
 
     isy = letter ≡ :y
     x_offset = isy ? -0.015out_factor : 0
@@ -2039,23 +2043,24 @@ function gr_label_axis(sp, letter, vp)
         GR.savestate()
         guide_position = ax[:guide_position]
         rotation = float(ax[:guide_font_rotation])  # github.com/JuliaPlots/Plots.jl/issues/3089
+        k = gr_offset_scale(sp)
         if letter ≡ :x
             # default rotation = 0. should yield GR.setcharup(0, 1) i.e. 90°
             xpos = xposition(vp, position(ax[:guide_font_halign]))
             halign = alignment(ax[:guide_font_halign])
             ypos, valign = if guide_position ≡ :top || (guide_position ≡ :auto && mirror)
-                vp.ymax + 0.015 + (mirror ? gr_axis_height(sp, ax) : 0.015), :top
+                vp.ymax + 0.015k + (mirror ? gr_axis_height(sp, ax) : 0.015k), :top
             else
-                vp.ymin - 0.015 - (mirror ? 0.015 : gr_axis_height(sp, ax)), :bottom
+                vp.ymin - 0.015k - (mirror ? 0.015k : gr_axis_height(sp, ax)), :bottom
             end
         else
             rotation += 90  # default rotation = 0. should yield GR.setcharup(-1, 0) i.e. 180°
             ypos = yposition(vp, position(ax[:guide_font_valign]))
             halign = alignment(ax[:guide_font_valign])
             xpos, valign = if guide_position ≡ :right || (guide_position ≡ :auto && mirror)
-                vp.xmax + 0.03 + mirror * gr_axis_width(sp, ax), :bottom
+                vp.xmax + 0.03k + mirror * gr_axis_width(sp, ax), :bottom
             else
-                vp.xmin - 0.03 - !mirror * gr_axis_width(sp, ax), :top
+                vp.xmin - 0.03k - !mirror * gr_axis_width(sp, ax), :top
             end
         end
         gr_set_font(guidefont(ax), sp; rotation, halign, valign)
