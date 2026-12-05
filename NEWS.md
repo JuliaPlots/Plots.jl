@@ -51,6 +51,15 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
+  where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
+  caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)
+- Error bars no longer take the `ribbon` or `fillrange` of their data series, which filled them as shapes against
+  the ribbon and corrupted the plot (#4457)
+- GR backend: a `surface` takes its colors from `clims`, where they followed the z axis and only the colorbar took them
+  (#3289)
+- GR backend: a fully transparent marker stroke (`markerstrokealpha = 0` or `markerstrokecolor = :transparent`) is left
+  out, where it was drawn opaque (#2494)
 - GR backend: `contour` and `contourf` take `x`, `y` and `z` as vectors of scattered points, where they threw, and
   `surface` keeps points that already lie on a grid instead of interpolating them (#5042)
 - `markershape = :auto` and `linestyle = :auto` cycle through the shapes and styles in their usual order, starting
