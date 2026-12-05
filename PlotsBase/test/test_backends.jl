@@ -182,6 +182,15 @@ end
     end
 end
 
+@testset "GR fills only the polar area (#3296)" begin
+    with(:gr) do
+        pl = plot(0:0.1:2π, abs ∘ sin; proj = :polar, background_color_inside = :lightgray)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        d = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#d3d3d3\"", svg)[1]
+        @test count('L', d) > 4  # a circle, not the rectangle of the plot area
+    end
+end
+
 @testset "colorbar styling" begin
     # the backends must keep their own defaults when nothing is requested
     @test PlotsBase.colorbar_border(heatmap(rand(10, 10))[1]) == (colorant"black", :auto)
