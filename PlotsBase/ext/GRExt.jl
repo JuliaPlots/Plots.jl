@@ -495,6 +495,22 @@ function gr_polyline3d(x, y, z, func = GR.polyline3d)
     return
 end
 
+const gr_font_prec = Ref((232, 3))
+const gr_printing_pdf = Ref(false)
+
+# in a font of string precision GR draws a formula as a small raster image, and in pdf or ps has no glyph
+# for a character beyond latin-1 such as the minus `−`, so such text takes the outline
+gr_needs_outline(s, prec = last(gr_font_prec[])) =
+    prec ≠ 3 && (occursin(r"\$[^\$]+?\$", s) || (gr_printing_pdf[] && any(>('\u00ff'), s)))
+
+function gr_formula_outline(f, s)
+    id, prec = gr_font_prec[]
+    (switch = gr_needs_outline(s, prec)) && GR.settextfontprec(id, 3)
+    ret = f()
+    switch && GR.settextfontprec(id, prec)
+    return ret
+end
+
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
@@ -503,7 +519,7 @@ gr_inqtext(x, y, s::AbstractString) =
             match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
         GR.inqtextext(x, y, s)
     else
-        GR.inqtext(x, y, s)
+        gr_formula_outline(() -> GR.inqtext(x, y, s), s)
     end
     xs, ys = coords
     if any(v -> !(v isa Real && isfinite(v)), xs) || any(v -> !(v isa Real && isfinite(v)), ys)
@@ -519,7 +535,7 @@ if x isa Real && y isa Real && isfinite(x) && isfinite(y)
             match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
         GR.textext(x, y, s)
     else
-        GR.text(x, y, s)
+        gr_formula_outline(() -> GR.text(x, y, s), s)
     end
 end
 
@@ -700,10 +716,11 @@ function gr_set_font(
     if !haskey(gr_font_family, family)
         gr_font_family[family] = GR.loadfont(string(f.family, ".ttf"))
     end
-    haskey(gr_font_family, family) && GR.settextfontprec(
-        gr_font_family[family],
-        gr_font_family[family] ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING,
-    )
+    if haskey(gr_font_family, family)
+        id = gr_font_family[family]
+        gr_font_prec[] = (id, id ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING)
+        GR.settextfontprec(gr_font_prec[]...)
+    end
     gr_set_textcolor(plot_color(color))
     GR.settextalign(gr_haligns[halign], gr_valigns[valign])
     return nothing
@@ -2520,7 +2537,12 @@ for (mime, fmt) in (
             gr_display(plt, dpi_factor, false)
 
             GR.beginprint(filepath)
-            gr_display(plt, dpi_factor)
+            gr_printing_pdf[] = $fmt in ("pdf", "ps")
+            try
+                gr_display(plt, dpi_factor)
+            finally
+                gr_printing_pdf[] = false
+            end
             GR.endprint()
         end
         write(io, read(filepath, String))
