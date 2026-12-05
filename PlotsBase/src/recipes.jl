@@ -1391,17 +1391,17 @@ end
 end
 @deps quiver shape path
 
-@userplot VectorFieldPlot
+struct VectorField
+    args::Tuple
+end
 
-@recipe function f(vf::VectorFieldPlot)  # COV_EXCL_LINE
+@recipe function f(vf::VectorField)  # COV_EXCL_LINE
     xs, ys, fun = if length(vf.args) == 1
         lims(l) = l isa Tuple{Real, Real} ? l : (-5, 5)
         x_lims, y_lims = lims(get(plotattributes, :xlims, nothing)), lims(get(plotattributes, :ylims, nothing))
         range(x_lims..., length = 11), range(y_lims..., length = 11), only(vf.args)
-    elseif length(vf.args) == 3
-        vf.args
     else
-        throw(ArgumentError("`vectorfieldplot` takes a function, optionally after x and y: `vectorfieldplot([x, y,] f)`"))
+        vf.args
     end
     x, y = vec([xi for xi in xs, _ in ys]), vec([yi for _ in xs, yi in ys])
     uv = fun.(x, y)

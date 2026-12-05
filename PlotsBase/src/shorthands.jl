@@ -363,9 +363,14 @@ plot(x,y,z,seriestype=:mesh3d;connections=(i,j,k))
 """
     quiver(x,y,quiver=(u,v))
     quiver!(x,y,quiver=(u,v))
+    quiver([x, y,] f)
+    quiver!([x, y,] f)
 
 Make a quiver (vector field) plot. The `i`th vector extends
 from `(x[i],y[i])` to `(x[i] + u[i], y[i] + v[i])`.
+
+A function `f(x, y) = (u, v)` is drawn on the grid of `x` and `y`, by default 11 points across `xlims` and
+`ylims`, or -5 to 5, with the longest arrow one grid step long.
 
 # Keyword arguments
 - $(_document_argument(:arrow))
@@ -373,9 +378,16 @@ from `(x[i],y[i])` to `(x[i] + u[i], y[i] + v[i])`.
 # Example
 ```julia-repl
 julia> quiver([1,2,3],[3,2,1],quiver=([1,1,1],[1,2,3]))
+julia> quiver((x, y) -> (-y, x))
 ```
 """
 @shorthands quiver
+quiver(f::Function; kw...) = plot(VectorField((f,)); kw...)
+quiver(x::AVec, y::AVec, f::Function; kw...) = plot(VectorField((x, y, f)); kw...)
+quiver!(f::Function; kw...) = plot!(VectorField((f,)); kw...)
+quiver!(x::AVec, y::AVec, f::Function; kw...) = plot!(VectorField((x, y, f)); kw...)
+quiver!(plt::PlotOrSubplot, f::Function; kw...) = plot!(plt, VectorField((f,)); kw...)
+quiver!(plt::PlotOrSubplot, x::AVec, y::AVec, f::Function; kw...) = plot!(plt, VectorField((x, y, f)); kw...)
 
 """
     curves(x,y)
@@ -506,19 +518,6 @@ Draw a stacked area plot of the matrix y, with its first column at the bottom.
 julia> areaplot(1:3, [1 2 3; 7 8 9; 4 5 6], seriescolor = [:red :green :blue], fillalpha = [0.2 0.3 0.4])
 ```
 """ areaplot
-
-@doc """
-    vectorfieldplot([x, y,] f)
-    vectorfieldplot!([x, y,] f)
-
-Draw the vector field `f(x, y) = (u, v)` as arrows on the grid of `x` and `y`, by default 11 points across
-`xlims` and `ylims`, or -5 to 5. The longest arrow is one grid step long, while `quiver(x, y, quiver = f)`
-draws the vectors at their own length.
-# Examples
-```julia-repl
-julia> vectorfieldplot((x, y) -> (-y, x))
-```
-""" vectorfieldplot
 
 @doc """
     lens!([plot,] x, y, inset = (sp_index, bbox(x1, x2, y1, y2)))
