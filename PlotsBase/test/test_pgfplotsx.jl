@@ -17,7 +17,7 @@ function get_pgf_axes(pl)
 end
 
 with(:pgfplotsx) do
-    @testset "Opt out of generated axis dimensions" begin
+    @testset "Omit extra option keys" begin
         _, output = create_plot(1:5; size = (560, 360))
         axis_size(key) = Regex("(?:\\[|, )" * key * "=\\{[^}]+\\}")
         tex = String(output)
@@ -25,23 +25,109 @@ with(:pgfplotsx) do
         @test occursin(axis_size("height"), tex)
 
         _, output = create_plot(
-            1:5; extra_kwargs = Dict(:subplot => Dict(:omit_axis_size => true))
+            1:5; extra_kwargs = Dict(:subplot => Dict(:omit => ("width", "height")))
         )
         tex = String(output)
         @test occursin(raw"\begin{axis}", tex)
         @test !occursin(axis_size("width"), tex)
         @test !occursin(axis_size("height"), tex)
-        @test !occursin("omit_axis_size", tex)
+        @test !occursin(r"(?:\[|,)\s*omit(?:=|,|\])", tex)
 
         _, output = create_plot(
             1:5;
             extra_kwargs = Dict(
-                :subplot => Dict(:omit_axis_size => true, "width" => "5cm"),
+                :subplot => Dict(:omit => :height, "width" => "5cm"),
             ),
         )
         tex = String(output)
         @test occursin(", width={5cm}", tex)
         @test !occursin(axis_size("height"), tex)
+
+        _, output = create_plot(
+            1:5;
+            extra_kwargs = Dict(
+                :plot => Dict(
+                    :omit => :tight_background,
+                    :add => raw"\coordinate (extra) at (0,0);",
+                ),
+                :subplot => Dict(:omit => ["width", "not an option"], "width" => "5cm"),
+                :series => Dict(:omit => :line_width),
+            ),
+        )
+        tex = String(output)
+        lines = split(tex, '\n')
+        picture = only(filter(l -> startswith(l, raw"\begin{tikzpicture}"), lines))
+        axis = only(filter(l -> startswith(l, raw"\begin{axis}"), lines))
+        series = only(filter(l -> startswith(lstrip(l), raw"\addplot["), lines))
+        @test !occursin("tight background", picture)
+        @test occursin("show background rectangle", picture)
+        @test occursin(raw"\coordinate (extra) at (0,0);", tex)
+        @test !occursin(axis_size("width"), axis)
+        @test occursin(axis_size("height"), axis)
+        @test !occursin("line width", series)
+        @test occursin("line width", axis)
+        @test_throws ArgumentError create_plot(
+            1:5; extra_kwargs = Dict(:subplot => Dict(:omit => 42))
+        )
+    end
+
+    @testset "Omit options from all elements of one series" begin
+        extras = Dict{Symbol, Any}(:omit => :line_width, :line_width => "8pt")
+        for omit in (false, true)
+            p = plot(1:5; linewidth = 4, label = "retained")
+            kwargs = Dict(:series => (omit ? extras : Dict(:line_width => "8pt")))
+            create_plot!(p, 1:5, [1, 2, NaN, 4, 5]; linewidth = 3, label = "split", extra_kwargs = kwargs)
+            contents = only(get_pgf_axes(p)).contents
+            paths = filter(x -> x isa PGFPlotsX.Plot, contents)
+            @test length(paths) == 3
+            @test haskey(paths[1].options, "line width")
+            @test all(x -> haskey(x.options, "line width") == !omit, paths[2:3])
+            @test count(x -> x isa PGFPlotsX.LegendEntry, contents) == 2
+            !omit && @test paths[3].options["line width"] == "8pt"
+        end
+
+        # An empty series must not apply its options to the previous series.
+        p = plot(1:5; linewidth = 4, label = "retained")
+        create_plot!(
+            p, 1:5, fill(NaN, 5); label = "empty",
+            extra_kwargs = Dict(:series => Dict(:omit => :line_width)),
+        )
+        path = only(filter(x -> x isa PGFPlotsX.Plot, only(get_pgf_axes(p)).contents))
+        @test haskey(path.options, "line width")
+    end
+
+    @testset "Omit options without recomputing layout" begin
+        function panel_options(extra_kwargs)
+            p = plot(
+                hcat(1:5, (1:5) .^ 2); layout = grid(1, 2; widths = [0.3, 0.7]),
+                size = (700, 320), legend = false,
+            )
+            create_plot!(p, 5:-1:1; subplot = 2, extra_kwargs)
+            return map(axis -> axis.options, get_pgf_axes(p))
+        end
+
+        control = panel_options(Dict())
+        omitted = panel_options(Dict(:subplot => Dict(:omit => (:width, :height))))
+        @test length(control) == length(omitted) == 2
+        @test control[1]["width"] != control[2]["width"]
+        @test control[1]["xshift"] != control[2]["xshift"]
+        for key in ("width", "height", "xshift", "yshift")
+            @test omitted[1][key] == control[1][key]
+        end
+        @test !haskey(omitted[2], "width")
+        @test !haskey(omitted[2], "height")
+        @test omitted[2]["xshift"] == control[2]["xshift"]
+        @test omitted[2]["yshift"] == control[2]["yshift"]
+    end
+
+    @testset "Omit axis options generated by a series" begin
+        p, _ = create_plot([1 2; 3 4]; seriestype = :heatmap)
+        @test haskey(only(get_pgf_axes(p)).options, "view")
+        p, _ = create_plot(
+            [1 2; 3 4]; seriestype = :heatmap,
+            extra_kwargs = Dict(:subplot => Dict(:omit => :view)),
+        )
+        @test !haskey(only(get_pgf_axes(p)).options, "view")
     end
 
     pl = plot(1:5)

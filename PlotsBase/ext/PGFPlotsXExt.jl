@@ -291,8 +291,29 @@ surface_to_vecs(x::AVec, y::AVec, z::AVec) = x, y, z
 
 Base.push!(pgfx_plot::PGFPlotsXPlot, item) = push!(pgfx_plot.the_plot, item)
 
-pgfx_split_extra_kw(extra) =
-    (get(extra, :add, nothing), filter(x -> first(x) ≢ :add, extra))
+function pgfx_split_extra_kw(extra)
+    omit = get(extra, :omit, ())
+    keys = map(pgfx_option_name, omit isa Union{Tuple, AbstractVector} ? omit : (omit,))
+    return (
+        get(extra, :add, nothing),
+        keys,
+        filter(x -> first(x) ∉ (:add, :omit), extra),
+    )
+end
+
+# Match the public PGFPlotsX option-name convention.
+pgfx_option_name(key::Symbol) = replace(String(key), '_' => ' ')
+pgfx_option_name(key::AbstractString) = String(key)
+function pgfx_option_name(key)
+    throw(ArgumentError("PGFPlotsX :omit expects an option name or a tuple or vector of option names"))
+end
+
+function pgfx_omit_options!(options::Options, keys)
+    for key in keys
+        delete!(options, key)
+    end
+    return options
+end
 
 curly(obj) = "{$(string(obj))}"
 
@@ -355,7 +376,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
     if !pgfx_plot.is_created || pgfx_plot.was_shown
         pgfx_sanitize_plot!(plt)
         # extract extra kwargs
-        extra_plot, extra_plot_opt = pgfx_split_extra_kw(plt[:extra_plot_kwargs])
+        extra_plot, omit_plot, extra_plot_opt = pgfx_split_extra_kw(plt[:extra_plot_kwargs])
         the_plot = PGFPlotsX.TikzPicture(Options(extra_plot_opt...))
         extra_plot ≢ nothing && push!(the_plot, wraptuple(extra_plot)...)
         bgc = plt.attr[
@@ -379,7 +400,6 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "tight background" => nothing,
             )
         end
-
         for sp in plt.subplots
             bb2 = bbox(sp)
             dx, dy = bb2.x0
@@ -430,12 +450,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "xshift" => string(dx),
                 "yshift" => string(-dy),
             )
-            extra_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
-            # Leave axis sizing to LaTeX when requested (e.g. by tikzscale).
-            if pop!(extra_sp_opt, :omit_axis_size, false) !== true
-                sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
-                sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
-            end
+            sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
+            sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -576,6 +592,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             else
                 PGFPlotsX.Axis
             end
+            extra_sp, omit_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
             axis = axisf(merge(axis_opt, Options(extra_sp_opt...)))
             extra_sp ≢ nothing && push!(axis, wraptuple(extra_sp)...)
             if sp[:legend_title] ≢ nothing
@@ -600,7 +617,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 _pgfplotsx_series_ids[Symbol("$series_index")] = series_id
                 opt = series.plotattributes
                 st = series[:seriestype]
-                extra_series, extra_series_opt = pgfx_split_extra_kw(series[:extra_kwargs])
+                extra_series, omit_series, extra_series_opt = pgfx_split_extra_kw(series[:extra_kwargs])
                 series_opt = Options(
                     "color" => single_color(opt[:linecolor]),
                     "name path" => string(series_id),
@@ -622,13 +639,24 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     )
                     push!(series_opt, "area legend" => nothing)
                 end
+                first_entry = length(axis.contents) + 1
                 pgfx_add_series!(Val(st), axis, series_opt, series, series_func, opt)
-                last_plot =
-                    axis.contents[end] isa PGFPlotsX.LegendEntry ? axis.contents[end - 1] :
-                    axis.contents[end]
-                merge!(last_plot.options, Options(extra_series_opt...))
-                if extra_series ≢ nothing
-                    push!(axis.contents[end], wraptuple(extra_series)...)
+                if first_entry <= length(axis.contents)
+                    # Keep existing extra-option and :add targeting.
+                    last_plot =
+                        axis.contents[end] isa PGFPlotsX.LegendEntry ? axis.contents[end - 1] :
+                        axis.contents[end]
+                    merge!(last_plot.options, Options(extra_series_opt...))
+                    if !isempty(omit_series)
+                        # A single series may emit multiple \addplot commands.
+                        for i in first_entry:length(axis.contents)
+                            item = axis.contents[i]
+                            item isa PGFPlotsX.Plot && pgfx_omit_options!(item.options, omit_series)
+                        end
+                    end
+                    if extra_series ≢ nothing
+                        push!(axis.contents[end], wraptuple(extra_series)...)
+                    end
                 end
                 # add series annotations
                 anns = series[:series_annotations]
@@ -652,6 +680,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     pgfx_thickness_scaling(sp),
                 )
             end
+            # Some series types set axis options while rendering their data.
+            pgfx_omit_options!(axis.options, omit_sp)
             push!(the_plot, axis)
             if length(plt.o.the_plot.elements) > 0
                 plt.o.the_plot.elements[1] = the_plot
@@ -659,6 +689,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 push!(plt.o, the_plot)
             end
         end  # for subplots
+        pgfx_omit_options!(the_plot.options, omit_plot)
         pgfx_plot.is_created = true
         pgfx_plot.was_shown = false
     end
