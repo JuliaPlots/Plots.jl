@@ -353,6 +353,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     )
     anchor ≡ nothing || (ax[:anchor] = anchor)
     domain ≡ nothing || (ax[:domain] = domain)
+    axis[:mirror] && !RecipesPipeline.is3d(sp) && (ax[:side] = letter ≡ :x ? "top" : "right")
 
     ax[:tickangle] = -axis[:rotation]
     ax[:type] = plotly_scale(axis[:scale])
@@ -531,6 +532,12 @@ function plotly_layout(plt::Plot)
                     yax = plotly_axis(sp[:yaxis], sp, string("x", x_idx), y_domain)
                     plotly_aspect_ratio!(xax, yax, sp, x_idx)
                     plotattributes_out[Symbol("yaxis$(y_idx)")] = yax
+                end
+                # a twin overlays its subplot, else it gets a background of its own over the series there
+                if PlotsBase.istwin(sp)
+                    px, py = plotly_link_indices(plt, sp.parent)
+                    xax[:overlaying] = "x$px"
+                    spidx == y_idx && (yax[:overlaying] = "y$py")
                 end
             end
         end
