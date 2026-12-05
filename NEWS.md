@@ -173,7 +173,7 @@
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
 - Plotly backend: a mirrored axis, as from `twinx` or `ymirror = true`, is drawn on the other side, where it lay over
-  the axis on the left or bottom (#2956)
+  the axis on the left or bottom, and a twin no longer covers the series of its subplot in a plot of several (#2956)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px

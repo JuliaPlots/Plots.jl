@@ -533,6 +533,12 @@ function plotly_layout(plt::Plot)
                     plotly_aspect_ratio!(xax, yax, sp, x_idx)
                     plotattributes_out[Symbol("yaxis$(y_idx)")] = yax
                 end
+                # a twin overlays its subplot, else it gets a background of its own over the series there
+                if PlotsBase.istwin(sp)
+                    px, py = plotly_link_indices(plt, sp.parent)
+                    xax[:overlaying] = "x$px"
+                    spidx == y_idx && (yax[:overlaying] = "y$py")
+                end
             end
         end
 

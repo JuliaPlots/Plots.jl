@@ -174,7 +174,10 @@ Sys.isunix() && with(:plotly) do
     @testset "Mirrored axes (#2956)" begin
         pl = plot(1:3)
         plot!(twinx(pl), 3:-1:1)
-        @test PlotsBase.plotly_layout(pl)[:yaxis2][:side] == "right"
+        l = PlotsBase.plotly_layout(plot(pl, plot(1:3)))
+        @test l[:yaxis2][:side] == "right"
+        # with no background of its own over the series of the first axis
+        @test l[:xaxis2][:overlaying] == "x1" && l[:yaxis2][:overlaying] == "y1"
         l = PlotsBase.plotly_layout(plot(1:3; xmirror = true, ymirror = true))
         @test l[:xaxis][:side] == "top" && l[:yaxis][:side] == "right"
     end
