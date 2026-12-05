@@ -132,6 +132,13 @@ end
     end
 end
 
+@testset "GR draws a formula in a font of string precision as outlines (#5208)" begin
+    with(:gr) do
+        svg(title) = sprint(show, MIME("image/svg+xml"), plot(1:3; title, title_font = (20, "times"), ticks = false))
+        @test !occursin("<image", svg(L"\alpha"))
+        @test occursin("<text", svg("plain"))  # other text keeps the font
+    end
+end
 @testset "GR arrows on 3d paths (#4953)" begin
     with(:gr) do
         function points(; kw...)

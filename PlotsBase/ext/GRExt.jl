@@ -495,6 +495,17 @@ function gr_polyline3d(x, y, z, func = GR.polyline3d)
     return
 end
 
+const gr_font_prec = Ref((232, 3))
+
+# GR draws a formula in a font of string precision as a small raster image, so it takes the outline
+function gr_formula_outline(f, s)
+    id, prec = gr_font_prec[]
+    (switch = prec ≠ 3 && occursin(r"\$[^\$]+?\$", s)) && GR.settextfontprec(id, 3)
+    ret = f()
+    switch && GR.settextfontprec(id, prec)
+    return ret
+end
+
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
@@ -503,7 +514,7 @@ gr_inqtext(x, y, s::AbstractString) =
             match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
         GR.inqtextext(x, y, s)
     else
-        GR.inqtext(x, y, s)
+        gr_formula_outline(() -> GR.inqtext(x, y, s), s)
     end
     xs, ys = coords
     if any(v -> !(v isa Real && isfinite(v)), xs) || any(v -> !(v isa Real && isfinite(v)), ys)
@@ -519,7 +530,7 @@ if x isa Real && y isa Real && isfinite(x) && isfinite(y)
             match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
         GR.textext(x, y, s)
     else
-        GR.text(x, y, s)
+        gr_formula_outline(() -> GR.text(x, y, s), s)
     end
 end
 
@@ -700,10 +711,11 @@ function gr_set_font(
     if !haskey(gr_font_family, family)
         gr_font_family[family] = GR.loadfont(string(f.family, ".ttf"))
     end
-    haskey(gr_font_family, family) && GR.settextfontprec(
-        gr_font_family[family],
-        gr_font_family[family] ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING,
-    )
+    if haskey(gr_font_family, family)
+        id = gr_font_family[family]
+        gr_font_prec[] = (id, id ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING)
+        GR.settextfontprec(gr_font_prec[]...)
+    end
     gr_set_textcolor(plot_color(color))
     GR.settextalign(gr_haligns[halign], gr_valigns[valign])
     return nothing
