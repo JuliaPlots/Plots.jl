@@ -182,6 +182,14 @@ end
     end
 end
 
+@testset "GR closes the outline of a shape marker (#4260)" begin
+    with(:gr) do
+        pl = scatter([1]; markershape = Shape([(-1, -1), (0, 1), (1, -1)]), framestyle = :none, legend = false)
+        pts = split(only(m[1] for m in eachmatch(r"<polyline[^>]* points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))))
+        @test length(pts) == 4 && first(pts) == last(pts)
+    end
+end
+
 @testset "colorbar styling" begin
     # the backends must keep their own defaults when nothing is requested
     @test PlotsBase.colorbar_border(heatmap(rand(10, 10))[1]) == (colorant"black", :auto)
