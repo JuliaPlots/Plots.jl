@@ -52,7 +52,7 @@ Base.push!(series::Series, p::Pair) = (push!(series.plotattributes, p); series)
 Base.append!(series::Series, args...) = extend_series!(series, args...)
 function Commons._getattr(series::Series, key::Symbol, i::Union{Nothing, Number} = nothing)
     attr = series[key]
-    ret = if attr isa PlotUtils.ColorGradient && i !== nothing
+    ret = if attr isa PlotUtils.ColorGradient && i !== nothing && all(isfinite, get_clims(series))
         clims = get_clims(series)
         get(attr, i, clims)
     elseif (attr isa AVec || attr isa PlotUtils.ColorPalette || attr isa CyclingAttribute) && i !== nothing
