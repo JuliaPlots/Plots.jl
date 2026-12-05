@@ -313,7 +313,15 @@ end
     s = quiver((x, y) -> (1, 0); xlims = (0, 1))[1][1]
     @test s[:quiver][1] ≈ fill(0.1, 11 * 11)
     @test all(iszero, quiver((x, y) -> (0, 0))[1][1][:quiver][1])
+    f(x, y) = (-y, x)
     pl = plot(1:2)
-    quiver!(pl, (x, y) -> (-y, x))
-    @test length(pl.series_list) == 2
+    quiver!(pl, f)
+    quiver!(pl, 0:1, 0:1, f)
+    @test length(pl.series_list) == 3
+    quiver!(f)
+    quiver!(0:1, 0:1, f)
+    @test length(pl.series_list) == 5
+    pl = plot(1:2, layout = 2)
+    quiver!(pl[2], f)
+    @test length(pl[2].series_list) == 1
 end
