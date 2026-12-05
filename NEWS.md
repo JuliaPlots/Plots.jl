@@ -172,6 +172,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- Plotly backends: a scatter whose markers vary from point to point is one trace taking them per point, where it was a
+  trace a point and slow to draw: 2500 points in 3d with a color each render in 1.8 s, where they took 6.8 s (#3778)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px

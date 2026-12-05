@@ -145,6 +145,15 @@ Sys.isunix() && with(:plotly) do
         @test logged[:colorbar][:tickvals] ≈ [-2, -1, 0]
     end
 
+    @testset "Scatter with markers per point (#3778)" begin
+        colors = [:red, :blue, :green]
+        traces = PlotsBase.plotly_series(scatter(1:3, 1:3; markercolor = colors, hover = ["a", "b", "c"]))
+        @test length(traces) == 1
+        @test only(traces)[:marker][:color] == PlotsBase.rgba_string.(PlotsBase.plot_color.(colors))
+        @test only(traces)[:text] == ["a", "b", "c"]
+        @test length(PlotsBase.plotly_series(scatter(1:3, 1:3, 1:3; markersize = 1:3))) == 1
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)
