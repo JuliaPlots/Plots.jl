@@ -64,6 +64,17 @@ end
     @test_throws ErrorException plot(map(_ -> plot(1:2), 1:5)...; layout = grid(2, 2))
 end
 
+@testset "Reusing a layout (#4579)" begin
+    l, wl = grid(1, 2), @layout [a{0.3w} b]
+    a, b = plot(1:3), plot(3:-1:1)
+    for _ in 1:2
+        @test length(plot(a, b; layout = l).subplots) == 2
+        @test length(plot(rand(3, 2); layout = l).subplots) == 2
+        @test plot(rand(3, 2); layout = wl).layout.widths[1] == 0.3PlotsBase.pct
+    end
+    @test all(c -> c isa PlotsBase.EmptyLayout, l.grid)
+end
+
 @testset "Allowed grid widths/heights" begin
     @test_nowarn grid(2, 1, heights = [0.5, 0.5])
     @test_nowarn grid(4, 1, heights = [0.3, 0.3, 0.3, 0.1])
@@ -119,7 +130,8 @@ end
     @test gl isa PlotsBase.GridLayout
     @test length(gl) == 1
     @test size(gl) == (1, 1)
-    @test PlotsBase.layout_attrs(gl) == (gl, 1)
+    cgl, n = PlotsBase.layout_attrs(gl)
+    @test n == 1 && cgl.grid == gl.grid
 
     @test size(pl, 1) == 2
     @test size(pl, 2) == 2
