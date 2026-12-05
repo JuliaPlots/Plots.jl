@@ -353,6 +353,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     )
     anchor ≡ nothing || (ax[:anchor] = anchor)
     domain ≡ nothing || (ax[:domain] = domain)
+    axis[:mirror] && !RecipesPipeline.is3d(sp) && (ax[:side] = letter ≡ :x ? "top" : "right")
 
     ax[:tickangle] = -axis[:rotation]
     ax[:type] = plotly_scale(axis[:scale])

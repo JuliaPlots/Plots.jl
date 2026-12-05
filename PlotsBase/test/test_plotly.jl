@@ -171,6 +171,14 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(pl)[:test] == "me"
     end
 
+    @testset "Mirrored axes (#2956)" begin
+        pl = plot(1:3)
+        plot!(twinx(pl), 3:-1:1)
+        @test PlotsBase.plotly_layout(pl)[:yaxis2][:side] == "right"
+        l = PlotsBase.plotly_layout(plot(1:3; xmirror = true, ymirror = true))
+        @test l[:xaxis][:side] == "top" && l[:yaxis][:side] == "right"
+    end
+
     @testset "Aspect ratio" begin
         # plotly keeps it at the size it draws the plot, github.com/JuliaPlots/Plots.jl/issues/4891
         yaxis(pl, k = :yaxis) = PlotsBase.plotly_layout(pl)[k]
