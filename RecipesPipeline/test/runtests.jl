@@ -76,7 +76,8 @@ end
     @test RecipesPipeline._nobigs(zeros(BigInt, 2)) |> eltype == Int64
 
     @test dateformatter(1) == "0001-01-01"
-    @test dateformatter(1.0) == "0001-01-01T00:00:00"
+    @test dateformatter(1.0) == "0001-01-01"
+    @test dateformatter(1.5) == "0001-01-01T12:00:00"
     @test datetimeformatter(1) == "0000-12-31T00:00:00.001"
     @test timeformatter(1) == "00:00:00.000000001"
     @test RecipesPipeline.epochdays2epochms(1) == 86_400_000
