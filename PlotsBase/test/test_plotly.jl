@@ -164,6 +164,16 @@ Sys.isunix() && with(:plotly) do
         @test lay[:xaxis][:ticks] == "" && !lay[:xaxis][:automargin]
     end
 
+    @testset "Ribbon without markers (#3537)" begin
+        pl = plot(1:4; ribbon = 0.5, markershape = :circle)
+        traces = PlotsBase.plotly_series(pl)
+        @test length(traces) == 2
+        @test !haskey(traces[1], :marker)
+        @test traces[1][:mode] == "lines"
+        @test traces[2][:mode] == "lines+markers"
+        @test haskey(traces[2], :marker)
+    end
+
     @testset "Extra kwargs" begin
         pl = plot(1:5, test = "me")
         @test PlotsBase.plotly_series(pl)[1][:test] == "me"
