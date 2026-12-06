@@ -243,6 +243,11 @@ end
     y = randn(rng, 1024)
     pl = marginalkde(x, x + y)
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
+    @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
+    @test_throws "has only 1 subplot" marginalkde!(plot(), x, y)
+    @test marginalkde!(pl, x, y) isa PlotsBase.Plot
 end
 
 @testset "violin" begin

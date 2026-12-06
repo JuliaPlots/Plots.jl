@@ -197,3 +197,10 @@ end
     @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(pl[2])
     @test PlotsBase.ylims(pl[1]) != PlotsBase.ylims(pl[2])
 end
+
+@testset "Series in a missing subplot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5384
+    pl = plot(1:2)
+    @test_throws "has only 1 subplot" plot!(pl, 1:2; subplot = 2)
+    @test_throws "has only 1 subplot" plot!(pl, 1:2; subplot = 3)
+end
