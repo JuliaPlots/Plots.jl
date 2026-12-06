@@ -577,3 +577,13 @@ end
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
 end
+
+@testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; xrotation = 90, yrotation = 45)
+        PlotsBase.prepare_output(pl)
+        angles(labels) = PythonPlot.pyconvert(Vector{Float64}, [lab.get_rotation() for lab in labels])
+        @test all(==(90), angles(pl[1].o.get_xticklabels()))
+        @test all(==(45), angles(pl[1].o.get_yticklabels()))
+    end
+end

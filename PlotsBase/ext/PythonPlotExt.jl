@@ -1346,7 +1346,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 fontProperties = Dict(
                     "math_fontfamily" => _py_get_matching_math_font(axis[:tick_font_family]),
                     "size" => _py_thickness_scale(plt, axis[:tick_font_size]),
-                    "rotation" => axis[:tick_font_rotation],
+                    "rotation" => axis[:rotation],
                     "family" => axis[:tick_font_family],
                 )
                 positions = getproperty(ax, get_axis(letter, :ticks))()
@@ -1361,6 +1361,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
                 pyaxis.set_tick_params(
                     direction = axis[:tick_direction] ≡ :out ? "out" : "in",
+                    labelrotation = axis[:rotation],
                     width = _py_thickness_scale(plt, intensity),
                     length = axis[:tick_direction] ≡ :none ? 0 :
                         length_factor * _py_thickness_scale(plt, intensity),
