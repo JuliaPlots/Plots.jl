@@ -9,6 +9,7 @@ using Interact
 using NaNMath
 using Plots
 using Test
+import GR
 
 const PlotsBase = Plots.PlotsBase
 
@@ -290,9 +291,11 @@ end
     @test show(devnull, pl) isa Nothing
 
     # github.com/JuliaPlots/Plots.jl/issues/5509, a distribution is drawn as its pdf
-    for d in (Normal(), Poisson(3))
-        a, b = density(d)[1][1], plot(d)[1][1]
-        @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
+    with(:gr) do
+        for d in (Normal(), Poisson(3))
+            a, b = density(d)[1][1], plot(d)[1][1]
+            @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
+        end
     end
 end
 
