@@ -1205,9 +1205,12 @@ if plotattributes[csym] isa ColorPalette
     plotattributes[asym] isa AbstractVector || (α = plotattributes[asym])
     plotattributes[csym] = cgrad(plotattributes[csym], categorical = true, alpha = α)
 elseif !(plotattributes[csym] isa ColorGradient)
-    plotattributes[csym] =
+    plotattributes[csym] = if (sc = get(plotattributes, :seriescolor, nothing)) isa ColorGradient
+        sc
+    else
         typeof(plotattributes[asym]) <: AbstractVector ? cgrad() :
-        cgrad(alpha = plotattributes[asym])
+            cgrad(alpha = plotattributes[asym])
+    end
 end
 
 # get a good default linewidth... 0 for surface and heatmaps
