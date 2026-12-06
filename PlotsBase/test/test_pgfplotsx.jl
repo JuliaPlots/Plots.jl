@@ -540,6 +540,12 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Nearly constant data" begin
+        tex = String(repr("application/x-tex", plot(1:4, [1000, 1000, 1000, 999.999])))
+        lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])
+        @test lim("max") - lim("min") ≥ 1.0e-5 * 1000
+    end
+
     @testset "Unitful interaction" begin
         yreg = r"ylabel=\{((?:[^{}]*\{[^{}]*\})*[^{}]*?)\}"
         pl1 = plot([1u"s", 2u"s"], [1u"m", 2u"m"], xlabel = "t", ylabel = "diameter")

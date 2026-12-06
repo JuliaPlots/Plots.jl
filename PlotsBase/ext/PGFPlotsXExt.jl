@@ -1570,6 +1570,14 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     else
         axis_limits(sp, letter)
     end
+    if !is_log_scale && !ispolar(sp)
+        # pgfplots fails with "Dimension too large" for spans this small relative to the values
+        minspan = 1.0e-5 * max(abs(lims[1]), abs(lims[2]))
+        if lims[2] - lims[1] < minspan
+            mid = (lims[1] + lims[2]) / 2
+            lims = (mid - minspan / 2, mid + minspan / 2)
+        end
+    end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
 
     if axis[:ticks] ∉ (nothing, false, :none, :native) && framestyle ≢ :none
