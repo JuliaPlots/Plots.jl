@@ -20,6 +20,18 @@ using OffsetArrays
     end
 end
 
+@testset "Shapes in 3d (#2845)" begin
+    # a concave L, filled as triangles that cover it
+    x, y = [0, 2, 2, 1, 1, 0], [0, 0, 1, 1, 2, 2]
+    tris = PlotsBase.polygon_triangles(x, y, 0.5x)
+    area(a, b, c) = abs((x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a])) / 2
+    @test length(tris) == 4 && sum(t -> area(t...), tris) ≈ 3
+    pl = plot([0, 1, 1, NaN, 2, 3, 3], [0, 0, 1, NaN, 0, 0, 1], zeros(7); seriestype = :shape)
+    sts = [s[:seriestype] for s in pl[1].series_list]
+    @test :mesh3d in sts && :path3d in sts
+    @test length(only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:connections]) == 2
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
