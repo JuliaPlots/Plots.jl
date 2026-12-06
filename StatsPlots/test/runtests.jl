@@ -336,6 +336,11 @@ end
     @df singers boxplot!(string.(:VoicePart), :Height, fillalpha = 0.75, linewidth = 2)
     @df singers dotplot!(string.(:VoicePart), :Height, marker = (:black, stroke(0)))
     @test true
+
+    # github.com/JuliaPlots/Plots.jl/issues/5306
+    x = ones(7)
+    x[2] -= 1.0e-16
+    @test all(==(1), dotplot(x)[1][1][:x])
 end
 
 @testset "ea_histogram" begin
