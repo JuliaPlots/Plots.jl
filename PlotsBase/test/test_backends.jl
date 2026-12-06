@@ -150,6 +150,16 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR draws the bars of a polar histogram around the center (#1952)" begin
+    with(:gr) do
+        pl = bar([π], [1]; projection = :polar, legend = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        fill = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#009af9\"", svg)[1]
+        xs = [parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*([-\d.e]+)", fill)]
+        # the bar points to the left of the center, which is about half of the 2400 wide canvas
+        @test maximum(xs) < 1300
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

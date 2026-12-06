@@ -2299,6 +2299,9 @@ end
 
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
+    if ispolar(series)
+        x, y = PlotsBase.convert_to_polar(x, y, gr_y_axislims(series[:subplot]))
+    end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
         if length(rng) > 1
