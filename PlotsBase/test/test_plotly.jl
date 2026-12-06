@@ -172,7 +172,7 @@ Sys.isunix() && with(:plotly) do
     end
 
     @testset "Mirrored axes (#2956)" begin
-        pl = plot(1:3)
+        pl = plot(1:3; title = "a")
         plot!(twinx(pl), 3:-1:1)
         l = PlotsBase.plotly_layout(plot(pl, plot(1:3)))
         @test l[:yaxis2][:side] == "right"

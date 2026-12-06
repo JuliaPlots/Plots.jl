@@ -535,9 +535,9 @@ function plotly_layout(plt::Plot)
                 end
                 # a twin overlays its subplot, else it gets a background of its own over the series there
                 if PlotsBase.istwin(sp)
-                    px, py = plotly_link_indices(plt, sp.parent)
-                    xax[:overlaying] = "x$px"
-                    spidx == y_idx && (yax[:overlaying] = "y$py")
+                    xp, yp = plotly_link_indices(plt, sp.parent)
+                    xax[:overlaying] = "x$xp"
+                    spidx == y_idx && (yax[:overlaying] = "y$yp")
                 end
             end
         end
