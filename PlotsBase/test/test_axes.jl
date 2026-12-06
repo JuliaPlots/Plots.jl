@@ -577,3 +577,14 @@ end
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
 end
+
+@testset "Twin axis limits follow the aspect ratio of the parent" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4987
+    x = 0:4
+    pl = plot(x ./ 4, 4x; aspect_ratio = :equal, size = (900, 300))
+    plot!(twinx(pl), x ./ 4, 10 .+ 4x)
+    show(devnull, MIME("image/png"), pl)  # lays out the plot areas
+    lims = PlotsBase.axis_limits.(pl.subplots, :x)
+    @test lims[1][1] < 0 && lims[1][2] > 1  # widened by the aspect ratio
+    @test lims[1] == lims[2]
+end
