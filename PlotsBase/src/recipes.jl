@@ -1199,6 +1199,7 @@ Commons.@attributes function error_style!(plotattributes::AKW)
     markercolor --> msc
     linecolor := msc
     linewidth --> plotattributes[:markerstrokewidth]
+    series_annotations := nothing
     label --> ""
 end
 
