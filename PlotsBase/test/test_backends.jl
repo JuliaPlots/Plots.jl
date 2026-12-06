@@ -287,3 +287,16 @@ end
         end
     end
 end
+
+@testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for ticks in (false, :none)
+            pl = heatmap(rand(3, 3); colorbar_ticks = ticks)
+            PlotsBase.prepare_output(pl)
+            @test !any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+        end
+        pl = heatmap(rand(3, 3))
+        PlotsBase.prepare_output(pl)
+        @test any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+    end
+end
