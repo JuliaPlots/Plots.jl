@@ -2227,10 +2227,12 @@ function gr_draw_segments(series, x, y, z, fillrange, clims)
         if is2d && fillrange ≢ nothing
             (fc = get_fillcolor(series, clims, i)) |> gr_set_fillcolor
             gr_set_fillstyle(get_fillstyle(series, i))
-            fx = _cycle(x, vcat(rng, reverse(rng)))
-            fy = vcat(_cycle(fr_from, rng), _cycle(fr_to, reverse(rng)))
             gr_set_transparency(fc, get_fillalpha(series, i))
-            GR.fillarea(fx, fy)
+            # one polygon for each run where the fill is finite, else the gaps get joined across
+            xs, lo, hi = _cycle(x, rng), _cycle(fr_from, rng), _cycle(fr_to, rng)
+            for r in DataSeries.iter_segments(xs, lo, hi)
+                GR.fillarea(vcat(xs[r], reverse(xs[r])), vcat(lo[r], reverse(hi[r])))
+            end
         end
         (lc = get_linecolor(series, clims, i)) |> gr_set_fillcolor
         gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)

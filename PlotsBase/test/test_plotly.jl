@@ -145,6 +145,12 @@ Sys.isunix() && with(:plotly) do
         @test logged[:colorbar][:tickvals] ≈ [-2, -1, 0]
     end
 
+    @testset "Ribbon with a gap (#2923)" begin
+        t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
+        # a polygon for each side of the gap, which `toself` closes on its own
+        @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)

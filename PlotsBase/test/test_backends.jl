@@ -110,6 +110,13 @@ end
     end
 end
 
+@testset "GR fills a ribbon with a gap in two parts (#2923)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
+        @test count(r"<path[^>]*fill-opacity=\"0.5\"", svg) == 2
+    end
+end
+
 @testset "GR keeps room for the tick labels of a colorbar (#4946)" begin
     with(:gr) do
         function pad(z)
