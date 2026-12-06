@@ -649,3 +649,10 @@ end
     pl = boxplot(xx * 20_000, yy, xticks = (xtick * 20_000, xtick))
     @test show(devnull, pl) isa Nothing
 end
+
+@testset "@df expressions" begin
+    t = (t0 = 1:3, var"a b" = [1.0, 2, 3], a = [1.0, 2, 3], b = [4.0, 5, 6])
+    pl = @df t plot(:t0, Symbol("a b"))
+    @test pl[1][1][:y] == t.a
+    @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
+end
