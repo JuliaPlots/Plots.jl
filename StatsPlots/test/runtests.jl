@@ -8,6 +8,7 @@ using RDatasets
 using Interact
 using NaNMath
 using Plots
+using Dates
 using Test
 
 const PlotsBase = Plots.PlotsBase
@@ -49,6 +50,27 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     gplr = groupedbar(data, bar_position = :stack)
     @test NaNMath.maximum(gplr[1][1][:y]) == 22
     @test NaNMath.maximum(gplr[1][end][:y]) == 12
+
+    dates = Date(2020):Day(1):Date(2020, 1, 4)
+    gpd = groupedbar(dates, rand(4, 2), bar_position = :stack)
+    @test gpd[1][:xaxis][:ticks][2] == collect(dates)
+    @test gpd[1][:xaxis][:extrema].emax < 5
+
+    gpf = groupedbar(
+        repeat(["a", "b"], inner = 2),
+        rand(4),
+        group = repeat(["x", "y"], 2),
+        xformatter = s -> "<$s>",
+    )
+    @test gpf[1][:xaxis][:ticks][2] == ["<a>", "<b>"]
+
+    for perm in ((:y, :x), (:x, :y))
+        gpp = groupedbar(rand(3, 2), permute = perm, ylims = (0, 5))
+        @test gpp[1][:xaxis][:lims] == (0, 5)
+        @test gpp[1][:yaxis][:lims] ≡ :auto
+        gph = groupedhist(randn(100), group = rand(1:2, 100), permute = perm, ylims = (0, 5))
+        @test gph[1][:xaxis][:lims] == (0, 5)
+    end
 end # testset
 
 @testset "dendrogram" begin
