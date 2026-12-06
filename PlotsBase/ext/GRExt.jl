@@ -1786,8 +1786,11 @@ function gr_draw_axes(sp, vp)
 
         # fill the plot area
         gr_set_fill(plot_color(sp[:background_color_inside]))
-        area_x = [x_min, x_min, x_min, x_max, x_max, x_max, x_min]
-        area_y = [y_min, y_min, y_max, y_max, y_max, y_min, y_min]
+        xmax_side, ymax_side = PlotsBase.viewer_sides_3d(sp)
+        x_far, x_near = xmax_side ? (x_min, x_max) : (x_max, x_min)
+        y_far, y_near = ymax_side ? (y_max, y_min) : (y_min, y_max)
+        area_x = [x_far, x_far, x_far, x_near, x_near, x_near, x_far]
+        area_y = [y_near, y_near, y_far, y_far, y_far, y_near, y_near]
         area_z = [z_min, z_max, z_max, z_max, z_min, z_min, z_min]
         x_bg, y_bg = RecipesPipeline.unzip(GR.wc3towc.(area_x, area_y, area_z))
         GR.fillarea(x_bg, y_bg)
@@ -1976,13 +1979,14 @@ function gr_label_ticks_3d(sp, letter, ticks)
 
     isy, isz = letter .≡ (:y, :z)
     n0, n1 = isy ? (namax, namin) : (namin, namax)
+    swap_n, swap_f = PlotsBase.axis_swap_3d(sp, letter)
 
     gr_set_tickfont(sp, letter)
-    nt = sp[:framestyle] ≡ :origin ? 0 : ax[:mirror] ? n1 : n0
-    ft = sp[:framestyle] ≡ :origin ? 0 : ax[:mirror] ? famax : famin
+    nt = sp[:framestyle] ≡ :origin ? 0 : xor(ax[:mirror], swap_n) ? n1 : n0
+    ft = sp[:framestyle] ≡ :origin ? 0 : xor(ax[:mirror], swap_f) ? famax : famin
 
     rot = mod(ax[:rotation], 360)
-    sgn = ax[:mirror] ? -1 : 1
+    sgn = xor(ax[:mirror], swap_n && !isz) ? -1 : 1
 
     cvs, dvs = ticks
 
@@ -2070,30 +2074,39 @@ function gr_label_axis_3d(sp, letter)
         letters = axes_letters(sp, letter)
         (amin, amax), (namin, namax), (famin, famax) = map(l -> axis_limits(sp, l), letters)
         n0, n1 = letter ≡ :y ? (namax, namin) : (namin, namax)
+        swap_n, swap_f = PlotsBase.axis_swap_3d(sp, letter)
+        side_flipped = xor(ax[:mirror], swap_n && letter ≢ :z)
 
         GR.savestate()
         gr_set_font(
             guidefont(ax),
             sp,
             halign = (:left, :hcenter, :right)[sign(ax[:rotation]) + 2],
-            valign = ax[:mirror] ? :bottom : :top,
+            valign = side_flipped ? :bottom : :top,
             rotation = ax[:rotation],
             # color = ax[:guide_font_color],
         )
         ag = 0.5(amin + amax)
-        ng = ax[:mirror] ? n1 : n0
-        fg = ax[:mirror] ? famax : famin
+        ng = xor(ax[:mirror], swap_n) ? n1 : n0
+        fg = xor(ax[:mirror], swap_f) ? famax : famin
         x, y = gr_w3tondc(sort_3d_axes(ag, ng, fg, letter)...)
         if letter in (:x, :y)
             h = gr_axis_height(sp, ax)
             x_offset = letter ≡ :x ? -h : h
             y_offset = -h
+            if swap_n
+                (x0, y0), (x1, y1) = map(
+                    a -> gr_w3tondc(sort_3d_axes(a, ng, fg, letter)...),
+                    (amin, amax),
+                )
+                y_offset, x_offset = 2.2h .* sincosd(atand(y1 - y0, x1 - x0) - 90)
+            end
         else
             x_offset = -0.03 - gr_axis_width(sp, ax)
             y_offset = 0
         end
         letter ≡ :z && GR.setcharup(-1, 0)
-        sgn = ax[:mirror] ? -1 : 1
+        sgn = side_flipped ? -1 : 1
         gr_text(x + sgn * x_offset, y + sgn * y_offset, PlotsBase.get_guide(ax))
         GR.restorestate()
     end
