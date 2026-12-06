@@ -150,6 +150,20 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR places an image on flipped axes (#4903)" begin
+    with(:gr) do
+        img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
+        for (xflip, yflip) in Iterators.product((false, true), (false, true))
+            corner = (xflip ? 102.5 : 99.5, yflip ? 99.5 : 102.5)  # top left of the image on screen
+            pl = plot(img; xlim = (0, 150), ylim = (0, 150), xflip, yflip, legend = false)
+            scatter!(pl, [corner[1]], [corner[2]])
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            x, y = parse.(Float64, match(r"<image[^>]*translate\(([\d.]+), ([\d.]+)\)", svg).captures)
+            cx, cy = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", svg).captures)
+            @test isapprox([x, y], [cx, cy]; atol = 2)
+        end
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
