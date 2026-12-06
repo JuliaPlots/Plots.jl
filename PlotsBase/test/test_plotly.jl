@@ -26,6 +26,18 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "Arrow heads (#4593)" begin
+        arrows(pl) = filter(
+            a -> a[:showarrow], (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:annotations])
+        )
+        @test isempty(arrows(plot(1:3)))
+        anns = arrows(quiver([1, 2, 3], [3, 2, 1]; quiver = ([1, 1, 1], [1, 2, 3])))
+        @test length(anns) == 3
+        @test (anns[1][:ax], anns[1][:ay], anns[1][:x], anns[1][:y]) == (1, 3, 2, 4)
+        @test anns[1][:arrowhead] == 2 && anns[1][:startarrowhead] == 0
+        @test only(arrows(plot(1:3; arrow = :both)))[:startarrowhead] == 2
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π

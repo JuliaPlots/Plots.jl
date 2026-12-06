@@ -568,15 +568,32 @@ function plotly_layout(plt::Plot)
             end
         end
 
-        # # arrows
-        # for sargs in seriesargs
-        #     a = sargs[:arrow]
-        #     if sargs[:seriestype] in (:path, :line) && typeof(a) <: Arrow
-        #         add_arrows(sargs[:x], sargs[:y]) do xyprev, xy
-        #             push!(plotattributes_out[:annotations], get_annotation_dict_for_arrow(sargs, xyprev, xy, a))
-        #         end
-        #     end
-        # end
+        # arrows
+        if !RecipesPipeline.is3d(sp) && !ispolar(sp)
+            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
+            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            for series in series_list(sp)
+                (a = series[:arrow]) isa PlotsBase.Arrow || continue
+                color = rgba_string(
+                    plot_color(get_linecolor(series, 1), get_linealpha(series, 1)),
+                )
+                head, tail = a.side in (:head, :both), a.side in (:tail, :both)
+                PlotsBase.add_arrows(series[:x], series[:y]) do (x0, y0), (x1, y1)
+                    ann = KW(
+                        :x => xscale(x1), :y => yscale(y1),
+                        :ax => xscale(x0), :ay => yscale(y0),
+                        :xref => "x$(x_idx)", :yref => "y$(y_idx)",
+                        :axref => "x$(x_idx)", :ayref => "y$(y_idx)",
+                        :text => "", :showarrow => true,
+                        :arrowhead => head ? 2 : 0, :startarrowhead => tail ? 2 : 0,
+                        :arrowsize => (a.headlength + a.headwidth) / 2,
+                        :arrowwidth => get_linewidth(series, 1),
+                        :arrowcolor => color,
+                    )
+                    push!(plotattributes_out[:annotations], ann)
+                end
+            end
+        end
 
         ispolar(sp) && (plotattributes_out[:direction] = "counterclockwise")
 
