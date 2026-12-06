@@ -1,3 +1,14 @@
+@testset "GR 3d guide rotation (#3900)" begin
+    with(:gr) do
+        svg(; kw...) =
+            sprint(show, MIME("image/svg+xml"), surface([i * j for i in 1:3, j in 1:3]; xlabel = "x", ylabel = "y", zlabel = "z", kw...))
+        base = svg()
+        for kw in (:xguidefontrotation, :yguidefontrotation, :zguidefontrotation)
+            @test svg(; kw => 45) != base
+        end
+    end
+end
+
 @testset "extension registry" begin
     # github.com/JuliaPlots/Plots.jl/issues/5191
     for pkg in TEST_PACKAGES
