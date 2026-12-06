@@ -9,6 +9,7 @@ using Interact
 using NaNMath
 using Plots
 using Test
+import GR
 
 const PlotsBase = Plots.PlotsBase
 
@@ -650,9 +651,11 @@ end
     @test show(devnull, pl) isa Nothing
 end
 
-@testset "boxplot with missing values" begin
+@testset "boxplot and violin with missing values" begin
     # github.com/JuliaPlots/Plots.jl/issues/5401
-    y = [1.0, 2.0, 3.0, 4.0, NaN, 5.0, missing, 6.0, 7.0, 8.0]
-    pl = boxplot(repeat(["a", "b"], 5), y)
-    @test show(devnull, pl) isa Nothing
+    x, y = repeat(["a", "b"], 5), [1.0, 2.0, 3.0, 4.0, NaN, 5.0, missing, 6.0, 7.0, 8.0]
+    with(:gr) do
+        @test show(devnull, boxplot(x, y)) isa Nothing
+        @test show(devnull, violin(x, y)) isa Nothing
+    end
 end
