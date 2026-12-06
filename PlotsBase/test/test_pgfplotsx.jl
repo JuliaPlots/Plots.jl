@@ -540,6 +540,17 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Guide alignment" begin
+        guide_at(letter; kw...) = match(
+            Regex("$(letter)label style=\\{.*?ticklabel cs:([\\d.]+)\\)\\}\\}"),
+            sprint(show, MIME("application/x-tex"), plot(1:3; xguide = "x", yguide = "y", kw...)),
+        ).captures[1]
+        @test guide_at(:y; yguide_font_valign = :top) == "1"
+        @test guide_at(:y; yguide_font_valign = :bottom) == "0"
+        @test guide_at(:y) == "0.5"
+        @test guide_at(:x; xguide_font_halign = :right) == "1"
+    end
+
     @testset "Unitful interaction" begin
         yreg = r"ylabel=\{((?:[^{}]*\{[^{}]*\})*[^{}]*?)\}"
         pl1 = plot([1u"s", 2u"s"], [1u"m", 2u"m"], xlabel = "t", ylabel = "diameter")
