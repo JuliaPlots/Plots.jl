@@ -33,3 +33,10 @@ end
     pl = plot(x, y, xlims = span, limits_modifiers = :none)
     @test PlotsBase.xlims(pl) == ref_xlims
 end
+
+@testset "Date ticks are labeled by their date" begin
+    x = Date(2021, 1, 1):Day(1):Date(2021, 12, 31)
+    pl = plot(x, 1:length(x); xticks = x[10]:Day(60):x[end - 10])
+    _, labels = PlotsBase.Commons.get_ticks(pl[1], pl[1][:xaxis])
+    @test first(labels) == "2021-01-10"
+end
