@@ -619,7 +619,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     )
                     push!(series_opt, "area legend" => nothing)
                 end
+                n_contents = length(axis.contents)
                 pgfx_add_series!(Val(st), axis, series_opt, series, series_func, opt)
+                length(axis.contents) == n_contents && continue
                 last_plot =
                     axis.contents[end] isa PGFPlotsX.LegendEntry ? axis.contents[end - 1] :
                     axis.contents[end]
