@@ -9,6 +9,7 @@ using Interact
 using NaNMath
 using Plots
 using Test
+import GR
 
 const PlotsBase = Plots.PlotsBase
 
@@ -340,7 +341,9 @@ end
     # github.com/JuliaPlots/Plots.jl/issues/5306
     x = ones(7)
     x[2] -= 1.0e-16
-    @test all(==(1), dotplot(x)[1][1][:x])
+    with(:gr) do
+        @test all(==(1), dotplot(x)[1][1][:x])
+    end
 end
 
 @testset "ea_histogram" begin
