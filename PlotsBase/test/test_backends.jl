@@ -287,3 +287,12 @@ end
         end
     end
 end
+
+@testset "PythonPlot contourf keeps a categorical gradient flat (#4425)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = contourf(rand(8, 8); c = cgrad([:red, :green, :blue], categorical = true), levels = 10)
+        PlotsBase.prepare_output(pl)
+        fc = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][end].get_facecolor())
+        @test size(unique(eachrow(fc))) == (3,)
+    end
+end
