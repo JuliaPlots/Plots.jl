@@ -577,3 +577,16 @@ end
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
 end
+
+@testset "Ticks of dates set after the plot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4829
+    dates = Date(2023, 1, 1):Day(1):Date(2023, 1, 5)
+    labels = Dates.format.(dates, "dd-u")
+    for p in (plot(dates, 1:5), plot(dates, 1:5)[1])
+        xticks!(p, (dates, labels))
+        @test PlotsBase.get_ticks(p isa Plot ? p[1] : p, :x)[2] == labels
+    end
+    p = plot(dates, 1:5)
+    xticks!(p, dates, labels)
+    @test PlotsBase.get_ticks(p[1], :x)[2] == labels
+end
