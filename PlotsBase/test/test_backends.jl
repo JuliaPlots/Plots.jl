@@ -150,6 +150,19 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR keeps room for tick labels at the ends of the axes (#3223)" begin
+    with(:gr) do
+        minpad(lim) = begin
+            pl = plot(1:10; xlims = lim, ylims = lim, tickfontsize = 30)
+            PlotsBase.prepare_output(pl)
+            PlotsBase._update_min_padding!(pl[1])
+        end
+        wide, narrow = minpad((0, 10)), minpad((0, 9.5))
+        # the right and top ends hold the labels `10`
+        @test wide[3] > narrow[3]
+        @test wide[2] > narrow[2]
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
