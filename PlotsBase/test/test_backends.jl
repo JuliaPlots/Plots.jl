@@ -110,6 +110,15 @@ end
     end
 end
 
+@testset "GR draws contour lines with their linealpha (#2228)" begin
+    with(:gr) do
+        x = range(-3, 3, length = 30)
+        pl = contour(x, x, (x, y) -> exp(-(x^2 + y^2)); linealpha = 0.2, levels = 5, colorbar = false, framestyle = :none, grid = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
+    end
+end
+
 @testset "GR keeps room for the tick labels of a colorbar (#4946)" begin
     with(:gr) do
         function pad(z)
