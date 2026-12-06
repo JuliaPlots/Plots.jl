@@ -1610,8 +1610,10 @@ function gr_get_legend_geometry(vp, sp)
         gr_set_font(legendfont(sp), sp)
         for series in series_list(sp)
             should_add_to_legend(series) || continue
-            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(series[:label])))
-            texth = max(texth, t - b)
+            label = string(series[:label])
+            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, label))
+            # the box of a math text fits its ink, with no room between the lines as in plain text
+            texth = max(texth, (t - b) * (occursin(r"\$[^\$]+?\$", label) ? 1.25 : 1))
             textw = max(textw, r - l)  # holds text width right now
             nseries += 1
         end
