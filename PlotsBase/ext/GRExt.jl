@@ -2103,12 +2103,16 @@ gr_add_title(sp, vp_plt, vp_sp) =
 if (title = sp[:title]) |> !isempty
     GR.savestate()
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
-    # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks
+    # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks,
+    # and where the plot area leaves no room above it, as for the subplot of `plot_title`
     top_axis =
         mirrored(sp[:xaxis], :top) ||
         any(isp -> parent(isp) === sp && mirrored(isp[:xaxis], :top), sp.plt.inset_subplots)
-    title_y, title_valign =
-        top_axis ? (vp_sp.ymax, :top) : (vp_plt.ymax + title_gap_ndc, :bottom)
+    title_y, title_valign = if top_axis || vp_plt.ymax + title_gap_ndc ≥ vp_sp.ymax
+        vp_sp.ymax, :top
+    else
+        vp_plt.ymax + title_gap_ndc, :bottom
+    end
     xpos, ypos, halign, valign = if (loc = sp[:titlelocation]) ≡ :left
         vp_plt.xmin, title_y, :left, title_valign
     elseif loc ≡ :center
