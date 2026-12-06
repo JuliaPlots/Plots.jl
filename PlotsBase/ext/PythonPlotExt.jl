@@ -865,6 +865,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if !ismatrix(x) || !ismatrix(y)
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
+            # 3d axes do not clip, so the cells outside the limits are left out
+            (x0, x1), (y0, y1), (z0, z1) = axis_limits.(Ref(sp), (:x, :y, :z))
+            z = @. ifelse((x0 ≤ x ≤ x1) & (y0 ≤ y ≤ y1) & (z0 ≤ z ≤ z1), z, NaN)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value

@@ -287,3 +287,13 @@ end
         end
     end
 end
+
+@testset "PythonPlot surface stays inside the axis limits (#2475)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = y = range(-3, 3, 20)
+        pl = surface(x, y, [exp(-a^2 - b^2) for b in y, a in x]; xlims = (-1, 1), ylims = (-1, 1))
+        PlotsBase.prepare_output(pl)
+        verts = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][1]._vec)
+        @test all(v -> -1 ≤ v ≤ 1, filter(!isnan, verts[1:2, :]))
+    end
+end
