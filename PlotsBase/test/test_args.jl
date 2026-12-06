@@ -203,3 +203,11 @@ end
     @test startswith(printed("linewidth"), ":linewidth\n")
     @test_throws ErrorException printed("nothere")
 end
+
+@testset "userplot! on a subplot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4898
+    pl = plot(layout = (2, 1))
+    matrixheatmap!(pl[1], reshape(1:12, 3, 4))
+    @test length(pl[1].series_list) == 1
+    @test isempty(pl[2].series_list)
+end
