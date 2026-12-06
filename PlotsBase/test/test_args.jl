@@ -159,6 +159,11 @@ end
     @test show(devnull, matrixheatmap(reshape(1:12, 3, 4))) isa Nothing
 end
 
+@testset "palette as a string" begin
+    @test plot(1:3; palette = "seaborn_colorblind")[1][:color_palette] ==
+        plot(1:3; palette = :seaborn_colorblind)[1][:color_palette]
+end
+
 @testset "Formatters" begin
     ts = range(DateTime(today()), step = Hour(1), length = 24)
     p1 = plot(ts, 100randn(24))
