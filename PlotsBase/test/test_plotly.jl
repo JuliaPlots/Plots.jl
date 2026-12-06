@@ -258,6 +258,15 @@ Sys.isunix() && with(:plotly) do
         @test all(endswith.(PlotsBase.plotly_series(pl)[1][:x], ["0$i:00:00" for i in 1:3]))
     end
 
+    @testset "Polar subplot domain (#2963)" begin
+        pl = plot(plot(), plot(1:5, proj = :polar))
+        PlotsBase.prepare_output(pl)
+        trace = only(filter(t -> t[:type] == :scatterpolar, PlotsBase.plotly_series(pl)))
+        @test trace[:subplot] == "polar2"
+        x_domain = PlotsBase.plotly_layout(pl)[:polar2][:domain][:x]
+        @test 0.4 < x_domain[1] < x_domain[2] ≤ 1
+    end
+
     @testset "Requirejs" begin
         pl = plot(sin, 0, 2pi)
         io = PipeBuffer()
