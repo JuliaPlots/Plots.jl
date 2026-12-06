@@ -1,5 +1,6 @@
 using MultivariateStats
 using Distributions
+using Dates
 using StableRNGs
 using Clustering
 using StatsPlots
@@ -210,6 +211,13 @@ end
         errorline!(x, y[:, :, 6], errortype = :percentile, errorstyle = :stick)
         @test show(devnull, pl) isa Nothing
     end
+
+    # date x values stay dates, github.com/JuliaPlots/Plots.jl/issues/5290
+    t = DateTime(2000):Hour(1):DateTime(2000, 1, 2)
+    pl = plot(t, randn(StableRNG(1), length(t)))
+    errorline!(t[10:20], randn(StableRNG(2), 11, 5))
+    @test isempty(pl[1][:xaxis][:discrete_values])
+    @test show(devnull, MIME("image/png"), pl) isa Nothing
 end
 
 @testset "qqplot" begin
