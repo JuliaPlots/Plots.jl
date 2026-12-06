@@ -150,6 +150,13 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR draws a volume (#4689)" begin
+    with(:gr) do
+        svg(v) = sprint(show, MIME("image/svg+xml"), plot(v; seriestype = :volume))
+        @test occursin("<image", svg(rand(8, 8, 8)))
+        @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
