@@ -76,6 +76,16 @@ end
     @test pl[2][:colorbar] ≡ :none
 end
 
+@testset "hline, vline colors" begin
+    colors = [:red, :green, :blue, :yellow]
+    expected = [RGBA(colorant"red"), RGBA(colorant"green"), RGBA(colorant"blue"), RGBA(colorant"yellow")]
+    for f in (hline, vline)
+        sr = f([1, 2, 3, 4]; color = colors)[1][1]
+        @test sr[:linecolor][1:3:end] == expected
+        @test sr[:linecolor][1:3] == fill(expected[1], 3)
+    end
+end
+
 @testset "vline, vspan" begin
     vl = vline([1], limits_modifiers = :none)
     @test PlotsBase.xlims(vl) == (1, 2)
