@@ -197,3 +197,9 @@ end
     @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(pl[2])
     @test PlotsBase.ylims(pl[1]) != PlotsBase.ylims(pl[2])
 end
+
+@testset "Link nested plots" begin
+    pl = plot(map(i -> plot(plot(i .* (1:3)); title = "$i"), 1:2)..., link = :all)
+    @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(pl[2])
+    @test PlotsBase.ylims(pl[1]) == PlotsBase.ylims(pl[2])
+end
