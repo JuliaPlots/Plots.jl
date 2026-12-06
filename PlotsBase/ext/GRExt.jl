@@ -2337,11 +2337,32 @@ function gr_gridit(x, y, z, nx = 200, ny = 200)
     return xs, ys, vec(zs)
 end
 
+# resample (θ, r) data onto a cartesian grid over the unit disk
+function gr_polar_contour_grid(θ, r, z, (rmin, rmax), n = 300)
+    xs = range(-1, 1, n)
+    zs = fill(NaN, n, n)
+    for j in 1:n, i in 1:n
+        ρ = rmin + hypot(xs[i], xs[j]) * (rmax - rmin)
+        t = mod(atan(xs[j], xs[i]) - first(θ), 2π) + first(θ)
+        (r[1] ≤ ρ ≤ r[end] && t ≤ θ[end]) || continue
+        a = clamp(searchsortedlast(θ, t), 1, length(θ) - 1)
+        b = clamp(searchsortedlast(r, ρ), 1, length(r) - 1)
+        u, v = (t - θ[a]) / (θ[a + 1] - θ[a]), (ρ - r[b]) / (r[b + 1] - r[b])
+        zs[i, j] =
+            (1 - u) * (1 - v) * z[a, b] + u * (1 - v) * z[a + 1, b] +
+            (1 - u) * v * z[a, b + 1] + u * v * z[a + 1, b + 1]
+    end
+    return xs, xs, zs
+end
+
 function gr_draw_contour(series, x, y, z, clims)
     GR.setprojectiontype(0)
     GR.setspace(clims[1], clims[2], 0, 90)
     gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
     gr_set_transparency(get_fillalpha(series))
+    if ispolar(series) && size(z) == (length(x), length(y))
+        x, y, z = gr_polar_contour_grid(x, y, z, gr_y_axislims(series[:subplot]))
+    end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
     if series[:fillrange] ≢ nothing
