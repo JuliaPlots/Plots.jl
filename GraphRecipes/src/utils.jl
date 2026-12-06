@@ -186,7 +186,7 @@ function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0
     position = annotation[1:2]
     plot_size = get(p, :size, (600, 400))
     fontsize = annotation[4]
-    xextent_length = width_scalar * (600 / plot_size[1]) * fontsize * length(str)^0.8
+    xextent_length = width_scalar * (600 / plot_size[1]) * fontsize * max(length(str), 1)^0.8
     xextent = [position[1] - xextent_length, position[1] + xextent_length]
     yextent_length = height_scalar * (400 / plot_size[2]) * fontsize
     yextent = [position[2] - yextent_length, position[2] + yextent_length]
@@ -254,7 +254,7 @@ function process_edge_attribute(attr, source, destiny, weights)
             attr(si, di, wi) for
                 (i, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         ][:] |> permutedims
-    elseif attr isa Dict
+    elseif attr isa AbstractDict
         attr = [attr[(si, di)] for (si, di) in zip(source, destiny)][:] |> permutedims
     elseif all(size(attr) .!= 1)
         attr = [attr[si, di] for (si, di) in zip(source, destiny)][:] |> permutedims

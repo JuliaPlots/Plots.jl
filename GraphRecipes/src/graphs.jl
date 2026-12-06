@@ -36,7 +36,7 @@ function prepare_graph_inputs(method::Symbol, inputs...; display_n = nothing)
     elseif input_type ≡ :sourcedestiny
         get_source_destiny_weight(inputs...)
     elseif input_type ≡ :adjlist
-        (get_adjacency_list(inputs...),)
+        (display_n ≡ nothing ? get_adjacency_list(inputs...) : get_adjacency_list(inputs..., display_n),)
     end
 end
 
@@ -131,8 +131,8 @@ function get_adjacency_list(
         source::AbstractVector{Int},
         destiny::AbstractVector{Int},
         weights::AbstractVector,
+        n = infer_size_from(source, destiny),
     )
-    n = infer_size_from(source, destiny)
     adjlist = [Int[] for i in 1:n]
     for (s, d) in zip(source, destiny)
         push!(adjlist[s], d)
@@ -429,6 +429,7 @@ more details.
         source = Int[findfirst(names, si) for si in source]
         destiny = Int[findfirst(names, di) for di in destiny]
     end
+    names = map(s -> isnothing(s) || ismissing(s) ? "" : s, names)
     n = infer_size_from(source, destiny)
     display_n = trim ? n : nr  # number of displayed nodes
     n_edges = length(source)
@@ -610,7 +611,7 @@ more details.
     segment_colors = get(plotattributes, :linecolor, nothing)
     edge_label_array = Vector{Tuple}()
     edge_label_box_vertices_array = Vector{Array}()
-    if !isa(edgelabel, Dict) && !isnothing(edgelabel)
+    if !isa(edgelabel, AbstractDict) && !isnothing(edgelabel)
         tmp = Dict()
         if length(size(edgelabel)) < 2
             matrix_size = round(Int, sqrt(length(edgelabel)))
@@ -626,8 +627,8 @@ more details.
     # If the edgelabel dictionary is full of length two tuples, then make all of the
     # tuples length three with last element 1. (i.e. a multigraph that has no extra
     # edges).
-    if edgelabel isa Dict
-        edgelabel = convert(Dict{Any, Any}, edgelabel)
+    if edgelabel isa AbstractDict
+        edgelabel = Dict{Any, Any}(edgelabel)
         for key in keys(edgelabel)
             if length(key) == 2
                 edgelabel[(key..., 1)] = edgelabel[key]
@@ -706,6 +707,18 @@ more details.
                 append!(xseg, xpts)
                 append!(yseg, ypts)
                 append!(l_wg, [wi for i in 1:length(xpts)])
+                key = (si, di, edge_has_been_seen[(si, di)])
+                if !isnothing(edgelabel) && haskey(edgelabel, key)
+                    q = ((xsi + xdi) / 2, (ysi + ydi) / 2)
+                    push!(edge_label_array, (q..., string(edgelabel[key]), fontsize))
+                    push!(
+                        edge_label_box_vertices_array,
+                        annotation_extent(
+                            plotattributes,
+                            (q..., edgelabel[key], 0.05fontsize),
+                        ),
+                    )
+                end
             elseif method ≡ :arcdiagram
                 r = (xdi - xsi) / 2
                 x₀ = (xdi + xsi) / 2
