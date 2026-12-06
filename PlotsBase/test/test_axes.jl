@@ -577,3 +577,8 @@ end
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
 end
+
+@testset "discrete_values" begin
+    pl = plot(["a", "b"], 1:2; xdiscrete_values = ["b", "a"])
+    @test pl[1][:xaxis][:discrete_values] == ["b", "a"]
+end
