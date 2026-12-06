@@ -18,6 +18,9 @@ const Shapes = PlotsBase.Shapes
         tri = Shape(xs, ys)
         @test isa(tri, Shape{Float64, Int64})
         @test vertices(tri) == [(0.0, 6), (1.0, 4), (2.0, 7)]
+
+        gap = Shape(Union{Missing, Float64}[0, 1, missing, 2], Union{Missing, Float64}[0, 1, 1, 2])
+        @test isnan(get_xs(gap)[3]) && get_xs(gap)[[1, 2, 4]] == [0, 1, 2]
     end
 
     @testset "Copy" begin
