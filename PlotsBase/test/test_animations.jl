@@ -41,6 +41,9 @@ end
     @test filesize(mp4(anim, show_msg = false).filename) > 10_000
     @test filesize(webm(anim, show_msg = false).filename) > 10_000
     @test filesize(PlotsBase.apng(anim, show_msg = false).filename) > 10_000
+    # another extension gives that format, github.com/JuliaPlots/Plots.jl/issues/3764
+    probe(fn) = PlotsBase.FFMPEG.ffprobe(exe -> read(`$exe -v error -show_streams $fn`, String))
+    @test occursin("pix_fmt=yuv420p", probe(gif(anim, tempname() * ".mp4", show_msg = false).filename))
 
     @gif for i in 1:n
         circleplot(x, y, i, line_z = 1:n, cbar = false, framestyle = :zerolines)
