@@ -540,6 +540,12 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Outer bottom legend clears the labels" begin
+        tex(pos) = String(repr("application/x-tex", plot(1:3; legend = pos, xlabel = "x")))
+        @test occursin(r"yshift=\{-[\d.]+pt", tex(:outerbottom))
+        @test !occursin(r"yshift=\{-[\d.]+pt", tex(:outertop))
+    end
+
     @testset "Unitful interaction" begin
         yreg = r"ylabel=\{((?:[^{}]*\{[^{}]*\})*[^{}]*?)\}"
         pl1 = plot([1u"s", 2u"s"], [1u"m", 2u"m"], xlabel = "t", ylabel = "diameter")

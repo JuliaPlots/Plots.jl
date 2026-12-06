@@ -1110,6 +1110,15 @@ function pgfx_get_legend_pos(v::Tuple{<:Real, Symbol})
         "anchor" => anchor
 end
 
+# an outer legend below the axes is lowered past the tick labels and the label
+function pgfx_outer_bottom_shift(sp)
+    sp[:legend_position] ≡ :outerbottom || return ()
+    axis = sp[:xaxis]
+    shift = 6 + 1.3axis[:tick_font_size]
+    isempty(string(axis[:guide])) || (shift += 6 + 1.3axis[:guide_font_size])
+    return ("yshift" => "$(-shift * pgfx_thickness_scaling(sp))pt",)
+end
+
 function pgfx_get_legend_style(sp)
     cstr = plot_color(sp[:legend_background_color])
     return merge(
@@ -1133,6 +1142,7 @@ function pgfx_get_legend_style(sp)
                 ),
             ),
             pgfx_get_legend_pos(sp[:legend_position])...,
+            pgfx_outer_bottom_shift(sp)...,
         ),
     )
 end
