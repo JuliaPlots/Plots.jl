@@ -2360,23 +2360,21 @@ function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     if (st = series[:seriestype]) ≡ :surface
         gr_set_surface_gradient(series, clims)
-        if ndims(x) == ndims(y) == ndims(z) == 2
-            GR.gr3.surface(x', y', z, GR.OPTION_3D_MESH)
+        # gr3 reads a grid from one value of x per column and of y per row, so matrices go through gridit
+        ndims(x) == ndims(y) == ndims(z) == 2 && ((x, y, z) = (vec(x), vec(y), vec(z)))
+        fillalpha = get_fillalpha(series)
+        fillcolor = get_fillcolor(series)
+        # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
+        nx, ny = get(e_kwargs, :nx, 200), get(e_kwargs, :ny, 200)
+        if length(x) == length(y) == length(z) && nx > 0 && ny > 0
+            x, y, z = gr_gridit(x, y, z, nx, ny)
+        end
+        d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
+        if (!isnothing(fillalpha) && fillalpha < 1) || alpha(first(fillcolor)) < 1
+            gr_set_transparency(fillcolor, fillalpha)
+            GR.surface(x, y, z, d_opt)
         else
-            fillalpha = get_fillalpha(series)
-            fillcolor = get_fillcolor(series)
-            # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
-            nx, ny = get(e_kwargs, :nx, 200), get(e_kwargs, :ny, 200)
-            if length(x) == length(y) == length(z) && nx > 0 && ny > 0
-                x, y, z = gr_gridit(x, y, z, nx, ny)
-            end
-            d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
-            if (!isnothing(fillalpha) && fillalpha < 1) || alpha(first(fillcolor)) < 1
-                gr_set_transparency(fillcolor, fillalpha)
-                GR.surface(x, y, z, d_opt)
-            else
-                GR.gr3.surface(x, y, z, d_opt)
-            end
+            GR.gr3.surface(x, y, z, d_opt)
         end
     elseif st ≡ :wireframe
         GR.setfillcolorind(0)
