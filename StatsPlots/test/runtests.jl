@@ -288,6 +288,12 @@ end
 @testset "density" begin
     pl = density(rand(StableRNG(1337), 100_000), label = "density(rand())")
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5509, a distribution is drawn as its pdf
+    for d in (Normal(), Poisson(3))
+        a, b = density(d)[1][1], plot(d)[1][1]
+        @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
+    end
 end
 
 @testset "permute" begin
