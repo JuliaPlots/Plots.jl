@@ -97,6 +97,11 @@ end
         @test pbern[1][1][:y][[1, 4]] == zeros(2)
         @test pbern[1][1][:y][[2, 5]] == [0.75, 0.25]
 
+        # github.com/JuliaPlots/Plots.jl/issues/5404
+        x = plot(LogNormal(0, 1.0e-3))[1][1][:x]
+        @test 0.98 < first(x) && last(x) < 1.01
+        @test StatsPlots.default_range(Beta(2, 5)) == (0, 1)
+
         pdirac = plot(Dirac(0.25))
         @test pdirac[1][1][:x][1:2] == [0.25, 0.25]
         @test pdirac[1][1][:y][1:2] == [0, 1]
