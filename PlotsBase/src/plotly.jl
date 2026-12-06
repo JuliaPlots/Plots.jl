@@ -233,17 +233,6 @@ plotly_font(font::Font, color = font.color) = KW(
 plotly_annotation_dict(x, y, val; xref = "paper", yref = "paper") =
     KW(:text => val, :xref => xref, :x => x, :yref => yref, :y => y, :showarrow => false)
 
-plotly_annotation_dict(x, y, z, val; xref = "paper", yref = "paper", zref = "paper") = KW(
-    :text => val,
-    :xref => xref,
-    :x => x,
-    :yref => yref,
-    :y => y,
-    :zref => zref,
-    :z => z,
-    :showarrow => false,
-)
-
 plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = merge(
     plotly_annotation_dict(x, y, ptxt.str; xref = xref, yref = yref),
     KW(
@@ -254,22 +243,16 @@ plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = m
     ),
 )
 
-plotly_annotation_dict(
-    x,
-    y,
-    z,
-    ptxt::PlotText;
-    xref = "paper",
-    yref = "paper",
-    zref = "paper",
-) = merge(
-    plotly_annotation_dict(x, y, z, ptxt.str; xref = xref, yref = yref, zref = zref),
-    KW(
-        :font => plotly_font(ptxt.font),
-        :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
-        :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
-        :rotation => -ptxt.font.rotation,
-    ),
+# an annotation of a 3d scene is placed in data coordinates
+plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
+    :text => ptxt.str,
+    :x => x,
+    :y => y,
+    :z => z,
+    :showarrow => false,
+    :font => plotly_font(ptxt.font),
+    :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
+    :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
 )
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
@@ -540,6 +523,14 @@ function plotly_layout(plt::Plot)
 
         # annotations
         for ann in sp[:annotations]
+            if RecipesPipeline.is3d(sp)
+                scene = plotattributes_out[Symbol(:scene, spidx)]
+                push!(
+                    get!(scene, :annotations, KW[]),
+                    plotly_scene_annotation_dict(locate_annotation(sp, ann...)...),
+                )
+                continue
+            end
             append!(
                 plotattributes_out[:annotations],
                 KW[

@@ -258,6 +258,14 @@ Sys.isunix() && with(:plotly) do
         @test all(endswith.(PlotsBase.plotly_series(pl)[1][:x], ["0$i:00:00" for i in 1:3]))
     end
 
+    @testset "3d annotations are placed in the scene (#362)" begin
+        pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        ann = only(lay[:scene][:annotations])
+        @test (ann[:x], ann[:y], ann[:z], ann[:text]) == (1, 2, 3, "Hej")
+    end
+
     @testset "Requirejs" begin
         pl = plot(sin, 0, 2pi)
         io = PipeBuffer()
