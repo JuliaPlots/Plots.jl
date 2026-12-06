@@ -181,6 +181,9 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
 
         rib = get(kw, :ribbon, default(:ribbon))
         fr = get(kw, :fillrange, default(:fillrange))
+        if fr isa Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}
+            kw[:fillrange] = fr = Dates.value.(fr)
+        end
         # map ribbon if it's a Function
         rib isa Function && (kw[:ribbon] = map(rib, kw[:x]))
 
