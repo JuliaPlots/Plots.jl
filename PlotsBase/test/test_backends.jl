@@ -110,6 +110,14 @@ end
     end
 end
 
+@testset "GR scales the room for text once by thickness_scaling (#4094)" begin
+    with(:gr) do
+        pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)
+        # the text grows threefold, the room it takes not ninefold
+        @test pad(3) < 3pad(1)
+    end
+end
+
 @testset "GR keeps room for the tick labels of a colorbar (#4946)" begin
     with(:gr) do
         function pad(z)
