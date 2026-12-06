@@ -779,6 +779,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         ) |> push_h
     elseif st ≡ :mesh3d
         cns = series[:connections]
+        PlotsBase.mesh3d_check_connections(cns)
         # a face is a tuple of its corners, as matplotlib takes the length of a Julia
         # matrix for its number of corners and can't convert a vector of vectors
         polygons = if cns isa AbstractVector{<:AbstractVector{<:Integer}}

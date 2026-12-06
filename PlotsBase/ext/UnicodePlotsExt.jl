@@ -317,6 +317,7 @@ function addUnicodeSeries!(
         z = Array(series[:z])
         return UnicodePlots.surfaceplot(x, y, z isa AMat ? transpose(z) : z; kw...)
     elseif st ≡ :mesh3d
+        PlotsBase.mesh3d_check_connections(series[:connections])
         return UnicodePlots.lineplot!(
             up,
             PlotsBase.mesh3d_triangles(x, y, series[:z], series[:connections])...,

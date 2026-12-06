@@ -874,6 +874,13 @@ function _add_triangle!(I::Int, i::Int, j::Int, k::Int, x, y, z, X, Y, Z)
     return nothing
 end
 
+# plotly triangulates the points itself, the other backends need the triangles
+function mesh3d_check_connections(cns)
+    cns ≡ nothing &&
+        throw(ArgumentError("`mesh3d` needs the triangles as `connections` with this backend, only plotly finds them"))
+    return nothing
+end
+
 function mesh3d_triangles(x, y, z, cns::Tuple{Array, Array, Array})
     ci, cj, ck = cns
     length(ci) == length(cj) == length(ck) ||
