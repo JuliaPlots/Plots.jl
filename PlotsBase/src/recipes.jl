@@ -1568,8 +1568,14 @@ end
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
+get_xy(v::AVec{OHLC}, x::Formatted) =
+    ((xs, ys) = get_xy(v, x.data); (Formatted(xs, x.formatter, x.inverse), ys))
+
 @recipe function f(x::AVec, v::AVec{OHLC})  # COV_EXCL_LINE
     seriestype := :path
+    # the bar width needs the dates as numbers, which the type recipe gives
+    x isa AVec{<:Dates.TimeType} &&
+        (x = RecipesPipeline._apply_type_recipe(plotattributes, x, :x))
     get_xy(v, x)
 end
 
