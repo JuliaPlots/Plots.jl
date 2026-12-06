@@ -650,6 +650,12 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
+    # native markers have one transparency, so differing fill and stroke alphas are drawn as shapes
+    ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
+    if ma != msa && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
+        k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
+        return gr_draw_marker(series, xi, yi, zi, clims, i, k * msize, strokewidth, Shape(shape))
+    end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)

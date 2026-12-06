@@ -171,6 +171,14 @@ end
     return cb.args[1]
 end
 
+@testset "GR keeps a visible marker stroke around a transparent fill (#1469)" begin
+    with(:gr) do
+        svg(; kw...) = sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, msa = 1, kw...))
+        @test occursin(r"<polyline[^>]*style=\"stroke:#ff0000;[^>]*stroke-opacity:1;", svg(; ma = 0))
+        @test occursin(r"<circle[^>]* stroke=\"#ff0000\"", svg(; ma = 1))
+    end
+end
+
 @testset "GR leaves out a transparent marker stroke (#2494)" begin
     with(:gr) do
         svg(; kw...) = sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, kw...))
