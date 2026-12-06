@@ -303,3 +303,17 @@ end
     pl = mesh3d([0, 1, 2, 0], [0, 0, 1, 2], [0, 2, 0, 1]; connections = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4)])
     @test show(IOBuffer(), MIME("image/png"), pl) isa Nothing
 end
+
+@testset "step markers take the color of the path" begin
+    for st in (:steppre, :stepmid, :steppost)
+        pl = plot(1:3, 1:3; seriestype = st, markershape = :circle, mc = :match, label = "a")
+        plot!(pl, 1:3, 3:-1:1; seriestype = st, markershape = :circle, mc = :match, label = "b")
+        @test length(pl[1].series_list) == 4
+        for (path, marks) in ((pl[1][1], pl[1][2]), (pl[1][3], pl[1][4]))
+            @test path[:seriestype] ≡ :path && marks[:seriestype] ≡ :scatter
+            @test path[:markershape] ≡ :none
+            @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
+        end
+        @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
