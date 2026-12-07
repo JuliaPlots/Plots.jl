@@ -232,17 +232,18 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
     # handle fillrange
     plotattributes[:fillrange] = make_steps(plotattributes[:fillrange], :pre, false)
 
-    # create a secondary series for the markers
+    # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
-            seriestype := :scatter
-            x := x
-            y := y
-            label := ""
-            primary := false
+            markershape := :none
             ()
         end
-        markershape := :none
+        seriestype := :scatter
+        x := x
+        y := y
+        fillrange := nothing
+        label := ""
+        primary := false
     end
     ()
 end
@@ -257,17 +258,18 @@ end
     # handle fillrange
     plotattributes[:fillrange] = make_steps(plotattributes[:fillrange], :post, true)
 
-    # create a secondary series for the markers
+    # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
-            seriestype := :scatter
-            x := x
-            y := y
-            label := ""
-            primary := false
+            markershape := :none
             ()
         end
-        markershape := :none
+        seriestype := :scatter
+        x := x
+        y := y
+        fillrange := nothing
+        label := ""
+        primary := false
     end
     ()
 end
@@ -282,17 +284,18 @@ end
     # handle fillrange
     plotattributes[:fillrange] = make_steps(plotattributes[:fillrange], :post, false)
 
-    # create a secondary series for the markers
+    # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
-            seriestype := :scatter
-            x := x
-            y := y
-            label := ""
-            primary := false
+            markershape := :none
             ()
         end
-        markershape := :none
+        seriestype := :scatter
+        x := x
+        y := y
+        fillrange := nothing
+        label := ""
+        primary := false
     end
     ()
 end
