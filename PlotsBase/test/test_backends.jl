@@ -229,6 +229,15 @@ end
     end
 end
 
+@testset "GR leaves out lines of width 0 (#1416)" begin
+    with(:gr) do
+        lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
+        @test lines(plot(1:3; lw = 0, framestyle = :none, legend = false)) == 0
+        @test lines(bar(1:3; lw = 0, framestyle = :none, legend = false)) == 0
+        @test lines(bar(1:3; framestyle = :none, legend = false)) == 3
+    end
+end
+
 @testset "colorbar styling" begin
     # the backends must keep their own defaults when nothing is requested
     @test PlotsBase.colorbar_border(heatmap(rand(10, 10))[1]) == (colorant"black", :auto)
