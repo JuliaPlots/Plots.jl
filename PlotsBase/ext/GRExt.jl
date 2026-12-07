@@ -612,7 +612,18 @@ function gr_fill_viewport(vp::GRViewport, c)
 end
 
 gr_fill_plotarea(sp, vp::GRViewport) =
-    gr_is3d(sp) || gr_fill_viewport(vp, plot_color(sp[:background_color_inside]))
+    gr_is3d(sp) || ispolar(sp) || gr_fill_viewport(vp, plot_color(sp[:background_color_inside]))
+
+function gr_fill_polararea(sp)
+    c = plot_color(sp[:background_color_inside])
+    alpha(c) == 0 && return nothing
+    GR.savestate()
+    GR.setfillintstyle(GR.INTSTYLE_SOLID)
+    gr_set_fillcolor(c)
+    GR.fillarc(-1, 1, -1, 1, 0, 360)
+    GR.restorestate()
+    return nothing
+end
 
 # ---------------------------------------------------------
 
@@ -1799,6 +1810,7 @@ function gr_draw_axes(sp, vp)
         foreach(letter -> gr_draw_axis_3d(sp, letter, vp), (:x, :y, :z))
     elseif ispolar(sp)
         r = gr_set_viewport_polar(vp)
+        gr_fill_polararea(sp)
         # rmin, rmax = GR.adjustrange(ignorenan_minimum(r), ignorenan_maximum(r))
         rmin, rmax = axis_limits(sp, :y)
         gr_polar_heatmap(sp) || gr_polaraxes(rmin, rmax, sp)
@@ -2355,10 +2367,11 @@ function gr_draw_contour(series, x, y, z, clims)
     GR.setprojectiontype(0)
     GR.setspace(clims[1], clims[2], 0, 90)
     gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
-    gr_set_transparency(get_fillalpha(series))
+    filled = series[:fillrange] ≢ nothing
+    gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
-    if series[:fillrange] ≢ nothing
+    if filled
         # GR leaves what is below the lowest level blank, so values below `clims` take its color
         series[:levels] isa Integer && (h[1] = min(h[1], ignorenan_minimum(z)))
         GR.contourf(x, y, h, z, Int(series[:contour_labels] == true))

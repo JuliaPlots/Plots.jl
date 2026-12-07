@@ -335,7 +335,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     framestyle = sp[:framestyle]
     ax = KW(
         :visible => framestyle ≢ :none,
-        :title => PlotsBase.get_guide(axis),
+        :title => (guide = PlotsBase.get_guide(axis)) isa AbstractString ? guide : string(guide),
         :showgrid => axis[:grid],
         :gridcolor =>
             rgba_string(plot_color(axis[:foreground_color_grid], axis[:gridalpha])),

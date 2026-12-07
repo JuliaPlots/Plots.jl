@@ -122,6 +122,15 @@ end
     end
 end
 
+@testset "GR draws contour lines with their linealpha (#2228)" begin
+    with(:gr) do
+        x = range(-3, 3, length = 30)
+        pl = contour(x, x, (x, y) -> exp(-(x^2 + y^2)); linealpha = 0.2, levels = 5, colorbar = false, framestyle = :none, grid = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)
@@ -280,6 +289,15 @@ end
         @test lines(plot(1:3; lw = 0, framestyle = :none, legend = false)) == 0
         @test lines(bar(1:3; lw = 0, framestyle = :none, legend = false)) == 0
         @test lines(bar(1:3; framestyle = :none, legend = false)) == 3
+    end
+end
+
+@testset "GR fills only the polar area (#3296)" begin
+    with(:gr) do
+        pl = plot(0:0.1:2π, abs ∘ sin; proj = :polar, background_color_inside = :lightgray)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        d = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#d3d3d3\"", svg)[1]
+        @test count('L', d) > 4  # a circle, not the rectangle of the plot area
     end
 end
 

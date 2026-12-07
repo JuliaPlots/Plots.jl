@@ -18,6 +18,17 @@ using OffsetArrays
     let pl = plot(LegendPlot(); legend = :inline, ymirror = true)
         @test pl[1][:legend_position] ≡ :inline
     end
+
+    struct SpyPlot end
+    @recipe function f(::SpyPlot)
+        seriestype := :spy
+        1:3, 1:2, [1 0 0; 0 0 2]
+    end
+    let pl = plot(SpyPlot())
+        @test pl[1][1][:seriestype] ≡ :scatter
+        @test pl[1][1][:x] == [1, 3]
+        @test pl[1][1][:y] == [1, 2]
+    end
 end
 
 @testset "Series" begin
@@ -80,6 +91,16 @@ end
     @test pl[2][:colorbar] ≡ :none
 end
 
+@testset "hline, vline colors" begin
+    colors = [:red, :green, :blue, :yellow]
+    expected = [RGBA(colorant"red"), RGBA(colorant"green"), RGBA(colorant"blue"), RGBA(colorant"yellow")]
+    for f in (hline, vline)
+        sr = f([1, 2, 3, 4]; color = colors)[1][1]
+        @test sr[:linecolor][1:3:end] == expected
+        @test sr[:linecolor][1:3] == fill(expected[1], 3)
+    end
+end
+
 @testset "vline, vspan" begin
     vl = vline([1], limits_modifiers = :none)
     @test PlotsBase.xlims(vl) == (1, 2)
@@ -124,6 +145,18 @@ end
         plt = plot(data)
         length(plt) == 1
     end
+end
+
+@testset "image axes" begin
+    img = rand(RGB, 4, 6)
+    # x and y are the pixel centers, as in `plot(img)`
+    for m in (img, Gray.(img))
+        s = plot(1:6, 1:4, m)[1][1]
+        @test extrema(s[:x]) == (0.5, 6.5)
+        @test extrema(s[:y]) == (0.5, 4.5)
+    end
+    @test extrema(plot(0:6, 0:4, img)[1][1][:x]) == (0, 6)
+    @test extrema(plot([0, 1], [0, 1], img)[1][1][:x]) == (0, 1)
 end
 
 @testset "offset heatmap" begin
@@ -315,4 +348,18 @@ end
     # the connections as a vector of tuples, 1-based
     pl = mesh3d([0, 1, 2, 0], [0, 0, 1, 2], [0, 2, 0, 1]; connections = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4)])
     @test show(IOBuffer(), MIME("image/png"), pl) isa Nothing
+end
+
+@testset "step markers take the color of the path" begin
+    for st in (:steppre, :stepmid, :steppost)
+        pl = plot(1:3, 1:3; seriestype = st, markershape = :circle, mc = :match, label = "a")
+        plot!(pl, 1:3, 3:-1:1; seriestype = st, markershape = :circle, mc = :match, label = "b")
+        @test length(pl[1].series_list) == 4
+        for (path, marks) in ((pl[1][1], pl[1][2]), (pl[1][3], pl[1][4]))
+            @test path[:seriestype] ≡ :path && marks[:seriestype] ≡ :scatter
+            @test path[:markershape] ≡ :none
+            @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
+        end
+        @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
 end

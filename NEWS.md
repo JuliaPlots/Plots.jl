@@ -49,12 +49,17 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
+  backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
+- `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on
+  a linear axis and could give a lower limit of 0 (#2225)
 - Bars on a log axis reach down to its lower limit when that is given, where they started at the power of the base
   below the smallest bar (#2922)
 - GR backend: `line_z`, `fill_z` and `marker_z` take their colors on the scale of `colorbar_scale`, where only the
   colorbar was on it (#4791)
 - GR backend: the outline of a `Shape` marker is closed, where the segment back to its first point was left out (#4260)
 - GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
+- GR backend: `background_color_inside` fills the circle of a polar plot, where it filled the whole plot area (#3296)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
   caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)
@@ -179,6 +184,11 @@
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
 - GR backend: a marker takes the alpha of its color when `markeralpha` is not given, where it was drawn opaque (#3144)
+- GR backend: contour lines take their `linealpha`, where they took `fillalpha` and stayed opaque (#2228)
+- `hline` and `vline` give each line its own entry of a `color`, `linecolor`, `linewidth`, `linealpha` or `linestyle` vector, where the entries were picked per drawn point and mixed up the colors of the lines after the first (#3159)
+- `steppre`, `stepmid` and `steppost` with markers draw them in the color of the line, where `mc = :match` gave them the next color of the palette (#3226)
+- Plotly backend: a guide that is not a string, such as `ylabel = true`, is shown as its text, where the plot came out
+  blank (#3569)
 - Plotly backend: a mirrored axis, as from `twinx` or `ymirror = true`, is drawn on the other side, where it lay over
   the axis on the left or bottom, and a twin no longer covers the series of its subplot in a plot of several (#2956)
 - Plotly backend: a polar plot stays in its own subplot, where it took over the whole figure
