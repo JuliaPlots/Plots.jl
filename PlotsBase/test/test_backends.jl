@@ -155,6 +155,7 @@ end
         xs, ys = range(-2, 2, 21), [-3, -1, 0, 1, 3]
         z = [x^2 - y for x in xs, y in ys]
         render(args...) = sprint(show, MIME("image/png"), surface(args...; camera = (30, 30)))
+        render(xs, ys, z')  # the first gr3 render of a process differs from later ones
         @test render([x for x in xs, _ in ys], [y for _ in xs, y in ys], z) == render(xs, ys, z')
     end
 end
