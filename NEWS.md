@@ -178,6 +178,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- Plotly backend: a guide that is not a string, such as `ylabel = true`, is shown as its text, where the plot came out
+  blank (#3569)
 - Plotly backend: a mirrored axis, as from `twinx` or `ymirror = true`, is drawn on the other side, where it lay over
   the axis on the left or bottom, and a twin no longer covers the series of its subplot in a plot of several (#2956)
 - Plotly backend: a polar plot stays in its own subplot, where it took over the whole figure
