@@ -1167,7 +1167,6 @@ function PlotsBase.labelfunc(scale::Symbol, backend::GRBackend)
 end
 
 function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
-    dpi = sp.plt[:thickness_scaling]
     unit = gr_unit(sp)
 
     # the margin given by the user, nothing else, so `0mm` leaves no border
@@ -1271,12 +1270,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         padding.right[] += max(0, 0.01 + l - gr_cbar_label_space[]) * unit
     end
 
-    return sp.minpad = (
-        dpi * padding.left[],
-        dpi * padding.top[],
-        dpi * padding.right[],
-        dpi * padding.bottom[],
-    )
+    return sp.minpad = (padding.left[], padding.top[], padding.right[], padding.bottom[])
 end
 
 remap(x, lo, hi) = (x - lo) / (hi - lo)
