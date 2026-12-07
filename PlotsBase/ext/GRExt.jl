@@ -1613,8 +1613,10 @@ function gr_get_legend_geometry(vp, sp)
         gr_set_font(legendfont(sp), sp)
         for series in series_list(sp)
             should_add_to_legend(series) || continue
-            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(series[:label])))
-            texth = max(texth, t - b)
+            label = string(series[:label])
+            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, label))
+            # the box of a math text fits its ink, with no room between the lines as in plain text
+            texth = max(texth, (t - b) * (occursin(r"\$[^\$]+?\$", label) ? 1.25 : 1))
             textw = max(textw, r - l)  # holds text width right now
             nseries += 1
         end
@@ -2140,12 +2142,17 @@ function gr_add_series(sp, series)
     x, y, z = map(letter -> handle_surface(series[letter]), (:x, :y, :z))
     xscale, yscale = sp[:xaxis][:scale], sp[:yaxis][:scale]
     frng = series[:fillrange]
+    fillx = nothing
 
     # recompute data
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
-        if frng ≢ nothing
-            _, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
+        if is_2tuple(frng)
+            (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
+            frng, fillx = (fy1, fy2), (fx1, fx2)
+        elseif frng ≢ nothing
+            fx, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
+            fillx = (PlotsBase.convert_to_polar(x, y, extrema_r)[1], fx)
         end
         x, y = PlotsBase.convert_to_polar(x, y, extrema_r)
     end
@@ -2162,7 +2169,7 @@ function gr_add_series(sp, series)
         if st ≡ :straightline
             x, y = PlotsBase.straightline_data(series)
         end
-        gr_draw_segments(series, x, y, nothing, frng, clims)
+        gr_draw_segments(series, x, y, nothing, frng, clims, fillx)
         if series[:markershape] ≢ :none
             gr_draw_markers(series, x, y, nothing, clims)
         end
@@ -2213,7 +2220,7 @@ function gr_add_series(sp, series)
     return nothing
 end
 
-function gr_draw_segments(series, x, y, z, fillrange, clims)
+function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
         GR.setfillintstyle(GR.INTSTYLE_SOLID)
@@ -2230,7 +2237,7 @@ function gr_draw_segments(series, x, y, z, fillrange, clims)
         if is2d && fillrange ≢ nothing
             (fc = get_fillcolor(series, clims, i, gr_colorbar_scale(series))) |> gr_set_fillcolor
             gr_set_fillstyle(get_fillstyle(series, i))
-            fx = _cycle(x, vcat(rng, reverse(rng)))
+            fx = fillx ≡ nothing ? _cycle(x, vcat(rng, reverse(rng))) : vcat(_cycle(fillx[1], rng), _cycle(fillx[2], reverse(rng)))
             fy = vcat(_cycle(fr_from, rng), _cycle(fr_to, reverse(rng)))
             gr_set_transparency(fc, get_fillalpha(series, i))
             GR.fillarea(fx, fy)
@@ -2501,7 +2508,14 @@ end
 function gr_draw_image(series, x, y, z, clims)
     x_min, x_max = ignorenan_extrema(x)
     y_min, y_max = ignorenan_extrema(y)
-    GR.drawimage(x_min, x_max, y_max, y_min, size(z)..., gr_color.(z))
+    # GR.drawimage ignores the flip of an axis, so the image is placed and mirrored by hand
+    sp = series[:subplot]
+    xlo, xhi, ylo, yhi = gr_xy_axislims(sp)
+    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - x_max, xlo + xhi - x_min) : (x_min, x_max)
+    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - y_min, ylo + yhi - y_max) : (y_max, y_min)
+    colors = gr_color.(z)
+    sp[:xaxis][:flip] && (colors = reverse(colors; dims = 2))
+    GR.drawimage(x1, x2, y1, y2, size(z)..., colors)
     return nothing
 end
 
