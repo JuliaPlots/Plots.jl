@@ -125,7 +125,7 @@ end
     with(:gr) do
         function points(x; kw...)
             pl = plot(x, [1, 10]; arrow = :both, framestyle = :none, ticks = false, legend = false, xlims = (1, 10), kw...)
-            return [m[1] for m in eachmatch(r"points=\"([^\"]*)\"", sprint(show, MIME("image/png"), pl))]
+            return [m[1] for m in eachmatch(r"points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))]
         end
         @test points([2, 10]; xflip = true) == points([9, 1])
         @test points([√10, 10]; xscale = :log10) == points([5.5, 10])
@@ -136,7 +136,7 @@ end
     with(:gr) do
         function points(; kw...)
             pl = plot([0, 1, 2], [0, 1, 0], [0, 1, 2]; framestyle = :none, ticks = false, grid = false, legend = false, kw...)
-            return [m[1] for m in eachmatch(r"points=\"([^\"]*)\"", sprint(show, MIME("image/png"), pl))]
+            return [m[1] for m in eachmatch(r"points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))]
         end
         path = only(points())
         # the tip of the head is the end of the path
@@ -146,7 +146,7 @@ end
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
-        svg = sprint(show, MIME("image/png"), pl)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
@@ -181,7 +181,7 @@ end
 
 @testset "GR leaves out a transparent marker stroke (#2494)" begin
     with(:gr) do
-        svg(; kw...) = sprint(show, MIME("image/png"), scatter(1:1; msc = :red, msw = 6, kw...))
+        svg(; kw...) = sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, kw...))
         stroke(; kw...) = match(r"<circle[^>]* stroke=\"([^\"]*)\"", svg(; kw...))[1]
         @test stroke() == "#ff0000"
         @test stroke(; msa = 0) == stroke(; msc = :transparent) == "none"
