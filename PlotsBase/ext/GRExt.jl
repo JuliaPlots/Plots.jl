@@ -2330,7 +2330,7 @@ function gr_draw_shapes(series, clims)
             GR.fillarea(xseg, yseg)
 
             # draw the shapes
-            lc, lw = get_linecolor(series, clims, gr_colorbar_scale(series)), get_linewidth(series, i)
+            lc, lw = get_linecolor(series, clims, i, gr_colorbar_scale(series)), get_linewidth(series, i)
             gr_set_line(lw, get_linestyle(series, i), lc, series)
             gr_set_transparency(lc, get_linealpha(series, i))
             lw > 0 && GR.polyline(xseg, yseg)
