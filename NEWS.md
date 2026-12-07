@@ -193,6 +193,8 @@
   offset array put it at the mirrored position, and `xflip` did not mirror it (#4903)
 - GR leaves room between the lines of a legend of LaTeX labels, which overlapped (#4787)
 - Axes whose limits are around `1e-16` get ticks, where `PlotUtils` warned `No strict ticks found` and only `0` was labeled (#3830)
+- GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
+  x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
 
 ## Breaking changes

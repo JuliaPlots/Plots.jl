@@ -2188,6 +2188,7 @@ function gr_add_series(sp, series)
     elseif st ≡ :volume
         sp[:legend_position] = :none
         GR.gr3.clear()
+        GR.gr3.volume(convert(Array{Float64, 3}, y.v), 0)
     elseif st ≡ :heatmap
         # `z` is already transposed, so we need to reverse before passing its size.
         x, y =
