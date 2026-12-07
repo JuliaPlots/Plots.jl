@@ -2342,9 +2342,10 @@ function gr_polar_contour_grid(θ, r, z, (rmin, rmax), n = 300)
     xs = range(-1, 1, n)
     zs = fill(NaN, n, n)
     for j in 1:n, i in 1:n
-        ρ = rmin + hypot(xs[i], xs[j]) * (rmax - rmin)
+        h = hypot(xs[i], xs[j])
+        ρ = rmin + h * (rmax - rmin)
         t = mod(atan(xs[j], xs[i]) - first(θ), 2π) + first(θ)
-        (r[1] ≤ ρ ≤ r[end] && t ≤ θ[end]) || continue
+        (h ≤ 1 && r[1] ≤ ρ ≤ r[end] && t ≤ θ[end]) || continue
         a = clamp(searchsortedlast(θ, t), 1, length(θ) - 1)
         b = clamp(searchsortedlast(r, ρ), 1, length(r) - 1)
         u, v = (t - θ[a]) / (θ[a + 1] - θ[a]), (ρ - r[b]) / (r[b + 1] - r[b])

@@ -158,6 +158,7 @@ end
         @test zs[26, 26] ≈ 0 atol = 1.0e-8  # center
         @test zs[26, 51] ≈ 10 atol = 0.2  # θ = π / 2, on the rim
         @test isnan(zs[1, 1])  # corner of the square, outside the disk
+        @test isnan(GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (2, 8), 51)[3][6, 6])  # ylims narrower than the data
         pl = contourf(θ, r, (a, b) -> b; projection = :polar)
         @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
     end
