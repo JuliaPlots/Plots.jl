@@ -152,6 +152,13 @@ end
     end
 end
 
+@testset "GR draws plot_title on the canvas" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(plot(1:3), plot(3:-1:1); plot_title = "Main title"))
+        # no glyph above the top of the canvas
+        @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
+    end
+end
 @testset "GR arrows on 3d paths (#4953)" begin
     with(:gr) do
         function points(; kw...)
@@ -217,6 +224,16 @@ end
     end
 end
 
+@testset "GR draws a volume (#4689)" begin
+    with(:gr) do
+        svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
+        @test occursin("<image", svg(rand(8, 8, 8)))
+        @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
+        @test occursin("<image", svg(rand(1:5, 8, 8, 8)))
+        @test occursin("<image", svg(rand(8, 8, 8), 1:8, 1:8, 1:8))
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -263,6 +280,15 @@ end
         @test lines(plot(1:3; lw = 0, framestyle = :none, legend = false)) == 0
         @test lines(bar(1:3; lw = 0, framestyle = :none, legend = false)) == 0
         @test lines(bar(1:3; framestyle = :none, legend = false)) == 3
+    end
+end
+
+@testset "GR fills only the polar area (#3296)" begin
+    with(:gr) do
+        pl = plot(0:0.1:2π, abs ∘ sin; proj = :polar, background_color_inside = :lightgray)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        d = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#d3d3d3\"", svg)[1]
+        @test count('L', d) > 4  # a circle, not the rectangle of the plot area
     end
 end
 
@@ -369,5 +395,37 @@ end
             @test show(io, scatter(rand(10, 3), rand(10, 3); marker_z = rand(10, 3), kw...)) isa
                 Nothing
         end
+    end
+end
+
+@testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for ticks in (false, :none)
+            pl = heatmap(rand(3, 3); colorbar_ticks = ticks)
+            PlotsBase.prepare_output(pl)
+            @test !any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+        end
+        pl = heatmap(rand(3, 3))
+        PlotsBase.prepare_output(pl)
+        @test any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+    end
+end
+
+@testset "PythonPlot surface stays inside the axis limits (#2475)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = y = range(-3, 3, 20)
+        pl = surface(x, y, [exp(-a^2 - b^2) for b in y, a in x]; xlims = (-1, 1), ylims = (-1, 1))
+        PlotsBase.prepare_output(pl)
+        verts = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][1]._vec)
+        @test all(v -> -1 ≤ v ≤ 1, filter(!isnan, verts[1:2, :]))
+    end
+end
+
+@testset "PythonPlot contourf keeps a categorical gradient flat (#4425)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = contourf(rand(8, 8); c = cgrad([:red, :green, :blue], categorical = true), levels = 10)
+        PlotsBase.prepare_output(pl)
+        fc = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][end].get_facecolor())
+        @test size(unique(eachrow(fc))) == (3,)
     end
 end

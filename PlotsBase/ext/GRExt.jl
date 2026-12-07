@@ -612,7 +612,18 @@ function gr_fill_viewport(vp::GRViewport, c)
 end
 
 gr_fill_plotarea(sp, vp::GRViewport) =
-    gr_is3d(sp) || gr_fill_viewport(vp, plot_color(sp[:background_color_inside]))
+    gr_is3d(sp) || ispolar(sp) || gr_fill_viewport(vp, plot_color(sp[:background_color_inside]))
+
+function gr_fill_polararea(sp)
+    c = plot_color(sp[:background_color_inside])
+    alpha(c) == 0 && return nothing
+    GR.savestate()
+    GR.setfillintstyle(GR.INTSTYLE_SOLID)
+    gr_set_fillcolor(c)
+    GR.fillarc(-1, 1, -1, 1, 0, 360)
+    GR.restorestate()
+    return nothing
+end
 
 # ---------------------------------------------------------
 
@@ -1798,6 +1809,7 @@ function gr_draw_axes(sp, vp)
         foreach(letter -> gr_draw_axis_3d(sp, letter, vp), (:x, :y, :z))
     elseif ispolar(sp)
         r = gr_set_viewport_polar(vp)
+        gr_fill_polararea(sp)
         # rmin, rmax = GR.adjustrange(ignorenan_minimum(r), ignorenan_maximum(r))
         rmin, rmax = axis_limits(sp, :y)
         gr_polar_heatmap(sp) || gr_polaraxes(rmin, rmax, sp)
@@ -2104,12 +2116,16 @@ gr_add_title(sp, vp_plt, vp_sp) =
 if (title = sp[:title]) |> !isempty
     GR.savestate()
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
-    # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks
+    # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks,
+    # and where the plot area leaves no room above it, as for the subplot of `plot_title`
     top_axis =
         mirrored(sp[:xaxis], :top) ||
         any(isp -> parent(isp) === sp && mirrored(isp[:xaxis], :top), sp.plt.inset_subplots)
-    title_y, title_valign =
-        top_axis ? (vp_sp.ymax, :top) : (vp_plt.ymax + title_gap_ndc, :bottom)
+    title_y, title_valign = if top_axis || vp_plt.ymax + title_gap_ndc ≥ vp_sp.ymax
+        vp_sp.ymax, :top
+    else
+        vp_plt.ymax + title_gap_ndc, :bottom
+    end
     xpos, ypos, halign, valign = if (loc = sp[:titlelocation]) ≡ :left
         vp_plt.xmin, title_y, :left, title_valign
     elseif loc ≡ :center
@@ -2184,6 +2200,7 @@ function gr_add_series(sp, series)
     elseif st ≡ :volume
         sp[:legend_position] = :none
         GR.gr3.clear()
+        GR.gr3.volume(convert(Array{Float64, 3}, y.v), 0)
     elseif st ≡ :heatmap
         # `z` is already transposed, so we need to reverse before passing its size.
         x, y =
