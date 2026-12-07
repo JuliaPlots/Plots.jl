@@ -1,3 +1,19 @@
+@testset "GR 3d guide rotation (#3900)" begin
+    with(:gr) do
+        function img(; kw...)
+            fn = tempname() * ".png"
+            png(surface([i * j for i in 1:3, j in 1:3]; xlabel = "x", ylabel = "y", zlabel = "z", kw...), fn)
+            return load(fn)
+        end
+        img()  # the first render differs from the next ones
+        base = img()
+        @test img() == base
+        for kw in (:xguidefontrotation, :yguidefontrotation, :zguidefontrotation)
+            @test img(; kw => 45) != base
+        end
+    end
+end
+
 @testset "extension registry" begin
     # github.com/JuliaPlots/Plots.jl/issues/5191
     for pkg in TEST_PACKAGES

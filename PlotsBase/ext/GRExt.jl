@@ -2086,12 +2086,13 @@ function gr_label_axis_3d(sp, letter)
         n0, n1 = letter ≡ :y ? (namax, namin) : (namin, namax)
 
         GR.savestate()
+        rotation = float(ax[:guide_font_rotation])
         gr_set_font(
             guidefont(ax),
             sp,
-            halign = (:left, :hcenter, :right)[sign(ax[:rotation]) + 2],
+            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
             valign = ax[:mirror] ? :bottom : :top,
-            rotation = ax[:rotation],
+            rotation = rotation + (letter ≡ :z ? 90 : 0),
             # color = ax[:guide_font_color],
         )
         ag = 0.5(amin + amax)
@@ -2106,7 +2107,6 @@ function gr_label_axis_3d(sp, letter)
             x_offset = -0.03 - gr_axis_width(sp, ax)
             y_offset = 0
         end
-        letter ≡ :z && GR.setcharup(-1, 0)
         sgn = ax[:mirror] ? -1 : 1
         gr_text(x + sgn * x_offset, y + sgn * y_offset, PlotsBase.get_guide(ax))
         GR.restorestate()
