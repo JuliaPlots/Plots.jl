@@ -798,6 +798,7 @@ function gr_set_viewport_polar(vp)
     r = 0.5NaNMath.min(width(vp), dist - vp.ymin)
     GR.setviewport(x_ctr - r, x_ctr + r, y_ctr - r, y_ctr + r)
     GR.setwindow(-1, 1, -1, 1)
+    GR.setscale(0)
     return r
 end
 

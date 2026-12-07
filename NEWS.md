@@ -217,6 +217,7 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- GR backend: a polar plot is no longer mirrored when a plot with a flipped axis was drawn before it
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px

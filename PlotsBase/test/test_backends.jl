@@ -222,6 +222,17 @@ end
     end
 end
 
+@testset "GR draws a polar plot unflipped after a flipped plot" begin
+    with(:gr) do
+        sprint(show, MIME("image/svg+xml"), plot(1:3; xflip = true, yflip = true))
+        svg = sprint(show, MIME("image/svg+xml"), plot([0, π / 2], [1, 1]; projection = :polar))
+        pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+        x0, y0, x1, y1 = parse.(Float64, pts.captures)
+        # θ = 0 lies right of the center, θ = π / 2 above it
+        @test x0 > x1 && y0 > y1
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
