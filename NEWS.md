@@ -183,6 +183,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- Plotly backend: a `ribbon` no longer draws markers on its bounds (#3537)
 - GR backend: the axis labels of a 3d plot take `xguidefontrotation`, `yguidefontrotation` and `zguidefontrotation`, where
   they followed the rotation of the tick labels (#3900)
 - GR backend: a marker takes the alpha of its color when `markeralpha` is not given, where it was drawn opaque (#3144)
