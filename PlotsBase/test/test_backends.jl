@@ -164,6 +164,17 @@ end
         end
     end
 end
+@testset "GR leaves room between the lines of a legend of math labels (#4787)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        dy(label) = begin
+            pl = plot(1:2; label)
+            PlotsBase.prepare_output(pl)
+            GRExt.gr_get_legend_geometry(GRExt.GRViewport(0.0, 1.0, 0.0, 1.0), pl[1]).dy
+        end
+        @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
