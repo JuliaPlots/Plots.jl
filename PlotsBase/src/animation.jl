@@ -96,7 +96,7 @@ file_extension(fn) = Base.Filesystem.splitext(fn)[2][2:end]
 Creates an animated .gif-file from an `Animation` object. Another extension, as `.mp4`, gives that format.
 """
 gif(anim::Animation, fn = giffn(anim.dir); kw...) =
-    build_animation(anim, fn, file_extension(fn) == "gif"; kw...)
+    build_animation(anim, fn, lowercase(file_extension(fn)) == "gif"; kw...)
 """
     mov(animation[, filename]; fps=20, loop=0, verbose=false, show_msg=true)
 Creates an .mov-file from an `Animation` object.
