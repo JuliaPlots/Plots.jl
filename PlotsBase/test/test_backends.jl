@@ -152,9 +152,11 @@ end
 end
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
-        svg(v) = sprint(show, MIME("image/svg+xml"), plot(v; seriestype = :volume))
+        svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
         @test occursin("<image", svg(rand(8, 8, 8)))
         @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
+        @test occursin("<image", svg(rand(1:5, 8, 8, 8)))
+        @test occursin("<image", svg(rand(8, 8, 8), 1:8, 1:8, 1:8))
     end
 end
 @testset "GR colors a surface by its clims (#3289)" begin
