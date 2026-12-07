@@ -95,8 +95,18 @@ const POTENTIAL_VECTOR_ARGUMENTS = [
 end
 @deps line path
 
+# every line becomes three points, so per-line attributes are repeated for each of them
+function _repeat_per_line!(plotattributes, n)
+    for k in (:seriescolor, :linecolor, :linealpha, :linewidth, :linestyle)
+        v = get(plotattributes, k, nothing)
+        v isa AVec && length(v) == n && (plotattributes[k] = repeat(v, inner = 3))
+    end
+    return
+end
+
 @recipe function f(::Type{Val{:hline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
+    _repeat_per_line!(plotattributes, n)
     newx = repeat(Float64[1, 2, NaN], n)
     newy = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
@@ -108,6 +118,7 @@ end
 
 @recipe function f(::Type{Val{:vline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
+    _repeat_per_line!(plotattributes, n)
     newx = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
     y := repeat(Float64[1, 2, NaN], n)
