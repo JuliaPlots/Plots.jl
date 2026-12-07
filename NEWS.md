@@ -49,6 +49,7 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
 - GR backend: tick labels and guides keep their distance from the axis in plots wider or taller than 600 px, where it
   grew with the size of the plot and pushed the guides into the neighbouring subplots (#5036, #3378)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
@@ -174,6 +175,12 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- `xticks!`, `yticks!` and `zticks!` take ticks that are dates or other non-numeric values, as the `xticks` keyword does (#4829)
+- GR backend: `ribbon` works with `projection = :polar`, where it threw a `MethodError` (#4041)
+- GR draws an image at its position and the right way round on a flipped axis, where `xlims`, `ylims` or an
+  offset array put it at the mirrored position, and `xflip` did not mirror it (#4903)
+- GR leaves room between the lines of a legend of LaTeX labels, which overlapped (#4787)
+- Axes whose limits are around `1e-16` get ticks, where `PlotUtils` warned `No strict ticks found` and only `0` was labeled (#3830)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
