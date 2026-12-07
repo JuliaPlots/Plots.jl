@@ -578,6 +578,25 @@ end
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
 end
 
+@testset "Ticks of dates set after the plot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4829
+    dates = Date(2023, 1, 1):Day(1):Date(2023, 1, 5)
+    labels = Dates.format.(dates, "dd-u")
+    for p in (plot(dates, 1:5), plot(dates, 1:5)[1])
+        xticks!(p, (dates, labels))
+        @test PlotsBase.get_ticks(p isa Plot ? p[1] : p, :x)[2] == labels
+    end
+    p = plot(dates, 1:5)
+    xticks!(p, dates, labels)
+    @test PlotsBase.get_ticks(p[1], :x)[2] == labels
+end
+@testset "ticks for data around 1e-16 (#3830)" begin
+    pl = plot([0, 1.9e-16])
+    ticks = first(only(yticks(pl)))
+    @test length(ticks) ≥ 3
+    @test all(≤(3.0e-16) ∘ abs, ticks)
+end
+
 @testset "Twin axis limits follow the aspect ratio of the parent" begin
     # github.com/JuliaPlots/Plots.jl/issues/4987
     x = 0:4
