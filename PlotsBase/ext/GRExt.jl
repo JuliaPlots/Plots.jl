@@ -1060,6 +1060,14 @@ function gr_display(plt::Plot, dpi_factor = 1, display = true)
     end
 
     if display
+        # PDF output drops the transparency set before the first primitive of a page, so start with an empty one
+        GR.savestate()
+        GR.selntran(0)
+        GR.setscale(0)
+        GR.setfillintstyle(GR.INTSTYLE_SOLID)
+        GR.fillrect(0, 0, 0, 0)
+        GR.selntran(1)
+        GR.restorestate()
         gr_fill_viewport(vp_canvas, plt[:background_color_outside])  # fill in the viewport_canvas background
         foreach(sp -> gr_display(sp, w * px, h * px, vp_canvas), plt.subplots)  # display subplots
         GR.updatews()

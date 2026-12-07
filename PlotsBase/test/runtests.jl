@@ -33,6 +33,7 @@ import FreeType  # for `unicodeplots`
 import LibGit2
 import Aqua
 import JSON
+import Zlib_jll
 
 using VisualRegressionTests
 using RecipesPipeline

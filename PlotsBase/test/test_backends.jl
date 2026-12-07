@@ -181,6 +181,25 @@ end
         @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
     end
 end
+@testset "GR keeps the transparency of the first lines of a PDF (#4992)" begin
+    with(:gr) do
+        file = tempname() * ".pdf"
+        savefig(plot(; background = :transparent, grid = (:both, :red, :solid, 5, 0.25)), file)
+        data, content, i = read(file), IOBuffer(), 1
+        # the page content is deflated
+        while (r = findnext(codeunits("\nstream\n"), data, i)) ≢ nothing
+            stop = findnext(codeunits("\nendstream"), data, last(r))
+            src = data[(last(r) + 1):(first(stop) - 1)]
+            buf, n = Vector{UInt8}(undef, 100length(src)), Ref(Culong(100length(src)))
+            ccall((:uncompress, Zlib_jll.libz), Cint, (Ptr{UInt8}, Ref{Culong}, Ptr{UInt8}, Culong), buf, n, src, length(src)) == 0 &&
+                write(content, buf[1:n[]])
+            i = last(stop)
+        end
+        # 5 vertical and 5 horizontal grid lines, each with the same opacity
+        @test count("/GS63 gs", String(take!(content))) ≥ 10
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
