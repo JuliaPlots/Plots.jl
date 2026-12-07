@@ -161,7 +161,7 @@ end
         c = PlotsBase.get_colorgradient(pl[1][1])[0.5]
         @test all(f -> abs(f(fills[2]) - f(c)) < 0.01, (red, green, blue))
     end
-end   
+end
 
 @testset "GR draws a ribbon on a polar plot (#4041)" begin
     with(:gr) do
