@@ -179,6 +179,8 @@
   offset array put it at the mirrored position, and `xflip` did not mirror it (#4903)
 - GR leaves room between the lines of a legend of LaTeX labels, which overlapped (#4787)
 - Axes whose limits are around `1e-16` get ticks, where `PlotUtils` warned `No strict ticks found` and only `0` was labeled (#3830)
+- GR draws a text with several scripts, such as `\mu_1 = 1, \mu_2 = 2`, where it printed `duplicate expression`
+  and left the text out (#3936)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px

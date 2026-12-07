@@ -181,6 +181,16 @@ end
         @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
     end
 end
+@testset "GR draws several scripts and symbols in a text (#3936)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        width(s) = first(GRExt.gr_text_size(s))
+        @test width("\\mu_1 = 1, \\mu_2 = 2") > width("\\mu_1 = 1")
+        @test width("\\mu_1 = 1, \\mu_2 = 2") ≈ width("\\mu_{1} = 1, \\mu_{2} = 2")
+        @test width("\\alpha^1 \\beta^2") > 0
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
