@@ -265,6 +265,11 @@ Sys.isunix() && with(:plotly) do
         @test trace[:subplot] == "polar2"
         x_domain = PlotsBase.plotly_layout(pl)[:polar2][:domain][:x]
         @test 0.4 < x_domain[1] < x_domain[2] ≤ 1
+        pl = plot(plot(1:5, proj = :polar), plot())
+        PlotsBase.prepare_output(pl)
+        trace = only(filter(t -> t[:type] == :scatterpolar, PlotsBase.plotly_series(pl)))
+        @test trace[:subplot] == "polar"
+        @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
     end
 
     @testset "Requirejs" begin
