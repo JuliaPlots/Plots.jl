@@ -1495,12 +1495,15 @@ end
 # 3 arguments
 # --------------------------------------------------------------------
 
+# the `:image` backends span the extrema of x and y, so pixel centers become edges
+image_edges(v, n) = length(v) == n ? heatmap_edges(v) : v
+
 # images - grays
 @recipe function f(x::AVec, y::AVec, mat::AMat{T}) where {T <: Gray}  # COV_EXCL_LINE
     if is_seriestype_supported(:image)
         seriestype := :image
         yflip --> true
-        SliceIt, x, y, Surface(mat)
+        SliceIt, image_edges(x, size(mat, 2)), image_edges(y, size(mat, 1)), Surface(mat)
     else
         seriestype := :heatmap
         yflip --> true
@@ -1515,7 +1518,7 @@ end
     if is_seriestype_supported(:image)
         seriestype := :image
         yflip --> true
-        SliceIt, x, y, Surface(mat)
+        SliceIt, image_edges(x, size(mat, 2)), image_edges(y, size(mat, 1)), Surface(mat)
     else
         seriestype := :heatmap
         yflip --> true
