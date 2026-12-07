@@ -449,19 +449,19 @@ for letter in ("x", "y", "z")
         $(Symbol(letter, :ticks!))(v::TicksArgs; kw...) =
             plot!(; $(Symbol(letter, :ticks)) = v, kw...)
         $(Symbol(letter, :ticks!))(
-            ticks::AVec{T},
-            labels::AVec{S};
+            ticks::AVec,
+            labels::AVec{<:AbstractString};
             kw...,
-        ) where {T <: Real, S <: AbstractString} =
+        ) =
             plot!(; $(Symbol(letter, :ticks)) = (ticks, labels), kw...)
         $(Symbol(letter, :ticks!))(plt::PlotOrSubplot, v::TicksArgs; kw...) =
             plot!(plt; $(Symbol(letter, :ticks)) = v, kw...)
         $(Symbol(letter, :ticks!))(
             plt::PlotOrSubplot,
-            ticks::AVec{T},
-            labels::AVec{S};
+            ticks::AVec,
+            labels::AVec{<:AbstractString};
             kw...,
-        ) where {T <: Real, S <: AbstractString} =
+        ) =
             plot!(plt; $(Symbol(letter, :ticks)) = (ticks, labels), kw...)
         export $(Symbol(letter, :ticks!))
 

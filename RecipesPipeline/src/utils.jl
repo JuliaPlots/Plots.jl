@@ -109,7 +109,8 @@ function Volume(
         y_extents = default_extents(T),
         z_extents = default_extents(T),
     ) where {T}
-    return Volume(v, x_extents, y_extents, z_extents)
+    S = promote_type(T, eltype(x_extents), eltype(y_extents), eltype(z_extents))
+    return Volume{S}(v, S.(extrema(x_extents)), S.(extrema(y_extents)), S.(extrema(z_extents)))
 end
 
 Base.Array(vol::Volume) = vol.v
