@@ -381,6 +381,18 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
                 ax[:tickmode] = "array"
                 ax[:tickvals], ax[:ticktext] = ticks
             end
+            if !RecipesPipeline.is3d(sp) && (minor = PlotsBase.get_minor_ticks(sp, axis, ticks)) ≢ nothing
+                ax[:minor] = KW(
+                    :tickmode => "array",
+                    :tickvals => minor,
+                    :ticks => ax[:ticks],
+                    :showgrid => axis[:minorgrid],
+                    :gridcolor => rgba_string(
+                        plot_color(axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                    ),
+                    :gridwidth => axis[:minorgridlinewidth],
+                )
+            end
         end
     else
         ax[:ticks] = ""

@@ -183,6 +183,16 @@ Sys.isunix() && with(:plotly) do
         @test !haskey(yaxis(pl, :yaxis1), :scaleanchor) && yaxis(pl, :yaxis2)[:scaleanchor] == "x2"
     end
 
+    @testset "Minor ticks (#4653)" begin
+        xaxis(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:xaxis])
+        @test !haskey(xaxis(plot(1:10)), :minor)
+        minor = xaxis(plot(1:10; minorticks = true))[:minor]
+        @test !isempty(minor[:tickvals])
+        @test minor[:ticks] == "inside"
+        @test !minor[:showgrid]
+        @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
+    end
+
     @testset "3D scene aspect" begin
         scene(pl) = PlotsBase.plotly_layout(pl)[:scene]
 
