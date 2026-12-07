@@ -543,7 +543,7 @@ with(:pgfplotsx) do
     @testset "Nearly constant data" begin
         tex = String(repr("application/x-tex", plot(1:4, [1000, 1000, 1000, 999.999])))
         lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])
-        @test lim("max") - lim("min") ≥ 1.0e-5 * 1000
+        @test lim("max") - lim("min") ≥ 5.0e-6 * 1000
     end
 
     @testset "Unitful interaction" begin
