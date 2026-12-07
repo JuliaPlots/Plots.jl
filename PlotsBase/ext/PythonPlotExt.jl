@@ -387,21 +387,26 @@ is_valid_cgrad_color(::Nothing) = false
 is_valid_cgrad_color(::Symbol) = true
 is_valid_cgrad_color(::Any) = false
 
+# `cgrad` makes a categorical gradient continuous unless asked otherwise
+_py_cgrad(color, alpha) = cgrad(
+    color; alpha, categorical = color isa PlotUtils.CategoricalColorGradient ? true : nothing,
+)
+
 _py_linecolormap(series::Series) =
 if (color = get(series, :linecolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_linealpha(series)))
+    _py_colormap(_py_cgrad(color, get_linealpha(series)))
 else
     nothing
 end
 _py_fillcolormap(series::Series) =
 if (color = get(series, :fillcolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_fillalpha(series)))
+    _py_colormap(_py_cgrad(color, get_fillalpha(series)))
 else
     nothing
 end
 _py_markercolormap(series::Series) =
 if (color = get(series, :markercolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_markeralpha(series)))
+    _py_colormap(_py_cgrad(color, get_markeralpha(series)))
 else
     nothing
 end

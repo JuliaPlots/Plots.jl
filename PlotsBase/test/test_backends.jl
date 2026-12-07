@@ -57,6 +57,9 @@ end
         redirect_stdout(devnull) do
             show(plot(1:2))
         end
+
+        pl = histogram(randn(100))
+        @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
     end
 end
 
@@ -110,6 +113,14 @@ end
     end
 end
 
+@testset "GR scales the room for text once by thickness_scaling (#4094)" begin
+    with(:gr) do
+        pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)
+        # the text grows threefold, the room it takes not ninefold
+        @test pad(3) < 3pad(1)
+    end
+end
+
 @testset "GR keeps room for the tick labels of a colorbar (#4946)" begin
     with(:gr) do
         function pad(z)
@@ -132,6 +143,13 @@ end
     end
 end
 
+@testset "GR draws plot_title on the canvas" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(plot(1:3), plot(3:-1:1); plot_title = "Main title"))
+        # no glyph above the top of the canvas
+        @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
+    end
+end
 @testset "GR arrows on 3d paths (#4953)" begin
     with(:gr) do
         function points(; kw...)
@@ -143,6 +161,7 @@ end
         @test any(p -> occursin(last(split(path)), p), setdiff(points(arrow = true), [path]))
     end
 end
+
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
@@ -150,6 +169,52 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+
+@testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
+    with(:gr) do
+        pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        fills = [plot_color(m[1]) for m in eachmatch(r"<circle[^>]* fill=\"(#[0-9a-f]{6})\"", svg)]
+        # 10 lies halfway between 1 and 100 on a log scale
+        c = PlotsBase.get_colorgradient(pl[1][1])[0.5]
+        @test all(f -> abs(f(fills[2]) - f(c)) < 0.01, (red, green, blue))
+    end
+end
+
+@testset "GR draws a ribbon on a polar plot (#4041)" begin
+    with(:gr) do
+        pl = plot(range(0, 2π, 20), 2 .+ sin.(range(0, 2π, 20)); projection = :polar, ribbon = 0.5)
+        @test sprint(show, MIME("image/svg+xml"), pl) isa String
+    end
+end
+
+@testset "GR places an image on flipped axes (#4903)" begin
+    with(:gr) do
+        img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
+        for (xflip, yflip) in Iterators.product((false, true), (false, true))
+            corner = (xflip ? 102.5 : 99.5, yflip ? 99.5 : 102.5)  # top left of the image on screen
+            pl = plot(img; xlim = (0, 150), ylim = (0, 150), xflip, yflip, legend = false)
+            scatter!(pl, [corner[1]], [corner[2]])
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            x, y = parse.(Float64, match(r"<image[^>]*translate\(([\d.]+), ([\d.]+)\)", svg).captures)
+            cx, cy = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", svg).captures)
+            @test isapprox([x, y], [cx, cy]; atol = 2)
+        end
+    end
+end
+
+@testset "GR leaves room between the lines of a legend of math labels (#4787)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        dy(label) = begin
+            pl = plot(1:2; label)
+            PlotsBase.prepare_output(pl)
+            GRExt.gr_get_legend_geometry(GRExt.GRViewport(0.0, 1.0, 0.0, 1.0), pl[1]).dy
+        end
+        @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -179,6 +244,23 @@ end
         @test stroke(; msa = 0) == stroke(; msc = :transparent) == "none"
         width(; kw...) = match(r"<line[^>]* stroke-width:([\d.]+)", svg(; markershape = :+, kw...))[1]
         @test width(; msa = 0) == width()
+    end
+end
+
+@testset "GR closes the outline of a shape marker (#4260)" begin
+    with(:gr) do
+        pl = scatter([1]; markershape = Shape([(-1, -1), (0, 1), (1, -1)]), framestyle = :none, legend = false)
+        pts = split(only(m[1] for m in eachmatch(r"<polyline[^>]* points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))))
+        @test length(pts) == 4 && first(pts) == last(pts)
+    end
+end
+
+@testset "GR leaves out lines of width 0 (#1416)" begin
+    with(:gr) do
+        lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
+        @test lines(plot(1:3; lw = 0, framestyle = :none, legend = false)) == 0
+        @test lines(bar(1:3; lw = 0, framestyle = :none, legend = false)) == 0
+        @test lines(bar(1:3; framestyle = :none, legend = false)) == 3
     end
 end
 
@@ -295,5 +377,14 @@ end
         PlotsBase.prepare_output(pl)
         verts = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][1]._vec)
         @test all(v -> -1 ≤ v ≤ 1, filter(!isnan, verts[1:2, :]))
+    end
+end
+
+@testset "PythonPlot contourf keeps a categorical gradient flat (#4425)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = contourf(rand(8, 8); c = cgrad([:red, :green, :blue], categorical = true), levels = 10)
+        PlotsBase.prepare_output(pl)
+        fc = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][end].get_facecolor())
+        @test size(unique(eachrow(fc))) == (3,)
     end
 end
