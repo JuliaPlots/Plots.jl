@@ -169,6 +169,11 @@ end
         @test xl() == default_widen(1, 5)                              # `:auto`
         @test xl(xlimits_modifiers = :round) == (1, 5)
         @test xl(xlimits_modifiers = (:widen, :round)) == (0, 6)
+        # out to the powers of the base on a log axis, github.com/JuliaPlots/Plots.jl/issues/2225
+        logxl(x, scale) = PlotsBase.xlims(plot(x, [1, 2]; xscale = scale, xlimits_modifiers = :round))
+        @test logxl([0.3, 70], :log10) == (0.1, 100)
+        @test logxl([0.01, 100], :log10) == (0.01, 100)
+        @test logxl([3, 70], :log2) == (2, 128)
 
         # applied left to right, so these two differ
         @test xl(xlimits_modifiers = (:symmetric, :widen)) == default_widen(-5, 5)
@@ -595,4 +600,14 @@ end
     ticks = first(only(yticks(pl)))
     @test length(ticks) ≥ 3
     @test all(≤(3.0e-16) ∘ abs, ticks)
+end
+
+@testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; xrotation = 90, yrotation = 45)
+        PlotsBase.prepare_output(pl)
+        angles(labels) = PythonPlot.pyconvert(Vector{Float64}, [lab.get_rotation() for lab in labels])
+        @test all(==(90), angles(pl[1].o.get_xticklabels()))
+        @test all(==(45), angles(pl[1].o.get_yticklabels()))
+    end
 end
