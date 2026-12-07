@@ -49,6 +49,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- Bars on a log axis reach down to its lower limit when that is given, where they started at the power of the base
+  below the smallest bar (#2922)
 - GR backend: `line_z`, `fill_z` and `marker_z` take their colors on the scale of `colorbar_scale`, where only the
   colorbar was on it (#4791)
 - GR backend: the outline of a `Shape` marker is closed, where the segment back to its first point was left out (#4260)
