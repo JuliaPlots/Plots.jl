@@ -183,6 +183,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- GR backend: contour lines take their `linealpha`, where they took `fillalpha` and stayed opaque (#2228)
 - `hline` and `vline` give each line its own entry of a `color`, `linecolor`, `linewidth`, `linealpha` or `linestyle` vector, where the entries were picked per drawn point and mixed up the colors of the lines after the first (#3159)
 - `steppre`, `stepmid` and `steppost` with markers draw them in the color of the line, where `mc = :match` gave them the next color of the palette (#3226)
 - Plotly backend: a guide that is not a string, such as `ylabel = true`, is shown as its text, where the plot came out

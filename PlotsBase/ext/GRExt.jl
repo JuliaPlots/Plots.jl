@@ -2366,10 +2366,11 @@ function gr_draw_contour(series, x, y, z, clims)
     GR.setprojectiontype(0)
     GR.setspace(clims[1], clims[2], 0, 90)
     gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
-    gr_set_transparency(get_fillalpha(series))
+    filled = series[:fillrange] ≢ nothing
+    gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
-    if series[:fillrange] ≢ nothing
+    if filled
         # GR leaves what is below the lowest level blank, so values below `clims` take its color
         series[:levels] isa Integer && (h[1] = min(h[1], ignorenan_minimum(z)))
         GR.contourf(x, y, h, z, Int(series[:contour_labels] == true))
