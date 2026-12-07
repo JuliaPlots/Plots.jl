@@ -178,6 +178,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- PythonPlot backend: `surface` and `wireframe` leave out the cells outside `xlims`, `ylims` and `zlims`, which used to overflow the 3d axes box (#2475)
 - PythonPlot backend: `contourf` with a categorical `cgrad` fills each band with one of its colors, as GR does, instead of interpolating between them (#4425)
 - GR backend: `plot_title` is drawn again, where the title gap of #5756 placed it above the canvas
 - UnicodePlots backend: histograms and bars are drawn in their series color, not in the default black outline that
