@@ -1610,8 +1610,10 @@ function gr_get_legend_geometry(vp, sp)
         gr_set_font(legendfont(sp), sp)
         for series in series_list(sp)
             should_add_to_legend(series) || continue
-            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(series[:label])))
-            texth = max(texth, t - b)
+            label = string(series[:label])
+            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, label))
+            # the box of a math text fits its ink, with no room between the lines as in plain text
+            texth = max(texth, (t - b) * (occursin(r"\$[^\$]+?\$", label) ? 1.25 : 1))
             textw = max(textw, r - l)  # holds text width right now
             nseries += 1
         end
@@ -2503,7 +2505,14 @@ end
 function gr_draw_image(series, x, y, z, clims)
     x_min, x_max = ignorenan_extrema(x)
     y_min, y_max = ignorenan_extrema(y)
-    GR.drawimage(x_min, x_max, y_max, y_min, size(z)..., gr_color.(z))
+    # GR.drawimage ignores the flip of an axis, so the image is placed and mirrored by hand
+    sp = series[:subplot]
+    xlo, xhi, ylo, yhi = gr_xy_axislims(sp)
+    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - x_max, xlo + xhi - x_min) : (x_min, x_max)
+    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - y_min, ylo + yhi - y_max) : (y_max, y_min)
+    colors = gr_color.(z)
+    sp[:xaxis][:flip] && (colors = reverse(colors; dims = 2))
+    GR.drawimage(x1, x2, y1, y2, size(z)..., colors)
     return nothing
 end
 
