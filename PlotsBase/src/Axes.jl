@@ -548,7 +548,10 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
-    # update the axis
+    distance = get(kw, :guide_distance, get(axis, :guide_distance, :auto))
+    if distance ≢ :auto && !(distance isa AbsoluteLength && isfinite(distance.value) && distance ≥ 0mm)
+        throw(ArgumentError("guide_distance requires :auto or a finite nonnegative length, such as 8mm"))
+    end
     PlotsBase.attr!(axis; kw...)
     if (f = get(plotattributes_in, get_attr_symbol(letter, :(_formatted)), nothing)) ≢ nothing
         axis[:formatted] = f

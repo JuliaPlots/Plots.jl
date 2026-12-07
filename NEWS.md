@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- In 2D Cartesian GR plots, `guide_distance` sets the distance from the plot-area edge to the axis
+  label's text anchor. Set `xguide_distance` and `yguide_distance` to physical lengths to position the
+  labels independently, or use the default `:auto` for automatic placement (#1988)
 - A keyword that is neither an attribute nor used by the backend warns that it is ignored, so a typo no longer
   goes unnoticed (#4861). PGFPlotsX, Plotly and HDF5 pass every keyword on, so they take them all
 - `histogram3d` draws a two-dimensional histogram as boxes standing on the x-y plane, binned as in `histogram2d`

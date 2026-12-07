@@ -121,6 +121,41 @@ end
     end
 end
 
+@testset "GR axis guide distance" begin
+    with(:gr) do
+        mm = PlotsBase.mm
+        @test default(:guide_distance) ≡ :auto
+        for distance in (-1mm, Inf * mm, 1)
+            @test_throws ArgumentError plot(1:2; xguide_distance = distance)
+        end
+        function gaps(mirror; kw...)
+            # Mark the corner where the two guides meet, to measure from the plot area.
+            corner = mirror ? 1 : 0
+            pl = scatter(
+                [corner], [corner]; lims = (0, 1), mirror,
+                xlabel = "X", ylabel = "Y", xguide_font_color = :red,
+                yguide_font_color = :blue, size = (600, 400), legend = false, kw...
+            )
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            x, y = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", svg).captures)
+            # Use the same point of each glyph in the two renders.
+            gy = parse(Float64, match(r"<path[^>]* d=\"M[\d.]+ ([\d.]+)[^>]* fill=\"#ff0000\"", svg)[1])
+            gx = parse(Float64, match(r"<path[^>]* d=\"M([\d.]+) [\d.]+[^>]* fill=\"#0000ff\"", svg)[1])
+            width = parse(Float64, match(r"viewBox=\"0 0 ([\d.]+)", svg)[1])
+            unit = 600PlotsBase.px / mm / width
+            return (mirror ? -unit : unit) .* [gy - y, x - gx], pl[1].minpad
+        end
+        for mirror in (false, true)
+            before, pad = gaps(mirror; guide_distance = 12mm)
+            after, newpad = gaps(mirror; guide_distance = 12mm, xguide_distance = 18mm, yguide_distance = 9mm)
+            @test isapprox(after - before, [6, -3]; atol = 0.15)
+            xside, yside = mirror ? (2, 3) : (4, 1)
+            @test (newpad[xside] - pad[xside]) / mm ≈ 6
+            @test (newpad[yside] - pad[yside]) / mm ≈ -3
+        end
+    end
+end
+
 @testset "GR arrows on flipped and log axes (#5744)" begin
     with(:gr) do
         function points(x; kw...)

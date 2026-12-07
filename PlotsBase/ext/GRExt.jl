@@ -62,6 +62,8 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :title,
         :window_title,
         :guide,
+        :guide_distance,
+        :guide_position,
         :limits_modifiers,
         :lims,
         :ticks,
@@ -732,8 +734,12 @@ function gr_viewport_from_bbox(sp::Subplot{GRBackend}, bb::BoundingBox, w, h, vp
 end
 
 # the y axes on the right of the plot area come before the colorbar
-gr_right_axes_width(sp) =
-    maximum(s -> s[:yaxis][:mirror] ? 0.02 + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
+gr_right_axes_width(sp) = maximum(PlotsBase.twins(sp)) do s
+    ax = s[:yaxis]
+    guide_right = gr_has_guide_distance(s, ax) ? mirrored(ax, :right) : ax[:mirror]
+    ax[:mirror] || guide_right || return 0.0
+    return 0.02 + gr_axis_extent(s, ax, first, ax[:mirror], guide_right)
+end
 
 # change so we're focused on the viewport area
 
@@ -1126,37 +1132,35 @@ function gr_get_ticks_size(ticks, rot)
     return w, h
 end
 
-function gr_axis_height(sp, axis)
+gr_has_guide_distance(sp, ax) =
+    ax[:guide_distance] ≢ :auto && !gr_is3d(sp) && !ispolar(sp) && !isempty(get_guide(ax))
+gr_guide_extent(sp, ax, guide) =
+    ax[:guide_distance] / gr_unit(sp) + last(gr_text_size(guide, ax[:guide_font_rotation]))
+
+function gr_axis_extent(sp, axis, dimension, include_ticks = true, include_guide = true)
     GR.savestate()
     ticks = get_ticks(sp, axis, update = false)
     gr_set_font(tickfont(axis), sp)
-    h = (
-        ticks in (nothing, false, :none) ? 0 :
-            last(gr_get_ticks_size(ticks, axis[:rotation]))
-    )
-    if (guide = PlotsBase.get_guide(axis)) |> !isempty
+    extent = if include_ticks && !(ticks in (nothing, false, :none))
+        dimension(gr_get_ticks_size(ticks, axis[:rotation]))
+    else
+        0.0
+    end
+    guide = PlotsBase.get_guide(axis)
+    if include_guide && !isempty(guide)
         gr_set_font(guidefont(axis), sp)
-        h += last(gr_text_size(guide))
+        extent = if gr_has_guide_distance(sp, axis)
+            max(extent, gr_guide_extent(sp, axis, guide))
+        else
+            extent + last(gr_text_size(guide))
+        end
     end
     GR.restorestate()
-    return h
+    return extent
 end
 
-function gr_axis_width(sp, axis)
-    GR.savestate()
-    ticks = get_ticks(sp, axis, update = false)
-    gr_set_font(tickfont(axis), sp)
-    w = (
-        ticks in (nothing, false, :none) ? 0 :
-            first(gr_get_ticks_size(ticks, axis[:rotation]))
-    )
-    if (guide = PlotsBase.get_guide(axis)) |> !isempty
-        gr_set_font(guidefont(axis), sp)
-        w += last(gr_text_size(guide))
-    end
-    GR.restorestate()
-    return w
-end
+gr_axis_height(sp, axis) = gr_axis_extent(sp, axis, last)
+gr_axis_width(sp, axis) = gr_axis_extent(sp, axis, first)
 
 function PlotsBase.labelfunc(scale::Symbol, backend::GRBackend)
     texfunc = PlotsBase.labelfunc_tex(scale)
@@ -1175,6 +1179,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         right = Ref(sp[:right_margin]),
         bottom = Ref(sp[:bottom_margin]),
     )
+    guide_padding = map(_ -> Ref(0mm), padding)
 
     # add margin for title
     if (title = sp[:title]) |> !isempty
@@ -1240,17 +1245,25 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         # Add margin for x/y ticks & labels
         for (ax, tc, (a, b)) in
             ((xaxis, xticks, (:top, :bottom)), (yaxis, yticks, (:right, :left)))
+            tick_padding = 0mm
             if !isempty(first(tc))
                 isy = ax[:letter] ≡ :y
                 gr_set_tickfont(sp, ax)
                 ts = gr_get_ticks_size(tc, ax[:rotation])
                 l = 0.01 + (isy ? first(ts) : last(ts))
-                padding[ax[:mirror] ? a : b][] += 1mm + l * unit
+                tick_padding = 1mm + l * unit
+                padding[ax[:mirror] ? a : b][] += tick_padding
             end
             if (guide = PlotsBase.get_guide(ax)) |> !isempty
                 gr_set_font(guidefont(ax), sp)
-                l = last(gr_text_size(guide))
-                padding[mirrored(ax, a) ? a : b][] += 1mm + l * unit
+                guide_side = mirrored(ax, a) ? a : b
+                if gr_has_guide_distance(sp, ax)
+                    # Tick labels and a guide measured from the edge occupy the same strip.
+                    shared = mirrored(ax, a) == ax[:mirror] ? tick_padding : 0mm
+                    guide_padding[guide_side][] = max(0mm, gr_guide_extent(sp, ax, guide) * unit - dpi * shared)
+                else
+                    padding[guide_side][] += 1mm + last(gr_text_size(guide)) * unit
+                end
             end
         end
     end
@@ -1269,12 +1282,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         padding.right[] += max(0, 0.01 + l - gr_cbar_label_space[]) * unit
     end
 
-    return sp.minpad = (
-        dpi * padding.left[],
-        dpi * padding.top[],
-        dpi * padding.right[],
-        dpi * padding.bottom[],
-    )
+    return sp.minpad = map((p, g) -> dpi * p[] + g[], values(padding), values(guide_padding))
 end
 
 remap(x, lo, hi) = (x - lo) / (hi - lo)
@@ -1511,19 +1519,27 @@ end
 mirrored(ax::Axis, sym::Symbol) =
     ax[:guide_position] ≡ sym || (ax[:guide_position] ≡ :auto && ax[:mirror])
 
+# An explicitly positioned guide can be on the opposite side from the tick labels.
+function gr_axis_side_extent(sp, axis, side)
+    isx = axis[:letter] ≡ :x
+    positive = isx ? :top : :right
+    guide = mirrored(axis, positive) == (side ≡ positive)
+    ticks = gr_has_guide_distance(sp, axis) ? axis[:mirror] == (side ≡ positive) : guide
+    guide || ticks || return 0.0
+    return gr_axis_extent(sp, axis, isx ? last : first, ticks, guide)
+end
+
 function gr_legend_pos(sp::Subplot, leg, vp)
     xaxis, yaxis = sp[:xaxis], sp[:yaxis]
-    xmirror = mirrored(xaxis, :top)
-    ymirror = mirrored(yaxis, :right)
     if (lp = sp[:legend_position]) isa Real
         return gr_legend_pos(lp, leg, vp)
     elseif lp isa Tuple{<:Real, Symbol}
         axisclearance = if lp[2] ≡ :outer
             [
-                !ymirror * gr_axis_width(sp, yaxis),
-                ymirror * gr_axis_width(sp, yaxis),
-                !xmirror * gr_axis_height(sp, xaxis),
-                xmirror * gr_axis_height(sp, xaxis),
+                gr_axis_side_extent(sp, yaxis, :left),
+                gr_axis_side_extent(sp, yaxis, :right),
+                gr_axis_side_extent(sp, xaxis, :bottom),
+                gr_axis_side_extent(sp, xaxis, :top),
             ]
         else
             nothing
@@ -1537,13 +1553,13 @@ function gr_legend_pos(sp::Subplot, leg, vp)
 
     xpos = if occursin("left", leg_str)
         vp.xmin + if occursin("outer", leg_str)
-            -leg.pad - leg.w - leg.xoffset - !ymirror * gr_axis_width(sp, yaxis)
+            -leg.pad - leg.w - leg.xoffset - gr_axis_side_extent(sp, yaxis, :left)
         else
             leg.pad + leg.span + leg.xoffset
         end
     elseif occursin("right", leg_str)  # default / best
         vp.xmax + if occursin("outer", leg_str)  # per github.com/jheinen/GR.jl/blob/master/src/jlgr.jl#L525
-            leg.pad + leg.span + leg.xoffset + ymirror * gr_axis_width(sp, yaxis)
+            leg.pad + leg.span + leg.xoffset + gr_axis_side_extent(sp, yaxis, :right)
         else
             -leg.pad - leg.w - leg.xoffset
         end
@@ -1552,13 +1568,13 @@ function gr_legend_pos(sp::Subplot, leg, vp)
     end
     ypos = if occursin("bottom", leg_str)
         vp.ymin + if lp ≡ :outerbottom
-            -leg.yoffset - leg.dy - !xmirror * gr_axis_height(sp, xaxis)
+            -leg.yoffset - leg.dy - gr_axis_side_extent(sp, xaxis, :bottom)
         else
             leg.yoffset + leg.h
         end
     elseif occursin("top", leg_str)  # default / best
         vp.ymax + if lp ≡ :outertop
-            leg.yoffset + leg.h + xmirror * gr_axis_height(sp, xaxis)
+            leg.yoffset + leg.h + gr_axis_side_extent(sp, xaxis, :top)
         else
             -leg.yoffset - leg.dy
         end
@@ -1686,8 +1702,6 @@ end
 
 function gr_update_viewport_legend!(vp, sp, leg)
     xaxis, yaxis = sp[:xaxis], sp[:yaxis]
-    xmirror = mirrored(xaxis, :top)
-    ymirror = mirrored(yaxis, :right)
     leg_str = if (lp = sp[:legend_position]) isa Tuple{<:Real, Symbol} && lp[2] ≡ :outer
         x, y = gr_legend_pos(sp, leg, vp)  # dry run, to figure out
         horz = x < vp.xmin ? "left" : (x > vp.xmax ? "right" : "")
@@ -1702,11 +1716,11 @@ function gr_update_viewport_legend!(vp, sp, leg)
         if occursin("right", leg_str)
             vp.xmax -= xoff
         elseif occursin("left", leg_str)
-            vp.xmin += xoff + !ymirror * gr_axis_width(sp, yaxis)
+            vp.xmin += xoff + gr_axis_side_extent(sp, yaxis, :left)
         elseif occursin("top", leg_str)
             vp.ymax -= yoff
         elseif occursin("bot", leg_str)  # NOTE: matches `bottom` or `bot`
-            vp.ymin += yoff + !xmirror * gr_axis_height(sp, xaxis)
+            vp.ymin += yoff + gr_axis_side_extent(sp, xaxis, :bottom)
         end
     end
     if lp ≡ :inline
@@ -2039,13 +2053,17 @@ function gr_label_axis(sp, letter, vp)
     return if PlotsBase.get_guide(ax) |> !isempty
         mirror = ax[:mirror]
         GR.savestate()
-        guide_position = ax[:guide_position]
+        distance = ax[:guide_distance]
         rotation = float(ax[:guide_font_rotation])  # github.com/JuliaPlots/Plots.jl/issues/3089
         if letter ≡ :x
             # default rotation = 0. should yield GR.setcharup(0, 1) i.e. 90°
             xpos = xposition(vp, position(ax[:guide_font_halign]))
             halign = alignment(ax[:guide_font_halign])
-            ypos, valign = if guide_position ≡ :top || (guide_position ≡ :auto && mirror)
+            top = mirrored(ax, :top)
+            ypos, valign = if distance ≢ :auto
+                d = distance / gr_unit(sp)
+                top ? (vp.ymax + d, :bottom) : (vp.ymin - d, :top)
+            elseif top
                 vp.ymax + 0.015 + (mirror ? gr_axis_height(sp, ax) : 0.015), :top
             else
                 vp.ymin - 0.015 - (mirror ? 0.015 : gr_axis_height(sp, ax)), :bottom
@@ -2054,7 +2072,11 @@ function gr_label_axis(sp, letter, vp)
             rotation += 90  # default rotation = 0. should yield GR.setcharup(-1, 0) i.e. 180°
             ypos = yposition(vp, position(ax[:guide_font_valign]))
             halign = alignment(ax[:guide_font_valign])
-            xpos, valign = if guide_position ≡ :right || (guide_position ≡ :auto && mirror)
+            right = mirrored(ax, :right)
+            xpos, valign = if distance ≢ :auto
+                d = distance / gr_unit(sp)
+                right ? (vp.xmax + d, :top) : (vp.xmin - d, :bottom)
+            elseif right
                 vp.xmax + 0.03 + mirror * gr_axis_width(sp, ax), :bottom
             else
                 vp.xmin - 0.03 - !mirror * gr_axis_width(sp, ax), :top
