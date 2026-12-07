@@ -319,6 +319,11 @@ function apply_limits_modifier(amin, amax, (m, v)::Pair{Symbol}, scale)
 end
 
 function round_limits(amin, amax, scale)
+    if scale in _log_scales && amin > 0
+        # out to the powers of the base, where a log axis has its ticks
+        f, invf, _ = scale_inverse_scale_func(scale)
+        return invf(floor(f(amin))), invf(ceil(f(amax)))
+    end
     base = get(_log_scale_bases, scale, 10.0)
     factor = base^(1 - round(log(base, amax - amin)))
     amin = floor(amin * factor) / factor
