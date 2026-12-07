@@ -221,7 +221,8 @@ end
 
 # Expand arrays of coordinates, positions and labels into individual annotations
 # and make sure labels are of type PlotText
-# the subplot is not known to be 3d until its series are added, a numeric third element tells
+# the subplot is not known to be 3d until its series are added, a numeric third element
+# followed by a label (not a font) tells
 process_annotation(sp::Subplot, ann) = _process_annotation(
     sp,
     ann,
@@ -229,7 +230,9 @@ process_annotation(sp::Subplot, ann) = _process_annotation(
 )
 
 _is_3d_annotation(ann::Tuple) =
-    length(ann) == 4 && ann[3] isa Union{Real, AbstractVector{<:Real}}
+    length(ann) == 4 &&
+    ann[3] isa Union{Real, AbstractVector{<:Real}} &&
+    !(ann[4] isa Union{Real, Symbol, Font})
 _is_3d_annotation(ann) = false
 
 function _relative_position(xmin, xmax, pos::Length{:pct}, scale::Symbol)

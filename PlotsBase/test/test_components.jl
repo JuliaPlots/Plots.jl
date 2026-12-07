@@ -184,6 +184,8 @@ end
     pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
     @test only(pl[1][:annotations])[1:3] == (1, 2, 3)
     @test only(pl[1][:annotations])[4].str == "Hej"
+    pl = plot(1:3; annotations = (1, 2, 3, 12))
+    @test only(pl[1][:annotations])[3].str == "3"
 
     for scale in PlotsBase._log_scales
         pl = plot(xlim = (1, 10), xscale = scale)
