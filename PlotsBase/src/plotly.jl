@@ -382,6 +382,18 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
                 ax[:tickmode] = "array"
                 ax[:tickvals], ax[:ticktext] = ticks
             end
+            if !RecipesPipeline.is3d(sp) && (minor = PlotsBase.get_minor_ticks(sp, axis, ticks)) ≢ nothing
+                ax[:minor] = KW(
+                    :tickmode => "array",
+                    :tickvals => minor,
+                    :ticks => ax[:ticks],
+                    :showgrid => axis[:minorgrid],
+                    :gridcolor => rgba_string(
+                        plot_color(axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                    ),
+                    :gridwidth => axis[:minorgridlinewidth],
+                )
+            end
         end
     else
         ax[:ticks] = ""
@@ -496,6 +508,9 @@ function plotly_layout(plt::Plot)
                 plotly_polaraxis(sp, sp[:xaxis])
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
+            x_domain, y_domain = plotly_domain(sp)
+            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] =
+                KW(:domain => KW(:x => x_domain, :y => y_domain))
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
@@ -1374,6 +1389,9 @@ if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
+    # plotly names the first polar subplot "polar", not "polar1"
+    spidx = series[:subplot][:subplot_index]
+    plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
 end
 
 function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
