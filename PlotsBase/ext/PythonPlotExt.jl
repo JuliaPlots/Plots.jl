@@ -387,21 +387,26 @@ is_valid_cgrad_color(::Nothing) = false
 is_valid_cgrad_color(::Symbol) = true
 is_valid_cgrad_color(::Any) = false
 
+# `cgrad` makes a categorical gradient continuous unless asked otherwise
+_py_cgrad(color, alpha) = cgrad(
+    color; alpha, categorical = color isa PlotUtils.CategoricalColorGradient ? true : nothing,
+)
+
 _py_linecolormap(series::Series) =
 if (color = get(series, :linecolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_linealpha(series)))
+    _py_colormap(_py_cgrad(color, get_linealpha(series)))
 else
     nothing
 end
 _py_fillcolormap(series::Series) =
 if (color = get(series, :fillcolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_fillalpha(series)))
+    _py_colormap(_py_cgrad(color, get_fillalpha(series)))
 else
     nothing
 end
 _py_markercolormap(series::Series) =
 if (color = get(series, :markercolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_markeralpha(series)))
+    _py_colormap(_py_cgrad(color, get_markeralpha(series)))
 else
     nothing
 end
@@ -865,6 +870,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if !ismatrix(x) || !ismatrix(y)
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
+            # 3d axes do not clip, so the cells outside the limits are left out
+            (x0, x1), (y0, y1), (z0, z1) = axis_limits.(Ref(sp), (:x, :y, :z))
+            z = @. ifelse((x0 ≤ x ≤ x1) & (y0 ≤ y ≤ y1) & (z0 ≤ z ≤ z1), z, NaN)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
