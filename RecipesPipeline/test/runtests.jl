@@ -62,6 +62,7 @@ end
 
     volume = Volume(zeros(Float32, 1, 2, 3))
     @test copy(volume) isa Volume
+    @test Volume(ones(Int, 2, 2, 2), 1:3, 1:3, 0:0.5:1).z_extents === (0.0, 1.0)
     @test Array(volume) |> size == (1, 2, 3)
     @test eltype(volume) == Float32
 
