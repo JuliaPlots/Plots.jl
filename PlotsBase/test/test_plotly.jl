@@ -258,6 +258,13 @@ Sys.isunix() && with(:plotly) do
         @test all(endswith.(PlotsBase.plotly_series(pl)[1][:x], ["0$i:00:00" for i in 1:3]))
     end
 
+    @testset "Surface with mismatched arrays" begin
+        xs = range(-1, 1, length = 5)
+        zs = [x^2 + y^2 for x in xs, y in xs]
+        @test_throws ArgumentError PlotsBase.plotly_series(surface(xs, zs, xs))
+        @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
+    end
+
     @testset "Requirejs" begin
         pl = plot(sin, 0, 2pi)
         io = PipeBuffer()

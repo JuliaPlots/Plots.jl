@@ -179,6 +179,8 @@
   offset array put it at the mirrored position, and `xflip` did not mirror it (#4903)
 - GR leaves room between the lines of a legend of LaTeX labels, which overlapped (#4787)
 - Axes whose limits are around `1e-16` get ticks, where `PlotUtils` warned `No strict ticks found` and only `0` was labeled (#3830)
+- Plotly and PlotlyJS: a `surface` whose `x`, `y` and `z` do not have matching dimensions throws an `ArgumentError`, where it
+  silently drew nothing (#3498)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
