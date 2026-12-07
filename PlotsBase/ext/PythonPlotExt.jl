@@ -1210,7 +1210,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             cbar_scale ≡ :identity && cbar.formatter.set_powerlimits((-Inf, Inf))
             cbar.update_ticks()
 
-            ticks = get_colorbar_ticks(sp)
+            ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
             axis, cbar_axis, ticks_letter = if sp[:colorbar] ∈ (:top, :bottom)
                 xaxis, cbar.ax.xaxis, :x  # colorbar inherits from x axis
             else
