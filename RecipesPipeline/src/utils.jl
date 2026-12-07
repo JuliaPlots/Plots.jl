@@ -83,7 +83,7 @@ end
 
 function Surface(f::Function, x, y)
     z = [f(xi, yi) for yi in y, xi in x]
-    return Surface(eltype(z) <: Real ? Float64.(z) : z)
+    return Surface(eltype(z) <: Number ? convert.(Float64, z) : z)
 end
 
 Base.Array(surf::Surface) = surf.surf
