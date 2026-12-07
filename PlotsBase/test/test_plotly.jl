@@ -34,8 +34,10 @@ Sys.isunix() && with(:plotly) do
         anns = arrows(quiver([1, 2, 3], [3, 2, 1]; quiver = ([1, 1, 1], [1, 2, 3])))
         @test length(anns) == 3
         @test (anns[1][:ax], anns[1][:ay], anns[1][:x], anns[1][:y]) == (1, 3, 2, 4)
-        @test anns[1][:arrowhead] == 2 && anns[1][:startarrowhead] == 0
-        @test only(arrows(plot(1:3; arrow = :both)))[:startarrowhead] == 2
+        head, tail = arrows(plot(1:3; arrow = :both))
+        @test (head[:ax], head[:ay], head[:x], head[:y]) == (2, 2, 3, 3)
+        @test (tail[:ax], tail[:ay], tail[:x], tail[:y]) == (2, 2, 1, 1)
+        @test only(arrows(plot(plot(1:2; arrow = true), plot(1:2))))[:axref] == "x"
     end
 
     @testset "Contours" begin
