@@ -654,7 +654,12 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
     if zi ≡ nothing && ma != msa && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
-        return gr_draw_marker(series, xi, yi, zi, clims, i, k * msize, strokewidth, Shape(shape))
+        s = Shape(shape)
+        if shape in (:rect, :utriangle, :dtriangle)  # GR fills a square with these, the shapes fit in a circle
+            (x0, x1), (y0, y1) = extrema(s.x), extrema(s.y)
+            s = Shape(@.(2(s.x - x0) / (x1 - x0) - 1), @.(2(s.y - y0) / (y1 - y0) - 1))
+        end
+        return gr_draw_marker(series, xi, yi, zi, clims, i, k * msize, strokewidth, s)
     end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
