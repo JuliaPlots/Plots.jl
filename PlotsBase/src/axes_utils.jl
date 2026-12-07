@@ -57,13 +57,16 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
 
     # get a list of well-laid-out ticks
     scaled_ticks = if ticks ≡ nothing
+        # `optimize_ticks` finds no ticks for limits below about 1e-15 (#3830)
+        a = max(abs(sf(amin)), abs(sf(amax)))
+        m = 0 < a < 1.0e-10 ? exp10(floor(log10(a))) : 1.0
         optimize_ticks(
-            sf(amin),
-            sf(amax);
+            sf(amin) / m,
+            sf(amax) / m;
             k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
             k_max = 8, # maximum number of ticks
             scale,
-        ) |> first
+        ) |> first |> t -> t .* m
     elseif typeof(ticks) <: Int
         # NOTE: `axis_limits` expands the limits to the span returned here
         optimize_int_ticks(sf(amin), sf(amax), ticks; scale) |> first

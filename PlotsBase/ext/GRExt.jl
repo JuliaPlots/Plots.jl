@@ -643,7 +643,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     msc = get_markerstrokecolor(series, i)
     gr_set_line(strokewidth, :solid, msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
-    GR.polyline(xs, ys)
+    strokewidth > 0 && GR.polyline(xs, ys)
     return nothing
 end
 
@@ -669,6 +669,7 @@ end
 
 # ---------------------------------------------------------
 
+# GR draws its thinnest line for a width of 0, so the callers leave such a line out
 function gr_set_line(lw, style, c, s)  # s can be Subplot or Series
     GR.setlinetype(gr_linetypes[style])
     GR.setlinewidth(get_thickness_scaling(s) * max(0, lw / gr_nominal_size(s)))
@@ -1462,7 +1463,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 gr_polyline(x, y, GR.fillarea)
                 gr_set_transparency(lc, la)
                 gr_set_line(clamped_lw, ls, lc, sp)
-                st ≡ :shape && gr_polyline(x, y)
+                st ≡ :shape && lw > 0 && gr_polyline(x, y)
             end
 
             max_markersize = Inf
@@ -1470,7 +1471,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
-                GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
+                lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
             end
 
             if (msh = series[:markershape]) ≢ :none
@@ -1610,8 +1611,10 @@ function gr_get_legend_geometry(vp, sp)
         gr_set_font(legendfont(sp), sp)
         for series in series_list(sp)
             should_add_to_legend(series) || continue
-            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(series[:label])))
-            texth = max(texth, t - b)
+            label = string(series[:label])
+            (l, r), (b, t) = extrema.(gr_inqtext(0, 0, label))
+            # the box of a math text fits its ink, with no room between the lines as in plain text
+            texth = max(texth, (t - b) * (occursin(r"\$[^\$]+?\$", label) ? 1.25 : 1))
             textw = max(textw, r - l)  # holds text width right now
             nseries += 1
         end
@@ -2150,12 +2153,17 @@ function gr_add_series(sp, series)
     x, y, z = map(letter -> handle_surface(series[letter]), (:x, :y, :z))
     xscale, yscale = sp[:xaxis][:scale], sp[:yaxis][:scale]
     frng = series[:fillrange]
+    fillx = nothing
 
     # recompute data
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
-        if frng ≢ nothing
-            _, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
+        if is_2tuple(frng)
+            (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
+            frng, fillx = (fy1, fy2), (fx1, fx2)
+        elseif frng ≢ nothing
+            fx, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
+            fillx = (PlotsBase.convert_to_polar(x, y, extrema_r)[1], fx)
         end
         x, y = PlotsBase.convert_to_polar(x, y, extrema_r)
     end
@@ -2172,7 +2180,7 @@ function gr_add_series(sp, series)
         if st ≡ :straightline
             x, y = PlotsBase.straightline_data(series)
         end
-        gr_draw_segments(series, x, y, nothing, frng, clims)
+        gr_draw_segments(series, x, y, nothing, frng, clims, fillx)
         if series[:markershape] ≢ :none
             gr_draw_markers(series, x, y, nothing, clims)
         end
@@ -2223,7 +2231,7 @@ function gr_add_series(sp, series)
     return nothing
 end
 
-function gr_draw_segments(series, x, y, z, fillrange, clims)
+function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
         GR.setfillintstyle(GR.INTSTYLE_SOLID)
@@ -2240,14 +2248,16 @@ function gr_draw_segments(series, x, y, z, fillrange, clims)
         if is2d && fillrange ≢ nothing
             (fc = get_fillcolor(series, clims, i)) |> gr_set_fillcolor
             gr_set_fillstyle(get_fillstyle(series, i))
-            fx = _cycle(x, vcat(rng, reverse(rng)))
+            fx = fillx ≡ nothing ? _cycle(x, vcat(rng, reverse(rng))) : vcat(_cycle(fillx[1], rng), _cycle(fillx[2], reverse(rng)))
             fy = vcat(_cycle(fr_from, rng), _cycle(fr_to, reverse(rng)))
             gr_set_transparency(fc, get_fillalpha(series, i))
             GR.fillarea(fx, fy)
         end
         (lc = get_linecolor(series, clims, i)) |> gr_set_fillcolor
-        gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
+        lw = get_linewidth(series, i)
+        gr_set_line(lw, get_linestyle(series, i), lc, series)
         gr_set_transparency(lc, get_linealpha(series, i))
+        lw > 0 || continue
         arrow = series[:arrow] isa Arrow ? series[:arrow] : Arrow(:none, :simple, 1.0, 1.0)
         arrowside, arrowstyle, arrowsize =
             arrow.side, arrow.style, (arrow.headlength + arrow.headwidth) / 2
@@ -2330,10 +2340,10 @@ function gr_draw_shapes(series, clims)
             GR.fillarea(xseg, yseg)
 
             # draw the shapes
-            lc = get_linecolor(series, clims, i)
-            gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
+            lc, lw = get_linecolor(series, clims, i), get_linewidth(series, i)
+            gr_set_line(lw, get_linestyle(series, i), lc, series)
             gr_set_transparency(lc, get_linealpha(series, i))
-            GR.polyline(xseg, yseg)
+            lw > 0 && GR.polyline(xseg, yseg)
         end
     end
     return
@@ -2511,7 +2521,14 @@ end
 function gr_draw_image(series, x, y, z, clims)
     x_min, x_max = ignorenan_extrema(x)
     y_min, y_max = ignorenan_extrema(y)
-    GR.drawimage(x_min, x_max, y_max, y_min, size(z)..., gr_color.(z))
+    # GR.drawimage ignores the flip of an axis, so the image is placed and mirrored by hand
+    sp = series[:subplot]
+    xlo, xhi, ylo, yhi = gr_xy_axislims(sp)
+    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - x_max, xlo + xhi - x_min) : (x_min, x_max)
+    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - y_min, ylo + yhi - y_max) : (y_max, y_min)
+    colors = gr_color.(z)
+    sp[:xaxis][:flip] && (colors = reverse(colors; dims = 2))
+    GR.drawimage(x1, x2, y1, y2, size(z)..., colors)
     return nothing
 end
 
