@@ -270,6 +270,15 @@ end
     @test sum(PlotsBase._make_hist(([1, NaN, 2, 3],), 3; weights = ones(4)).weights) == 3
 end
 
+@testset "Bars on log axes" begin
+    bottom(pl) = minimum(filter(isfinite, pl[1][1][:y]))
+    @test bottom(bar([1.5, 1.51]; yscale = :log10)) == 1
+    # down to a lower limit that is given, github.com/JuliaPlots/Plots.jl/issues/2922
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
+    @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
+end
+
 @testset "histogram3d" begin
     # a box for each bin that is not empty, github.com/JuliaPlots/Plots.jl/pull/3507
     x, y = [1, 1, 1, 2], [1, 1, 2, 2]
