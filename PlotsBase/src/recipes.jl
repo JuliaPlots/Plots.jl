@@ -479,6 +479,9 @@ _scale(plotattributes, letter) = get(
         if min_y == baseline
             baseline /= base
         end
+        # the bars reach down to a lower limit that is given
+        lims = plotattributes[:subplot][get_attr_symbol(_permuted(:y, perm), :axis)][:lims]
+        lims isa Tuple && (lo = first(lims)) isa Real && _is_positive(lo) && (baseline = min(baseline, lo))
         fillto = map(x -> _is_positive(x) ? T(x) : T(baseline), fillto)
     end
 
@@ -554,6 +557,8 @@ end
 is_3d(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:hexbin}}) = true
+# so that a matrix from a user recipe with `seriestype := :spy` is wrapped in a Surface
+RecipesPipeline.is_surface(::Type{Val{:spy}}) = true
 # ---------------------------------------------------------------------------
 # Histograms
 
@@ -1670,7 +1675,7 @@ end
 # Splits a complex matrix to its real and complex parts
 # Reals defaults solid, imaginary defaults dashed
 # Label defaults are changed to match the real-imaginary reference / indexing
-@recipe function f(x::AbstractArray{Real}, y::AbstractMatrix{Complex})  # COV_EXCL_LINE
+@recipe function f(x::AbstractArray{<:Real}, y::AbstractVecOrMat{<:Complex})  # COV_EXCL_LINE
     ylabel --> "Re(y)"
     zlabel --> "Im(y)"
     x, real.(y), imag.(y)

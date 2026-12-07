@@ -18,6 +18,17 @@ using OffsetArrays
     let pl = plot(LegendPlot(); legend = :inline, ymirror = true)
         @test pl[1][:legend_position] ≡ :inline
     end
+
+    struct SpyPlot end
+    @recipe function f(::SpyPlot)
+        seriestype := :spy
+        1:3, 1:2, [1 0 0; 0 0 2]
+    end
+    let pl = plot(SpyPlot())
+        @test pl[1][1][:seriestype] ≡ :scatter
+        @test pl[1][1][:x] == [1, 3]
+        @test pl[1][1][:y] == [1, 2]
+    end
 end
 
 @testset "Series" begin
@@ -67,6 +78,10 @@ end
     @test length(pl[1].series_list) == 2
     @test pl[1][2][:x] == [2, 3] && pl[1][2][:y] == [2, 3]
     @test pl[1][:xaxis][:guide] == "Re(x)"
+    # real x and complex y give the real and imaginary parts of y against x in 3d
+    pl = plot(1:2, [1 + 2im, 3 + 4im])
+    @test pl[1][1][:y] == [1, 3] && pl[1][1][:z] == [2, 4]
+    @test pl[1][:zaxis][:guide] == "Im(y)"
 end
 
 @testset "lens!" begin
@@ -280,6 +295,15 @@ end
     weights = [5, 5, 1, 1, 1]
     @test sum(PlotsBase._make_hist(([-1, 0, 1, 10, 100],), 3; weights, scales = (:log10,)).weights) == 3
     @test sum(PlotsBase._make_hist(([1, NaN, 2, 3],), 3; weights = ones(4)).weights) == 3
+end
+
+@testset "Bars on log axes" begin
+    bottom(pl) = minimum(filter(isfinite, pl[1][1][:y]))
+    @test bottom(bar([1.5, 1.51]; yscale = :log10)) == 1
+    # down to a lower limit that is given, github.com/JuliaPlots/Plots.jl/issues/2922
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
+    @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
 end
 
 @testset "histogram3d" begin
