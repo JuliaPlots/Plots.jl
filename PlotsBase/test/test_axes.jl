@@ -577,3 +577,10 @@ end
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
 end
+
+@testset "ticks for data around 1e-16 (#3830)" begin
+    pl = plot([0, 1.9e-16])
+    ticks = first(only(yticks(pl)))
+    @test length(ticks) ≥ 3
+    @test all(≤(3.0e-16) ∘ abs, ticks)
+end
