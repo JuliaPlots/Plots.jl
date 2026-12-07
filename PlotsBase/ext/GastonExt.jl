@@ -327,9 +327,10 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
     if !gsp.is3d && z ≡ nothing
         for (n, seg) in enumerate(series_segments(series, st; check = true))
             i, rng = seg.attr_index, seg.range
-            fr = _cycle(series[:fillrange], 1:length(x[rng]))
+            fr = _getattr(series, :fillrange, 1:length(x[rng]))
+            fr = fr ≡ nothing ? () : is_2tuple(fr) ? map(f -> _getvalue(f, rng), fr) : (fr,)
             for sc in gaston_seriesconf!(sp, series, n == 1, i)
-                push!(gsp.plots, Gaston.Plot(x[rng], y[rng], fr, sc))
+                push!(gsp.plots, Gaston.Plot(x[rng], y[rng], fr..., sc))
             end
         end
     else
@@ -412,6 +413,8 @@ function gaston_seriesconf!(
         fc = gaston_color(get_fillcolor(series, i), get_fillalpha(series, i))
         fs = gaston_fillstyle(get_fillstyle(series, i))
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
+        # a (lower, upper) fillrange comes as the 3rd and 4th columns, `using` has to precede the title
+        is_2tuple(fr) && (curveconf = "u 1:3:4 " * curveconf)
         curveconf *= if fr ≢ nothing  # filled curves, but not filled curves with markers
             "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
         elseif series[:markershape] ≡ :none  # simplepath
@@ -774,8 +777,8 @@ gaston_lc_ls_lw(series::Series, clims, i::Int) = (
 )
 
 gaston_mk_ms_mc(series::Series, clims, i::Int) = (
-    gaston_marker(_cycle(series[:markershape], i), get_markeralpha(series, i)),
-    0.2_cycle(series[:markersize], i),
+    gaston_marker(_getattr(series, :markershape, i), get_markeralpha(series, i)),
+    0.2 * _getattr(series, :markersize, i),
     gaston_color(get_markercolor(series, clims, i), get_markeralpha(series, i)),
 )
 
