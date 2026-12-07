@@ -382,12 +382,9 @@ julia> quiver((x, y) -> (-y, x))
 ```
 """
 @shorthands quiver
-quiver(f::Function; kw...) = plot(VectorField((f,)); kw...)
-quiver(x::AVec, y::AVec, f::Function; kw...) = plot(VectorField((x, y, f)); kw...)
-quiver!(f::Function; kw...) = plot!(VectorField((f,)); kw...)
-quiver!(x::AVec, y::AVec, f::Function; kw...) = plot!(VectorField((x, y, f)); kw...)
-quiver!(plt::PlotOrSubplot, f::Function; kw...) = plot!(plt, VectorField((f,)); kw...)
-quiver!(plt::PlotOrSubplot, x::AVec, y::AVec, f::Function; kw...) = plot!(plt, VectorField((x, y, f)); kw...)
+quiver(f::Function; kw...) = quiver(VectorField(f); kw...)
+quiver!(f::Function; kw...) = quiver!(VectorField(f); kw...)
+quiver!(plt::PlotOrSubplot, f::Function; kw...) = quiver!(plt, VectorField(f); kw...)
 
 """
     curves(x,y)

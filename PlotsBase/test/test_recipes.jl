@@ -308,7 +308,14 @@ end
     # the longest arrow spans the smallest grid step
     s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
     @test maximum(hypot.(s[:quiver]...)) ≈ 1
-    @test s[:quiver][2] ≈ repeat(0:2:4, inner = 3) / hypot(1, 4)
+    @test s[:quiver][2] ≈ repeat(0:2:4, outer = 3) / hypot(1, 4)
+    @test plot(-1:1, 0:2:4, (x, y) -> (x, y); seriestype = :quiver)[1][1][:quiver] == s[:quiver]
+    struct Field end
+    @recipe function f(::Field)
+        seriestype := :quiver
+        0:1, 0:1, (x, y) -> (1, 0)
+    end
+    @test plot(Field())[1][1][:quiver][1] == ones(4)
     # the grid follows the limits
     s = quiver((x, y) -> (1, 0); xlims = (0, 1))[1][1]
     @test s[:quiver][1] ≈ fill(0.1, 11 * 11)
