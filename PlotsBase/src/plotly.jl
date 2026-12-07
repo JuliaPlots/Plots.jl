@@ -507,6 +507,9 @@ function plotly_layout(plt::Plot)
                 plotly_polaraxis(sp, sp[:xaxis])
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
+            x_domain, y_domain = plotly_domain(sp)
+            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] =
+                KW(:domain => KW(:x => x_domain, :y => y_domain))
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
@@ -1379,6 +1382,9 @@ if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
+    # plotly names the first polar subplot "polar", not "polar1"
+    spidx = series[:subplot][:subplot_index]
+    plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
 end
 
 function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
