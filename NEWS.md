@@ -51,12 +51,15 @@
 ### Fixed
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
+- `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on
+  a linear axis and could give a lower limit of 0 (#2225)
 - Bars on a log axis reach down to its lower limit when that is given, where they started at the power of the base
   below the smallest bar (#2922)
 - GR backend: `line_z`, `fill_z` and `marker_z` take their colors on the scale of `colorbar_scale`, where only the
   colorbar was on it (#4791)
 - GR backend: the outline of a `Shape` marker is closed, where the segment back to its first point was left out (#4260)
 - GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
+- GR backend: `background_color_inside` fills the circle of a polar plot, where it filled the whole plot area (#3296)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
   caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)

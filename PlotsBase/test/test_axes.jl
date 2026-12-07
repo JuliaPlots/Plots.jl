@@ -169,6 +169,11 @@ end
         @test xl() == default_widen(1, 5)                              # `:auto`
         @test xl(xlimits_modifiers = :round) == (1, 5)
         @test xl(xlimits_modifiers = (:widen, :round)) == (0, 6)
+        # out to the powers of the base on a log axis, github.com/JuliaPlots/Plots.jl/issues/2225
+        logxl(x, scale) = PlotsBase.xlims(plot(x, [1, 2]; xscale = scale, xlimits_modifiers = :round))
+        @test logxl([0.3, 70], :log10) == (0.1, 100)
+        @test logxl([0.01, 100], :log10) == (0.01, 100)
+        @test logxl([3, 70], :log2) == (2, 128)
 
         # applied left to right, so these two differ
         @test xl(xlimits_modifiers = (:symmetric, :widen)) == default_widen(-5, 5)
