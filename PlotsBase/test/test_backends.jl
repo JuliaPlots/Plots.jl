@@ -113,6 +113,15 @@ end
     end
 end
 
+@testset "GR takes the alpha of a marker color (#3144)" begin
+    with(:gr) do
+        opacities(pl) = [m[1] for m in eachmatch(r"<circle[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        colors = [RGBA(1, 0, 0, 0), RGBA(1, 0, 0, 0.3), RGBA(1, 0, 0, 1)]
+        @test opacities(scatter(1:3; color = colors, legend = false)) == ["0", "0.3", "1"]
+        @test all(==("0.5"), opacities(scatter(1:3; color = colors, markeralpha = 0.5, legend = false)))
+    end
+end
+
 @testset "GR draws contour lines with their linealpha (#2228)" begin
     with(:gr) do
         x = range(-3, 3, length = 30)

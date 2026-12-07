@@ -667,8 +667,9 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth : 0)
     gr_set_bordercolor(msc)
-    gr_set_markercolor(get_markercolor(series, clims, i, gr_colorbar_scale(series)))
-    gr_set_transparency(get_markeralpha(series, i))
+    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
+    gr_set_markercolor(mc)
+    gr_set_transparency(mc, get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
     GR.setmarkersize(0.3msize / gr_nominal_size(series))
     if zi ≡ nothing
