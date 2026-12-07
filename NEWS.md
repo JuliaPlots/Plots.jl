@@ -172,6 +172,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- GR backend: `ribbon` works with `projection = :polar`, where it threw a `MethodError` (#4041)
 - GR draws an image at its position and the right way round on a flipped axis, where `xlims`, `ylims` or an
   offset array put it at the mirrored position, and `xflip` did not mirror it (#4903)
 - GR leaves room between the lines of a legend of LaTeX labels, which overlapped (#4787)

@@ -2139,12 +2139,17 @@ function gr_add_series(sp, series)
     x, y, z = map(letter -> handle_surface(series[letter]), (:x, :y, :z))
     xscale, yscale = sp[:xaxis][:scale], sp[:yaxis][:scale]
     frng = series[:fillrange]
+    fillx = nothing
 
     # recompute data
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
-        if frng ≢ nothing
-            _, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
+        if is_2tuple(frng)
+            (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
+            frng, fillx = (fy1, fy2), (fx1, fx2)
+        elseif frng ≢ nothing
+            fx, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
+            fillx = (PlotsBase.convert_to_polar(x, y, extrema_r)[1], fx)
         end
         x, y = PlotsBase.convert_to_polar(x, y, extrema_r)
     end
@@ -2161,7 +2166,7 @@ function gr_add_series(sp, series)
         if st ≡ :straightline
             x, y = PlotsBase.straightline_data(series)
         end
-        gr_draw_segments(series, x, y, nothing, frng, clims)
+        gr_draw_segments(series, x, y, nothing, frng, clims, fillx)
         if series[:markershape] ≢ :none
             gr_draw_markers(series, x, y, nothing, clims)
         end
@@ -2212,7 +2217,7 @@ function gr_add_series(sp, series)
     return nothing
 end
 
-function gr_draw_segments(series, x, y, z, fillrange, clims)
+function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
         GR.setfillintstyle(GR.INTSTYLE_SOLID)
@@ -2229,7 +2234,7 @@ function gr_draw_segments(series, x, y, z, fillrange, clims)
         if is2d && fillrange ≢ nothing
             (fc = get_fillcolor(series, clims, i)) |> gr_set_fillcolor
             gr_set_fillstyle(get_fillstyle(series, i))
-            fx = _cycle(x, vcat(rng, reverse(rng)))
+            fx = fillx ≡ nothing ? _cycle(x, vcat(rng, reverse(rng))) : vcat(_cycle(fillx[1], rng), _cycle(fillx[2], reverse(rng)))
             fy = vcat(_cycle(fr_from, rng), _cycle(fr_to, reverse(rng)))
             gr_set_transparency(fc, get_fillalpha(series, i))
             GR.fillarea(fx, fy)

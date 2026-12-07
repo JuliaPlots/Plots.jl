@@ -150,6 +150,12 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR draws a ribbon on a polar plot (#4041)" begin
+    with(:gr) do
+        pl = plot(range(0, 2π, 20), 2 .+ sin.(range(0, 2π, 20)); projection = :polar, ribbon = 0.5)
+        @test sprint(show, MIME("image/svg+xml"), pl) isa String
+    end
+end
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
