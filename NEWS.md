@@ -49,6 +49,7 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
   caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)

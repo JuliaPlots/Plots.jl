@@ -643,7 +643,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     msc = get_markerstrokecolor(series, i)
     gr_set_line(strokewidth, :solid, msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
-    GR.polyline(xs, ys)
+    strokewidth > 0 && GR.polyline(xs, ys)
     return nothing
 end
 
@@ -669,6 +669,7 @@ end
 
 # ---------------------------------------------------------
 
+# GR draws its thinnest line for a width of 0, so the callers leave such a line out
 function gr_set_line(lw, style, c, s)  # s can be Subplot or Series
     GR.setlinetype(gr_linetypes[style])
     GR.setlinewidth(get_thickness_scaling(s) * max(0, lw / gr_nominal_size(s)))
@@ -1462,7 +1463,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 gr_polyline(x, y, GR.fillarea)
                 gr_set_transparency(lc, la)
                 gr_set_line(clamped_lw, ls, lc, sp)
-                st ≡ :shape && gr_polyline(x, y)
+                st ≡ :shape && lw > 0 && gr_polyline(x, y)
             end
 
             max_markersize = Inf
@@ -1470,7 +1471,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
-                GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
+                lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
             end
 
             if (msh = series[:markershape]) ≢ :none
@@ -2240,8 +2241,10 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
             GR.fillarea(fx, fy)
         end
         (lc = get_linecolor(series, clims, i)) |> gr_set_fillcolor
-        gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
+        lw = get_linewidth(series, i)
+        gr_set_line(lw, get_linestyle(series, i), lc, series)
         gr_set_transparency(lc, get_linealpha(series, i))
+        lw > 0 || continue
         arrow = series[:arrow] isa Arrow ? series[:arrow] : Arrow(:none, :simple, 1.0, 1.0)
         arrowside, arrowstyle, arrowsize =
             arrow.side, arrow.style, (arrow.headlength + arrow.headwidth) / 2
@@ -2324,10 +2327,10 @@ function gr_draw_shapes(series, clims)
             GR.fillarea(xseg, yseg)
 
             # draw the shapes
-            lc = get_linecolor(series, clims, i)
-            gr_set_line(get_linewidth(series, i), get_linestyle(series, i), lc, series)
+            lc, lw = get_linecolor(series, clims, i), get_linewidth(series, i)
+            gr_set_line(lw, get_linestyle(series, i), lc, series)
             gr_set_transparency(lc, get_linealpha(series, i))
-            GR.polyline(xseg, yseg)
+            lw > 0 && GR.polyline(xseg, yseg)
         end
     end
     return
