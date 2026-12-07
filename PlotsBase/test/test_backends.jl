@@ -150,6 +150,37 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+@testset "GR draws a ribbon on a polar plot (#4041)" begin
+    with(:gr) do
+        pl = plot(range(0, 2π, 20), 2 .+ sin.(range(0, 2π, 20)); projection = :polar, ribbon = 0.5)
+        @test sprint(show, MIME("image/svg+xml"), pl) isa String
+    end
+end
+@testset "GR places an image on flipped axes (#4903)" begin
+    with(:gr) do
+        img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
+        for (xflip, yflip) in Iterators.product((false, true), (false, true))
+            corner = (xflip ? 102.5 : 99.5, yflip ? 99.5 : 102.5)  # top left of the image on screen
+            pl = plot(img; xlim = (0, 150), ylim = (0, 150), xflip, yflip, legend = false)
+            scatter!(pl, [corner[1]], [corner[2]])
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            x, y = parse.(Float64, match(r"<image[^>]*translate\(([\d.]+), ([\d.]+)\)", svg).captures)
+            cx, cy = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", svg).captures)
+            @test isapprox([x, y], [cx, cy]; atol = 2)
+        end
+    end
+end
+@testset "GR leaves room between the lines of a legend of math labels (#4787)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        dy(label) = begin
+            pl = plot(1:2; label)
+            PlotsBase.prepare_output(pl)
+            GRExt.gr_get_legend_geometry(GRExt.GRViewport(0.0, 1.0, 0.0, 1.0), pl[1]).dy
+        end
+        @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
+    end
+end
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -192,6 +223,15 @@ end
         @test stroke(; msa = 0) == stroke(; msc = :transparent) == "none"
         width(; kw...) = match(r"<line[^>]* stroke-width:([\d.]+)", svg(; markershape = :+, kw...))[1]
         @test width(; msa = 0) == width()
+    end
+end
+
+@testset "GR leaves out lines of width 0 (#1416)" begin
+    with(:gr) do
+        lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
+        @test lines(plot(1:3; lw = 0, framestyle = :none, legend = false)) == 0
+        @test lines(bar(1:3; lw = 0, framestyle = :none, legend = false)) == 0
+        @test lines(bar(1:3; framestyle = :none, legend = false)) == 3
     end
 end
 
