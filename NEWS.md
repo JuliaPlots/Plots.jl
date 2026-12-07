@@ -51,6 +51,8 @@
 ### Fixed
 - Bars on a log axis reach down to its lower limit when that is given, where they started at the power of the base
   below the smallest bar (#2922)
+- GR backend: `line_z`, `fill_z` and `marker_z` take their colors on the scale of `colorbar_scale`, where only the
+  colorbar was on it (#4791)
 - GR backend: the outline of a `Shape` marker is closed, where the segment back to its first point was left out (#4260)
 - GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,

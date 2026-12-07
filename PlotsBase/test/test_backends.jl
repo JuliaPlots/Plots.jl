@@ -143,6 +143,7 @@ end
         @test any(p -> occursin(last(split(path)), p), setdiff(points(arrow = true), [path]))
     end
 end
+
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
@@ -150,12 +151,25 @@ end
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
     end
 end
+
+@testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
+    with(:gr) do
+        pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        fills = [plot_color(m[1]) for m in eachmatch(r"<circle[^>]* fill=\"(#[0-9a-f]{6})\"", svg)]
+        # 10 lies halfway between 1 and 100 on a log scale
+        c = PlotsBase.get_colorgradient(pl[1][1])[0.5]
+        @test all(f -> abs(f(fills[2]) - f(c)) < 0.01, (red, green, blue))
+    end
+end
+
 @testset "GR draws a ribbon on a polar plot (#4041)" begin
     with(:gr) do
         pl = plot(range(0, 2π, 20), 2 .+ sin.(range(0, 2π, 20)); projection = :polar, ribbon = 0.5)
         @test sprint(show, MIME("image/svg+xml"), pl) isa String
     end
 end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -170,6 +184,7 @@ end
         end
     end
 end
+
 @testset "GR leaves room between the lines of a legend of math labels (#4787)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -181,6 +196,7 @@ end
         @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
     end
 end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
