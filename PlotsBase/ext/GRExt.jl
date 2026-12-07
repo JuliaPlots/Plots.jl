@@ -2370,8 +2370,16 @@ function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     if (st = series[:seriestype]) ≡ :surface
         gr_set_surface_gradient(series, clims)
-        # gr3 reads a grid from one value of x per column and of y per row, so matrices go through gridit
-        ndims(x) == ndims(y) == ndims(z) == 2 && ((x, y, z) = (vec(x), vec(y), vec(z)))
+        if ndims(x) == ndims(y) == ndims(z) == 2
+            # gr3 takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
+            if all(==(x[1, :]), eachrow(x)) && all(==(y[:, 1]), eachcol(y))
+                x, y, z = x[1, :], y[:, 1], permutedims(z)
+            elseif all(==(x[:, 1]), eachcol(x)) && all(==(y[1, :]), eachrow(y))
+                x, y = x[:, 1], y[1, :]
+            else
+                return gr_draw_surface_cells(series, x, y, z, clims)
+            end
+        end
         fillalpha = get_fillalpha(series)
         fillcolor = get_fillcolor(series)
         # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
@@ -2419,6 +2427,17 @@ function gr_draw_surface(series, x, y, z, clims)
     else
         throw(ArgumentError("Not handled !"))
     end
+    return nothing
+end
+
+function gr_draw_surface_cells(series, x, y, z, clims)
+    fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
+    corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
+    cells = filter(c -> all(isfinite, z[c]), [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)])
+    cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
+    colors = map(c -> plot_color(get(fillgrad, sum(z[c]) / 4, clims), fillalpha), cells)
+    GR.setborderwidth(0)
+    GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
     return nothing
 end
 

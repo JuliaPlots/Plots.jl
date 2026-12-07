@@ -188,6 +188,11 @@ end
         render(args...) = sprint(show, MIME("image/png"), surface(args...; camera = (30, 30)))
         render(xs, ys, z')  # the first gr3 render of a process differs from later ones
         @test render([x for x in xs, _ in ys], [y for _ in xs, y in ys], z) == render(xs, ys, z')
+        # a curvilinear grid, whose points meet at the center, is drawn one cell at a time
+        r, θ = range(0, 1, 5), range(0, 2π, 9)
+        X, Y = r .* cos.(θ'), r .* sin.(θ')
+        paths(z) = count("<path", sprint(show, MIME("image/svg+xml"), surface(X, Y, z; zlims = (-1, 1), clims = (-1, 1))))
+        @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
     end
 end
 @testset "GR colors a surface by its clims (#3289)" begin
