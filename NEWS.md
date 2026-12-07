@@ -49,6 +49,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on
+  a linear axis and could give a lower limit of 0 (#2225)
 - Bars on a log axis reach down to its lower limit when that is given, where they started at the power of the base
   below the smallest bar (#2922)
 - GR backend: `line_z`, `fill_z` and `marker_z` take their colors on the scale of `colorbar_scale`, where only the
