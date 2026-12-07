@@ -181,6 +181,21 @@ end
         @test dy(L"\Sigma_{11}^\textrm{IFG}") > 1.5dy("abc")
     end
 end
+@testset "GR draws a surface on log axes (#4969)" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (; framestyle = :none, ticks = false, grid = false, colorbar = false, legend = false)
+        x, y = [0.0, 1, 2, 3], [1.0, 2, 3, 4, 5]
+        z = [a + 2b + 1 for b in y, a in x]
+        png(surface(x, y, z; kw...))  # the first image drawn differs in shading
+        plain = png(surface(x, y, z; kw...))
+        @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
+        @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(10 .^ x, y, z; kw...)) != plain
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
