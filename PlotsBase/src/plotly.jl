@@ -318,7 +318,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     framestyle = sp[:framestyle]
     ax = KW(
         :visible => framestyle ≢ :none,
-        :title => PlotsBase.get_guide(axis),
+        :title => (guide = PlotsBase.get_guide(axis)) isa AbstractString ? guide : string(guide),
         :showgrid => axis[:grid],
         :gridcolor =>
             rgba_string(plot_color(axis[:foreground_color_grid], axis[:gridalpha])),
@@ -336,6 +336,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     )
     anchor ≡ nothing || (ax[:anchor] = anchor)
     domain ≡ nothing || (ax[:domain] = domain)
+    axis[:mirror] && !RecipesPipeline.is3d(sp) && (ax[:side] = letter ≡ :x ? "top" : "right")
 
     ax[:tickangle] = -axis[:rotation]
     ax[:type] = plotly_scale(axis[:scale])
@@ -363,6 +364,18 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
             elseif ttype ≡ :ticks_and_labels
                 ax[:tickmode] = "array"
                 ax[:tickvals], ax[:ticktext] = ticks
+            end
+            if !RecipesPipeline.is3d(sp) && (minor = PlotsBase.get_minor_ticks(sp, axis, ticks)) ≢ nothing
+                ax[:minor] = KW(
+                    :tickmode => "array",
+                    :tickvals => minor,
+                    :ticks => ax[:ticks],
+                    :showgrid => axis[:minorgrid],
+                    :gridcolor => rgba_string(
+                        plot_color(axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                    ),
+                    :gridwidth => axis[:minorgridlinewidth],
+                )
             end
         end
     else
@@ -478,6 +491,9 @@ function plotly_layout(plt::Plot)
                 plotly_polaraxis(sp, sp[:xaxis])
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
+            x_domain, y_domain = plotly_domain(sp)
+            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] =
+                KW(:domain => KW(:x => x_domain, :y => y_domain))
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
@@ -514,6 +530,12 @@ function plotly_layout(plt::Plot)
                     yax = plotly_axis(sp[:yaxis], sp, string("x", x_idx), y_domain)
                     plotly_aspect_ratio!(xax, yax, sp, x_idx)
                     plotattributes_out[Symbol("yaxis$(y_idx)")] = yax
+                end
+                # a twin overlays its subplot, else it gets a background of its own over the series there
+                if PlotsBase.istwin(sp)
+                    xp, yp = plotly_link_indices(plt, sp.parent)
+                    xax[:overlaying] = "x$xp"
+                    spidx == y_idx && (yax[:overlaying] = "y$yp")
                 end
             end
         end
@@ -1300,6 +1322,8 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
                     PlotsBase.concatenate_fillrange(x[rng], series[:fillrange])
                 plotattributes_out_fillrange[:line][:width] = 0
+                plotattributes_out_fillrange[:mode] = "lines"
+                delete!(plotattributes_out_fillrange, :marker)
                 delete!(plotattributes_out, :fill)
                 delete!(plotattributes_out, :fillcolor)
             end
@@ -1358,6 +1382,9 @@ if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
+    # plotly names the first polar subplot "polar", not "polar1"
+    spidx = series[:subplot][:subplot_index]
+    plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
 end
 
 function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
