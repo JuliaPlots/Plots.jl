@@ -153,6 +153,11 @@ end
     @test all(RecipesPipeline.get_axis_limits(p2, :x) .== x)
 end
 
+@testset "Gradient color without clims" begin
+    s = plot(rand(RGB{Float64}, 3, 3))[1][1]
+    @test PlotsBase.get_linecolor(s) isa PlotsBase.PlotUtils.ColorGradient
+end
+
 @testset "Slicing & cycling" begin
     @test plot(1:5, fillrange = 0)[1][1][:fillrange] == 0
     data4 = rand(4, 4)
