@@ -171,6 +171,17 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(pl)[:test] == "me"
     end
 
+    @testset "Mirrored axes (#2956)" begin
+        pl = plot(1:3; title = "a")
+        plot!(twinx(pl), 3:-1:1)
+        l = PlotsBase.plotly_layout(plot(pl, plot(1:3)))
+        @test l[:yaxis2][:side] == "right"
+        # with no background of its own over the series of the first axis
+        @test l[:xaxis2][:overlaying] == "x1" && l[:yaxis2][:overlaying] == "y1"
+        l = PlotsBase.plotly_layout(plot(1:3; xmirror = true, ymirror = true))
+        @test l[:xaxis][:side] == "top" && l[:yaxis][:side] == "right"
+    end
+
     @testset "Aspect ratio" begin
         # plotly keeps it at the size it draws the plot, github.com/JuliaPlots/Plots.jl/issues/4891
         yaxis(pl, k = :yaxis) = PlotsBase.plotly_layout(pl)[k]
@@ -181,6 +192,16 @@ Sys.isunix() && with(:plotly) do
         @test !haskey(yaxis(plot(1:3, aspect_ratio = :equal, yscale = :log10)), :scaleanchor)
         pl = plot(plot(1:3), plot(1:3, aspect_ratio = :equal), layout = 2)
         @test !haskey(yaxis(pl, :yaxis1), :scaleanchor) && yaxis(pl, :yaxis2)[:scaleanchor] == "x2"
+    end
+
+    @testset "Minor ticks (#4653)" begin
+        xaxis(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:xaxis])
+        @test !haskey(xaxis(plot(1:10)), :minor)
+        minor = xaxis(plot(1:10; minorticks = true))[:minor]
+        @test !isempty(minor[:tickvals])
+        @test minor[:ticks] == "inside"
+        @test !minor[:showgrid]
+        @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
     end
 
     @testset "3D scene aspect" begin
@@ -256,6 +277,20 @@ Sys.isunix() && with(:plotly) do
         @test all(startswith.(PlotsBase.plotly_series(pl)[1][:x], ["2020-01-0$i" for i in 1:3]))
         pl = plot(Dates.Time(1):Dates.Hour(1):Dates.Time(3), 1:3; ticks = :native)
         @test all(endswith.(PlotsBase.plotly_series(pl)[1][:x], ["0$i:00:00" for i in 1:3]))
+    end
+
+    @testset "Polar subplot domain (#2963)" begin
+        pl = plot(plot(), plot(1:5, proj = :polar))
+        PlotsBase.prepare_output(pl)
+        trace = only(filter(t -> t[:type] == :scatterpolar, PlotsBase.plotly_series(pl)))
+        @test trace[:subplot] == "polar2"
+        x_domain = PlotsBase.plotly_layout(pl)[:polar2][:domain][:x]
+        @test 0.4 < x_domain[1] < x_domain[2] ≤ 1
+        pl = plot(plot(1:5, proj = :polar), plot())
+        PlotsBase.prepare_output(pl)
+        trace = only(filter(t -> t[:type] == :scatterpolar, PlotsBase.plotly_series(pl)))
+        @test trace[:subplot] == "polar"
+        @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
     end
 
     @testset "Requirejs" begin
