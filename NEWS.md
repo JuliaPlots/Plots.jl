@@ -178,6 +178,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- UnicodePlots backend: histograms and bars are drawn in their series color, not in the default black outline that
+  vanishes on dark terminals (#4509)
 - GR backend: the room kept for text grows with `thickness_scaling` as the text does, where it was scaled by it a
   second time and squeezed the plot into a corner (#4094)
 - A plot saved as HTML states its encoding, so a browser no longer shows `±` as `Â±` in a large file (#4776)
