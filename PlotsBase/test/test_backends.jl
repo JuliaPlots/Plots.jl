@@ -143,6 +143,13 @@ end
     end
 end
 
+@testset "GR draws plot_title on the canvas" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(plot(1:3), plot(3:-1:1); plot_title = "Main title"))
+        # no glyph above the top of the canvas
+        @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
+    end
+end
 @testset "GR arrows on 3d paths (#4953)" begin
     with(:gr) do
         function points(; kw...)
