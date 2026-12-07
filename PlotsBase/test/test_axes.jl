@@ -590,3 +590,9 @@ end
     xticks!(p, dates, labels)
     @test PlotsBase.get_ticks(p[1], :x)[2] == labels
 end
+@testset "ticks for data around 1e-16 (#3830)" begin
+    pl = plot([0, 1.9e-16])
+    ticks = first(only(yticks(pl)))
+    @test length(ticks) ≥ 3
+    @test all(≤(3.0e-16) ∘ abs, ticks)
+end
