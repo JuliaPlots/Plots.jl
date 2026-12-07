@@ -479,6 +479,9 @@ _scale(plotattributes, letter) = get(
         if min_y == baseline
             baseline /= base
         end
+        # the bars reach down to a lower limit that is given
+        lims = plotattributes[:subplot][get_attr_symbol(_permuted(:y, perm), :axis)][:lims]
+        lims isa Tuple && (lo = first(lims)) isa Real && _is_positive(lo) && (baseline = min(baseline, lo))
         fillto = map(x -> _is_positive(x) ? T(x) : T(baseline), fillto)
     end
 
