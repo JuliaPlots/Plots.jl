@@ -361,6 +361,13 @@ end
     pl = plot(StatsBase.ecdf(randn(StableRNG(1337), 100)), label = "Normal")
     ecdfplot!(rand(Cauchy(), 100); label = "Cauchy")
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5292
+    with(:gr) do
+        pl = ecdfplot(1:100; group = repeat(["A", "B"]; inner = 50))
+        @test extrema(pl[1][1][:x]) == (1, 50) && pl[1][1][:y][end] == 1
+        @test extrema(pl[1][2][:x]) == (51, 100) && pl[1][2][:y][end] == 1
+    end
 end
 
 @testset "corrplot / cornerplot" begin
