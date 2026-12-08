@@ -239,7 +239,7 @@ plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = m
         :font => plotly_font(ptxt.font),
         :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
         :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
-        :rotation => -ptxt.font.rotation,
+        :textangle => -ptxt.font.rotation,
     ),
 )
 
@@ -253,6 +253,7 @@ plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
     :font => plotly_font(ptxt.font),
     :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
     :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
+    :textangle => -ptxt.font.rotation,
 )
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
