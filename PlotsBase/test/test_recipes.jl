@@ -392,3 +392,14 @@ end
     quiver!(pl[2], f)
     @test length(pl[2].series_list) == 1
 end
+
+@testset "quiver label and line_z (#1589, #2925)" begin
+    with(:gr) do
+        x, y, u, v = [0, 1, 2], [0, 0, 0], [1, 1, 1], [0, 1, 2]
+        @test quiver(x, y; quiver = (u, v))[1][1][:label] == ""
+        s = quiver(x, y; quiver = (u, v), label = "field", line_z = [1, 2, 3])[1][1]
+        @test s[:label] == "field"
+        @test length(s[:line_z]) == length(s[:x])
+        @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
+    end
+end
