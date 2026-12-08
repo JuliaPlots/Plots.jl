@@ -1273,9 +1273,6 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 pyspine = getproperty(ax.spines, xaxis[:mirror] ? "bottom" : "top")
                 pyspine.set_linewidth(_py_thickness_scale(plt, intensity))
                 pyspine.set_alpha(intensity)
-            elseif framestyle ≡ :box
-                ax.tick_params(top = true)   # Add ticks too
-                ax.tick_params(right = true) # Add ticks too
             elseif framestyle ∈ (:axes, :origin)
                 for loc in
                     (xaxis[:mirror] ? "bottom" : "top", yaxis[:mirror] ? "left" : "right")
@@ -1303,13 +1300,19 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
             if xaxis[:mirror]
                 ax.xaxis.set_label_position("top")  # the guides
-                framestyle ≡ :box || ax.xaxis.tick_top()
+                ax.xaxis.tick_top()
             end
 
             if yaxis[:mirror]
                 ax.yaxis.set_label_position("right")  # the guides
-                framestyle ≡ :box || ax.yaxis.tick_right()
+                ax.yaxis.tick_right()
             end
+
+            # a box has ticks on the other side too, unless the axis of a twin is there
+            framestyle ≡ :box && ax.tick_params(;
+                (xaxis[:mirror] ? :bottom : :top) => !PlotsBase.twin_on_other_side(sp, :x),
+                (yaxis[:mirror] ? :left : :right) => !PlotsBase.twin_on_other_side(sp, :y),
+            )
         end
 
         # axis attributes
@@ -1318,6 +1321,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             hasproperty(ax, axis_sym) || continue
             axis = sp[axis_sym]
             pyaxis = getproperty(ax, axis_sym)
+
+            if RecipesPipeline.is3d(sp)
+                pyaxis.set_pane_color(_py_color(sp[:background_color_inside]))
+                framestyle ≡ :box && pyaxis.pane.set_edgecolor(_py_color(axis[:foreground_color_axis]))
+            end
 
             if axis[:guide_position] ≢ :auto && letter ≢ :z
                 pyaxis.set_label_position(string(axis[:guide_position]))
