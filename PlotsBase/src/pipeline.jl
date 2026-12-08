@@ -259,6 +259,9 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     for kw in kw_list
         # get the Subplot object to which the series belongs.
         sps = get(kw, :subplot, :auto)
+        sps isa Integer && sps > length(plt.subplots) && error(
+            "a series asks for subplot $sps, but the plot has only $(length(plt.subplots)) subplot(s)",
+        )
         sp = get_subplot(
             plt,
             _cycle(sps ≡ :auto ? plt.subplots : plt.subplots[sps], series_idx(kw_list, kw)),

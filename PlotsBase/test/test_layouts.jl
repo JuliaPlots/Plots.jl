@@ -212,6 +212,13 @@ end
     @test PlotsBase.ylims(pl[1]) != PlotsBase.ylims(pl[2])
 end
 
+@testset "Series in a missing subplot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5384
+    pl = plot(1:2)
+    @test_throws "has only 1 subplot" plot!(pl, 1:2; subplot = 2)
+    @test_throws "has only 1 subplot" plot!(pl, 1:2; subplot = 3)
+end
+
 @testset "Link nested plots" begin
     pl = plot(map(i -> plot(plot(i .* (1:3)); title = "$i"), 1:2)..., link = :all)
     @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(pl[2])

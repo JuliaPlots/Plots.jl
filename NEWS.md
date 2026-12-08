@@ -186,6 +186,10 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- A series asking for a subplot the plot does not have, as `marginalkde!` does on a plot with one subplot, gives a
+  clear error where it gave a `BoundsError` (#5384)
+- StatsPlots: `marginalkde` with `group` gives a clear error, where the density vectors were filtered as if they
+  held the data (#5310)
 - StatsPlots: `corrplot` and `cornerplot` take a vector of columns, as in `@df df corrplot([:x1, :x2])`, where it
   threw a `MethodError` (#5513)
 - StatsPlots: stacked `groupedbar` with `Date` or other non-numeric `x` places the bars at the ticks, as with `bar_position = :dodge` (#5387, #5550)
