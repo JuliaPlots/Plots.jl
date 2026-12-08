@@ -223,6 +223,7 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- GR backend: the bars of a polar `histogram` (any `bar` or `shape` series in a polar plot) are drawn around the center instead of in cartesian coordinates, so `histogram(θ; projection = :polar)` no longer shows rectangles (#1952)
 - GR backend: 3d axes, grids and back walls follow the camera azimuth, so the axes stay on the front edges for
   cameras such as `(-45, 50)` and `(135, 30)` (#4699)
 - `plot3d(x, y, f)` with a function of two variables no longer errors, and `plot(x, y, f)` draws the contours as a matrix `z` does, where it drew a line (#4628)
