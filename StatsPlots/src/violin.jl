@@ -35,7 +35,7 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
         show_mean = false,
         show_median = false,
         quantiles = Float64[],
-        bandwidth = KernelDensity.default_bandwidth(y),
+        bandwidth = KernelDensity.default_bandwidth(filter(isfinite, y)),
     )
     # if only y is provided, then x will be UnitRange 1:size(y,2)
     if typeof(x) <: AbstractRange
@@ -53,11 +53,14 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
     bw == nothing && (bw = 0.8)
     msc = plotattributes[:markerstrokecolor]
     for (i, glabel) in enumerate(glabels)
-        fy = y[filter(i -> _cycle(x, i) == glabel, 1:length(y))]
+        inds = filter(i -> _cycle(x, i) == glabel && isfinite(y[i]), 1:length(y))
+        isempty(inds) && continue
+        fy = y[inds]
+        wts = plotattributes[:weights]
         widths, centers = violin_coords(
             fy,
             trim = trim,
-            wts = plotattributes[:weights],
+            wts = wts ≡ nothing ? nothing : wts[inds],
             bandwidth = bandwidth,
         )
         isempty(widths) && continue
