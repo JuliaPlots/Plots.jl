@@ -103,6 +103,20 @@ end
     @test minpad(5mm) == (5mm, 5mm, 5mm, 5mm)
 end
 
+@testset "Negative margins" begin
+    # github.com/JuliaPlots/Plots.jl/issues/2817
+    mm = PlotsBase.mm
+    pl = plot(
+        map(_ -> heatmap(randn(2, 2)), 1:4)...;
+        axis = false, colorbar = false, margin = -4mm,
+    )
+    PlotsBase.prepare_output(pl)
+    # no room for tick labels which are not drawn, and nothing falls outside of the canvas
+    @test pl[1].minpad == ntuple(_ -> -4mm, 4)
+    @test all(sp -> PlotsBase.left(PlotsBase.plotarea(sp)) ≥ 0mm, pl.subplots)
+    @test all(sp -> PlotsBase.top(PlotsBase.plotarea(sp)) ≥ 0mm, pl.subplots)
+end
+
 @testset "Coverage" begin
     pl = plot(map(plot, 1:4)..., layout = (2, 2))
 

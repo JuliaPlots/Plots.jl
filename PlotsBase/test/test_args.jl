@@ -154,9 +154,19 @@ end
     @test_logs (:warn, r"markerstrokestyle not supported") plot(1:2, markerstrokestyle = :dash)
 end
 
+@testset "unknown keyword starting with an axis letter" begin
+    @test ismissing(PlotsBase.default(:xribbon))
+    @test_logs (:warn, r"xribbon is neither an attribute") plot(1:2, xribbon = 1)
+end
+
 @testset "margin" begin
     # github.com/JuliaPlots/Plots.jl/issues/4522
     @test show(devnull, matrixheatmap(reshape(1:12, 3, 4))) isa Nothing
+end
+
+@testset "palette as a string" begin
+    @test plot(1:3; palette = "seaborn_colorblind")[1][:color_palette] ==
+        plot(1:3; palette = :seaborn_colorblind)[1][:color_palette]
 end
 
 @testset "Formatters" begin
