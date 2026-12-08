@@ -304,6 +304,13 @@ end
     end
 end
 
+@testset "fillrange with dates" begin
+    D = PlotsBase.Dates
+    d, f = D.Date.(2022:2023), [D.Date(2021, 1, 1), D.Date(2022, 1, 1)]
+    @test D.value.(f) ⊆ bar(1:2, d; fillrange = f)[1][1][:y]
+    @test plot(d, 1:2; fillrange = D.Date(2020, 1, 1))[1][1][:fillrange] == D.value(D.Date(2020, 1, 1))
+end
+
 @testset "Histograms on log axes" begin
     # the bins are spaced evenly in the log, github.com/JuliaPlots/Plots.jl/pull/2208
     x = 10 .^ range(0, 3, length = 200)
