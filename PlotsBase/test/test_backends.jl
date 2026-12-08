@@ -259,6 +259,20 @@ end
     end
 end
 
+@testset "GR draws a polar contour inside the disk (#5760)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        θ, r = range(0, 2π, 40), range(0, 10, 20)
+        xs, _, zs = GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (0, 10), 51)
+        @test zs[26, 26] ≈ 0 atol = 1.0e-8  # center
+        @test zs[26, 51] ≈ 10 atol = 0.2  # θ = π / 2, on the rim
+        @test isnan(zs[1, 1])  # corner of the square, outside the disk
+        @test isnan(GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (2, 8), 51)[3][6, 6])  # ylims narrower than the data
+        pl = contourf(θ, r, (a, b) -> b; projection = :polar)
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
+    end
+end
+
 @testset "GR draws the bars of a polar histogram around the center (#1952)" begin
     with(:gr) do
         pl = bar([π], [1]; projection = :polar, legend = false)
