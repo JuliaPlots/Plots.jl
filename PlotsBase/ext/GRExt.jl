@@ -1952,7 +1952,7 @@ function gr_label_ticks(sp, letter, ticks)
     y_offset = isy ? 0 : -0.008out_factor
 
     rot = ax[:rotation] % 360
-    ov = sp[:framestyle] ≡ :origin ? 0 : xor(oax[:flip], ax[:mirror]) ? oamax : oamin
+    ov = sp[:framestyle] ≡ :origin ? clamp(0, oamin, oamax) : xor(oax[:flip], ax[:mirror]) ? oamax : oamin
     sgn = ax[:mirror] ? -1 : 1
     sgn2 = iseven(Int(floor(rot / 90))) ? -1 : 1
     sgn3 = if isy
