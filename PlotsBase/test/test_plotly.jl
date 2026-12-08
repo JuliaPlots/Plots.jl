@@ -152,6 +152,12 @@ Sys.isunix() && with(:plotly) do
         @test logged[:colorbar][:tickvals] ≈ [-2, -1, 0]
     end
 
+    @testset "Ribbon with a gap (#2923)" begin
+        t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
+        # a polygon for each side of the gap, which `toself` closes on its own
+        @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+    end
+    
     @testset "Scatter with markers per point (#3778)" begin
         colors = [:red, :blue, :green]
         traces = PlotsBase.plotly_series(scatter(1:3, 1:3; markercolor = colors, hover = ["a", "b", "c"]))

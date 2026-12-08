@@ -129,6 +129,13 @@ end
     end
 end
 
+@testset "GR fills a ribbon with a gap in two parts (#2923)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
+        @test count(r"<path[^>]*fill-opacity=\"0.5\"", svg) == 2
+    end
+end
+
 @testset "GR takes the alpha of a marker color (#3144)" begin
     with(:gr) do
         opacities(pl) = [m[1] for m in eachmatch(r"<circle[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]

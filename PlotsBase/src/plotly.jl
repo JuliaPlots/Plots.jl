@@ -1360,6 +1360,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 # is the series that will do the filling
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
                     PlotsBase.concatenate_fillrange(x[rng], series[:fillrange])
+                plotattributes_out_fillrange[:fill] = "toself"
                 plotattributes_out_fillrange[:line][:width] = 0
                 plotattributes_out_fillrange[:mode] = "lines"
                 delete!(plotattributes_out_fillrange, :marker)
