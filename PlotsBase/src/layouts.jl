@@ -402,10 +402,6 @@ function twin(sp, letter)
         ax = orig_sp[get_attr_symbol(letter, :axis)]
         ax[:grid] = false  # disable the grid (overlaps with twin axis)
     end
-    if orig_sp[:framestyle] ≡ :box
-        # incompatible with shared axes (see github.com/JuliaPlots/Plots.jl/issues/2894)
-        orig_sp[:framestyle] = :axes
-    end
     plot!(
         plt;
         inset = (sp[:subplot_index], bbox(0, 0, 1, 1)),
@@ -451,4 +447,13 @@ istwin(sp) = sp.parent isa Subplot && sp[:relative_bbox] == bbox(0, 0, 1, 1)
 function twins(sp)
     istwin(sp) && (sp = sp.parent)
     return [sp; filter(s -> s.parent ≡ sp && istwin(s), sp.plt.inset_subplots)]
+end
+
+# the side opposite an axis, where a box repeats its ticks, holds the axis of a twin
+function twin_on_other_side(sp, letter)
+    ax = sp[get_attr_symbol(letter, :axis)]
+    return any(twins(sp)) do s
+        tax = s[get_attr_symbol(letter, :axis)]
+        s ≢ sp && tax[:showaxis] && tax[:mirror] ≠ ax[:mirror]
+    end
 end

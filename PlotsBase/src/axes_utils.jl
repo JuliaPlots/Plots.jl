@@ -359,7 +359,7 @@ function axis_drawing_info(sp, letter)
                 grid_factor_2d[] / ax_length,
                 ax[:tick_direction] ≢ :none,
             )
-            if sp[:framestyle] ≡ :box
+            if sp[:framestyle] ≡ :box && !twin_on_other_side(sp, letter)
                 add_major_or_minor_segments_2d(
                     sp,
                     ax,
@@ -390,7 +390,7 @@ function axis_drawing_info(sp, letter)
                     grid_factor_2d[] / 2ax_length,
                     true,
                 )
-                if sp[:framestyle] ≡ :box
+                if sp[:framestyle] ≡ :box && !twin_on_other_side(sp, letter)
                     add_major_or_minor_segments_2d(
                         sp,
                         ax,

@@ -296,6 +296,17 @@ end
     @test twpl[:bottom_margin] == 2PlotsBase.cm
 end
 
+@testset "Twin with a box (#4951)" begin
+    nticks(sp, letter) = (PlotsBase.prepare_output(sp.plt); length(PlotsBase.axis_drawing_info(sp, letter).tick_segments.pts))
+    single = plot(1:3; framestyle = :box)
+    pl = plot(1:3; framestyle = :box)
+    plot!(twinx(pl), 3:-1:1; framestyle = :box)
+    @test pl[1][:framestyle] ≡ :box
+    # neither y axis repeats its ticks on the side of the other, the x axis still does
+    @test nticks(pl[1], :y) == nticks(pl[2], :y) < nticks(single[1], :y) / 2
+    @test nticks(pl[1], :x) == nticks(single[1], :x)
+end
+
 @testset "GR twins keep the plot area of their subplot (#5763)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
