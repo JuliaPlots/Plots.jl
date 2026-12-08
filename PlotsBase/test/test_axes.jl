@@ -169,6 +169,11 @@ end
         @test xl() == default_widen(1, 5)                              # `:auto`
         @test xl(xlimits_modifiers = :round) == (1, 5)
         @test xl(xlimits_modifiers = (:widen, :round)) == (0, 6)
+        # out to the powers of the base on a log axis, github.com/JuliaPlots/Plots.jl/issues/2225
+        logxl(x, scale) = PlotsBase.xlims(plot(x, [1, 2]; xscale = scale, xlimits_modifiers = :round))
+        @test logxl([0.3, 70], :log10) == (0.1, 100)
+        @test logxl([0.01, 100], :log10) == (0.01, 100)
+        @test logxl([3, 70], :log2) == (2, 128)
 
         # applied left to right, so these two differ
         @test xl(xlimits_modifiers = (:symmetric, :widen)) == default_widen(-5, 5)
@@ -576,4 +581,47 @@ end
 
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
+end
+
+@testset "Ticks of dates set after the plot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4829
+    dates = Date(2023, 1, 1):Day(1):Date(2023, 1, 5)
+    labels = Dates.format.(dates, "dd-u")
+    for p in (plot(dates, 1:5), plot(dates, 1:5)[1])
+        xticks!(p, (dates, labels))
+        @test PlotsBase.get_ticks(p isa Plot ? p[1] : p, :x)[2] == labels
+    end
+    p = plot(dates, 1:5)
+    xticks!(p, dates, labels)
+    @test PlotsBase.get_ticks(p[1], :x)[2] == labels
+end
+@testset "ticks for data around 1e-16 (#3830)" begin
+    pl = plot([0, 1.9e-16])
+    ticks = first(only(yticks(pl)))
+    @test length(ticks) ≥ 3
+    @test all(≤(3.0e-16) ∘ abs, ticks)
+end
+
+@testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; xrotation = 90, yrotation = 45)
+        PlotsBase.prepare_output(pl)
+        angles(labels) = PythonPlot.pyconvert(Vector{Float64}, [lab.get_rotation() for lab in labels])
+        @test all(==(90), angles(pl[1].o.get_xticklabels()))
+        @test all(==(45), angles(pl[1].o.get_yticklabels()))
+    end
+end
+
+@testset "3D axes sit on the front edges for any camera azimuth" begin
+    function axis_side(az, letter, coord)
+        sp = plot(1:3, 1:3, 1:3, camera = (az, 30))[1]
+        c = PlotsBase.coords(PlotsBase.axis_drawing_info_3d(sp, letter).segments)
+        return unique(c[coord]), PlotsBase.axis_limits(sp, coord ≡ 1 ? :x : :y)
+    end
+    for (az, ymin_side, xmax_side) in ((30, true, true), (-45, true, false), (-135, false, false), (135, false, true))
+        ys, (ylo, yhi) = axis_side(az, :x, 2)
+        @test only(ys) == (ymin_side ? ylo : yhi)
+        xs, (xlo, xhi) = axis_side(az, :y, 1)
+        @test only(xs) == (xmax_side ? xhi : xlo)
+    end
 end
