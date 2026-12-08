@@ -436,6 +436,14 @@ end
     end
 end
 
+@testset "PythonPlot log axis keeps values below 1e-16 apart (#4206)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(0:25, 10.0 .^ (-25:0); yscale = :log10, ylims = (1.0e-25, 1))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Float64, pl[1].o.yaxis.get_transform().linthresh) ≤ 1.0e-25
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)

@@ -1006,16 +1006,18 @@ function _py_set_ticks(sp, ax, ticks, letter)
 end
 
 function _py_compute_axis_minval(sp::Subplot, axis::Axis)
-    # compute the smallest absolute value for the log scale's linear threshold
+    # compute the smallest nonzero absolute value for the log scale's linear threshold
     minval = 1.0
     for sp in axis.sps, series in series_list(sp)
-        (v = series.plotattributes[axis[:letter]]) |> isempty && continue
-        minval = NaNMath.min(minval, ignorenan_minimum(abs.(v)))
+        (v = filter(!iszero, abs.(series.plotattributes[axis[:letter]]))) |> isempty && continue
+        minval = NaNMath.min(minval, ignorenan_minimum(v))
     end
 
     # now if the axis limits go to a smaller abs value, use that instead
-    vmin, vmax = axis_limits(sp, axis[:letter])
-    return NaNMath.min(minval, abs(vmin), abs(vmax))
+    for lim in axis_limits(sp, axis[:letter])
+        iszero(lim) || (minval = NaNMath.min(minval, abs(lim)))
+    end
+    return minval
 end
 
 function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
@@ -1028,7 +1030,7 @@ function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
             KW(
                 get_attr_symbol(:base, Symbol()) => Commons._log_scale_bases[scale],
                 get_attr_symbol(:linthresh, Symbol()) => NaNMath.max(
-                    1.0e-16,
+                    floatmin(Float64),
                     _py_compute_axis_minval(sp, sp[get_attr_symbol(letter, :axis)]),
                 ),
             )
