@@ -186,6 +186,9 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: stacked `groupedbar` with `Date` or other non-numeric `x` places the bars at the ticks, as with `bar_position = :dodge` (#5387, #5550)
+- StatsPlots: `groupedbar` with categorical `x` applies `xformatter` to the tick labels (#5280)
+- StatsPlots: `groupedbar` and `groupedhist` with `permute` apply `ylims` to the same axis as `bar` does (#5300)
 - Error bars no longer repeat the `series_annotations` of their data points, so `yerror` with `series_annotations` labels each point once (#5448)
 - GraphRecipes: `graphplot` draws self edges on graphs with one node, on every node of a circular layout, and in 3d,
   and draws `dim = 3` graphs with `curves = false` and nodes sharing a position, where they threw (#5335, #5241, #5354,
