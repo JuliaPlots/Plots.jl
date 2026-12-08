@@ -226,6 +226,8 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- Plotly and PlotlyJS: a `surface` whose `x`, `y` and `z` do not have matching dimensions throws an `ArgumentError`, where it
+  silently drew nothing (#3498)
 - GR draws `contour` and `contourf` with `projection = :polar` inside the polar axes, where it drew a
   cartesian square over them (#5760)
 - A `twinx` or `twiny` overlay takes the aspect-extended limits of the axis it shares with its parent, as with `aspect_ratio = :equal` on the parent, where it kept its own and drew out of line (#4987)

@@ -956,6 +956,9 @@ function plotly_series(plt::Plot, series::Series)
 
     elseif st in (:surface, :wireframe)
         plotattributes_out[:type] = "surface"
+        if ndims(z) ≠ 2 || any(a -> ndims(a) ≠ 1 && size(a) ≠ size(z), (x, y))
+            throw(ArgumentError("Plotly draws a $st from a matrix `z`, with `x` and `y` as vectors or matrices of its size"))
+        end
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         if st ≡ :wireframe
             plotattributes_out[:hidesurface] = true
