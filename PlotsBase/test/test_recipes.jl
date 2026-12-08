@@ -18,6 +18,17 @@ using OffsetArrays
     let pl = plot(LegendPlot(); legend = :inline, ymirror = true)
         @test pl[1][:legend_position] ≡ :inline
     end
+
+    struct SpyPlot end
+    @recipe function f(::SpyPlot)
+        seriestype := :spy
+        1:3, 1:2, [1 0 0; 0 0 2]
+    end
+    let pl = plot(SpyPlot())
+        @test pl[1][1][:seriestype] ≡ :scatter
+        @test pl[1][1][:x] == [1, 3]
+        @test pl[1][1][:y] == [1, 2]
+    end
 end
 
 @testset "Shapes in 3d (#2845)" begin
@@ -82,6 +93,10 @@ end
     @test length(pl[1].series_list) == 2
     @test pl[1][2][:x] == [2, 3] && pl[1][2][:y] == [2, 3]
     @test pl[1][:xaxis][:guide] == "Re(x)"
+    # real x and complex y give the real and imaginary parts of y against x in 3d
+    pl = plot(1:2, [1 + 2im, 3 + 4im])
+    @test pl[1][1][:y] == [1, 3] && pl[1][1][:z] == [2, 4]
+    @test pl[1][:zaxis][:guide] == "Im(y)"
 end
 
 @testset "lens!" begin
@@ -89,6 +104,16 @@ end
     lens!(pl, [1, 2], [1, 2], inset = (1, bbox(0.0, 0.0, 0.2, 0.2)), colorbar = false)
     @test length(pl.series_list) == 4
     @test pl[2][:colorbar] ≡ :none
+end
+
+@testset "hline, vline colors" begin
+    colors = [:red, :green, :blue, :yellow]
+    expected = [RGBA(colorant"red"), RGBA(colorant"green"), RGBA(colorant"blue"), RGBA(colorant"yellow")]
+    for f in (hline, vline)
+        sr = f([1, 2, 3, 4]; color = colors)[1][1]
+        @test sr[:linecolor][1:3:end] == expected
+        @test sr[:linecolor][1:3] == fill(expected[1], 3)
+    end
 end
 
 @testset "vline, vspan" begin
@@ -135,6 +160,18 @@ end
         plt = plot(data)
         length(plt) == 1
     end
+end
+
+@testset "image axes" begin
+    img = rand(RGB, 4, 6)
+    # x and y are the pixel centers, as in `plot(img)`
+    for m in (img, Gray.(img))
+        s = plot(1:6, 1:4, m)[1][1]
+        @test extrema(s[:x]) == (0.5, 6.5)
+        @test extrema(s[:y]) == (0.5, 4.5)
+    end
+    @test extrema(plot(0:6, 0:4, img)[1][1][:x]) == (0, 6)
+    @test extrema(plot([0, 1], [0, 1], img)[1][1][:x]) == (0, 1)
 end
 
 @testset "offset heatmap" begin
@@ -285,6 +322,15 @@ end
     @test sum(PlotsBase._make_hist(([1, NaN, 2, 3],), 3; weights = ones(4)).weights) == 3
 end
 
+@testset "Bars on log axes" begin
+    bottom(pl) = minimum(filter(isfinite, pl[1][1][:y]))
+    @test bottom(bar([1.5, 1.51]; yscale = :log10)) == 1
+    # down to a lower limit that is given, github.com/JuliaPlots/Plots.jl/issues/2922
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
+    @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
+end
+
 @testset "histogram3d" begin
     # a box for each bin that is not empty, github.com/JuliaPlots/Plots.jl/pull/3507
     x, y = [1, 1, 1, 2], [1, 1, 2, 2]
@@ -317,4 +363,47 @@ end
     # the connections as a vector of tuples, 1-based
     pl = mesh3d([0, 1, 2, 0], [0, 0, 1, 2], [0, 2, 0, 1]; connections = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4)])
     @test show(IOBuffer(), MIME("image/png"), pl) isa Nothing
+end
+
+@testset "step markers take the color of the path" begin
+    for st in (:steppre, :stepmid, :steppost)
+        pl = plot(1:3, 1:3; seriestype = st, markershape = :circle, mc = :match, label = "a")
+        plot!(pl, 1:3, 3:-1:1; seriestype = st, markershape = :circle, mc = :match, label = "b")
+        @test length(pl[1].series_list) == 4
+        for (path, marks) in ((pl[1][1], pl[1][2]), (pl[1][3], pl[1][4]))
+            @test path[:seriestype] ≡ :path && marks[:seriestype] ≡ :scatter
+            @test path[:markershape] ≡ :none
+            @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
+        end
+        @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
+
+@testset "quiver of a function" begin
+    # the longest arrow spans the smallest grid step
+    s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
+    @test maximum(hypot.(s[:quiver]...)) ≈ 1
+    @test s[:quiver][2] ≈ repeat(0:2:4, outer = 3) / hypot(1, 4)
+    @test plot(-1:1, 0:2:4, (x, y) -> (x, y); seriestype = :quiver)[1][1][:quiver] == s[:quiver]
+    struct Field end
+    @recipe function f(::Field)
+        seriestype := :quiver
+        0:1, 0:1, (x, y) -> (1, 0)
+    end
+    @test plot(Field())[1][1][:quiver][1] == ones(4)
+    # the grid follows the limits
+    s = quiver((x, y) -> (1, 0); xlims = (0, 1))[1][1]
+    @test s[:quiver][1] ≈ fill(0.1, 11 * 11)
+    @test all(iszero, quiver((x, y) -> (0, 0))[1][1][:quiver][1])
+    f(x, y) = (-y, x)
+    pl = plot(1:2)
+    quiver!(pl, f)
+    quiver!(pl, 0:1, 0:1, f)
+    @test length(pl.series_list) == 3
+    quiver!(f)
+    quiver!(0:1, 0:1, f)
+    @test length(pl.series_list) == 5
+    pl = plot(1:2, layout = 2)
+    quiver!(pl[2], f)
+    @test length(pl[2].series_list) == 1
 end
