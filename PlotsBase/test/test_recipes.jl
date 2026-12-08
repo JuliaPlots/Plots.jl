@@ -101,6 +101,19 @@ end
     end
 end
 
+@testset "3D plot of a function of two variables" begin
+    # a function draws as the matrix of its values does, #4628
+    x = 0:0.5:1
+    f(x, y) = x^2 + y^2
+    z = [f(xi, yi) for yi in x, xi in x]
+    for pl in (plot3d(x, x, f), plot(x, x, f))
+        @test pl[1][1][:seriestype] ≡ :contour
+        @test pl[1][1][:z].surf == z
+        @test_nowarn png(pl, tempname() * ".png")
+    end
+    @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
+end
+
 @testset "vline, vspan" begin
     vl = vline([1], limits_modifiers = :none)
     @test PlotsBase.xlims(vl) == (1, 2)
