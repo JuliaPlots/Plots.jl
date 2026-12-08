@@ -554,7 +554,10 @@ function _update_axis(
     end
 
     # update the axis
+    scale = axis[:scale]
     PlotsBase.attr!(axis; kw...)
+    # which values count depends on the scale
+    axis[:scale] ≡ scale || foreach(sp -> isempty(sp.series_list) || reset_extrema!(sp), axis.sps)
     if (f = get(plotattributes_in, get_attr_symbol(letter, :(_formatted)), nothing)) ≢ nothing
         axis[:formatted] = f
         # the formatter of the type is the default
@@ -623,7 +626,11 @@ function PlotsBase.expand_extrema!(ex::Extrema, v::Number)
     return ex
 end
 
-PlotsBase.expand_extrema!(axis::Axis, v::Number) = expand_extrema!(axis[:extrema], v)
+# a log axis cannot show a value ≤ 0, so it does not widen one
+_shown(axis::Axis) = axis[:scale] in _log_scales ? >(0) : _ -> true
+
+PlotsBase.expand_extrema!(axis::Axis, v::Number) =
+    _shown(axis)(v) ? expand_extrema!(axis[:extrema], v) : axis[:extrema]
 
 # these shouldn't impact the extrema
 PlotsBase.expand_extrema!(axis::Axis, ::Nothing) = axis[:extrema]
@@ -634,13 +641,15 @@ function PlotsBase.expand_extrema!(
         v::Tuple{MIN, MAX},
     ) where {MIN <: Number, MAX <: Number}
     ex = axis[:extrema]::Extrema
-    ex.emin = isfinite(v[1]) ? min(v[1], ex.emin) : ex.emin
-    ex.emax = isfinite(v[2]) ? max(v[2], ex.emax) : ex.emax
+    shown = _shown(axis)
+    ex.emin = isfinite(v[1]) && shown(v[1]) ? min(v[1], ex.emin) : ex.emin
+    ex.emax = isfinite(v[2]) && shown(v[2]) ? max(v[2], ex.emax) : ex.emax
     return ex
 end
 function PlotsBase.expand_extrema!(axis::Axis, v::AbstractArray{N}) where {N <: Number}
     ex = axis[:extrema]::Extrema
-    foreach(vi -> expand_extrema!(ex, vi), v)
+    shown = _shown(axis)
+    foreach(vi -> shown(vi) && expand_extrema!(ex, vi), v)
     return ex
 end
 

@@ -222,6 +222,8 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- A log axis leaves values ≤ 0 out of its limits, which came out as `(0, NaN)`, so GR drew an empty axis and PythonPlot
+  threw `Axis limits cannot be NaN or Inf`, also when the scale is set after the data (#5071)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
