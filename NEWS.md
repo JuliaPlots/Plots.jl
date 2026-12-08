@@ -227,6 +227,8 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- Plotly backends: a scatter whose markers vary from point to point is one trace taking them per point, where it was a
+  trace a point and slow to draw: 2500 points in 3d with a color each render in 1.8 s, where they took 6.8 s (#3778)
 - Plotly and PlotlyJS: a `surface` whose `x`, `y` and `z` do not have matching dimensions throws an `ArgumentError`, where it
   silently drew nothing (#3498)
 - GR draws `contour` and `contourf` with `projection = :polar` inside the polar axes, where it drew a

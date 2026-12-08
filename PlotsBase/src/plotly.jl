@@ -1186,6 +1186,33 @@ function plotly_series_shapes(plt::Plot, series::Series, clims)
     return plotattributes_outs
 end
 
+# markers that vary from point to point split a scatter into a trace a point, which plotly draws much
+# faster as one trace taking the marker attributes per point
+function plotly_merge_points(traces)
+    allequal(get.(traces, :hoverinfo, nothing)) || return traces
+    data = haskey(first(traces), :x) ? (:x, :y, :z) : (:theta, :r)
+    n = map(t -> length(t[first(data)]), traces)
+    per_point(f) = (v = map(f, traces); allequal(v) ? first(v) : reduce(vcat, fill.(v, n)))
+    merged = copy(first(traces))
+    foreach(k -> haskey(merged, k) && (merged[k] = reduce(vcat, (t[k] for t in traces))), data)
+    haskey(merged, :text) &&
+        (merged[:text] = reduce(vcat, (t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m) for (t, m) in zip(traces, n))))
+    merged[:marker] = merge(
+        merged[:marker],
+        KW(
+            :symbol => per_point(t -> t[:marker][:symbol]),
+            :opacity => 1,  # plotly lowers the opacity of markers of varying size
+            :size => per_point(t -> t[:marker][:size]),
+            :color => per_point(t -> t[:marker][:color]),
+            :line => KW(
+                :color => per_point(t -> t[:marker][:line][:color]),
+                :width => per_point(t -> t[:marker][:line][:width]),
+            ),
+        ),
+    )
+    return [merged]
+end
+
 function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z, clims)
     st = series[:seriestype]
     sp = series[:subplot]
@@ -1347,6 +1374,8 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         end
         plotattributes_outs[k] = merge(plotattributes_outs[k], series[:extra_kwargs])
     end
+    isscatter && !hasfillrange && length(segments) > 1 &&
+        (plotattributes_outs = plotly_merge_points(plotattributes_outs))
 
     if series[:line_z] ≢ nothing
         push!(plotattributes_outs, plotly_colorbar_hack(series, plotattributes_base, :line))
