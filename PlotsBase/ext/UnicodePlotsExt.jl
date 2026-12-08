@@ -339,6 +339,10 @@ function addUnicodeSeries!(
     for (n, segment) in enumerate(series_segments(series, st; check = true))
         i, rng = segment.attr_index, segment.range
         lc = get_linecolor(series, i)
+        # the default black outline of shapes (bars, histograms) is invisible on dark terminals
+        if st ≡ :shape && lc == plot_color(sp[:foreground_color_subplot])
+            lc = get_fillcolor(series, i)
+        end
         up = func(
             up,
             x[rng],
