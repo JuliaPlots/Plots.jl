@@ -622,3 +622,17 @@ end
     @test lims[1][1] < 0 && lims[1][2] > 1  # widened by the aspect ratio
     @test lims[1] == lims[2]
 end
+
+@testset "3D axes sit on the front edges for any camera azimuth" begin
+    function axis_side(az, letter, coord)
+        sp = plot(1:3, 1:3, 1:3, camera = (az, 30))[1]
+        c = PlotsBase.coords(PlotsBase.axis_drawing_info_3d(sp, letter).segments)
+        return unique(c[coord]), PlotsBase.axis_limits(sp, coord ≡ 1 ? :x : :y)
+    end
+    for (az, ymin_side, xmax_side) in ((30, true, true), (-45, true, false), (-135, false, false), (135, false, true))
+        ys, (ylo, yhi) = axis_side(az, :x, 2)
+        @test only(ys) == (ymin_side ? ylo : yhi)
+        xs, (xlo, xhi) = axis_side(az, :y, 1)
+        @test only(xs) == (xmax_side ? xhi : xlo)
+    end
+end
