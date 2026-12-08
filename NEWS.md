@@ -51,6 +51,9 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- Linked axes line up: a linked axis takes the limits the aspect ratio of any of its subplots needs (#1990), and
+  on `gr` subplots linked on x in a column, or on y in a row, keep the same plot area when a colorbar, an outer
+  legend or the aspect ratio narrows one of them (#1912)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
