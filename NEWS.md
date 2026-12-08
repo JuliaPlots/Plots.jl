@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `quiver([x, y,] f)` draws the vector field `f(x, y) = (u, v)` as arrows on a grid, the longest one grid step
+  long (#4890)
 - A keyword that is neither an attribute nor used by the backend warns that it is ignored, so a typo no longer
   goes unnoticed (#4861). PGFPlotsX, Plotly and HDF5 pass every keyword on, so they take them all
 - `histogram3d` draws a two-dimensional histogram as boxes standing on the x-y plane, binned as in `histogram2d`
