@@ -81,7 +81,10 @@ struct Surface{M <: AMat} <: AbstractSurface
     surf::M
 end
 
-Surface(f::Function, x, y) = Surface(Float64[f(xi, yi) for yi in y, xi in x])
+function Surface(f::Function, x, y)
+    z = [f(xi, yi) for yi in y, xi in x]
+    return Surface(eltype(z) <: Number ? convert.(Float64, z) : z)
+end
 
 Base.Array(surf::Surface) = surf.surf
 
