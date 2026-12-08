@@ -164,7 +164,9 @@ end
 function _update_subplot_colors(sp::Subplot)
     # background colors
     color_or_nothing!(sp.attr, :background_color_subplot)
-    sp.attr[:color_palette] = PlotUtils.get_color_palette(sp.attr[:color_palette], 30)
+    cp = sp.attr[:color_palette]
+    sp.attr[:color_palette] =
+        PlotUtils.get_color_palette(cp isa AbstractString ? Symbol(cp) : cp, 30)
     color_or_nothing!(sp.attr, :legend_background_color)
     color_or_nothing!(sp.attr, :background_color_inside)
 

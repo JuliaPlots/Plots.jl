@@ -26,6 +26,13 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "Annotation rotation (#3769)" begin
+        pl = plot(rand(10))
+        annotate!(pl, 5, 0.5, text("test", 10, rotation = 90))
+        ann = only(filter(a -> a[:text] == "test", PlotsBase.plotly_layout(pl)[:annotations]))
+        @test ann[:textangle] == -90
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π
