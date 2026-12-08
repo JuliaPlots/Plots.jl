@@ -204,6 +204,7 @@ Arbitrary arguments are supported but one needs to be careful since no checks ar
 
 For example adding [customdata](https://plotly.com/javascript/reference/scatter/#scatter-customdata) can be done the following way `scatter(1:3, customdata=["a", "b", "c"])`.
 One can also pass multiple extra arguments to plotly.
+Entries under `:series` go to the plotly trace and entries under `:plot` go to the layout, so `:plot => KW(:scene => KW(:camera => ...))` sets `layout.scene.camera`.
 ```
 pl = scatter(
     1:3,
