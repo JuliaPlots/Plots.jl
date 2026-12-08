@@ -361,17 +361,23 @@ end
 # turn a ribbon into a fillrange
 function make_fillrange_from_ribbon(kw::AKW)
     y, rib = kw[:y], kw[:ribbon]
-    rib = wraptuple(rib)
+    rib = rib isa AVec && length(rib) == 2 && all(r -> r isa AVec, rib) ? Tuple(rib) : wraptuple(rib)
     rib1, rib2 = -first(rib), last(rib)
     # kw[:ribbon] = nothing
     kw[:fillrange] = make_fillrange_side(y, rib1), make_fillrange_side(y, rib2)
     return (get(kw, :fillalpha, nothing) ≡ nothing) && (kw[:fillalpha] = 0.5)
 end
 
-#turn tuple of fillranges to one path
+# turn a tuple of fillranges into one path, a polygon for each run where both are finite, split by NaNs
 function concatenate_fillrange(x, y::Tuple)
-    rib1, rib2 = collect(first(y)), collect(last(y)) # collect needed until https://github.com/JuliaLang/julia/pull/37629 is merged
-    return vcat(x, reverse(x)), vcat(rib1, reverse(rib2))  # x, y
+    lo, hi = collect(first(y)), collect(last(y))
+    xs, ys = Float64[], Float64[]
+    for r in DataSeries.iter_segments(x, lo, hi)
+        isempty(xs) || (push!(xs, NaN); push!(ys, NaN))
+        append!(xs, x[r], reverse(x[r]))
+        append!(ys, lo[r], reverse(hi[r]))
+    end
+    return xs, ys
 end
 
 get_sp_lims(sp::Subplot, letter::Symbol) = axis_limits(sp, letter)
