@@ -798,6 +798,7 @@ function gr_set_viewport_polar(vp)
     r = 0.5NaNMath.min(width(vp), dist - vp.ymin)
     GR.setviewport(x_ctr - r, x_ctr + r, y_ctr - r, y_ctr + r)
     GR.setwindow(-1, 1, -1, 1)
+    GR.setscale(0)
     return r
 end
 
@@ -1255,7 +1256,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         # Add margin for x/y ticks & labels
         for (ax, tc, (a, b)) in
             ((xaxis, xticks, (:top, :bottom)), (yaxis, yticks, (:right, :left)))
-            if !isempty(first(tc))
+            if ax[:showaxis] && !isempty(first(tc))
                 isy = ax[:letter] ≡ :y
                 gr_set_tickfont(sp, ax)
                 ts = gr_get_ticks_size(tc, ax[:rotation])
@@ -1784,6 +1785,31 @@ end
 
 ## Axes
 
+function gr_log_scaled(sp, letter, v)
+    scale = sp[get_attr_symbol(letter, :axis)][:scale]
+    scale ∈ _log_scales || return v
+    sf = RecipesPipeline.scale_func(scale)
+    return map(t -> t > 0 ? sf(t) : NaN, v)
+end
+
+function gr_set_space3d(sp, log = false)
+    x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
+    z_min, z_max = gr_z_axislims(sp)
+    if log
+        (x_min, x_max), (y_min, y_max), (z_min, z_max) = map(
+            (lims, letter) -> gr_log_scaled(sp, letter, collect(lims)),
+            ((x_min, x_max), (y_min, y_max), (z_min, z_max)),
+            (:x, :y, :z),
+        )
+    end
+    azimuth, elevation = sp[:camera]
+    GR.setwindow3d(x_min, x_max, y_min, y_max, z_min, z_max)
+    fov = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? NaN : 30
+    cam = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? 0 : NaN
+    GR.setspace3d(-90 + azimuth, 90 - elevation, fov, cam)
+    return gr_set_projectiontype(sp)
+end
+
 function gr_draw_axes(sp, vp)
     GR.setlinewidth(sp.plt[:thickness_scaling])
     if gr_is3d(sp)
@@ -1791,18 +1817,15 @@ function gr_draw_axes(sp, vp)
         x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
         z_min, z_max = gr_z_axislims(sp)
 
-        azimuth, elevation = sp[:camera]
-
-        GR.setwindow3d(x_min, x_max, y_min, y_max, z_min, z_max)
-        fov = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? NaN : 30
-        cam = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? 0 : NaN
-        GR.setspace3d(-90 + azimuth, 90 - elevation, fov, cam)
-        gr_set_projectiontype(sp)
+        gr_set_space3d(sp)
 
         # fill the plot area
         gr_set_fill(plot_color(sp[:background_color_inside]))
-        area_x = [x_min, x_min, x_min, x_max, x_max, x_max, x_min]
-        area_y = [y_min, y_min, y_max, y_max, y_max, y_min, y_min]
+        xmax_side, ymax_side = PlotsBase.viewer_sides_3d(sp)
+        x_far, x_near = xmax_side ? (x_min, x_max) : (x_max, x_min)
+        y_far, y_near = ymax_side ? (y_max, y_min) : (y_min, y_max)
+        area_x = [x_far, x_far, x_far, x_near, x_near, x_near, x_far]
+        area_y = [y_near, y_near, y_far, y_far, y_far, y_near, y_near]
         area_z = [z_min, z_max, z_max, z_max, z_min, z_min, z_min]
         x_bg, y_bg = RecipesPipeline.unzip(GR.wc3towc.(area_x, area_y, area_z))
         GR.fillarea(x_bg, y_bg)
@@ -1992,13 +2015,14 @@ function gr_label_ticks_3d(sp, letter, ticks)
 
     isy, isz = letter .≡ (:y, :z)
     n0, n1 = isy ? (namax, namin) : (namin, namax)
+    swap_n, swap_f = PlotsBase.axis_swap_3d(sp, letter)
 
     gr_set_tickfont(sp, letter)
-    nt = sp[:framestyle] ≡ :origin ? 0 : ax[:mirror] ? n1 : n0
-    ft = sp[:framestyle] ≡ :origin ? 0 : ax[:mirror] ? famax : famin
+    nt = sp[:framestyle] ≡ :origin ? 0 : xor(ax[:mirror], swap_n) ? n1 : n0
+    ft = sp[:framestyle] ≡ :origin ? 0 : xor(ax[:mirror], swap_f) ? famax : famin
 
     rot = mod(ax[:rotation], 360)
-    sgn = ax[:mirror] ? -1 : 1
+    sgn = xor(ax[:mirror], swap_n && !isz) ? -1 : 1
 
     cvs, dvs = ticks
 
@@ -2086,6 +2110,8 @@ function gr_label_axis_3d(sp, letter)
         letters = axes_letters(sp, letter)
         (amin, amax), (namin, namax), (famin, famax) = map(l -> axis_limits(sp, l), letters)
         n0, n1 = letter ≡ :y ? (namax, namin) : (namin, namax)
+        swap_n, swap_f = PlotsBase.axis_swap_3d(sp, letter)
+        side_flipped = xor(ax[:mirror], swap_n && letter ≢ :z)
 
         GR.savestate()
         rotation = float(ax[:guide_font_rotation])
@@ -2093,23 +2119,30 @@ function gr_label_axis_3d(sp, letter)
             guidefont(ax),
             sp,
             halign = (:left, :hcenter, :right)[sign(rotation) + 2],
-            valign = ax[:mirror] ? :bottom : :top,
+            valign = side_flipped ? :bottom : :top,
             rotation = rotation + (letter ≡ :z ? 90 : 0),
             # color = ax[:guide_font_color],
         )
         ag = 0.5(amin + amax)
-        ng = ax[:mirror] ? n1 : n0
-        fg = ax[:mirror] ? famax : famin
+        ng = xor(ax[:mirror], swap_n) ? n1 : n0
+        fg = xor(ax[:mirror], swap_f) ? famax : famin
         x, y = gr_w3tondc(sort_3d_axes(ag, ng, fg, letter)...)
         if letter in (:x, :y)
             h = gr_axis_height(sp, ax)
             x_offset = letter ≡ :x ? -h : h
             y_offset = -h
+            if swap_n
+                (x0, y0), (x1, y1) = map(
+                    a -> gr_w3tondc(sort_3d_axes(a, ng, fg, letter)...),
+                    (amin, amax),
+                )
+                y_offset, x_offset = 2.2h .* sincosd(atand(y1 - y0, x1 - x0) - 90)
+            end
         else
             x_offset = -0.03 - gr_axis_width(sp, ax)
             y_offset = 0
         end
-        sgn = ax[:mirror] ? -1 : 1
+        sgn = side_flipped ? -1 : 1
         gr_text(x + sgn * x_offset, y + sgn * y_offset, PlotsBase.get_guide(ax))
         GR.restorestate()
     end
@@ -2199,7 +2232,18 @@ function gr_add_series(sp, series)
         gr_draw_contour(series, x, y, z, clims)
     elseif st in (:surface, :wireframe, :mesh3d)
         GR.setwindow(-1, 1, -1, 1)
+        if (log3d = any(l -> sp[get_attr_symbol(l, :axis)][:scale] ∈ _log_scales, (:x, :y, :z)))
+            # GR draws meshes without the log of the axes, so draw in log coordinates
+            scaleop = Int(GR.inqscale())
+            GR.setscale(0)
+            x, y, z = map((l, v) -> gr_log_scaled(sp, l, v), (:x, :y, :z), (x, y, z))
+            gr_set_space3d(sp, true)
+        end
         gr_draw_surface(series, x, y, z, clims)
+        if log3d
+            gr_set_space3d(sp)
+            GR.setscale(scaleop)
+        end
     elseif st ≡ :volume
         sp[:legend_position] = :none
         GR.gr3.clear()
@@ -2253,10 +2297,13 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
         if is2d && fillrange ≢ nothing
             (fc = get_fillcolor(series, clims, i, gr_colorbar_scale(series))) |> gr_set_fillcolor
             gr_set_fillstyle(get_fillstyle(series, i))
-            fx = fillx ≡ nothing ? _cycle(x, vcat(rng, reverse(rng))) : vcat(_cycle(fillx[1], rng), _cycle(fillx[2], reverse(rng)))
-            fy = vcat(_cycle(fr_from, rng), _cycle(fr_to, reverse(rng)))
             gr_set_transparency(fc, get_fillalpha(series, i))
-            GR.fillarea(fx, fy)
+            # one polygon for each run where the fill is finite, else the gaps get joined across
+            xlo, xhi = fillx ≡ nothing ? (_cycle(x, rng), _cycle(x, rng)) : (_cycle(fillx[1], rng), _cycle(fillx[2], rng))
+            lo, hi = _cycle(fr_from, rng), _cycle(fr_to, rng)
+            for r in DataSeries.iter_segments(xlo, xhi, lo, hi)
+                GR.fillarea(vcat(xlo[r], reverse(xhi[r])), vcat(lo[r], reverse(hi[r])))
+            end
         end
         (lc = get_linecolor(series, clims, i, gr_colorbar_scale(series))) |> gr_set_fillcolor
         lw = get_linewidth(series, i)
@@ -2327,6 +2374,9 @@ end
 
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
+    if ispolar(series)
+        x, y = PlotsBase.convert_to_polar(x, y, gr_y_axislims(series[:subplot]))
+    end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
         if length(rng) > 1
@@ -2365,12 +2415,34 @@ function gr_gridit(x, y, z, nx = 200, ny = 200)
     return xs, ys, vec(zs)
 end
 
+# resample (θ, r) data onto a cartesian grid over the unit disk
+function gr_polar_contour_grid(θ, r, z, (rmin, rmax), n = 300)
+    xs = range(-1, 1, n)
+    zs = fill(NaN, n, n)
+    for j in 1:n, i in 1:n
+        h = hypot(xs[i], xs[j])
+        ρ = rmin + h * (rmax - rmin)
+        t = mod(atan(xs[j], xs[i]) - first(θ), 2π) + first(θ)
+        (h ≤ 1 && r[1] ≤ ρ ≤ r[end] && t ≤ θ[end]) || continue
+        a = clamp(searchsortedlast(θ, t), 1, length(θ) - 1)
+        b = clamp(searchsortedlast(r, ρ), 1, length(r) - 1)
+        u, v = (t - θ[a]) / (θ[a + 1] - θ[a]), (ρ - r[b]) / (r[b + 1] - r[b])
+        zs[i, j] =
+            (1 - u) * (1 - v) * z[a, b] + u * (1 - v) * z[a + 1, b] +
+            (1 - u) * v * z[a, b + 1] + u * v * z[a + 1, b + 1]
+    end
+    return xs, xs, zs
+end
+
 function gr_draw_contour(series, x, y, z, clims)
     GR.setprojectiontype(0)
     GR.setspace(clims[1], clims[2], 0, 90)
     gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
     filled = series[:fillrange] ≢ nothing
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
+    if ispolar(series) && size(z) == (length(x), length(y))
+        x, y, z = gr_polar_contour_grid(x, y, z, gr_y_axislims(series[:subplot]))
+    end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
     if filled
@@ -2412,6 +2484,7 @@ function gr_draw_surface(series, x, y, z, clims)
         GR.setfillcolorind(0)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
     elseif st ≡ :mesh3d
+        PlotsBase.mesh3d_check_connections(series[:connections])
         if series[:connections] isa AbstractVector{<:AbstractVector{<:Integer}}
             # Combination of any polygon types
             cns = map(cns -> [length(cns), cns...], series[:connections])
