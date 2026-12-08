@@ -381,6 +381,8 @@ end
 
 # ------------------------------------------------------------------------------------------
 
+Base.showable(::MIME"image/png", ::Type{Plot{UnicodePlotsBackend}}) = applicable(UnicodePlots.save_image, devnull)
+
 function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBackend})
     applicable(UnicodePlots.save_image, io) ||
         "PlotsBase(UnicodePlots): saving to `.png` requires `import FreeType, FileIO`" |>
