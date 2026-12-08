@@ -484,7 +484,6 @@ const _subplot_defaults = KW(
 
 const _axis_defaults = KW(
     :guide => "",
-    :guide_distance => :auto,
     :guide_position => :auto,
     :lims => :auto,
     :ticks => :auto,
@@ -765,7 +764,7 @@ function default(k::Symbol)
     haskey(_axis_defaults, k) && return _axis_defaults[k]
     if (axis_k = parse_axis_kw(k)) ≢ nothing
         letter, key = axis_k
-        return _axis_defaults_byletter[letter][key]
+        haskey(_axis_defaults_byletter[letter], key) && return _axis_defaults_byletter[letter][key]
     end
     k ≡ :letter && return k # for type recipe processing
     return missing

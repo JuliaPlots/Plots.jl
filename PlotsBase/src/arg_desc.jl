@@ -164,7 +164,6 @@ const _arg_desc = KW(
 
     # axis args
     :guide => (AStr, "Axis guide (label)."),
-    :guide_distance => (Union{Symbol, AbsoluteLength}, "Distance from the selected plot-area edge to the axis guide's text anchor in 2D Cartesian GR plots. Use a nonnegative length (e.g. `8mm`, `12pt`), or `:auto` for automatic placement."),
     :guide_position => (Symbol, "Position of axis guides. Choose from (:top, :bottom, :left, :right)."),
     :lims => (
         Union{NTuple{2, Real}, Symbol}, """

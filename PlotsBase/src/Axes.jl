@@ -317,6 +317,11 @@ function apply_limits_modifier(amin, amax, (m, v)::Pair{Symbol}, scale)
 end
 
 function round_limits(amin, amax, scale)
+    if scale in _log_scales && amin > 0
+        # out to the powers of the base, where a log axis has its ticks
+        f, invf, _ = scale_inverse_scale_func(scale)
+        return invf(floor(f(amin))), invf(ceil(f(amax)))
+    end
     base = get(_log_scale_bases, scale, 10.0)
     factor = base^(1 - round(log(base, amax - amin)))
     amin = floor(amin * factor) / factor
@@ -548,10 +553,7 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
-    distance = get(kw, :guide_distance, get(axis, :guide_distance, :auto))
-    if distance ≢ :auto && !(distance isa AbsoluteLength && isfinite(distance.value) && distance ≥ 0mm)
-        throw(ArgumentError("guide_distance requires :auto or a finite nonnegative length, such as 8mm"))
-    end
+    # update the axis
     PlotsBase.attr!(axis; kw...)
     if (f = get(plotattributes_in, get_attr_symbol(letter, :(_formatted)), nothing)) ≢ nothing
         axis[:formatted] = f
