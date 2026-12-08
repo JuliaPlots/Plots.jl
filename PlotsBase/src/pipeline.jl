@@ -31,6 +31,13 @@ RecipesPipeline.split_attribute(plt::Plot, key, val::SeriesAnnotations, indices)
     val.scalefactor,
 )
 
+# grouped into a matrix, as by `groupedbar`, each group gets the annotations of its column
+RecipesPipeline.groupedvec2mat(x_ind, x, val::SeriesAnnotations, groupby) = permutedims(
+    map(eachcol(RecipesPipeline.groupedvec2mat(x_ind, x, val.strs, groupby, text("")))) do strs
+        SeriesAnnotations(collect(strs), val.font, val.baseshape, val.scalefactor)
+    end,
+)
+
 ## Preprocessing attributes
 function RecipesPipeline.preprocess_axis_attrs!(plt::Plot, plotattributes, letter)
     # Fix letter for seriestypes that are x only but data gets passed as y
@@ -181,6 +188,9 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
 
         rib = get(kw, :ribbon, default(:ribbon))
         fr = get(kw, :fillrange, default(:fillrange))
+        if fr isa Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}
+            kw[:fillrange] = fr = Dates.value.(fr)
+        end
         # map ribbon if it's a Function
         rib isa Function && (kw[:ribbon] = map(rib, kw[:x]))
 
@@ -249,6 +259,9 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     for kw in kw_list
         # get the Subplot object to which the series belongs.
         sps = get(kw, :subplot, :auto)
+        sps isa Integer && sps > length(plt.subplots) && error(
+            "a series asks for subplot $sps, but the plot has only $(length(plt.subplots)) subplot(s)",
+        )
         sp = get_subplot(
             plt,
             _cycle(sps ≡ :auto ? plt.subplots : plt.subplots[sps], series_idx(kw_list, kw)),
