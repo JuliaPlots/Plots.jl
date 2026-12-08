@@ -116,3 +116,14 @@ end
         @test all(f -> f(px) < 0.1, (red, green, blue))
     end
 end
+
+@testset "GR contourf below the lowest explicit level (#3106)" begin
+    # the left of the plot is below the lowest level, `clims` reach it
+    z = repeat(range(-2, 0.5, length = 10)', 10)
+    with(:gr) do
+        fn = tempname() * ".png"
+        png(contourf(1:10, 1:10, z; levels = -1:0.2:1, clims = (-2, 1), axis = false, grid = false, colorbar = false), fn)
+        px = load(fn)[end ÷ 2, end ÷ 8]
+        @test all(f -> f(px) < 0.1, (red, green, blue))
+    end
+end

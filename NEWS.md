@@ -263,6 +263,8 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- GR backend: `contourf` and its colorbar take the values below the lowest of the given `levels` as those above the highest,
+  with the lowest color, where they were left blank (#3106)
 - GR backend: a polar plot is no longer mirrored when a plot with a flipped axis was drawn before it
 - `xdiscrete_values` and the other `discrete_values` attributes no longer error with `UndefVarError: discrete_value!` (#5439)
 - GR and Plotly backends: a ribbon or fillrange with `NaN` gaps is filled on each side of them, where the fill was
