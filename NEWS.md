@@ -51,6 +51,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
+  the type's constructor and return the type when called with one argument (#4428)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)

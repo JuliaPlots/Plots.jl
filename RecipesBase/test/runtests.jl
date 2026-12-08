@@ -271,4 +271,5 @@ RB.@userplot MyPlot
     @test length(methods(myplot!)) == 2
     m = MyPlot(:my_arg)
     @test m.args ≡ :my_arg
+    @test_throws "uppercase letter" RB._userplot(:myplot)
 end
