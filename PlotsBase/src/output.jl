@@ -75,7 +75,11 @@ json(io::IO) = json(current(), io)
 
 function html(plt::Plot, fn)
     fn = addExtension(fn, "html")
-    open(io -> show(io, MIME("text/html"), plt), fn, "w")
+    open(fn, "w") do io
+        # without it a browser guesses the encoding of the file, and can get unicode wrong
+        println(io, "<meta charset=\"utf-8\">")
+        show(io, MIME("text/html"), plt)
+    end
     return fn
 end
 html(fn) = html(current(), fn)
