@@ -437,7 +437,7 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     for (k, v) in kw
         haskey(plotattributes, k) || continue
         if k ≡ :discrete_values
-            foreach(x -> discrete_value!(axis, x), v)  # add these discrete values to the axis
+            foreach(x -> PlotsBase.discrete_value!(axis, x), v)  # add these discrete values to the axis
         elseif k ≡ :lims && isa(v, NTuple{2, Dates.TimeType})
             plotattributes[k] = (Dates.value(v[1]), Dates.value(v[2]))
         elseif k ≡ :guide && v isa AbstractString && isempty(v)

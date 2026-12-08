@@ -623,6 +623,11 @@ end
     end
 end
 
+@testset "discrete_values" begin
+    pl = plot(["a", "b"], 1:2; xdiscrete_values = ["b", "a"])
+    @test pl[1][:xaxis][:discrete_values] == ["b", "a"]
+end
+
 @testset "Twin axis limits follow the aspect ratio of the parent" begin
     # github.com/JuliaPlots/Plots.jl/issues/4987
     x = 0:4
