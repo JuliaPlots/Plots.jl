@@ -186,6 +186,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: `corrplot` and `cornerplot` take a vector of columns, as in `@df df corrplot([:x1, :x2])`, where it
+  threw a `MethodError` (#5513)
 - StatsPlots: stacked `groupedbar` with `Date` or other non-numeric `x` places the bars at the ticks, as with `bar_position = :dodge` (#5387, #5550)
 - StatsPlots: `groupedbar` with categorical `x` applies `xformatter` to the tick labels (#5280)
 - StatsPlots: `groupedbar` and `groupedhist` with `permute` apply `ylims` to the same axis as `bar` does (#5300)

@@ -360,6 +360,11 @@ end
     @test pl[2][1][:fillcolor] isa PlotsBase.ColorGradient
     @test pl[1][1][:fillcolor] == PlotsBase.plot_color(:black)
 
+    # a vector of columns gives the same plot as the matrix, github.com/JuliaPlots/Plots.jl/issues/5513
+    pl = corrplot([M[:, 1], M[:, 2]])
+    @test length(pl.subplots) == 4
+    @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
+
     pl = cornerplot(M)
     @test show(devnull, pl) isa Nothing
     # the histograms in the right column lie along y, github.com/JuliaPlots/Plots.jl/issues/5007
