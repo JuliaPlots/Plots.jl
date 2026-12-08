@@ -855,6 +855,7 @@ function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func
 end
 
 function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func, opt)
+    PlotsBase.mesh3d_check_connections(opt[:connections])
     ptable = if (cns = opt[:connections]) isa Tuple{Array, Array, Array}  # 0-based indexing
         map((i, j, k) -> "$i $j $k\\\\", cns...)
     elseif typeof(cns) <: AVec{NTuple{3, Int}}  # 1-based indexing
@@ -1662,6 +1663,9 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     # allow axis mirroring with :box framestyle
     if framestyle in (:box,)
         push!(opt, "$(letter)ticklabel pos" => (axis[:mirror] ? "right" : "left"))
+        # with no ticks on the side where a twin has its axis
+        PlotsBase.twin_on_other_side(sp, letter) &&
+            push!(opt, "$(letter)tick pos" => (axis[:mirror] ? "right" : "left"))
     end
 
     if framestyle ≡ :zerolines

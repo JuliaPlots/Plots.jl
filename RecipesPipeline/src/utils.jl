@@ -81,7 +81,10 @@ struct Surface{M <: AMat} <: AbstractSurface
     surf::M
 end
 
-Surface(f::Function, x, y) = Surface(Float64[f(xi, yi) for yi in y, xi in x])
+function Surface(f::Function, x, y)
+    z = [f(xi, yi) for yi in y, xi in x]
+    return Surface(eltype(z) <: Number ? convert.(Float64, z) : z)
+end
 
 Base.Array(surf::Surface) = surf.surf
 
@@ -106,7 +109,8 @@ function Volume(
         y_extents = default_extents(T),
         z_extents = default_extents(T),
     ) where {T}
-    return Volume(v, x_extents, y_extents, z_extents)
+    S = promote_type(T, eltype(x_extents), eltype(y_extents), eltype(z_extents))
+    return Volume{S}(v, S.(extrema(x_extents)), S.(extrema(y_extents)), S.(extrema(z_extents)))
 end
 
 Base.Array(vol::Volume) = vol.v
