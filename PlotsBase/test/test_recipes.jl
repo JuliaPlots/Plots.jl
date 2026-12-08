@@ -58,6 +58,11 @@ end
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
     eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
+
+    # an error bar does not carry the annotations of its data points (#5448)
+    pl = plot(1:3; yerror = 1, series_annotations = ["a", "b", "c"])
+    @test pl[1][1][:series_annotations] !== nothing
+    @test pl[1][2][:series_annotations] === nothing
 end
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
