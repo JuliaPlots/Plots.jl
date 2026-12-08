@@ -167,6 +167,13 @@ end
     end
 end
 
+@testset "Ribbon as a vector of two vectors" begin
+    y, lo, hi = 1:3, [0.1, 0.2, 0.3], [0.4, 0.5, 0.6]
+    fr = plot(y; ribbon = [lo, hi])[1][1][:fillrange]
+    @test fr == plot(y; ribbon = (lo, hi))[1][1][:fillrange]
+    @test fr == (y .- lo, y .+ hi)
+end
+
 @testset "Extract subplot" begin  # github.com/JuliaPlots/Plots.jl/issues/4045
     x1, y1 = -1:5, 4:10
     x2, y2 = rand(10), rand(10)
