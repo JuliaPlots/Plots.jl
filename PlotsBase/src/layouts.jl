@@ -150,12 +150,7 @@ function update_child_bboxes!(layout::GridLayout, minimum_perimeter = [0mm, 0mm,
 
         # this is the minimum perimeter as decided by this child's parent, so that
         # all children on this border have the same value
-        min_child_perim = [
-            c == 1 ? leftpad(layout) : pad_left[c],
-            r == 1 ? toppad(layout) : pad_top[r],
-            c == nc ? rightpad(layout) : pad_right[c],
-            r == nr ? bottompad(layout) : pad_bottom[r],
-        ]
+        min_child_perim = [pad_left[c], pad_top[r], pad_right[c], pad_bottom[r]]
         # recursively update the child's children
         update_child_bboxes!(child, min_child_perim)
     end

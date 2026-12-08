@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `quiver([x, y,] f)` draws the vector field `f(x, y) = (u, v)` as arrows on a grid, the longest one grid step
+  long (#4890)
 - A keyword that is neither an attribute nor used by the backend warns that it is ignored, so a typo no longer
   goes unnoticed (#4861). PGFPlotsX, Plotly and HDF5 pass every keyword on, so they take them all
 - `histogram3d` draws a two-dimensional histogram as boxes standing on the x-y plane, binned as in `histogram2d`
@@ -49,6 +51,18 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
+- `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
+  backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
+- `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on
+  a linear axis and could give a lower limit of 0 (#2225)
+- Bars on a log axis reach down to its lower limit when that is given, where they started at the power of the base
+  below the smallest bar (#2922)
+- GR backend: `line_z`, `fill_z` and `marker_z` take their colors on the scale of `colorbar_scale`, where only the
+  colorbar was on it (#4791)
+- GR backend: the outline of a `Shape` marker is closed, where the segment back to its first point was left out (#4260)
+- GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
+- GR backend: `background_color_inside` fills the circle of a polar plot, where it filled the whole plot area (#3296)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
   caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)
@@ -175,6 +189,63 @@
 - A subplot keeps `framestyle = :box` under `twinx` or `twiny`, where it became `:axes`, and the box no longer repeats
   the ticks of an axis on the side where the twin has its own. PythonPlot puts the labels of a mirrored axis in a box
   on its side, and PGFPlotsX keeps the ticks of a boxed twin off the other side too (#4951)
+- StatsPlots: `density` of a distribution draws its pdf as `plot` does, where it drew a kernel density estimate of the pdf values (#5509, #4882)
+- A `NaN` between dates or times in a data vector, which breaks the line into segments, no longer errors (#1465)
+- GR backend: a grid of plots with a negative `margin` no longer draws over itself: tick labels of hidden axes took up
+  room, and the outer subplots were pushed off the canvas (#2817)
+- `ribbon` takes the distances below and above the line as a vector of two vectors, as it does as a tuple (#3162)
+- `palette` (`color_palette`) takes the name of a color scheme as a `String`, as it does a `Symbol` (#4839)
+- A keyword that starts with an axis letter and is no attribute, such as `xribbon`, is ignored with a warning, where it threw a `KeyError` (#2702)
+- Plotly backend: a `ribbon` no longer draws markers on its bounds (#3537)
+- GR backend: the axis labels of a 3d plot take `xguidefontrotation`, `yguidefontrotation` and `zguidefontrotation`, where
+  they followed the rotation of the tick labels (#3900)
+- GR backend: a marker takes the alpha of its color when `markeralpha` is not given, where it was drawn opaque (#3144)
+- GR backend: contour lines take their `linealpha`, where they took `fillalpha` and stayed opaque (#2228)
+- `hline` and `vline` give each line its own entry of a `color`, `linecolor`, `linewidth`, `linealpha` or `linestyle` vector, where the entries were picked per drawn point and mixed up the colors of the lines after the first (#3159)
+- `steppre`, `stepmid` and `steppost` with markers draw them in the color of the line, where `mc = :match` gave them the next color of the palette (#3226)
+- Plotly backend: a guide that is not a string, such as `ylabel = true`, is shown as its text, where the plot came out
+  blank (#3569)
+- Plotly backend: a mirrored axis, as from `twinx` or `ymirror = true`, is drawn on the other side, where it lay over
+  the axis on the left or bottom, and a twin no longer covers the series of its subplot in a plot of several (#2956)
+- Plotly backend: a polar plot stays in its own subplot, where it took over the whole figure
+  and hid the others (#2963)
+- Plotly backend: `minorticks` and `minorgrid` draw the minor ticks and grid lines (#4653)
+- `plot(x, y)` with real `x` and complex `y` draws the real and imaginary parts of `y` against `x` in 3d again,
+  where it errored (#1517)
+- PythonPlot backend: `colorbar_ticks = false` or `:none` hides the colorbar tick marks and labels, as in GR and Plotly (#4659)
+- PythonPlot backend: `surface` and `wireframe` leave out the cells outside `xlims`, `ylims` and `zlims`, which used to overflow the 3d axes box (#2475)
+- PythonPlot backend: `contourf` with a categorical `cgrad` fills each band with one of its colors, as GR does, instead of interpolating between them (#4425)
+- GR backend: `plot_title` is drawn again, where the title gap of #5756 placed it above the canvas
+- UnicodePlots backend: histograms and bars are drawn in their series color, not in the default black outline that
+  vanishes on dark terminals (#4509)
+- GR backend: the room kept for text grows with `thickness_scaling` as the text does, where it was scaled by it a
+  second time and squeezed the plot into a corner (#4094)
+- A plot saved as HTML states its encoding, so a browser no longer shows `±` as `Â±` in a large file (#4776)
+- `xticks!`, `yticks!` and `zticks!` take ticks that are dates or other non-numeric values, as the `xticks` keyword does (#4829)
+- GR backend: `ribbon` works with `projection = :polar`, where it threw a `MethodError` (#4041)
+- GR draws an image at its position and the right way round on a flipped axis, where `xlims`, `ylims` or an
+  offset array put it at the mirrored position, and `xflip` did not mirror it (#4903)
+- GR leaves room between the lines of a legend of LaTeX labels, which overlapped (#4787)
+- Axes whose limits are around `1e-16` get ticks, where `PlotUtils` warned `No strict ticks found` and only `0` was labeled (#3830)
+- GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
+  x, y and z extents no longer overflows the stack (#4689)
+- PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- Plotly backends: a scatter whose markers vary from point to point is one trace taking them per point, where it was a
+  trace a point and slow to draw: 2500 points in 3d with a color each render in 1.8 s, where they took 6.8 s (#3778)
+- Plotly and PlotlyJS: a `surface` whose `x`, `y` and `z` do not have matching dimensions throws an `ArgumentError`, where it
+  silently drew nothing (#3498)
+- GR draws `contour` and `contourf` with `projection = :polar` inside the polar axes, where it drew a
+  cartesian square over them (#5760)
+- A `twinx` or `twiny` overlay takes the aspect-extended limits of the axis it shares with its parent, as with `aspect_ratio = :equal` on the parent, where it kept its own and drew out of line (#4987)
+- GR backend: the bars of a polar `histogram` (any `bar` or `shape` series in a polar plot) are drawn around the center instead of in cartesian coordinates, so `histogram(θ; projection = :polar)` no longer shows rectangles (#1952)
+- GR backend: 3d axes, grids and back walls follow the camera azimuth, so the axes stay on the front edges for
+  cameras such as `(-45, 50)` and `(135, 30)` (#4699)
+- `plot3d(x, y, f)` with a function of two variables no longer errors, and `plot(x, y, f)` draws the contours as a matrix `z` does, where it drew a line (#4628)
+- GR draws `surface`, `wireframe` and `mesh3d` series on a log x or y axis, where they were drawn as on a linear one
+  (#4969)
+- PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
+- `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
+  `BoundsError` (#1589, #2925)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px

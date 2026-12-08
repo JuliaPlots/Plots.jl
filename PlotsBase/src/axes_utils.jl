@@ -57,13 +57,16 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
 
     # get a list of well-laid-out ticks
     scaled_ticks = if ticks ≡ nothing
+        # `optimize_ticks` finds no ticks for limits below about 1e-15 (#3830)
+        a = max(abs(sf(amin)), abs(sf(amax)))
+        m = 0 < a < 1.0e-10 ? exp10(floor(log10(a))) : 1.0
         optimize_ticks(
-            sf(amin),
-            sf(amax);
+            sf(amin) / m,
+            sf(amax) / m;
             k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
             k_max = 8, # maximum number of ticks
             scale,
-        ) |> first
+        ) |> first |> t -> t .* m
     elseif typeof(ticks) <: Int
         # NOTE: `axis_limits` expands the limits to the span returned here
         optimize_int_ticks(sf(amin), sf(amax), ticks; scale) |> first
@@ -416,6 +419,24 @@ function axis_drawing_info(sp, letter)
     )
 end
 
+# whether the viewer is on the xmax side and on the ymax side
+function viewer_sides_3d(sp)
+    azimuth = sp[:camera][1]
+    return sind(azimuth) ≥ 0, cosd(azimuth) < 0
+end
+
+# whether the (near, far) coordinates of an axis, or of its grid walls, are opposite to the default camera ones
+function axis_swap_3d(sp, letter; grid = false)
+    xmax_side, ymax_side = viewer_sides_3d(sp)
+    return if letter ≡ :x
+        (ymax_side, false)
+    elseif letter ≡ :y
+        (!xmax_side, false)
+    else
+        (grid ? ymax_side : !xmax_side, grid ? !xmax_side : ymax_side)
+    end
+end
+
 function add_major_or_minor_segments_3d(
         sp,
         ax,
@@ -444,12 +465,17 @@ function add_major_or_minor_segments_3d(
             (na0, t)
         end
     end
-    if grid
-        gas = sp[:framestyle] in (:origin, :zerolines) ? namM : nas
-        fa0_, fa1_ = reverse_if(fas, ax[:mirror])
-        ga0_, ga1_ = reverse_if(gas, ax[:mirror])
-    end
     letter = ax[:letter]
+    if grid
+        sn, sf = axis_swap_3d(sp, letter)
+        gn, gf = axis_swap_3d(sp, letter, grid = true)
+        fa0_, fa1_ = reverse_if(fas, ax[:mirror] ⊻ sf ⊻ gf)
+        ga0_, ga1_ = if sp[:framestyle] in (:origin, :zerolines)
+            reverse_if(namM, ax[:mirror] ⊻ gn)
+        else
+            reverse_if(nas, ax[:mirror] ⊻ sn ⊻ gn)
+        end
+    end
     for tick in ticks
         (ax[:showaxis] && cond) && push!(
             tick_segments,
@@ -480,16 +506,17 @@ function axis_drawing_info_3d(sp, letter)
         map(_ -> Segments(3), 1:5)
 
     if sp[:framestyle] ≢ :none  # && letter ≡ :x
+        sn, sf = axis_swap_3d(sp, letter)
         na0, na1 =
             nas = if sp[:framestyle] in (:origin, :zerolines)
             0, 0
         else
-            reverse_if(reverse_if(namM, letter ≡ :y), xor(ax[:mirror], nax[:flip]))
+            reverse_if(reverse_if(namM, letter ≡ :y), xor(ax[:mirror], nax[:flip], sn))
         end
         fa0, fa1 = fas = if sp[:framestyle] in (:origin, :zerolines)
             0, 0
         else
-            reverse_if(famM, xor(ax[:mirror], fax[:flip]))
+            reverse_if(famM, xor(ax[:mirror], fax[:flip], sf))
         end
         if ax[:showaxis]
             if sp[:framestyle] ≢ :grid
