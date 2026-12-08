@@ -686,7 +686,9 @@ more details.
                     nearest_intersection(xpt, ypt, x[di], y[di], node_perimeter_info[di])
             end
         end
-        if curves
+        if si == di && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram)
+            # drawn as a loop below
+        elseif curves
             if method in (:tree, :buchheim)
                 # for trees, shorten should be on one axis only
                 # dist = sqrt((x[di]-x[si])^2 + (y[di]-y[si])^2) * shorten
@@ -806,7 +808,8 @@ more details.
             push!(xseg, xsi, xdi)
             push!(yseg, ysi, ydi)
             is3d && push!(zseg, z[si], z[di])
-            if !isnothing(edgelabel) &&
+            if si != di &&
+                    !isnothing(edgelabel) &&
                     haskey(edgelabel, (si, di, edge_has_been_seen[(si, di)]))
                 q = [(xsi + xdi) / 2, (ysi + ydi) / 2]
 
@@ -954,10 +957,11 @@ more details.
     end
 
     if is3d
+        npts = curves ? 3 : 2
         edges_list = (
-            reshape(edges_list[1], 3, round(Int, length(edges_list[1]) / 3)),
-            reshape(edges_list[2], 3, round(Int, length(edges_list[2]) / 3)),
-            reshape(edges_list[3], 3, round(Int, length(edges_list[3]) / 3)),
+            reshape(edges_list[1], npts, length(edges_list[1]) ÷ npts),
+            reshape(edges_list[2], npts, length(edges_list[2]) ÷ npts),
+            reshape(edges_list[3], npts, length(edges_list[3]) ÷ npts),
         )
     else
         edges_list = (
@@ -986,9 +990,7 @@ more details.
         else
             if is3d
                 # TODO make curves work
-                if curves
-                    :curves
-                end
+                curves ? :curves : :path
             else
                 :path
             end

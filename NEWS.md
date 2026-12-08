@@ -186,6 +186,9 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- GraphRecipes: `graphplot` draws self edges on graphs with one node, on every node of a circular layout, and in 3d,
+  and draws `dim = 3` graphs with `curves = false` and nodes sharing a position, where they threw (#5335, #5241, #5354,
+  #5247, #5238), and an edge label on a self edge is drawn once when `curves = false` (#5108)
 - GraphRecipes: nodes with an empty name are drawn, `nothing` and `missing` names are left blank, `edgelabel`
   accepts any `AbstractDict` and is no longer changed, `method = :tree` and `:buchheim` draw `edgelabel`, and
   `TreePlot` plots a tree of one node (#5244, #5245, #5252, #5279, #5265, #5239)
