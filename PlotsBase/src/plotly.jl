@@ -180,6 +180,7 @@ const _plotly_seriestypes = [
     :scattergl,
     :straightline,
     :mesh3d,
+    :image,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -811,6 +812,13 @@ plotly_data(v::AbstractArray) = v
 plotly_data(surf::Surface) = surf.surf
 plotly_data(v::AbstractArray{R}) where {R <: Rational} = float(v)
 
+# the center of the first pixel and the size of one, from the edges of an image
+function plotly_image_pixels(edges, n)
+    d = (last(edges) - first(edges)) / n
+    return first(edges) + d / 2, d
+end
+plotly_rgba(c) = (c = RGBA(c); (round.(Int, 255 .* (red(c), green(c), blue(c)))..., alpha(c)))
+
 plotly_native_data(axis::Axis, a::Surface) = Surface(plotly_native_data(axis, a.surf))
 plotly_native_data(axis::Axis, data::AbstractArray) =
 if !isempty(axis[:discrete_values])
@@ -1026,6 +1034,12 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
         end
         plotattributes_out[:showscale] = hascolorbar(sp)
+    elseif st ≡ :image
+        plotattributes_out[:type] = "image"
+        plotattributes_out[:colormodel] = "rgba"
+        plotattributes_out[:z] = [plotly_rgba.(row) for row in eachrow(z)]
+        plotattributes_out[:x0], plotattributes_out[:dx] = plotly_image_pixels(x, size(z, 2))
+        plotattributes_out[:y0], plotattributes_out[:dy] = plotly_image_pixels(y, size(z, 1))
     else
         @maxlog_warn "Plotly: seriestype $st isn't supported."
         return KW()
