@@ -361,7 +361,7 @@ end
 # turn a ribbon into a fillrange
 function make_fillrange_from_ribbon(kw::AKW)
     y, rib = kw[:y], kw[:ribbon]
-    rib = wraptuple(rib)
+    rib = rib isa AVec && length(rib) == 2 && all(r -> r isa AVec, rib) ? Tuple(rib) : wraptuple(rib)
     rib1, rib2 = -first(rib), last(rib)
     # kw[:ribbon] = nothing
     kw[:fillrange] = make_fillrange_side(y, rib1), make_fillrange_side(y, rib2)

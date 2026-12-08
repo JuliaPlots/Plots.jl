@@ -186,6 +186,11 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: `density` of a distribution draws its pdf as `plot` does, where it drew a kernel density estimate of the pdf values (#5509, #4882)
+- A `NaN` between dates or times in a data vector, which breaks the line into segments, no longer errors (#1465)
+- GR backend: a grid of plots with a negative `margin` no longer draws over itself: tick labels of hidden axes took up
+  room, and the outer subplots were pushed off the canvas (#2817)
+- `ribbon` takes the distances below and above the line as a vector of two vectors, as it does as a tuple (#3162)
 - `palette` (`color_palette`) takes the name of a color scheme as a `String`, as it does a `Symbol` (#4839)
 - A keyword that starts with an axis letter and is no attribute, such as `xribbon`, is ignored with a warning, where it threw a `KeyError` (#2702)
 - Plotly backend: a `ribbon` no longer draws markers on its bounds (#3537)
@@ -224,6 +229,20 @@
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
 - Plotly backends: a scatter whose markers vary from point to point is one trace taking them per point, where it was a
   trace a point and slow to draw: 2500 points in 3d with a color each render in 1.8 s, where they took 6.8 s (#3778)
+- Plotly and PlotlyJS: a `surface` whose `x`, `y` and `z` do not have matching dimensions throws an `ArgumentError`, where it
+  silently drew nothing (#3498)
+- GR draws `contour` and `contourf` with `projection = :polar` inside the polar axes, where it drew a
+  cartesian square over them (#5760)
+- A `twinx` or `twiny` overlay takes the aspect-extended limits of the axis it shares with its parent, as with `aspect_ratio = :equal` on the parent, where it kept its own and drew out of line (#4987)
+- GR backend: the bars of a polar `histogram` (any `bar` or `shape` series in a polar plot) are drawn around the center instead of in cartesian coordinates, so `histogram(θ; projection = :polar)` no longer shows rectangles (#1952)
+- GR backend: 3d axes, grids and back walls follow the camera azimuth, so the axes stay on the front edges for
+  cameras such as `(-45, 50)` and `(135, 30)` (#4699)
+- `plot3d(x, y, f)` with a function of two variables no longer errors, and `plot(x, y, f)` draws the contours as a matrix `z` does, where it drew a line (#4628)
+- GR draws `surface`, `wireframe` and `mesh3d` series on a log x or y axis, where they were drawn as on a linear one
+  (#4969)
+- PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
+- `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
+  `BoundsError` (#1589, #2925)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
