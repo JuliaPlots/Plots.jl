@@ -186,6 +186,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: `errorline` with date or time `x` values no longer fails when drawing, and keeps them as dates on the axis (#5290)
 - A series asking for a subplot the plot does not have, as `marginalkde!` does on a plot with one subplot, gives a
   clear error where it gave a `BoundsError` (#5384)
 - StatsPlots: `marginalkde` with `group` gives a clear error, where the density vectors were filtered as if they
