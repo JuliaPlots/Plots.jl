@@ -186,6 +186,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: `density` of a distribution draws its pdf as `plot` does, where it drew a kernel density estimate of the pdf values (#5509, #4882)
 - A `NaN` between dates or times in a data vector, which breaks the line into segments, no longer errors (#1465)
 - GR backend: a grid of plots with a negative `margin` no longer draws over itself: tick labels of hidden axes took up
   room, and the outer subplots were pushed off the canvas (#2817)
