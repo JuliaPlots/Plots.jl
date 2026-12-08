@@ -95,8 +95,18 @@ const POTENTIAL_VECTOR_ARGUMENTS = [
 end
 @deps line path
 
+# every line becomes three points, so per-line attributes are repeated for each of them
+function _repeat_per_line!(plotattributes, n)
+    for k in (:seriescolor, :linecolor, :linealpha, :linewidth, :linestyle)
+        v = get(plotattributes, k, nothing)
+        v isa AVec && length(v) == n && (plotattributes[k] = repeat(v, inner = 3))
+    end
+    return
+end
+
 @recipe function f(::Type{Val{:hline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
+    _repeat_per_line!(plotattributes, n)
     newx = repeat(Float64[1, 2, NaN], n)
     newy = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
@@ -108,6 +118,7 @@ end
 
 @recipe function f(::Type{Val{:vline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
+    _repeat_per_line!(plotattributes, n)
     newx = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
     y := repeat(Float64[1, 2, NaN], n)
@@ -232,17 +243,18 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
     # handle fillrange
     plotattributes[:fillrange] = make_steps(plotattributes[:fillrange], :pre, false)
 
-    # create a secondary series for the markers
+    # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
-            seriestype := :scatter
-            x := x
-            y := y
-            label := ""
-            primary := false
+            markershape := :none
             ()
         end
-        markershape := :none
+        seriestype := :scatter
+        x := x
+        y := y
+        fillrange := nothing
+        label := ""
+        primary := false
     end
     ()
 end
@@ -257,17 +269,18 @@ end
     # handle fillrange
     plotattributes[:fillrange] = make_steps(plotattributes[:fillrange], :post, true)
 
-    # create a secondary series for the markers
+    # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
-            seriestype := :scatter
-            x := x
-            y := y
-            label := ""
-            primary := false
+            markershape := :none
             ()
         end
-        markershape := :none
+        seriestype := :scatter
+        x := x
+        y := y
+        fillrange := nothing
+        label := ""
+        primary := false
     end
     ()
 end
@@ -282,17 +295,18 @@ end
     # handle fillrange
     plotattributes[:fillrange] = make_steps(plotattributes[:fillrange], :post, false)
 
-    # create a secondary series for the markers
+    # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
-            seriestype := :scatter
-            x := x
-            y := y
-            label := ""
-            primary := false
+            markershape := :none
             ()
         end
-        markershape := :none
+        seriestype := :scatter
+        x := x
+        y := y
+        fillrange := nothing
+        label := ""
+        primary := false
     end
     ()
 end
@@ -479,6 +493,9 @@ _scale(plotattributes, letter) = get(
         if min_y == baseline
             baseline /= base
         end
+        # the bars reach down to a lower limit that is given
+        lims = plotattributes[:subplot][get_attr_symbol(_permuted(:y, perm), :axis)][:lims]
+        lims isa Tuple && (lo = first(lims)) isa Real && _is_positive(lo) && (baseline = min(baseline, lo))
         fillto = map(x -> _is_positive(x) ? T(x) : T(baseline), fillto)
     end
 
@@ -554,6 +571,8 @@ end
 is_3d(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:hexbin}}) = true
+# so that a matrix from a user recipe with `seriestype := :spy` is wrapped in a Surface
+RecipesPipeline.is_surface(::Type{Val{:spy}}) = true
 # ---------------------------------------------------------------------------
 # Histograms
 
@@ -1301,7 +1320,7 @@ end
 
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_arrows(plotattributes::AKW)
-    plotattributes[:label] = ""
+    is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
     plotattributes[:seriestype] = :path
     isa(plotattributes[:arrow], Arrow) || (plotattributes[:arrow] = arrow())
     is_3d = haskey(plotattributes, :z) && !isnothing(plotattributes[:z])
@@ -1312,6 +1331,8 @@ function quiver_using_arrows(plotattributes::AKW)
     # for each point, we create an arrow of velocity vi, translated to the x/y coordinates
     x, y = zeros(0), zeros(0)
     is_3d && (z = zeros(0))
+    line_z = get(plotattributes, :line_z, nothing)
+    lz = line_z isa AbstractVector ? zeros(0) : nothing
     for i in 1:max(length(xorig), length(yorig), is_3d ? 0 : length(zorig))
         # get the starting position
         xi = _cycle(xorig, i)
@@ -1344,15 +1365,17 @@ function quiver_using_arrows(plotattributes::AKW)
         nanappend!(x, [xi, xi + vx, NaN])
         nanappend!(y, [yi, yi + vy, NaN])
         is_3d && nanappend!(z, [zi, zi + vz, NaN])
+        lz ≡ nothing || nanappend!(lz, [_cycle(line_z, i), _cycle(line_z, i), NaN])
     end
     plotattributes[:x], plotattributes[:y] = x, y
+    lz ≡ nothing || (plotattributes[:line_z] = lz)
     return is_3d && (plotattributes[:z] = z)
     # KW[plotattributes]
 end
 
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_hack(plotattributes::AKW)
-    plotattributes[:label] = ""
+    is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
     plotattributes[:seriestype] = :shape
 
     velocity = error_zipit(plotattributes[:quiver])
@@ -1398,6 +1421,17 @@ end
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 @recipe function f(::Type{Val{:quiver}}, x, y, z)  # COV_EXCL_LINE
     @nospecialize
+    if z isa Surface  # `(u, v) = f(x, y)` on the grid of `x` and `y`
+        uv = vec(z.surf)
+        # the longest arrow spans the smallest grid step
+        gap(v) = minimum(diff(sort(unique(v))); init = Inf)
+        scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
+        isfinite(scale) || (scale = 1)
+        plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
+        plotattributes[:z] = nothing
+        plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
+        aspect_ratio --> :equal
+    end
     if :arrow in supported_attrs()
         quiver_using_arrows(plotattributes)
     else
@@ -1406,6 +1440,15 @@ end
     ()
 end
 @deps quiver shape path
+
+struct VectorField
+    f::Function
+end
+
+@recipe function f(vf::VectorField)  # COV_EXCL_LINE
+    grid(l) = range((l isa Tuple{Real, Real} ? l : (-5, 5))..., length = 11)
+    grid(get(plotattributes, :xlims, nothing)), grid(get(plotattributes, :ylims, nothing)), vf.f
+end
 
 # --------------------------------------------------------------------
 # 1 argument
@@ -1491,12 +1534,15 @@ end
 # 3 arguments
 # --------------------------------------------------------------------
 
+# the `:image` backends span the extrema of x and y, so pixel centers become edges
+image_edges(v, n) = length(v) == n ? heatmap_edges(v) : v
+
 # images - grays
 @recipe function f(x::AVec, y::AVec, mat::AMat{T}) where {T <: Gray}  # COV_EXCL_LINE
     if is_seriestype_supported(:image)
         seriestype := :image
         yflip --> true
-        SliceIt, x, y, Surface(mat)
+        SliceIt, image_edges(x, size(mat, 2)), image_edges(y, size(mat, 1)), Surface(mat)
     else
         seriestype := :heatmap
         yflip --> true
@@ -1511,7 +1557,7 @@ end
     if is_seriestype_supported(:image)
         seriestype := :image
         yflip --> true
-        SliceIt, x, y, Surface(mat)
+        SliceIt, image_edges(x, size(mat, 2)), image_edges(y, size(mat, 1)), Surface(mat)
     else
         seriestype := :heatmap
         yflip --> true
@@ -1668,7 +1714,7 @@ end
 # Splits a complex matrix to its real and complex parts
 # Reals defaults solid, imaginary defaults dashed
 # Label defaults are changed to match the real-imaginary reference / indexing
-@recipe function f(x::AbstractArray{Real}, y::AbstractMatrix{Complex})  # COV_EXCL_LINE
+@recipe function f(x::AbstractArray{<:Real}, y::AbstractVecOrMat{<:Complex})  # COV_EXCL_LINE
     ylabel --> "Re(y)"
     zlabel --> "Im(y)"
     x, real.(y), imag.(y)
