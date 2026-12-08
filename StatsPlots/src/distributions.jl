@@ -63,7 +63,12 @@ end
 end
 
 # this "type recipe" replaces any instance of a distribution with a function mapping xi to yi
-@recipe f(::Type{T}, dist::T; func = pdf) where {T <: Distribution} = xi -> func(dist, xi)
+@recipe function f(::Type{T}, dist::T; func = pdf) where {T <: Distribution}
+    if get(plotattributes, :seriestype, :path) ≡ :density
+        seriestype := T <: DiscreteUnivariateDistribution ? :sticks : :path
+    end
+    xi -> func(dist, xi)
+end
 
 #-----------------------------------------------------------------------------
 # qqplots

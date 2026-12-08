@@ -62,6 +62,7 @@ end
 
     volume = Volume(zeros(Float32, 1, 2, 3))
     @test copy(volume) isa Volume
+    @test Volume(ones(Int, 2, 2, 2), 1:3, 1:3, 0:0.5:1).z_extents === (0.0, 1.0)
     @test Array(volume) |> size == (1, 2, 3)
     @test eltype(volume) == Float32
 
@@ -76,7 +77,8 @@ end
     @test RecipesPipeline._nobigs(zeros(BigInt, 2)) |> eltype == Int64
 
     @test dateformatter(1) == "0001-01-01"
-    @test dateformatter(1.0) == "0001-01-01T00:00:00"
+    @test dateformatter(1.0) == "0001-01-01"
+    @test dateformatter(1.5) == "0001-01-01T12:00:00"
     @test datetimeformatter(1) == "0000-12-31T00:00:00.001"
     @test timeformatter(1) == "00:00:00.000000001"
     @test RecipesPipeline.epochdays2epochms(1) == 86_400_000
