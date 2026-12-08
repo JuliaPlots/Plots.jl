@@ -259,6 +259,21 @@ end
     end
 end
 
+@testset "GR draws a surface on log axes (#4969)" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (; framestyle = :none, ticks = false, grid = false, colorbar = false, legend = false)
+        x, y = [0.0, 1, 2, 3], [1.0, 2, 3, 4, 5]
+        z = [a + 2b + 1 for b in y, a in x]
+        png(surface(x, y, z; kw...))  # the first image drawn differs in shading
+        plain = png(surface(x, y, z; kw...))
+        @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
+        @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(10 .^ x, y, z; kw...)) != plain
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -272,6 +287,7 @@ end
         @test rgba(pl[1].o.xaxis.pane.get_edgecolor()) == [1, 0, 0, 1]
     end
 end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

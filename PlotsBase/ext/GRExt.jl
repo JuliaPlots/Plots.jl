@@ -1782,6 +1782,31 @@ end
 
 ## Axes
 
+function gr_log_scaled(sp, letter, v)
+    scale = sp[get_attr_symbol(letter, :axis)][:scale]
+    scale ∈ _log_scales || return v
+    sf = RecipesPipeline.scale_func(scale)
+    return map(t -> t > 0 ? sf(t) : NaN, v)
+end
+
+function gr_set_space3d(sp, log = false)
+    x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
+    z_min, z_max = gr_z_axislims(sp)
+    if log
+        (x_min, x_max), (y_min, y_max), (z_min, z_max) = map(
+            (lims, letter) -> gr_log_scaled(sp, letter, collect(lims)),
+            ((x_min, x_max), (y_min, y_max), (z_min, z_max)),
+            (:x, :y, :z),
+        )
+    end
+    azimuth, elevation = sp[:camera]
+    GR.setwindow3d(x_min, x_max, y_min, y_max, z_min, z_max)
+    fov = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? NaN : 30
+    cam = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? 0 : NaN
+    GR.setspace3d(-90 + azimuth, 90 - elevation, fov, cam)
+    return gr_set_projectiontype(sp)
+end
+
 function gr_draw_axes(sp, vp)
     GR.setlinewidth(sp.plt[:thickness_scaling])
     if gr_is3d(sp)
@@ -1789,13 +1814,7 @@ function gr_draw_axes(sp, vp)
         x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
         z_min, z_max = gr_z_axislims(sp)
 
-        azimuth, elevation = sp[:camera]
-
-        GR.setwindow3d(x_min, x_max, y_min, y_max, z_min, z_max)
-        fov = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? NaN : 30
-        cam = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? 0 : NaN
-        GR.setspace3d(-90 + azimuth, 90 - elevation, fov, cam)
-        gr_set_projectiontype(sp)
+        gr_set_space3d(sp)
 
         # fill the plot area
         gr_set_fill(plot_color(sp[:background_color_inside]))
@@ -2197,7 +2216,18 @@ function gr_add_series(sp, series)
         gr_draw_contour(series, x, y, z, clims)
     elseif st in (:surface, :wireframe, :mesh3d)
         GR.setwindow(-1, 1, -1, 1)
+        if (log3d = any(l -> sp[get_attr_symbol(l, :axis)][:scale] ∈ _log_scales, (:x, :y, :z)))
+            # GR draws meshes without the log of the axes, so draw in log coordinates
+            scaleop = Int(GR.inqscale())
+            GR.setscale(0)
+            x, y, z = map((l, v) -> gr_log_scaled(sp, l, v), (:x, :y, :z), (x, y, z))
+            gr_set_space3d(sp, true)
+        end
         gr_draw_surface(series, x, y, z, clims)
+        if log3d
+            gr_set_space3d(sp)
+            GR.setscale(scaleop)
+        end
     elseif st ≡ :volume
         sp[:legend_position] = :none
         GR.gr3.clear()
