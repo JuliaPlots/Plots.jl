@@ -118,6 +118,30 @@ end
         mat = Symmetric(sparse(rand(rng, 0:1, 8, 8)))
         graphplot(mat; method = :arcdiagram, rng)
     end
+
+    @testset "5244 5245 5252 5279 5265 5239" begin
+        g = [0 1 1; 1 0 1; 1 1 0]
+        # nodes without a name keep their size
+        @test graphplot(g; names = ["", "a", ""], nodeshape = :circle, curves = false) isa PlotsBase.Plot
+        @test GraphRecipes.annotation_extent(Dict(), (0, 0, "", 1))[1][2] > 0
+        # nothing and missing are not drawn as text
+        p = graphplot(g; names = [nothing, missing, "c"], curves = false)
+        @test [a[3].str for a in p[1][:annotations]] == ["", "", "c"]
+        # the edgelabel given is not changed, and any AbstractDict is accepted
+        el = Dict{Any, Any}((1, 2) => "+")
+        graphplot(g; edgelabel = el)
+        @test collect(keys(el)) == [(1, 2)]
+        @test graphplot(g; edgelabel = Base.ImmutableDict((1, 2) => "+")) isa PlotsBase.Plot
+        # edge labels with tree layouts
+        tree = [0 1 1; 0 0 0; 0 0 0]
+        for method in (:tree, :buchheim)
+            @test graphplot(tree; method, edgelabel = Dict((1, 2) => "a", (1, 3) => "b")) isa PlotsBase.Plot
+        end
+        # a tree of a single node
+        struct Leaf5239 end
+        AbstractTrees.children(::Leaf5239) = ()
+        @test plot(TreePlot(Leaf5239())) isa PlotsBase.Plot
+    end
 end
 
 @testset "utils.jl" begin
