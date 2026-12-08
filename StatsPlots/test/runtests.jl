@@ -9,6 +9,7 @@ using Interact
 using NaNMath
 using Plots
 using Test
+import GR
 
 const PlotsBase = Plots.PlotsBase
 
@@ -49,6 +50,10 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     gplr = groupedbar(data, bar_position = :stack)
     @test NaNMath.maximum(gplr[1][1][:y]) == 22
     @test NaNMath.maximum(gplr[1][end][:y]) == 12
+    # each group gets its own annotations (#5398)
+    pl = groupedbar(["A", "A", "B"], [1, 2, 3]; group = ["2020", "2021", "2020"], series_annotations = [1, 2, 3])
+    anns = [s[:series_annotations] for s in pl[1].series_list]
+    @test [[t.str for t in a.strs] for a in filter(!isnothing, anns)] == [["1", "3"], ["2", ""]]
 end # testset
 
 @testset "dendrogram" begin
@@ -288,6 +293,14 @@ end
 @testset "density" begin
     pl = density(rand(StableRNG(1337), 100_000), label = "density(rand())")
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5509, a distribution is drawn as its pdf
+    with(:gr) do
+        for d in (Normal(), Poisson(3))
+            a, b = density(d)[1][1], plot(d)[1][1]
+            @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
+        end
+    end
 end
 
 @testset "permute" begin
