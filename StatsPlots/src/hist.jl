@@ -91,6 +91,21 @@ PlotsBase.@deps histogram barhist
 
 push!(PlotsBase.Commons._histogram_like, :ea_histogram)
 
+"""
+    ea_histogram(x; kw...)
+    ea_histogram!(x; kw...)
+
+Make an equal area histogram: the bin edges are the quantiles of `x`, so every bin holds about the same number of samples. The height of each bar is its count divided by its width (`normalize = :density`), so the bars have about the same area.
+
+# Keyword arguments
+- `bins = :auto`: the number of bins, an integer or a symbol naming a binning rule such as `:sturges`. A vector of edges is an error.
+
+# Example
+```julia
+using StatsPlots
+ea_histogram(randn(1000), bins = 20)
+```
+"""
 @shorthands ea_histogram
 
 @recipe function f(::Type{Val{:testhist}}, x, y, z)
@@ -103,6 +118,25 @@ end
 # ---------------------------------------------------------------------------
 # grouped histogram
 
+"""
+    groupedhist(y; kw...)
+    groupedhist!(y; kw...)
+
+Make a histogram of `y` split by `group`, drawn as grouped bars. The bin edges are computed from all the values of `y`, so the groups share the same bins.
+
+# Keyword arguments
+- `group`: group label for each value of `y`.
+- `bins = :auto`: number of bins or binning rule, as for `histogram`.
+- `normalize = false`: normalize the histogram, as for `histogram`.
+- `weights = nothing`: weight of each value.
+- `bar_position = :dodge`: `:stack` stacks the groups instead of drawing them side by side.
+
+# Example
+```julia
+using StatsPlots
+groupedhist(randn(200), group = repeat(["a", "b"], 100), bar_position = :stack)
+```
+"""
 @userplot GroupedHist
 
 PlotsBase.group_as_matrix(g::GroupedHist) = true

@@ -95,10 +95,38 @@ end
 loc(D::Type{T}, x) where {T <: Distribution} = fit(D, x), x
 loc(D, x) = D, x
 
+"""
+    qqplot(x, y; kw...)
+    qqplot!(x, y; kw...)
+
+Plot the quantiles of `y` against the quantiles of `x`. Each argument can be a data vector or a `Distribution`; a distribution type such as `Normal` as the first argument is fitted to `y` first.
+
+# Keyword arguments
+- `qqline = :identity`: reference line to draw, one of `:identity`, `:fit` (least squares), `:quantile` or `:R` (through the quartiles); any other value draws no line
+
+# Example
+```julia
+using StatsPlots, Distributions
+qqplot(randn(100), randn(100))
+qqplot(Normal, randn(100))
+```
+"""
 @userplot QQPlot
 recipetype(::Val{:qqplot}, args...) = QQPlot(args)
 @recipe f(h::QQPlot) = qqbuild(loc(h.args[1], h.args[2])...)
 
+"""
+    qqnorm(y; kw...)
+    qqnorm!(y; kw...)
+
+Plot the quantiles of `y` against the quantiles of a normal distribution fitted to `y`. Equivalent to `qqplot(Normal, y)`.
+
+# Example
+```julia
+using StatsPlots
+qqnorm(randn(100))
+```
+"""
 @userplot QQNorm
 recipetype(::Val{:qqnorm}, args...) = QQNorm(args)
 @recipe f(h::QQNorm) = QQPlot((Normal, h.args[1]))

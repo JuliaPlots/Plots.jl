@@ -1,3 +1,23 @@
+"""
+    groupedbar(x, y; kw...)
+    groupedbar!(x, y; kw...)
+    groupedbar(y; kw...)
+
+Draw grouped bars. Each row of the matrix `y` is one position on the x axis (given by `x`, or `1:size(y, 1)` if omitted) and each column is one group (series), drawn side by side or stacked.
+With `group`, the values in `y` are split into one column per group.
+
+# Keyword arguments
+- `bar_position = :dodge`: `:dodge` draws the groups side by side, `:stack` stacks them.
+- `spacing = 0`: fraction of each group's slot left empty between the bars of a group (for `:dodge`), between 0 and 1.
+- `bar_width`: total width of a group of bars; defaults to 0.8 times the spacing of `x` (0.8 for non-numeric `x`).
+
+# Example
+```julia
+using StatsPlots
+groupedbar(rand(5, 3), bar_position = :stack)
+groupedbar(["a", "b", "c"], rand(3, 2), spacing = 0.1)
+```
+"""
 @userplot GroupedBar
 
 recipetype(::Val{:groupedbar}, args...) = GroupedBar(args)
