@@ -331,6 +331,9 @@ with(:gr) do
             end
         end
 
+        # github.com/JuliaPlots/Plots.jl/issues/4692
+        @test_throws "needs the triangles as `connections`" show(IOBuffer(), MIME("image/png"), mesh3d(x, y, z))
+
         # github.com/JuliaPlots/Plots.jl/pull/3835#issue-1002117649
         p0 = [0.0, 0.0, 0.0]
         p1 = [1.0, 0.0, 0.0]

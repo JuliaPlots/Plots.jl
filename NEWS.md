@@ -186,6 +186,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- `mesh3d` without `connections` throws an error saying they are needed on all backends but plotly, the only one
+  that finds the triangles itself (#4692)
 - `ohlc` takes `Date` and `DateTime` x values, where it failed with an `InexactError` from the bar width (#4086)
 - StatsPlots: a distribution far from its bound, as `LogNormal(0, 1e-3)`, is plotted around its quantiles and no
   longer as a flat line from the bound (#5404)
