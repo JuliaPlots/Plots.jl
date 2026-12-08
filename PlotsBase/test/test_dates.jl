@@ -42,3 +42,19 @@ end
         @test PlotsBase.xlims(pl)[2] > Dates.value(last(x))
     end
 end
+
+@testset "Date ticks are labeled by their date" begin
+    x = Date(2021, 1, 1):Day(1):Date(2021, 12, 31)
+    pl = plot(x, 1:length(x); xticks = x[10]:Day(60):x[end - 10])
+    _, labels = PlotsBase.Commons.get_ticks(pl[1], pl[1][:xaxis])
+    @test first(labels) == "2021-01-10"
+end
+
+@testset "NaN breaks between date segments" begin
+    x = Any[DateTime(2017, 1, 1), DateTime(2017, 1, 5), NaN, DateTime(2017, 1, 10), DateTime(2017, 1, 15)]
+    pl = plot(x, Any[Date(2017, 1, 1), Date(2017, 1, 5), NaN, Date(2017, 1, 10), Date(2017, 1, 15)])
+    xs = pl[1][1][:x]
+    @test isnan(xs[3])
+    @test xs[[1, 2, 4, 5]] == Dates.value.(x[[1, 2, 4, 5]])
+    @test PlotsBase.xlims(pl)[2] ≥ Dates.value(DateTime(2017, 1, 15))
+end
