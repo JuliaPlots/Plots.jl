@@ -34,6 +34,15 @@ end
     @test PlotsBase.xlims(pl) == ref_xlims
 end
 
+@testset "ohlc on dates" begin
+    o = PlotsBase.OHLC[(2i, 4i, i, 3i) for i in 1:5]
+    for x in (Date(2019, 11, 1):Day(1):Date(2019, 11, 5), DateTime(2019, 11, 1) .+ Hour.(0:4))
+        pl = ohlc(x, o)
+        @test filter(!isnan, pl[1][1][:x])[1] < Dates.value(first(x))
+        @test PlotsBase.xlims(pl)[2] > Dates.value(last(x))
+    end
+end
+
 @testset "Date ticks are labeled by their date" begin
     x = Date(2021, 1, 1):Day(1):Date(2021, 12, 31)
     pl = plot(x, 1:length(x); xticks = x[10]:Day(60):x[end - 10])
