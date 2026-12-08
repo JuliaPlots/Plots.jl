@@ -319,6 +319,15 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "draw_arrow keeps the axis styles (#5166)" begin
+        for da in (false, true)
+            opts = first(get_pgf_axes(plot(1:5, framestyle = :axes, draw_arrow = da))).options
+            @test opts["axis y line*"] == "left"
+            @test !haskey(opts.dict, "axis y line")
+            @test haskey(opts["y axis line style"].dict, "-stealth") == da
+        end
+    end
+
     @testset "Quiver" begin
         x = (-2pi):0.2:(2 * pi)
         y = sin.(x)
