@@ -186,6 +186,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- `link = :all` (or `:x`, `:y`) no longer errors for plots that are themselves a plot nested in a plot (#2767)
 - `fillrange` takes `Date` and `DateTime` values, so `bar` of dates filled down to a date no longer errors (#4397)
 - `Shape(Any[], Any[])` makes an empty shape, where it ran into a `StackOverflowError` (#3578)
 - StatsPlots: `groupedbar` with `group` and `series_annotations` gives each group its own annotations, where it threw

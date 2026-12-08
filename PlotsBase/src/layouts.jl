@@ -351,11 +351,10 @@ end
 function link_subplots(a::AbstractArray{AbstractLayout}, axissym::Symbol)
     subplots = []
     for l in a
-        if isa(l, Subplot)
-            push!(subplots, l)
-        elseif isa(l, GridLayout) && size(l) == (1, 1)
-            push!(subplots, l[1, 1])
+        while l isa GridLayout && size(l) == (1, 1)
+            l = l[1, 1]
         end
+        l isa Subplot && push!(subplots, l)
     end
     return subplots
 end
