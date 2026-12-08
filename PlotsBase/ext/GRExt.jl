@@ -1253,7 +1253,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         # Add margin for x/y ticks & labels
         for (ax, tc, (a, b)) in
             ((xaxis, xticks, (:top, :bottom)), (yaxis, yticks, (:right, :left)))
-            if !isempty(first(tc))
+            if ax[:showaxis] && !isempty(first(tc))
                 isy = ax[:letter] ≡ :y
                 gr_set_tickfont(sp, ax)
                 ts = gr_get_ticks_size(tc, ax[:rotation])

@@ -186,6 +186,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- GR backend: a grid of plots with a negative `margin` no longer draws over itself: tick labels of hidden axes took up
+  room, and the outer subplots were pushed off the canvas (#2817)
 - `ribbon` takes the distances below and above the line as a vector of two vectors, as it does as a tuple (#3162)
 - `palette` (`color_palette`) takes the name of a color scheme as a `String`, as it does a `Symbol` (#4839)
 - A keyword that starts with an axis letter and is no attribute, such as `xribbon`, is ignored with a warning, where it threw a `KeyError` (#2702)
