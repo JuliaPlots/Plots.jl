@@ -259,6 +259,19 @@ end
     end
 end
 
+@testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
+        pl = surface(1:3, 1:3, *; background_color_inside = :red, framestyle = :box, foreground_color_axis = :blue)
+        PlotsBase.prepare_output(pl)
+        pane = pl[1].o.xaxis.pane
+        @test rgba(pane.get_facecolor()) == [1, 0, 0, 1]
+        @test rgba(pane.get_edgecolor()) == [0, 0, 1, 1]
+        pl = surface(1:3, 1:3, *; background_color_inside = :red)
+        PlotsBase.prepare_output(pl)
+        @test rgba(pl[1].o.xaxis.pane.get_edgecolor()) == [1, 0, 0, 1]
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
