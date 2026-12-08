@@ -1,7 +1,9 @@
 # pick a nice default x range given a distribution
 function default_range(dist::Distribution, alpha = 0.0001)
-    minval = isfinite(minimum(dist)) ? minimum(dist) : quantile(dist, alpha)
-    maxval = isfinite(maximum(dist)) ? maximum(dist) : quantile(dist, 1 - alpha)
+    qmin, qmax = quantile(dist, alpha), quantile(dist, 1 - alpha)
+    # a finite bound is kept unless it lies further from the quantile than the quantiles are apart
+    minval = isfinite(minimum(dist)) ? max(minimum(dist), qmin - (qmax - qmin)) : qmin
+    maxval = isfinite(maximum(dist)) ? min(maximum(dist), qmax + (qmax - qmin)) : qmax
     return minval, maxval
 end
 
