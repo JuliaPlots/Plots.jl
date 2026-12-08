@@ -1416,6 +1416,17 @@ end
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 @recipe function f(::Type{Val{:quiver}}, x, y, z)  # COV_EXCL_LINE
     @nospecialize
+    if z isa Surface  # `(u, v) = f(x, y)` on the grid of `x` and `y`
+        uv = vec(z.surf)
+        # the longest arrow spans the smallest grid step
+        gap(v) = minimum(diff(sort(unique(v))); init = Inf)
+        scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
+        isfinite(scale) || (scale = 1)
+        plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
+        plotattributes[:z] = nothing
+        plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
+        aspect_ratio --> :equal
+    end
     if :arrow in supported_attrs()
         quiver_using_arrows(plotattributes)
     else
@@ -1424,6 +1435,15 @@ end
     ()
 end
 @deps quiver shape path
+
+struct VectorField
+    f::Function
+end
+
+@recipe function f(vf::VectorField)  # COV_EXCL_LINE
+    grid(l) = range((l isa Tuple{Real, Real} ? l : (-5, 5))..., length = 11)
+    grid(get(plotattributes, :xlims, nothing)), grid(get(plotattributes, :ylims, nothing)), vf.f
+end
 
 # --------------------------------------------------------------------
 # 1 argument

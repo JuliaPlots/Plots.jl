@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `quiver([x, y,] f)` draws the vector field `f(x, y) = (u, v)` as arrows on a grid, the longest one grid step
+  long (#4890)
 - A keyword that is neither an attribute nor used by the backend warns that it is ignored, so a typo no longer
   goes unnoticed (#4861). PGFPlotsX, Plotly and HDF5 pass every keyword on, so they take them all
 - `histogram3d` draws a two-dimensional histogram as boxes standing on the x-y plane, binned as in `histogram2d`
@@ -49,6 +51,7 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
 - `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on
@@ -183,6 +186,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- `palette` (`color_palette`) takes the name of a color scheme as a `String`, as it does a `Symbol` (#4839)
+- A keyword that starts with an axis letter and is no attribute, such as `xribbon`, is ignored with a warning, where it threw a `KeyError` (#2702)
 - Plotly backend: a `ribbon` no longer draws markers on its bounds (#3537)
 - GR backend: the axis labels of a 3d plot take `xguidefontrotation`, `yguidefontrotation` and `zguidefontrotation`, where
   they followed the rotation of the tick labels (#3900)
