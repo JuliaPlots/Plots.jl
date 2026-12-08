@@ -1319,6 +1319,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             axis = sp[axis_sym]
             pyaxis = getproperty(ax, axis_sym)
 
+            if RecipesPipeline.is3d(sp)
+                pyaxis.set_pane_color(_py_color(sp[:background_color_inside]))
+                framestyle ≡ :box && pyaxis.pane.set_edgecolor(_py_color(axis[:foreground_color_axis]))
+            end
+
             if axis[:guide_position] ≢ :auto && letter ≢ :z
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
