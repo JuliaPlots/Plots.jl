@@ -152,6 +152,8 @@ Sys.isunix() && with(:plotly) do
         @test only(traces)[:marker][:color] == PlotsBase.rgba_string.(PlotsBase.plot_color.(colors))
         @test only(traces)[:text] == ["a", "b", "c"]
         @test length(PlotsBase.plotly_series(scatter(1:3, 1:3, 1:3; markersize = 1:3))) == 1
+        # plotly draws markers of varying size at 0.7 opacity unless told otherwise
+        @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
     end
 
     @testset "Legend order" begin

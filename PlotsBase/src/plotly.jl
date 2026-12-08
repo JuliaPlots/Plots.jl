@@ -1176,6 +1176,7 @@ function plotly_merge_points(traces)
         merged[:marker],
         KW(
             :symbol => per_point(t -> t[:marker][:symbol]),
+            :opacity => 1,  # plotly lowers the opacity of markers of varying size
             :size => per_point(t -> t[:marker][:size]),
             :color => per_point(t -> t[:marker][:color]),
             :line => KW(
