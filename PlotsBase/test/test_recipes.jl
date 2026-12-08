@@ -30,6 +30,9 @@ end
     sts = [s[:seriestype] for s in pl[1].series_list]
     @test :mesh3d in sts && :path3d in sts
     @test length(only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:connections]) == 2
+    # with no polygon to fill, only the outline is drawn
+    pl = plot([0, 1], [0, 1], [0, 1]; seriestype = :shape)
+    @test [s[:seriestype] for s in pl[1].series_list] == [:path3d]
 end
 
 @testset "Series" begin

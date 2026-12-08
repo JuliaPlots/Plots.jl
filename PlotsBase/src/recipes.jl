@@ -1079,16 +1079,22 @@ function polygon_triangles(x, y, z)
 end
 
 @recipe function f(::Type{Val{:shape3d}}, x, y, z)  # COV_EXCL_LINE
-    @series begin
-        seriestype := :path3d
-        primary := false
-        x, y, z
-    end
-    seriestype := :mesh3d
     tris = (map(t -> t .+ (first(r) - 1), polygon_triangles(x[r], y[r], z[r])) for r in DataSeries.iter_segments(x, y, z))
-    connections := reduce(vcat, tris; init = NTuple{3, Int}[])
-    linewidth := 0
-    ()
+    connections = reduce(vcat, tris; init = NTuple{3, Int}[])
+    if isempty(connections)
+        seriestype := :path3d
+        x, y, z
+    else
+        @series begin
+            seriestype := :path3d
+            primary := false
+            x, y, z
+        end
+        seriestype := :mesh3d
+        connections := connections
+        linewidth := 0
+        ()
+    end
 end
 
 # ---------------------------------------------------------------------------
