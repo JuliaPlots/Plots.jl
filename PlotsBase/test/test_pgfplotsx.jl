@@ -266,6 +266,11 @@ with(:pgfplotsx) do
         axis = first(get_pgf_axes(heatmap(z)))
         @test axis["point meta min"] ≈ 0.01
         @test axis["point meta max"] ≈ 1
+
+        # a colorbar on top goes above the title
+        axis = first(get_pgf_axes(heatmap(z; colorbar = :top, title = "t")))
+        @test axis["colorbar style"]["at"] == "(parent axis.north |- $(axis["title style"]["name"]).north)"
+        @test axis["colorbar shift/.style"] == ""
     end
 
     @testset "Contours" begin

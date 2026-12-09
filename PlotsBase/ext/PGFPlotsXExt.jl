@@ -503,9 +503,17 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 end
 
                 if sp[:colorbar] ≡ :top
+                    # above the title, whose node is drawn before the colorbar
+                    at = if isempty(sp[:title])
+                        "(0.5, 1.05)"
+                    else
+                        name = "sp$(sp[:subplot_index]) title"
+                        push!(axis_opt["title style"], "name" => name)
+                        "(parent axis.north |- $name.north)"
+                    end
                     push!(
                         colorbar_style,
-                        "at" => "(0.5, 1.05)",
+                        "at" => at,
                         "anchor" => "south",
                         "xticklabel pos" => "upper",
                     )
@@ -556,6 +564,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     "colorbar $(pgfx_get_colorbar_pos(sp[:colorbar]))" => nothing,
                     "colorbar style" => colorbar_style,
                 )
+                # `colorbar horizontal` shifts the bar down to clear the x tick labels below the axis
+                sp[:colorbar] ≡ :top && push!(axis_opt, "colorbar shift/.style" => "")
             else
                 push!(axis_opt, "colorbar" => "false")
             end
