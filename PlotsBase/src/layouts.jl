@@ -256,8 +256,16 @@ function layout_attrs(m::AbstractVecOrMat)
     return layout_attrs(gl)
 end
 
-# recursively get the size of the grid
-layout_attrs(layout::GridLayout) = layout, calc_num_subplots(layout)
+# recursively get the size of the grid, building on a copy so that the layout given can be used again
+layout_attrs(layout::GridLayout) = copy_layout(layout), calc_num_subplots(layout)
+
+function copy_layout(l::GridLayout, parent = l.parent)
+    gl = GridLayout(parent, l.minpad, l.bbox, similar(l.grid), copy(l.widths), copy(l.heights), copy(l.attr))
+    foreach(i -> gl.grid[i] = copy_layout(l.grid[i], gl), eachindex(l.grid))
+    return gl
+end
+copy_layout(l::EmptyLayout, parent) = EmptyLayout(parent, l.bbox, copy(l.attr))
+copy_layout(l, parent) = l
 
 layout_attrs(n_override::Integer, layout::Union{AbstractVecOrMat, GridLayout}) =
     layout_attrs(layout)

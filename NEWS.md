@@ -53,6 +53,7 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
@@ -265,6 +266,11 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- `heatmap(Symmetric(m))` and other series data that cannot be written to element by element, such as `Hermitian`, no longer throw (#5177)
+- A recipe or `@series` block that ends by setting an attribute, as in `ribbon := ...`, returns no data, where the
+  value it set was taken as the data of the series (#4426)
+- GR backend: `contourf` and its colorbar take the values below the lowest of the given `levels` as those above the highest,
+  with the lowest color, where they were left blank (#3106)
 - GR backend: a polar plot is no longer mirrored when a plot with a flipped axis was drawn before it
 - `xdiscrete_values` and the other `discrete_values` attributes no longer error with `UndefVarError: discrete_value!` (#5439)
 - GR and Plotly backends: a ribbon or fillrange with `NaN` gaps is filled on each side of them, where the fill was

@@ -902,6 +902,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             # type of `z_max`
             levels = vcat(levels[begin:(end - 1)], z_max)
         end
+        # as the lowest band does in the plot
+        first(levels) > z_min && (levels = vcat(z_min, levels[(begin + 1):end]))
         colors = gr_colorbar_colors(last(series), clims)
         for (from, to, color) in zip(levels[1:(end - 1)], levels[2:end], colors)
             GR.setfillcolorind(color)
@@ -2492,8 +2494,9 @@ function gr_draw_contour(series, x, y, z, clims)
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
     if filled
-        # GR leaves what is below the lowest level blank, so values below `clims` take its color
-        series[:levels] isa Integer && (h[1] = min(h[1], ignorenan_minimum(z)))
+        # GR leaves what is below the lowest level blank, so values below it take its color
+        h = float(h)
+        h[1] = min(h[1], ignorenan_minimum(z))
         GR.contourf(x, y, h, z, Int(series[:contour_labels] == true))
     else
         black = plot_color(:black)

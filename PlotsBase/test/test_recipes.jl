@@ -418,6 +418,15 @@ end
     @test length(pl[2].series_list) == 1
 end
 
+@testset "Symmetric matrix" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5177
+    using LinearAlgebra
+    m = Symmetric([1.0 2 3; 2 4 5; 3 5 6])
+    pl = heatmap(m)
+    @test pl[1][1][:z].surf == m
+    @test eltype(pl[1][1][:z].surf) == Float64
+end
+
 @testset "quiver label and line_z (#1589, #2925)" begin
     with(:gr) do
         x, y, u, v = [0, 1, 2], [0, 0, 0], [1, 1, 1], [0, 1, 2]
