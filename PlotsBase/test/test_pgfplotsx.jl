@@ -329,6 +329,15 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "draw_arrow keeps the axis styles (#5166)" begin
+        for da in (false, true)
+            opts = first(get_pgf_axes(plot(1:5, framestyle = :axes, draw_arrow = da))).options
+            @test opts["axis y line*"] == "left"
+            @test !haskey(opts.dict, "axis y line")
+            @test haskey(opts["y axis line style"].dict, "-stealth") == da
+        end
+    end
+
     @testset "Quiver" begin
         x = (-2pi):0.2:(2 * pi)
         y = sin.(x)
@@ -548,6 +557,22 @@ with(:pgfplotsx) do
             PlotsBase.pdf(pl, fn)
             @test isfile(fn)
         end
+    end
+
+    @testset "Guide alignment" begin
+        guide_at(letter; kw...) = match(
+            Regex("$(letter)label style=\\{.*?ticklabel cs:([\\d.]+)\\)\\}\\}"),
+            sprint(show, MIME("application/x-tex"), plot(1:3; xguide = "x", yguide = "y", kw...)),
+        ).captures[1]
+        @test guide_at(:y; yguide_font_valign = :top) == "1"
+        @test guide_at(:y; yguide_font_valign = :bottom) == "0"
+        @test guide_at(:y) == "0.5"
+        @test guide_at(:x; xguide_font_halign = :right) == "1"
+    end
+
+    @testset "Empty series" begin
+        pl = plot([], [], label = "hello")
+        @test sprint(show, MIME("application/x-tex"), pl) isa String
     end
 
     @testset "Unitful interaction" begin
