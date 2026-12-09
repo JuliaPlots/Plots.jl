@@ -412,6 +412,17 @@ with(:pgfplotsx) do
         @test pl.o.the_plot ≢ nothing
     end
 
+    @testset "Fill styles" begin
+        pl = plot(1:3; fillrange = 0, fillstyle = :x, fillcolor = :red)
+        fr = first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test fr["pattern"] == "crosshatch"
+        @test fr["pattern color"] == RGBA(1, 0, 0, 1)
+        @test fr["draw"] == "none"
+        @test !haskey(fr.dict, "fill")
+        pl = bar(1:2; fillstyle = :/)
+        @test first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["pattern"] == "north east lines"
+    end
+
     @testset "Markers and Paths" begin
         pl = plot(
             5 .- ones(9),
