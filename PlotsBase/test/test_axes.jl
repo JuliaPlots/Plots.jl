@@ -245,6 +245,13 @@ end
             @test PlotsBase.xlims(pl) == (-2.0, 4.0)
         end
     end
+
+    @testset "a log axis without data" begin
+        for y in (Float64[], [NaN, NaN])
+            lims = PlotsBase.axis_limits(plot(eachindex(y), y; yscale = :log10)[1], :y)
+            @test all(l -> isfinite(l) && l > 0, lims)
+        end
+    end
 end
 
 @testset "3D Axis" begin
