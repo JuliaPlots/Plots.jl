@@ -69,6 +69,11 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Quiver limits reach the arrow tips" begin
+        pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
+        @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+    end
+
     @testset "Color docs example" begin
         y = rand(100)
         plot(
@@ -133,6 +138,17 @@ with(:pgfplotsx) do
             xlim = (0, 10),
             ylim = (0, 10),
         ) isa PlotsBase.Plot
+    end
+
+    @testset "Shape markers" begin
+        # sized by the mark size, and declared for each series on the plot drawn
+        tri, sq = Shape([(-1, -1), (1, -1), (0, 1)]), Shape([-1, 1, 1, -1], [-1, -1, 1, 1])
+        pl = plot(scatter(1:2; marker = tri), scatter([1:2 1:2]; marker = [tri sq]))
+        marks = [p.options["mark"] for ax in get_pgf_axes(pl) for p in ax.contents if p isa PGFPlotsX.Plot && haskey(p.options.dict, "mark")]
+        decls = filter(contains("pgfdeclareplotmark"), pl.o.the_plot.preamble)
+        @test length(marks) == 3 && allunique(marks)
+        @test all(m -> any(contains("{$m}"), decls), marks)
+        @test all(contains("\\pgfplotmarksize"), decls)
     end
 
     @testset "Layout" begin
@@ -321,6 +337,15 @@ with(:pgfplotsx) do
                 opts["axis y line*"]
             end
             @test true
+        end
+    end
+
+    @testset "draw_arrow keeps the axis styles (#5166)" begin
+        for da in (false, true)
+            opts = first(get_pgf_axes(plot(1:5, framestyle = :axes, draw_arrow = da))).options
+            @test opts["axis y line*"] == "left"
+            @test !haskey(opts.dict, "axis y line")
+            @test haskey(opts["y axis line style"].dict, "-stealth") == da
         end
     end
 
@@ -543,6 +568,22 @@ with(:pgfplotsx) do
             PlotsBase.pdf(pl, fn)
             @test isfile(fn)
         end
+    end
+
+    @testset "Guide alignment" begin
+        guide_at(letter; kw...) = match(
+            Regex("$(letter)label style=\\{.*?ticklabel cs:([\\d.]+)\\)\\}\\}"),
+            sprint(show, MIME("application/x-tex"), plot(1:3; xguide = "x", yguide = "y", kw...)),
+        ).captures[1]
+        @test guide_at(:y; yguide_font_valign = :top) == "1"
+        @test guide_at(:y; yguide_font_valign = :bottom) == "0"
+        @test guide_at(:y) == "0.5"
+        @test guide_at(:x; xguide_font_halign = :right) == "1"
+    end
+
+    @testset "Empty series" begin
+        pl = plot([], [], label = "hello")
+        @test sprint(show, MIME("application/x-tex"), pl) isa String
     end
 
     @testset "Unitful interaction" begin
