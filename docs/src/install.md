@@ -5,7 +5,7 @@ First, add the package:
 import Pkg
 Pkg.add("Plots")  # ≡ `PlotsBase` + `GR` backend
 
-Pkg.add("PlotBase", "PythonPlot")  # `PlotsBase` + `PythonPlot` backend, which avoids installing the `GR` backend
+Pkg.add(["PlotsBase", "PythonPlot"])  # `PlotsBase` + `PythonPlot` backend, which avoids installing the `GR` backend
 
 # if you want the latest features:
 Pkg.pkg"add Plots#v2"
