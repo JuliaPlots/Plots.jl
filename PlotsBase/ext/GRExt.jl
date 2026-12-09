@@ -2026,6 +2026,7 @@ function gr_label_ticks_3d(sp, letter, ticks)
 
     cvs, dvs = ticks
 
+    GR.setwindow(-1, 1, -1, 1)
     axisθ = isz ? 270 : mod(gr_get_3d_axis_angle(cvs, nt, ft, letter), 360)  # issue: doesn't work with 1 tick
     axisϕ = mod(axisθ - 90, 360)
 
@@ -2061,7 +2062,6 @@ function gr_label_ticks_3d(sp, letter, ticks)
             -1 : 1
     end
 
-    GR.setwindow(-1, 1, -1, 1)
     for (cv, dv) in zip((ax[:flip] ? reverse(cvs) : cvs, dvs)...)
         xi, yi = gr_w3tondc(sort_3d_axes(cv, nt, ft, letter)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
