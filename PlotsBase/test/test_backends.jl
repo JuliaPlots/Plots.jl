@@ -403,6 +403,15 @@ end
     end
 end
 
+@testset "GR scales the stroke of a shape marker once by thickness_scaling" begin
+    with(:gr) do
+        pl = plot([0, 1], [0, 0]; lw = 2, thickness_scaling = 2, framestyle = :none, legend = false)
+        scatter!(pl, [0.5], [0]; msw = 2, markershape = Shape([(-1, -1), (0, 1), (1, -1)]))
+        line, marker = (m[1] for m in eachmatch(r"<polyline[^>]* stroke-width:([\d.]+)", sprint(show, MIME("image/svg+xml"), pl)))
+        @test marker == line
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))

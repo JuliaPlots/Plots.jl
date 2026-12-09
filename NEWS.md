@@ -299,6 +299,7 @@
   `:outerbottom` and `:outerleft` covered them
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- GR backend: the stroke of a `Shape` marker is scaled once by `thickness_scaling`, where it was scaled twice
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
