@@ -17,6 +17,7 @@ marginalkde(randn(1000), randn(1000))
 @userplot MarginalKDE
 
 @recipe function f(kc::MarginalKDE; levels = 10, clip = ((-3.0, 3.0), (-3.0, 3.0)))
+    haskey(plotattributes, :group) && error("`marginalkde` does not support `group`")
     x, y = kc.args
 
     x = vec(x)

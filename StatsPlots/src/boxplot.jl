@@ -34,7 +34,8 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
     ww = whisker_width ≡ :match ? bw : whisker_width ≡ :half ? bw / 2 : whisker_width
     for (i, glabel) in enumerate(sort(glabels; by = sort_labels_by))
         # filter y
-        values = y[filter(i -> _cycle(x, i) == glabel, 1:length(y))]
+        values = filter(isfinite, y[filter(i -> _cycle(x, i) == glabel, 1:length(y))])
+        isempty(values) && continue
 
         # compute quantiles
         q1, q2, q3, q4, q5 = quantile(values, range(0, stop = 1, length = 5))

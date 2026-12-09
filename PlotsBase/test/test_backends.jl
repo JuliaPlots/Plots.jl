@@ -129,6 +129,13 @@ end
     end
 end
 
+@testset "GR fills a ribbon with a gap in two parts (#2923)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
+        @test count(r"<path[^>]*fill-opacity=\"0.5\"", svg) == 2
+    end
+end
+
 @testset "GR takes the alpha of a marker color (#3144)" begin
     with(:gr) do
         opacities(pl) = [m[1] for m in eachmatch(r"<circle[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
@@ -222,6 +229,17 @@ end
     end
 end
 
+@testset "GR draws a polar plot unflipped after a flipped plot" begin
+    with(:gr) do
+        sprint(show, MIME("image/svg+xml"), plot(1:3; xflip = true, yflip = true))
+        svg = sprint(show, MIME("image/svg+xml"), plot([0, π / 2], [1, 1]; projection = :polar))
+        pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+        x0, y0, x1, y1 = parse.(Float64, pts.captures)
+        # θ = 0 lies right of the center, θ = π / 2 above it
+        @test x0 > x1 && y0 > y1
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -256,6 +274,60 @@ end
         @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
         @test occursin("<image", svg(rand(1:5, 8, 8, 8)))
         @test occursin("<image", svg(rand(8, 8, 8), 1:8, 1:8, 1:8))
+    end
+end
+
+@testset "GR draws a polar contour inside the disk (#5760)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        θ, r = range(0, 2π, 40), range(0, 10, 20)
+        xs, _, zs = GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (0, 10), 51)
+        @test zs[26, 26] ≈ 0 atol = 1.0e-8  # center
+        @test zs[26, 51] ≈ 10 atol = 0.2  # θ = π / 2, on the rim
+        @test isnan(zs[1, 1])  # corner of the square, outside the disk
+        @test isnan(GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (2, 8), 51)[3][6, 6])  # ylims narrower than the data
+        pl = contourf(θ, r, (a, b) -> b; projection = :polar)
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
+    end
+end
+
+@testset "GR draws the bars of a polar histogram around the center (#1952)" begin
+    with(:gr) do
+        pl = bar([π], [1]; projection = :polar, legend = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        fill = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#009af9\"", svg)[1]
+        xs = [parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*([-\d.e]+)", fill)]
+        # the bar points to the left of the center, which is about half of the 2400 wide canvas
+        @test maximum(xs) < 1300
+    end
+end
+
+@testset "GR draws a surface on log axes (#4969)" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (; framestyle = :none, ticks = false, grid = false, colorbar = false, legend = false)
+        x, y = [0.0, 1, 2, 3], [1.0, 2, 3, 4, 5]
+        z = [a + 2b + 1 for b in y, a in x]
+        png(surface(x, y, z; kw...))  # the first image drawn differs in shading
+        plain = png(surface(x, y, z; kw...))
+        @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
+        @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(10 .^ x, y, z; kw...)) != plain
+    end
+end
+
+@testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
+        pl = surface(1:3, 1:3, *; background_color_inside = :red, framestyle = :box, foreground_color_axis = :blue)
+        PlotsBase.prepare_output(pl)
+        pane = pl[1].o.xaxis.pane
+        @test rgba(pane.get_facecolor()) == [1, 0, 0, 1]
+        @test rgba(pane.get_edgecolor()) == [0, 0, 1, 1]
+        pl = surface(1:3, 1:3, *; background_color_inside = :red)
+        PlotsBase.prepare_output(pl)
+        @test rgba(pl[1].o.xaxis.pane.get_edgecolor()) == [1, 0, 0, 1]
     end
 end
 
@@ -433,6 +505,16 @@ end
         pl = heatmap(rand(3, 3))
         PlotsBase.prepare_output(pl)
         @test any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+    end
+end
+
+@testset "PythonPlot keeps the minor ticks of the x axis" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:4; minorgrid = true, xminorticks = 1, yminorticks = 3)
+        PlotsBase.prepare_output(pl)
+        ndivs(axis) = PythonPlot.pyconvert(Any, axis.get_minor_locator().ndivs)
+        @test ndivs(pl[1].o.xaxis) == 2
+        @test ndivs(pl[1].o.yaxis) == 4
     end
 end
 

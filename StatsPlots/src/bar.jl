@@ -33,7 +33,7 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
     nr, nc = size(y)
     isstack = pop!(plotattributes, :bar_position, :dodge) ≡ :stack
     isylog = pop!(plotattributes, :yscale, :identity) ∈ (:log10, :log)
-    the_ylims = pop!(plotattributes, :ylims, (-Inf, Inf))
+    the_ylims = get(plotattributes, :ylims, (-Inf, Inf))
 
     # extract xnums and set default bar width.
     # might need to set xticks as well
@@ -45,14 +45,15 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
         bar_width --> 0.8
         ux = unique(x)
         xnums = (1:length(ux)) .- 0.5
-        xticks --> (xnums, ux)
+        fmt = get(plotattributes, :xformatter, nothing)
+        xticks --> (xnums, fmt isa Function ? map(fmt, ux) : ux)
         xnums
     end
     @assert length(xnums) == nr
 
     # compute the x centers.  for dodge, make a matrix for each column
     x = if isstack
-        x
+        xnums
     else
         bws = plotattributes[:bar_width] / nc
         bar_width := bws * clamp(1 - spacing, 0, 1)

@@ -83,6 +83,7 @@ function violinoffsets(maxwidth, y)
     end
 
     violinwidths, violincenters = violin_coords(y)
+    PlotsBase.ignorenan_maximum(violinwidths) > 0 || return zeros(length(y))
     violinwidths = normalizewidths(maxwidth, violinwidths)
     localwidths = getlocalwidths(violinwidths, violincenters, y)
     return offsets = (rand(length(y)) .* 2 .- 1) .* localwidths
