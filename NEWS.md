@@ -294,6 +294,7 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- PythonPlot backend: a log axis shows values below `1e-16` apart, they were squashed into its linear part (#4206)
 - `framestyle = :origin` draws an axis whose origin is outside the limits at the nearest edge: GR left it out and
   PythonPlot drew an empty image (#1848)
 - GR backend: the outermost tick labels are no longer clipped by the edge of the plot when a tick sits at the end of an axis, as with `xlims = (0, 10)` and a large tick font (#3223)
