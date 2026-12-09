@@ -38,6 +38,7 @@ end
         # lets just make sure it runs without error
         pl = plot(rand(10))
         @test show(io, pl) isa Nothing
+        @test showable(MIME("image/png"), pl)  # FreeType and FileIO are loaded
         @test !pl[:warn_on_unsupported]  # unless the plot asks for the warnings
 
         pl = bar(randn(10))
@@ -317,6 +318,37 @@ end
     end
 end
 
+@testset "PythonPlot keeps a colorbar off the tick labels, guides and title" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        for (side, clear) in (
+                :left => (c, ax) -> PlotsBase.right(c) ≤ PlotsBase.left(ext._py_bbox_axis(ax, :y)),
+                :top => (c, ax) -> PlotsBase.bottom(c) ≤ PlotsBase.top(ext._py_bbox_title(ax)),
+                :bottom => (c, ax) -> PlotsBase.top(c) ≥ PlotsBase.bottom(ext._py_bbox_axis(ax, :x)),
+            )
+            pl = heatmap([1 2; 3 4]; colorbar = side, title = "t", xlabel = "x", ylabel = "y")
+            PlotsBase.prepare_output(pl)
+            cax = pl[1][:cbar_handle].ax
+            @test clear(ext._py_bbox(cax) + ext._py_bbox_axis(cax, :x) + ext._py_bbox_axis(cax, :y), pl[1].o)
+        end
+    end
+end
+
+@testset "PythonPlot keeps an outer legend off the title, tick labels and guides" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        for (pos, clear) in (
+                :outertop => (l, ax) -> PlotsBase.bottom(l) ≤ PlotsBase.top(ext._py_bbox_title(ax)),
+                :outerbottom => (l, ax) -> PlotsBase.top(l) ≥ PlotsBase.bottom(ext._py_bbox_axis(ax, :x)),
+                :outerleft => (l, ax) -> PlotsBase.right(l) ≤ PlotsBase.left(ext._py_bbox_axis(ax, :y)),
+            )
+            pl = plot(1:2; label = "a", legend = pos, title = "t", xlabel = "x", ylabel = "y")
+            PlotsBase.prepare_output(pl)
+            @test clear(ext._py_bbox_legend(pl[1].o), pl[1].o)
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -331,6 +363,19 @@ end
     end
 end
 
+@testset "GR keeps room for tick labels at the ends of the axes (#3223)" begin
+    with(:gr) do
+        minpad(lim) = begin
+            pl = plot(1:10; xlims = lim, ylims = lim, tickfontsize = 30)
+            PlotsBase.prepare_output(pl)
+            PlotsBase._update_min_padding!(pl[1])
+        end
+        wide, narrow = minpad((0, 10)), minpad((0, 9.5))
+        # the right and top ends hold the labels `10`
+        @test wide[3] > narrow[3]
+        @test wide[2] > narrow[2]
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -505,6 +550,14 @@ end
         pl = heatmap(rand(3, 3))
         PlotsBase.prepare_output(pl)
         @test any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+    end
+end
+
+@testset "PythonPlot log axis keeps values below 1e-16 apart (#4206)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(0:25, 10.0 .^ (-25:0); yscale = :log10, ylims = (1.0e-25, 1))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Float64, pl[1].o.yaxis.get_transform().linthresh) ≤ 1.0e-25
     end
 end
 
