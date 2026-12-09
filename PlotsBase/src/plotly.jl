@@ -180,6 +180,7 @@ const _plotly_seriestypes = [
     :scattergl,
     :straightline,
     :mesh3d,
+    :image,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -250,7 +251,7 @@ plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = m
         :font => plotly_font(ptxt.font),
         :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
         :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
-        :rotation => -ptxt.font.rotation,
+        :textangle => -ptxt.font.rotation,
     ),
 )
 
@@ -268,11 +269,18 @@ plotly_annotation_dict(
         :font => plotly_font(ptxt.font),
         :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
         :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
-        :rotation => -ptxt.font.rotation,
+        :textangle => -ptxt.font.rotation,
     ),
 )
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
+
+# plotly places an annotation on a log axis by the log10 of its position
+plotly_annotation_position(sp, args...) = args
+function plotly_annotation_position(sp, x, y, txt)
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    return pos(x, :x), pos(y, :y), txt
+end
 
 function shrink_by(lo, sz, ratio)
     amt = 0.5(1 - ratio) * sz
@@ -335,7 +343,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     framestyle = sp[:framestyle]
     ax = KW(
         :visible => framestyle ≢ :none,
-        :title => PlotsBase.get_guide(axis),
+        :title => (guide = PlotsBase.get_guide(axis)) isa AbstractString ? guide : string(guide),
         :showgrid => axis[:grid],
         :gridcolor =>
             rgba_string(plot_color(axis[:foreground_color_grid], axis[:gridalpha])),
@@ -353,6 +361,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     )
     anchor ≡ nothing || (ax[:anchor] = anchor)
     domain ≡ nothing || (ax[:domain] = domain)
+    axis[:mirror] && !RecipesPipeline.is3d(sp) && (ax[:side] = letter ≡ :x ? "top" : "right")
 
     ax[:tickangle] = -axis[:rotation]
     ax[:type] = plotly_scale(axis[:scale])
@@ -380,6 +389,18 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
             elseif ttype ≡ :ticks_and_labels
                 ax[:tickmode] = "array"
                 ax[:tickvals], ax[:ticktext] = ticks
+            end
+            if !RecipesPipeline.is3d(sp) && (minor = PlotsBase.get_minor_ticks(sp, axis, ticks)) ≢ nothing
+                ax[:minor] = KW(
+                    :tickmode => "array",
+                    :tickvals => minor,
+                    :ticks => ax[:ticks],
+                    :showgrid => axis[:minorgrid],
+                    :gridcolor => rgba_string(
+                        plot_color(axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                    ),
+                    :gridwidth => axis[:minorgridlinewidth],
+                )
             end
         end
     else
@@ -495,6 +516,9 @@ function plotly_layout(plt::Plot)
                 plotly_polaraxis(sp, sp[:xaxis])
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
+            x_domain, y_domain = plotly_domain(sp)
+            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] =
+                KW(:domain => KW(:x => x_domain, :y => y_domain))
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
@@ -532,6 +556,12 @@ function plotly_layout(plt::Plot)
                     plotly_aspect_ratio!(xax, yax, sp, x_idx)
                     plotattributes_out[Symbol("yaxis$(y_idx)")] = yax
                 end
+                # a twin overlays its subplot, else it gets a background of its own over the series there
+                if PlotsBase.istwin(sp)
+                    xp, yp = plotly_link_indices(plt, sp.parent)
+                    xax[:overlaying] = "x$xp"
+                    spidx == y_idx && (yax[:overlaying] = "y$yp")
+                end
             end
         end
 
@@ -544,7 +574,7 @@ function plotly_layout(plt::Plot)
                 plotattributes_out[:annotations],
                 KW[
                     plotly_annotation_dict(
-                        locate_annotation(sp, ann...)...;
+                        plotly_annotation_position(sp, locate_annotation(sp, ann...)...)...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -558,9 +588,7 @@ function plotly_layout(plt::Plot)
                 push!(
                     plotattributes_out[:annotations],
                     plotly_annotation_dict(
-                        xi,
-                        yi,
-                        PlotText(str, fnt);
+                        plotly_annotation_position(sp, xi, yi, PlotText(str, fnt))...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -602,9 +630,11 @@ function plotly_legendrank!(plotattributes_out::KW, series::Series)
 end
 
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
-    plotattributes_out[:showlegend] = sp[:legend_position] ≢ :none
+    # plotly.js draws one legend for the whole plot: shown if a subplot has one, as the first of those sets it
+    sp[:legend_position] ≡ :none && return get!(plotattributes_out, :showlegend, false)
+    get(plotattributes_out, :showlegend, false) && return
+    plotattributes_out[:showlegend] = true
     legend_position = plotly_legend_pos(sp[:legend_position])
-    sp[:legend_position] ≡ :none && return
     return plotattributes_out[:legend] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
@@ -638,26 +668,15 @@ plotly_legend_position_mapping = let center = 0.5,
         bottomright = (coords = [xright, ybot], xanchor = "right", yanchor = "bottom"),
         topright = (coords = [xright, ytop], xanchor = "right", yanchor = "top"),
         topleft = (coords = [xleft, ytop], xanchor = "left", yanchor = "top"),
-        outertop = (coords = [center, youtertop], xanchor = "upper", yanchor = "middle"),
-        outerbottom = (coords = [center, youterbot], xanchor = "lower", yanchor = "middle"),
-        outerleft = (coords = [xouterleft, center], xanchor = "left", yanchor = "top"),
-        outerright = (coords = [xouterright, center], xanchor = "right", yanchor = "top"),
-        outertopleft = (coords = [xouterleft, ytop], xanchor = "upper", yanchor = "left"),
-        outertopright = (
-            coords = [xouterright, ytop],
-            xanchor = "upper",
-            yanchor = "right",
-        ),
-        outerbottomleft = (
-            coords = [xouterleft, ybot],
-            xanchor = "lower",
-            yanchor = "left",
-        ),
-        outerbottomright = (
-            coords = [xouterright, ybot],
-            xanchor = "lower",
-            yanchor = "right",
-        ),
+        # an outer legend is anchored on its side away from the plot
+        outertop = (coords = [center, youtertop], xanchor = "center", yanchor = "middle"),
+        outerbottom = (coords = [center, youterbot], xanchor = "center", yanchor = "middle"),
+        outerleft = (coords = [xouterleft, center], xanchor = "right", yanchor = "middle"),
+        outerright = (coords = [xouterright, center], xanchor = "left", yanchor = "middle"),
+        outertopleft = (coords = [xouterleft, ytop], xanchor = "right", yanchor = "top"),
+        outertopright = (coords = [xouterright, ytop], xanchor = "left", yanchor = "top"),
+        outerbottomleft = (coords = [xouterleft, ybot], xanchor = "right", yanchor = "bottom"),
+        outerbottomright = (coords = [xouterright, ybot], xanchor = "left", yanchor = "bottom"),
         default = (coords = [xright, ytop], xanchor = "auto", yanchor = "auto"),
     )
 end
@@ -788,6 +807,13 @@ plotly_data(v) = v ≢ nothing ? collect(v) : v
 plotly_data(v::AbstractArray) = v
 plotly_data(surf::Surface) = surf.surf
 plotly_data(v::AbstractArray{R}) where {R <: Rational} = float(v)
+
+# the center of the first pixel and the size of one, from the edges of an image
+function plotly_image_pixels(edges, n)
+    d = (last(edges) - first(edges)) / n
+    return first(edges) + d / 2, d
+end
+plotly_rgba(c) = (c = RGBA(c); (round.(Int, 255 .* (red(c), green(c), blue(c)))..., alpha(c)))
 
 plotly_native_data(axis::Axis, a::Surface) = Surface(plotly_native_data(axis, a.surf))
 plotly_native_data(axis::Axis, data::AbstractArray) =
@@ -934,6 +960,9 @@ function plotly_series(plt::Plot, series::Series)
 
     elseif st in (:surface, :wireframe)
         plotattributes_out[:type] = "surface"
+        if ndims(z) ≠ 2 || any(a -> ndims(a) ≠ 1 && size(a) ≠ size(z), (x, y))
+            throw(ArgumentError("Plotly draws a $st from a matrix `z`, with `x` and `y` as vectors or matrices of its size"))
+        end
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         if st ≡ :wireframe
             plotattributes_out[:hidesurface] = true
@@ -1004,6 +1033,12 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
         end
         plotattributes_out[:showscale] = hascolorbar(sp)
+    elseif st ≡ :image
+        plotattributes_out[:type] = "image"
+        plotattributes_out[:colormodel] = "rgba"
+        plotattributes_out[:z] = [plotly_rgba.(row) for row in eachrow(z)]
+        plotattributes_out[:x0], plotattributes_out[:dx] = plotly_image_pixels(x, size(z, 2))
+        plotattributes_out[:y0], plotattributes_out[:dy] = plotly_image_pixels(y, size(z, 1))
     else
         @maxlog_warn "Plotly: seriestype $st isn't supported."
         return KW()
@@ -1161,6 +1196,33 @@ function plotly_series_shapes(plt::Plot, series::Series, clims)
     return plotattributes_outs
 end
 
+# markers that vary from point to point split a scatter into a trace a point, which plotly draws much
+# faster as one trace taking the marker attributes per point
+function plotly_merge_points(traces)
+    allequal(get.(traces, :hoverinfo, nothing)) || return traces
+    data = haskey(first(traces), :x) ? (:x, :y, :z) : (:theta, :r)
+    n = map(t -> length(t[first(data)]), traces)
+    per_point(f) = (v = map(f, traces); allequal(v) ? first(v) : reduce(vcat, fill.(v, n)))
+    merged = copy(first(traces))
+    foreach(k -> haskey(merged, k) && (merged[k] = reduce(vcat, (t[k] for t in traces))), data)
+    haskey(merged, :text) &&
+        (merged[:text] = reduce(vcat, (t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m) for (t, m) in zip(traces, n))))
+    merged[:marker] = merge(
+        merged[:marker],
+        KW(
+            :symbol => per_point(t -> t[:marker][:symbol]),
+            :opacity => 1,  # plotly lowers the opacity of markers of varying size
+            :size => per_point(t -> t[:marker][:size]),
+            :color => per_point(t -> t[:marker][:color]),
+            :line => KW(
+                :color => per_point(t -> t[:marker][:line][:color]),
+                :width => per_point(t -> t[:marker][:line][:width]),
+            ),
+        ),
+    )
+    return [merged]
+end
+
 function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z, clims)
     st = series[:seriestype]
     sp = series[:subplot]
@@ -1308,7 +1370,10 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 # is the series that will do the filling
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
                     PlotsBase.concatenate_fillrange(x[rng], series[:fillrange])
+                plotattributes_out_fillrange[:fill] = "toself"
                 plotattributes_out_fillrange[:line][:width] = 0
+                plotattributes_out_fillrange[:mode] = "lines"
+                delete!(plotattributes_out_fillrange, :marker)
                 delete!(plotattributes_out, :fill)
                 delete!(plotattributes_out, :fillcolor)
             end
@@ -1320,6 +1385,8 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         end
         plotattributes_outs[k] = merge(plotattributes_outs[k], series[:extra_kwargs])
     end
+    isscatter && !hasfillrange && length(segments) > 1 &&
+        (plotattributes_outs = plotly_merge_points(plotattributes_outs))
 
     if series[:line_z] ≢ nothing
         push!(plotattributes_outs, plotly_colorbar_hack(series, plotattributes_base, :line))
@@ -1367,6 +1434,9 @@ if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
+    # plotly names the first polar subplot "polar", not "polar1"
+    spidx = series[:subplot][:subplot_index]
+    plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
 end
 
 function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
