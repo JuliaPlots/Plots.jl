@@ -144,6 +144,11 @@ end
     @test_nowarn plot(data, linetype = :steppost)
 end
 
+@testset "steps on categories" begin
+    @test plot(["a", "b", "c"], [1, 3, 2]; seriestype = :steppre)[1][1][:x] == [0.5, 0.5, 1.5, 1.5, 2.5]
+    @test plot([1, 3, 2], ["a", "b", "c"]; seriestype = :steppost)[1][1][:y] == [0.5, 0.5, 1.5, 1.5, 2.5]
+end
+
 @testset "offset axes" begin
     tri = OffsetVector(vcat(1:5, 4:-1:1), 11:19)
     sticks = plot(tri, seriestype = :sticks)
