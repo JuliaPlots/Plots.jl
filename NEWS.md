@@ -289,8 +289,6 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
-- The automatic minor steps are 1 or 5 times a power of 10, so a major step of 1 or 2 is cut in halves and one of 10 in two, where
-  the minor ticks fell on multiples of 0.2, 0.4 and 2 (#5874)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
@@ -324,6 +322,9 @@
   The old names remain aliases on the input side, so passing them to `plot` keeps working.
 - StatsPlots: `boxplot`, `density`, `cdensity` and `dendrogram` lie on their side with `permute = (:x, :y)`, as any
   series does, where they read `orientation`, which v2 removed
+- The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 2
+  is cut in halves and one of 10 in two, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
+  and 2. Pass `minorticks = 4` for the old spacing (#5874)
 
 ---
 
