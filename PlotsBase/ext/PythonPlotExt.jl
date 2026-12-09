@@ -1418,7 +1418,6 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
             # minorticks
             if !no_minor_intervals(axis) && has_major_ticks
-                ax.minorticks_on()
                 n_minor_intervals = num_minor_intervals(axis)
                 if (scale = axis[:scale]) ≡ :identity
                     mpl.ticker.AutoMinorLocator(n_minor_intervals)
