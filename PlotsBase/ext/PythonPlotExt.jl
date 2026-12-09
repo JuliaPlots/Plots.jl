@@ -1164,18 +1164,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 # divider approach works only with 2d plots, a subplot and its twins share one
                 base = first(PlotsBase.twins(sp)).o
                 divider = get!(() -> mpl_toolkits.axes_grid1.make_axes_locatable(base), dividers, base)
-                pos, pad, orientation = if cb_sym ≡ :left
-                    cb_sym, "5%", "vertical"
-                elseif cb_sym ≡ :top
-                    cb_sym, "2.5%", "horizontal"
-                elseif cb_sym ≡ :bottom
-                    cb_sym, "5%", "horizontal"
-                else  # :right or :best
-                    # widened in `_update_min_padding!` by the y axes on the right
-                    Size = mpl_toolkits.axes_grid1.axes_size
-                    sp.attr[:cbar_pad] = Size.Fixed(0)
-                    :right, Size.from_any("2.5%", fraction_ref = Size.AxesX(base)) + sp.attr[:cbar_pad], "vertical"
-                end
+                pos = cb_sym in (:left, :top, :bottom) ? cb_sym : :right  # `:right` or `:best`
+                orientation = pos in (:top, :bottom) ? "horizontal" : "vertical"
+                # widened in `_update_min_padding!` by the axis labels (and the title) on its side
+                Size = mpl_toolkits.axes_grid1.axes_size
+                sp.attr[:cbar_pad] = Size.Fixed(0)
+                ref = orientation == "vertical" ? Size.AxesX(base) : Size.AxesY(base)
+                pad = Size.from_any("2.5%", fraction_ref = ref) + sp.attr[:cbar_pad]
                 # thickness of the bar, `5%` is a reasonable value for most usecases
                 thickness =
                     sp[orientation == "vertical" ? :colorbar_width : :colorbar_height]
@@ -1187,16 +1182,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     sp[orientation == "vertical" ? :colorbar_height : :colorbar_width],
                     orientation == "horizontal",
                 )
-                if cb_sym ≡ :left
-                    cax.yaxis.set_ticks_position("left")
-                elseif cb_sym ≡ :right
-                    cax.yaxis.set_ticks_position("right")
-                elseif cb_sym ≡ :top
-                    cax.xaxis.set_ticks_position("top")
-                else  # :bottom or :best
-                    cax.xaxis.set_ticks_position("bottom")
-                end
-                fig.colorbar(handle; orientation, cax, kw...)
+                # the tick labels face away from the plot area
+                fig.colorbar(handle; orientation, cax, ticklocation = string(pos), kw...)
             end
 
             cbar.set_label(
@@ -1538,8 +1525,21 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
         expand_padding!(padding, bb, plotbb)
     end
     if haskey(sp.attr, :cbar_pad)
+        side = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
+        past(bb, d) = ispos(width(bb)) && ispos(height(bb)) ? max(0mm, d) : 0mm
         sp.attr[:cbar_pad].fixed_size = maximum(PlotsBase.twins(sp)) do s
-            max(0mm, right(_py_bbox_axis(s.o, :y)) - right(_py_bbox(s.o))) / px / sp.plt[:dpi]
+            axbb, xbb, ybb = _py_bbox(s.o), _py_bbox_axis(s.o, :x), _py_bbox_axis(s.o, :y)
+            topbb = xbb + _py_bbox_title(s.o)
+            ext = if side ≡ :right
+                past(ybb, right(ybb) - right(axbb))
+            elseif side ≡ :left
+                past(ybb, left(axbb) - left(ybb))
+            elseif side ≡ :bottom
+                past(xbb, bottom(xbb) - bottom(axbb))
+            else
+                past(topbb, top(axbb) - top(topbb))
+            end
+            ext / px / sp.plt[:dpi]
         end
     end
     if haskey(sp.attr, :cbar_ax) # Treat colorbar the same way

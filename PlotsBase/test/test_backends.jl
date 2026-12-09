@@ -317,6 +317,22 @@ end
     end
 end
 
+@testset "PythonPlot keeps a colorbar off the tick labels, guides and title" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        for (side, clear) in (
+                :left => (c, ax) -> PlotsBase.right(c) ≤ PlotsBase.left(ext._py_bbox_axis(ax, :y)),
+                :top => (c, ax) -> PlotsBase.bottom(c) ≤ PlotsBase.top(ext._py_bbox_title(ax)),
+                :bottom => (c, ax) -> PlotsBase.top(c) ≥ PlotsBase.bottom(ext._py_bbox_axis(ax, :x)),
+            )
+            pl = heatmap([1 2; 3 4]; colorbar = side, title = "t", xlabel = "x", ylabel = "y")
+            PlotsBase.prepare_output(pl)
+            cax = pl[1][:cbar_handle].ax
+            @test clear(ext._py_bbox(cax) + ext._py_bbox_axis(cax, :x) + ext._py_bbox_axis(cax, :y), pl[1].o)
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
