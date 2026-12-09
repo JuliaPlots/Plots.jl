@@ -291,6 +291,8 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
+  `:outerbottom` and `:outerleft` covered them
 - GR backend: a `Shape` marker in 3d is drawn at its point, where it was left out or misplaced unless x and y
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
