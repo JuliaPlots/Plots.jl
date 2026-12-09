@@ -540,6 +540,22 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Guide alignment" begin
+        guide_at(letter; kw...) = match(
+            Regex("$(letter)label style=\\{.*?ticklabel cs:([\\d.]+)\\)\\}\\}"),
+            sprint(show, MIME("application/x-tex"), plot(1:3; xguide = "x", yguide = "y", kw...)),
+        ).captures[1]
+        @test guide_at(:y; yguide_font_valign = :top) == "1"
+        @test guide_at(:y; yguide_font_valign = :bottom) == "0"
+        @test guide_at(:y) == "0.5"
+        @test guide_at(:x; xguide_font_halign = :right) == "1"
+    end
+
+    @testset "Empty series" begin
+        pl = plot([], [], label = "hello")
+        @test sprint(show, MIME("application/x-tex"), pl) isa String
+    end
+
     @testset "Nearly constant data" begin
         tex = String(repr("application/x-tex", plot(1:4, [1000, 1000, 1000, 999.999])))
         lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])

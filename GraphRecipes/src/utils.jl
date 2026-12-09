@@ -113,7 +113,7 @@ function nearest_intersection(xs, ys, xd, yd, vec_xy_d)
         t .= (A + eps() * I) \ [xs - xvec[1]; ys - yvec[1]]
         xy_d_edge .=
             [(1 - t[2]) * xvec[1] + t[2] * xvec[2], (1 - t[2]) * yvec[1] + t[2] * yvec[2]]
-        if 0 ≤ t[2] ≤ 1
+        if t[1] ≤ 0 && 0 ≤ t[2] ≤ 1
             tmp = abs2(xy_d_edge[1] - xs) + abs2(xy_d_edge[2] - ys)
             if tmp < nearest
                 ret .= xy_d_edge
@@ -172,7 +172,7 @@ function control_point(xi, xj, yi, yj, dist_from_mid)
     ymid = 0.5 * (yi + yj)
 
     # get the angle of y relative to x
-    theta = atan((yj - yi) / (xj - xi)) + 0.5pi
+    theta = (xi == xj && yi == yj ? 0.0 : atan((yj - yi) / (xj - xi))) + 0.5pi
 
     # dist = sqrt((xj-xi)^2 + (yj-yi)^2)
     # dist_from_mid = curvature_scalar * 0.5dist
@@ -186,7 +186,7 @@ function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0
     position = annotation[1:2]
     plot_size = get(p, :size, (600, 400))
     fontsize = annotation[4]
-    xextent_length = width_scalar * (600 / plot_size[1]) * fontsize * length(str)^0.8
+    xextent_length = width_scalar * (600 / plot_size[1]) * fontsize * max(length(str), 1)^0.8
     xextent = [position[1] - xextent_length, position[1] + xextent_length]
     yextent_length = height_scalar * (400 / plot_size[2]) * fontsize
     yextent = [position[2] - yextent_length, position[2] + yextent_length]
@@ -212,6 +212,8 @@ theta will have maximum distance from the points [x[i],y[i]]
 """
 function unoccupied_angle(x1, y1, x, y)
     @assert length(x) == length(y)
+
+    isempty(x) && return float(pi) / 2
 
     if length(x) == 1
         return atan(y[1] - y1, x[1] - x1) + pi
@@ -254,7 +256,7 @@ function process_edge_attribute(attr, source, destiny, weights)
             attr(si, di, wi) for
                 (i, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         ][:] |> permutedims
-    elseif attr isa Dict
+    elseif attr isa AbstractDict
         attr = [attr[(si, di)] for (si, di) in zip(source, destiny)][:] |> permutedims
     elseif all(size(attr) .!= 1)
         attr = [attr[si, di] for (si, di) in zip(source, destiny)][:] |> permutedims
