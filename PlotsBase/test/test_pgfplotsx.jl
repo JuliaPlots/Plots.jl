@@ -69,6 +69,14 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Surface on a log z axis" begin
+        # colored by z, not by the log of z that pgfplots takes by default there
+        meta(pl) = get(only(first(get_pgf_axes(pl)).contents).options.dict, "point meta", nothing)
+        x = y = 1:3
+        @test meta(surface(x, y, (a, b) -> a * b; zscale = :log10)) == "rawz"
+        @test meta(surface(x, y, (a, b) -> a * b)) ≡ nothing
+    end
+
     @testset "Color docs example" begin
         y = rand(100)
         plot(
