@@ -606,6 +606,7 @@ end
     xticks!(p, dates, labels)
     @test PlotsBase.get_ticks(p[1], :x)[2] == labels
 end
+
 @testset "origin framestyle with the origin outside the limits (#1848)" begin
     pl = plot(201:210, 1:10; framestyle = :origin, xlims = (190, 220))
     info = PlotsBase.axis_drawing_info(pl[1], :y)
