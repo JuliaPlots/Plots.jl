@@ -389,6 +389,15 @@ end
     end
 end
 
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+    end
+end
+
 @testset "quiver of a function" begin
     # the longest arrow spans the smallest grid step
     s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
