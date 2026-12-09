@@ -118,6 +118,73 @@ end
         mat = Symmetric(sparse(rand(rng, 0:1, 8, 8)))
         graphplot(mat; method = :arcdiagram, rng)
     end
+
+    @testset "5335" begin
+        g = SimpleGraph(1)
+        add_edge!(g, 1, 1)
+        @test graphplot(g; x = [1], y = [2]) isa PlotsBase.Plot
+        @test graphplot([[1]]) isa PlotsBase.Plot
+    end
+
+    @testset "5241" begin
+        g = SimpleDiGraph(Matrix{Int}(I, 2, 2))
+        p = graphplot(g; method = :circular, nodeshape = :circle)
+        nodes = last(p.series_list)
+        for (i, s) in enumerate(filter(s -> s[:seriestype] ≡ :path, p.series_list))
+            o = 3 - i
+            d = hypot(nodes[:x][i] - nodes[:x][o], nodes[:y][i] - nodes[:y][o])
+            @test all(hypot.(s[:x] .- nodes[:x][o], s[:y] .- nodes[:y][o]) .> d)
+        end
+    end
+
+    @testset "5108" begin
+        g = SimpleDiGraph(2)
+        add_edge!(g, 1, 2)
+        add_edge!(g, 1, 1)
+        p = graphplot(g; curves = false, edgelabel = Dict((1, 2) => "a", (1, 1) => "b"))
+        @test length(p[1][:annotations]) == 2
+    end
+
+    @testset "5354" begin
+        g = SimpleGraph(3)
+        add_edge!(g, 1, 2)
+        add_edge!(g, 2, 2)
+        @test graphplot(g; dim = 3) isa PlotsBase.Plot
+    end
+
+    @testset "5247" begin
+        @test graphplot(smallgraph(:karate); dim = 3, curves = false) isa PlotsBase.Plot
+    end
+
+    @testset "5238" begin
+        x = [0.0, 0.0, 1.0]
+        @test graphplot(SimpleDiGraph(path_graph(3)); x, y = x) isa PlotsBase.Plot
+        @test graphplot(path_graph(3); x, y = x, z = x, dim = 3) isa PlotsBase.Plot
+    end
+
+    @testset "5244 5245 5252 5279 5265 5239" begin
+        g = [0 1 1; 1 0 1; 1 1 0]
+        # nodes without a name keep their size
+        @test graphplot(g; names = ["", "a", ""], nodeshape = :circle, curves = false) isa PlotsBase.Plot
+        @test GraphRecipes.annotation_extent(Dict(), (0, 0, "", 1))[1][2] > 0
+        # nothing and missing are not drawn as text
+        p = graphplot(g; names = [nothing, missing, "c"], curves = false)
+        @test [a[3].str for a in p[1][:annotations]] == ["", "", "c"]
+        # the edgelabel given is not changed, and any AbstractDict is accepted
+        el = Dict{Any, Any}((1, 2) => "+")
+        graphplot(g; edgelabel = el)
+        @test collect(keys(el)) == [(1, 2)]
+        @test graphplot(g; edgelabel = Base.ImmutableDict((1, 2) => "+")) isa PlotsBase.Plot
+        # edge labels with tree layouts
+        tree = [0 1 1; 0 0 0; 0 0 0]
+        for method in (:tree, :buchheim)
+            @test graphplot(tree; method, edgelabel = Dict((1, 2) => "a", (1, 3) => "b")) isa PlotsBase.Plot
+        end
+        # a tree of a single node
+        struct Leaf5239 end
+        AbstractTrees.children(::Leaf5239) = ()
+        @test plot(TreePlot(Leaf5239())) isa PlotsBase.Plot
+    end
 end
 
 @testset "utils.jl" begin
