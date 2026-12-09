@@ -1267,8 +1267,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     getproperty(ax.spines, loc).set_visible(false)
                 end
                 if framestyle ≡ :origin
-                    ax.spines.bottom.set_position("zero")
-                    ax.spines.left.set_position("zero")
+                    # a spine outside the limits stays at the edge
+                    (ymin, ymax) = axis_limits(sp, :y)
+                    (xmin, xmax) = axis_limits(sp, :x)
+                    ymin ≤ 0 ≤ ymax && ax.spines.bottom.set_position("zero")
+                    xmin ≤ 0 ≤ xmax && ax.spines.left.set_position("zero")
                 end
             elseif framestyle ∈ (:grid, :none, :zerolines)
                 _py_hide_spines(ax)
