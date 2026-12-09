@@ -1652,20 +1652,21 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     end
 
     # framestyle
+    # heatmaps and contours are seen from above in 3d, where a reversed x takes the y axis to the right
+    top_view = any(s -> s[:seriestype] in (:heatmap, :contour), series_list(sp))
+    side = xor(axis[:mirror], letter ≡ :y && sp[:xaxis][:flip] && top_view) ? "right" : "left"
     if framestyle in (:axes, :origin)
         push!(
             opt,  # the * after line disables the arrow at the axis
-            "axis $letter line$(axis[:draw_arrow] ? "" : "*")" =>
-                (axis[:mirror] ? "right" : framestyle ≡ :axes ? "left" : "middle"),
+            "axis $letter line$(axis[:draw_arrow] ? "" : "*")" => (framestyle ≡ :origin && !axis[:mirror] ? "middle" : side),
         )
     end
 
     # allow axis mirroring with :box framestyle
     if framestyle in (:box,)
-        push!(opt, "$(letter)ticklabel pos" => (axis[:mirror] ? "right" : "left"))
+        push!(opt, "$(letter)ticklabel pos" => side)
         # with no ticks on the side where a twin has its axis
-        PlotsBase.twin_on_other_side(sp, letter) &&
-            push!(opt, "$(letter)tick pos" => (axis[:mirror] ? "right" : "left"))
+        PlotsBase.twin_on_other_side(sp, letter) && push!(opt, "$(letter)tick pos" => side)
     end
 
     if framestyle ≡ :zerolines

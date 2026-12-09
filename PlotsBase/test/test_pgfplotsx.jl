@@ -69,6 +69,16 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Heatmap with a reversed x keeps the y axis on the left" begin
+        # seen from above in 3d, where pgfplots puts the axis on the side of the data
+        opt(pl) = first(get_pgf_axes(pl)).options
+        z = [1 2 3; 4 5 6]
+        @test opt(heatmap(z; xflip = true))["axis y line*"] == "right"
+        @test opt(heatmap(z; xflip = true, ymirror = true))["axis y line*"] == "left"
+        @test opt(heatmap(z; xflip = true, framestyle = :box))["yticklabel pos"] == "right"
+        @test opt(plot(1:3; xflip = true))["axis y line*"] == "left"
+    end
+
     @testset "Color docs example" begin
         y = rand(100)
         plot(
