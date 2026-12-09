@@ -1467,8 +1467,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     nothing
                 elseif ratio ≡ :equal  # equal units, the box sized by the axis spans
                     ax.set_box_aspect(axis_spans(sp))
-                else
-                    ax.set_box_aspect(ratio)
+                else  # a y unit `ratio` times as long as an x unit, as in 2d
+                    ax.set_box_aspect(axis_spans(sp) .* (1, ratio, 1))
                 end
             else
                 ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio, anchor = "C")
