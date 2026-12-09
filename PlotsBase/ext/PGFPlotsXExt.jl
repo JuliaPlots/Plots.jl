@@ -900,7 +900,10 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
-    push!(series_opt, "contour prepared" => Options("labels" => opt[:contour_labels]))
+    contour_opt = Options("labels" => opt[:contour_labels])
+    # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
+    (lc = opt[:linecolor]) isa Colorant && push!(contour_opt, "draw color" => lc)
+    push!(series_opt, "contour prepared" => contour_opt)
     push!(
         axis,
         series_func(
@@ -1221,6 +1224,8 @@ end
 
 # Generates a colormap for pgfplots based on a ColorGradient
 pgfx_colormap(cl::PlotUtils.AbstractColorList) = pgfx_colormap(PlotUtils.color_list(cl))
+# a single color, as `contour(x, y, z; color = :black)` has, colors every level alike
+pgfx_colormap(c::Colorant) = pgfx_colormap([c, c])
 pgfx_colormap(v::Vector{<:Colorant}) =
     join(map(c -> @sprintf("rgb=(%.8f,%.8f,%.8f)", red(c), green(c), blue(c)), v), '\n')
 pgfx_colormap(cg::PlotUtils.ColorGradient) = join(
