@@ -291,6 +291,8 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
+  `:outerbottom` and `:outerleft` covered them
 - GR, PGFPlotsX and Plotly backends: a `wireframe` takes its `linecolor` and `linewidth`, where GR drew it black,
   PGFPlotsX in the default blue of pgfplots, and Plotly only widened the lines it highlights on hover
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's

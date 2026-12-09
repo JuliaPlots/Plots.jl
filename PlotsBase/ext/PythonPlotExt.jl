@@ -1530,13 +1530,16 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     # figure out how much the axis components and title "stick out" from the plot area
     padding = [0mm, 0mm, 0mm, 0mm]  # leftpad, toppad, rightpad, bottompad
 
-    for bb in (
-            _py_bbox_axis(ax, :x),
-            _py_bbox_axis(ax, :y),
-            _py_bbox_title(ax),
-            _py_bbox_legend(ax),
-        )
+    for bb in (_py_bbox_axis(ax, :x), _py_bbox_axis(ax, :y), _py_bbox_title(ax))
         expand_padding!(padding, bb, plotbb)
+    end
+    legbb = _py_bbox_legend(ax)
+    if (side = _py_outer_legend_side(sp)) ≡ nothing
+        expand_padding!(padding, legbb, plotbb)
+    elseif ispos(width(legbb))
+        # an outer legend goes beyond the tick labels, guide and title on its side
+        i = (left = 1, top = 2, right = 3, bottom = 4)[side]
+        padding[i] += (side in (:left, :right) ? width(legbb) : height(legbb)) + 2mm
     end
     if haskey(sp.attr, :cbar_pad)
         sp.attr[:cbar_pad].fixed_size = maximum(PlotsBase.twins(sp)) do s
@@ -1617,6 +1620,31 @@ end
 _py_legend_bbox(pos::Tuple{<:Real, Symbol}) =
     PlotsBase.legend_pos_from_angle(pos[1], 0.0, 0.5, 1.0, 0.0, 0.5, 1.0)
 _py_legend_bbox(pos) = pos
+
+# the side of the plot area an outer legend sits on, beside it unless it is straight above or below
+function _py_outer_legend_side(sp)
+    (leg = PlotsBase.legend_angle(sp[:legend_position])) isa Tuple{<:Real, Symbol} && leg[2] ≡ :outer ||
+        return nothing
+    c, s = cosd(leg[1]), sind(leg[1])
+    return abs(c) > 0.1 ? (c < 0 ? :left : :right) : (s > 0 ? :top : :bottom)
+end
+
+# an outer legend is anchored at the edge of its subplot, past the axis labels and the title
+function _py_outer_legend_anchor(sp, side)
+    pa, bb = sp.plotarea, sp.bbox
+    s = sind(first(PlotsBase.legend_angle(sp[:legend_position])))
+    va = s > 0.1 ? "upper" : s < -0.1 ? "lower" : "center"
+    y = va == "upper" ? top(pa) : va == "lower" ? bottom(pa) : top(pa) + 0.5height(pa)
+    return if side ≡ :left
+        left(bb) + sp[:left_margin], y, "$va left"
+    elseif side ≡ :right
+        right(bb) - sp[:right_margin], y, "$va right"
+    elseif side ≡ :top
+        left(pa) + 0.5width(pa), top(bb) + sp[:top_margin], "upper center"
+    else
+        left(pa) + 0.5width(pa), bottom(bb) - sp[:bottom_margin], "lower center"
+    end
+end
 
 function _py_add_legend(plt::Plot, sp::Subplot, ax)
     (leg = sp[:legend_position]) ≡ :none && return
@@ -1719,8 +1747,9 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg = ax.legend(
         handles[order],
         labels[order];
-        loc = _py_legend_pos(leg),
+        loc = (side = _py_outer_legend_side(sp)) ≡ nothing ? _py_legend_pos(leg) : last(_py_outer_legend_anchor(sp, side)),
         bbox_to_anchor = _py_legend_bbox(leg),
+        borderaxespad = side ≡ nothing ? 0.5 : 0,
         scatterpoints = 1,
         fontsize = _py_thickness_scale(plt, sp[:legend_font_size]),
         facecolor = _py_color(sp[:legend_background_color]),
@@ -1764,6 +1793,11 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
 
         # ax.set_position signature: `[left, bottom, width, height]`
         bbox_to_pcts(sp.plotarea, figw, figh) |> ax.set_position
+        leg = ax.get_legend()
+        if (side = _py_outer_legend_side(sp)) ≢ nothing && !pyisnone(leg)
+            x, y = _py_outer_legend_anchor(sp, side)
+            leg.set_bbox_to_anchor(xy_mm_to_pcts(x, y, figw, figh), transform = ax.figure.transFigure)
+        end
 
         if haskey(sp.attr, :cbar_ax) && RecipesPipeline.is3d(sp)  # 2D plots are completely handled by axis dividers
             bb = sp.attr[:cbar_bbox]
