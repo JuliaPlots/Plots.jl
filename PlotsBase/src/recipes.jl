@@ -1218,6 +1218,7 @@ Commons.@attributes function error_style!(plotattributes::AKW)
     markercolor --> msc
     linecolor := msc
     linewidth --> plotattributes[:markerstrokewidth]
+    series_annotations := nothing
     label --> ""
 end
 
@@ -1319,7 +1320,7 @@ end
 
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_arrows(plotattributes::AKW)
-    plotattributes[:label] = ""
+    is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
     plotattributes[:seriestype] = :path
     isa(plotattributes[:arrow], Arrow) || (plotattributes[:arrow] = arrow())
     is_3d = haskey(plotattributes, :z) && !isnothing(plotattributes[:z])
@@ -1330,6 +1331,8 @@ function quiver_using_arrows(plotattributes::AKW)
     # for each point, we create an arrow of velocity vi, translated to the x/y coordinates
     x, y = zeros(0), zeros(0)
     is_3d && (z = zeros(0))
+    line_z = get(plotattributes, :line_z, nothing)
+    lz = line_z isa AbstractVector ? zeros(0) : nothing
     for i in 1:max(length(xorig), length(yorig), is_3d ? 0 : length(zorig))
         # get the starting position
         xi = _cycle(xorig, i)
@@ -1362,15 +1365,17 @@ function quiver_using_arrows(plotattributes::AKW)
         nanappend!(x, [xi, xi + vx, NaN])
         nanappend!(y, [yi, yi + vy, NaN])
         is_3d && nanappend!(z, [zi, zi + vz, NaN])
+        lz ≡ nothing || nanappend!(lz, [_cycle(line_z, i), _cycle(line_z, i), NaN])
     end
     plotattributes[:x], plotattributes[:y] = x, y
+    lz ≡ nothing || (plotattributes[:line_z] = lz)
     return is_3d && (plotattributes[:z] = z)
     # KW[plotattributes]
 end
 
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_hack(plotattributes::AKW)
-    plotattributes[:label] = ""
+    is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
     plotattributes[:seriestype] = :shape
 
     velocity = error_zipit(plotattributes[:quiver])
@@ -1416,6 +1421,17 @@ end
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 @recipe function f(::Type{Val{:quiver}}, x, y, z)  # COV_EXCL_LINE
     @nospecialize
+    if z isa Surface  # `(u, v) = f(x, y)` on the grid of `x` and `y`
+        uv = vec(z.surf)
+        # the longest arrow spans the smallest grid step
+        gap(v) = minimum(diff(sort(unique(v))); init = Inf)
+        scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
+        isfinite(scale) || (scale = 1)
+        plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
+        plotattributes[:z] = nothing
+        plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
+        aspect_ratio --> :equal
+    end
     if :arrow in supported_attrs()
         quiver_using_arrows(plotattributes)
     else
@@ -1424,6 +1440,15 @@ end
     ()
 end
 @deps quiver shape path
+
+struct VectorField
+    f::Function
+end
+
+@recipe function f(vf::VectorField)  # COV_EXCL_LINE
+    grid(l) = range((l isa Tuple{Real, Real} ? l : (-5, 5))..., length = 11)
+    grid(get(plotattributes, :xlims, nothing)), grid(get(plotattributes, :ylims, nothing)), vf.f
+end
 
 # --------------------------------------------------------------------
 # 1 argument
@@ -1590,8 +1615,14 @@ end
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
+get_xy(v::AVec{OHLC}, x::Formatted) =
+    ((xs, ys) = get_xy(v, x.data); (Formatted(xs, x.formatter, x.inverse), ys))
+
 @recipe function f(x::AVec, v::AVec{OHLC})  # COV_EXCL_LINE
     seriestype := :path
+    # the bar width needs the dates as numbers, which the type recipe gives
+    x isa AVec{<:Dates.TimeType} &&
+        (x = RecipesPipeline._apply_type_recipe(plotattributes, x, :x))
     get_xy(v, x)
 end
 

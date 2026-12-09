@@ -150,12 +150,7 @@ function update_child_bboxes!(layout::GridLayout, minimum_perimeter = [0mm, 0mm,
 
         # this is the minimum perimeter as decided by this child's parent, so that
         # all children on this border have the same value
-        min_child_perim = [
-            c == 1 ? leftpad(layout) : pad_left[c],
-            r == 1 ? toppad(layout) : pad_top[r],
-            c == nc ? rightpad(layout) : pad_right[c],
-            r == nr ? bottompad(layout) : pad_bottom[r],
-        ]
+        min_child_perim = [pad_left[c], pad_top[r], pad_right[c], pad_bottom[r]]
         # recursively update the child's children
         update_child_bboxes!(child, min_child_perim)
     end
@@ -261,8 +256,16 @@ function layout_attrs(m::AbstractVecOrMat)
     return layout_attrs(gl)
 end
 
-# recursively get the size of the grid
-layout_attrs(layout::GridLayout) = layout, calc_num_subplots(layout)
+# recursively get the size of the grid, building on a copy so that the layout given can be used again
+layout_attrs(layout::GridLayout) = copy_layout(layout), calc_num_subplots(layout)
+
+function copy_layout(l::GridLayout, parent = l.parent)
+    gl = GridLayout(parent, l.minpad, l.bbox, similar(l.grid), copy(l.widths), copy(l.heights), copy(l.attr))
+    foreach(i -> gl.grid[i] = copy_layout(l.grid[i], gl), eachindex(l.grid))
+    return gl
+end
+copy_layout(l::EmptyLayout, parent) = EmptyLayout(parent, l.bbox, copy(l.attr))
+copy_layout(l, parent) = l
 
 layout_attrs(n_override::Integer, layout::Union{AbstractVecOrMat, GridLayout}) =
     layout_attrs(layout)
@@ -356,11 +359,10 @@ end
 function link_subplots(a::AbstractArray{AbstractLayout}, axissym::Symbol)
     subplots = []
     for l in a
-        if isa(l, Subplot)
-            push!(subplots, l)
-        elseif isa(l, GridLayout) && size(l) == (1, 1)
-            push!(subplots, l[1, 1])
+        while l isa GridLayout && size(l) == (1, 1)
+            l = l[1, 1]
         end
+        l isa Subplot && push!(subplots, l)
     end
     return subplots
 end
@@ -407,10 +409,6 @@ function twin(sp, letter)
         ax = orig_sp[get_attr_symbol(letter, :axis)]
         ax[:grid] = false  # disable the grid (overlaps with twin axis)
     end
-    if orig_sp[:framestyle] ≡ :box
-        # incompatible with shared axes (see github.com/JuliaPlots/Plots.jl/issues/2894)
-        orig_sp[:framestyle] = :axes
-    end
     plot!(
         plt;
         inset = (sp[:subplot_index], bbox(0, 0, 1, 1)),
@@ -456,4 +454,13 @@ istwin(sp) = sp.parent isa Subplot && sp[:relative_bbox] == bbox(0, 0, 1, 1)
 function twins(sp)
     istwin(sp) && (sp = sp.parent)
     return [sp; filter(s -> s.parent ≡ sp && istwin(s), sp.plt.inset_subplots)]
+end
+
+# the side opposite an axis, where a box repeats its ticks, holds the axis of a twin
+function twin_on_other_side(sp, letter)
+    ax = sp[get_attr_symbol(letter, :axis)]
+    return any(twins(sp)) do s
+        tax = s[get_attr_symbol(letter, :axis)]
+        s ≢ sp && tax[:showaxis] && tax[:mirror] ≠ ax[:mirror]
+    end
 end
