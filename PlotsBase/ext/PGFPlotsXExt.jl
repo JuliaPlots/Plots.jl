@@ -619,7 +619,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     )
                     push!(series_opt, "area legend" => nothing)
                 end
+                n_contents = length(axis.contents)
                 pgfx_add_series!(Val(st), axis, series_opt, series, series_func, opt)
+                length(axis.contents) == n_contents && continue
                 last_plot =
                     axis.contents[end] isa PGFPlotsX.LegendEntry ? axis.contents[end - 1] :
                     axis.contents[end]
@@ -1545,7 +1547,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         opt,
         "$(letter)label style" => Options(
             labelpos => nothing,
-            "at" => "{(ticklabel cs:$(get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
+            "at" => "{(ticklabel cs:$(letter ≡ :y ? get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5) : get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
             "anchor" => "near ticklabel",
             "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
             "color" => cstr,
@@ -1663,8 +1665,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     # framestyle
     if framestyle in (:axes, :origin)
         push!(
-            opt,  # the * after line disables the arrow at the axis
-            "axis $letter line$(axis[:draw_arrow] ? "" : "*")" =>
+            opt,  # the unstarred key would also reset the label style, so the arrow goes in the line style
+            "axis $letter line*" =>
                 (axis[:mirror] ? "right" : framestyle ≡ :axes ? "left" : "middle"),
         )
     end
@@ -1696,11 +1698,13 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             if !axis[:showaxis] || framestyle in (:zerolines, :grid, :none)
             "{draw opacity = 0}"
         else
-            pgfx_linestyle(
+            ls = pgfx_linestyle(
                 pgfx_thickness_scaling(sp),
                 axis[:foreground_color_border],
                 1,
             )
+            axis[:draw_arrow] && framestyle in (:axes, :origin) && push!(ls, "-stealth" => nothing)
+            ls
         end,
     )
     return nothing
