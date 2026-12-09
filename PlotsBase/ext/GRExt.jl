@@ -1281,7 +1281,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 padding[mirrored(ax, a) ? a : b][] += 1mm + l * unit
             end
             # the outermost tick labels overhang the ends of the axis (#3223)
-            if ax[:rotation] == 0 && !isempty(first(tc))
+            if ax[:showaxis] && ax[:rotation] == 0 && !isempty(first(tc))
                 gr_set_tickfont(sp, ax)
                 lo, hi = gr_tick_overhang(ax, tc, axis_limits(sp, ax[:letter]))
                 lo_side, hi_side = ax[:letter] ≡ :y ? (:bottom, :top) : (:left, :right)
