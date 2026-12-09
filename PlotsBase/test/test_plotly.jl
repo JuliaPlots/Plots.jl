@@ -176,6 +176,14 @@ Sys.isunix() && with(:plotly) do
         @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
     end
 
+    @testset "Outer legends sit outside the plot" begin
+        for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
+            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
+            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+        end
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)
