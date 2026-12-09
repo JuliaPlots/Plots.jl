@@ -403,6 +403,10 @@ with(:pgfplotsx) do
             @test_nowarn open(file_path) do io
             end
         end
+
+        # no node at a point that is not drawn
+        pl = scatter([1, 2, 3], [1, NaN, 3]; series_annotations = ["a", "b", "c"])
+        @test count(x -> !isa(x, PGFPlotsX.Plot), first(get_pgf_axes(pl)).contents) == 2
     end
 
     @testset "Ribbon" begin
