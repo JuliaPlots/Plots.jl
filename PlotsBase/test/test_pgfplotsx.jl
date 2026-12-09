@@ -551,6 +551,11 @@ with(:pgfplotsx) do
         @test guide_at(:x; xguide_font_halign = :right) == "1"
     end
 
+    @testset "Empty series" begin
+        pl = plot([], [], label = "hello")
+        @test sprint(show, MIME("application/x-tex"), pl) isa String
+    end
+
     @testset "Unitful interaction" begin
         yreg = r"ylabel=\{((?:[^{}]*\{[^{}]*\})*[^{}]*?)\}"
         pl1 = plot([1u"s", 2u"s"], [1u"m", 2u"m"], xlabel = "t", ylabel = "diameter")
