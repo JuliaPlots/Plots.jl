@@ -41,26 +41,30 @@ _transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Dates.TimeType} =
     Dates.value.(ticks)
 _transform_ticks(ticks::NTuple{2, Any}, axis) = (_transform_ticks(ticks[1], axis), ticks[2])
 
-function num_minor_intervals(axis, ticks = ())
+function num_minor_intervals(axis, step = nothing)
     n_ticks = axis[:minorticks]
     return if !(n_ticks isa Bool) && n_ticks isa Integer && n_ticks ≥ 0
         n_ticks + 1  # `n` minor ticks cut a major interval into `n + 1` pieces
     else   # `:auto` or `true`
         if (base = get(_log_scale_bases, axis[:scale], nothing)) == 10
             Int(base - 1)
-        elseif axis[:scale] ≡ :identity && _step_of_2(ticks)
-            4  # minor steps of 0.5, not 0.4
+        elseif axis[:scale] ≡ :identity && step isa Real
+            _nice_minor_intervals(step)
         else
             DEFAULT_MINOR_TICKS[] + 1
         end
     end::Int
 end
 
-# a major step of 2, 20, 0.2, ...
-function _step_of_2(ticks)
-    (ticks isa AVec{<:Real} && length(ticks) ≥ 2 && ticks[2] > ticks[1]) || return false
-    step = ticks[2] - ticks[1]
-    return step / exp10(floor(log10(step))) ≈ 2
+# the count closest to the default which cuts `step` into minor steps of 1 or 5 times a power of 10
+function _nice_minor_intervals(step)
+    n = DEFAULT_MINOR_TICKS[] + 1
+    (isfinite(step) && step > 0) || return n
+    nice = filter(2:10) do k
+        m = step / k
+        any(≈(m / exp10(floor(log10(m)))), (1, 5, 10))
+    end
+    return isempty(nice) ? n : argmin(k -> abs(k - n), nice)
 end
 
 no_minor_intervals(axis) =
@@ -95,7 +99,7 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
         ticks = [ticks[1] - first_step / ratio; ticks; ticks[end] + last_step * ratio]
     end
 
-    n_minor_intervals = num_minor_intervals(axis, first(ticks_and_labels))
+    n_minor_intervals = num_minor_intervals(axis)
     minorticks = sizehint!(eltype(ticks)[], n_minor_intervals * sub * length(ticks))
     for i in 2:length(ticks)
         lo = ticks[i - 1]
@@ -114,7 +118,7 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
                 append!(minorticks, collect((lo_ + step):step:(hi_ - step / 2)))
             end
         else
-            step = (hi - lo) / n_minor_intervals
+            step = (hi - lo) / num_minor_intervals(axis, hi - lo)
             append!(minorticks, collect((lo + step):step:(hi - step / 2)))
         end
     end

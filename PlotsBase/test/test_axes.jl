@@ -513,10 +513,11 @@ end
 @testset "minor ticks" begin
     # `minorticks = n` asks for `n` minor ticks between two major ticks
     for minorticks in (:auto, :none, nothing, false, true, 0, 1, 2, 3, 4, 5)
+        # the automatic minor ticks cut the major step of 1 in halves
         n_minor_ticks_per_major = if minorticks isa Bool
-            minorticks ? PlotsBase.Ticks.DEFAULT_MINOR_TICKS[] : 0
+            Int(minorticks)
         elseif minorticks ≡ :auto
-            PlotsBase.Ticks.DEFAULT_MINOR_TICKS[]
+            1
         elseif minorticks ≡ :none || minorticks isa Nothing
             0
         else
@@ -542,11 +543,18 @@ end
     end
 end
 
-@testset "minor ticks of a major step of 2 fall on halves (#5874)" begin
-    pl = plot(0:10; minorgrid = true, yticks = 0:2:10)
-    sp = first(pl)
-    ticks = PlotsBase.get_ticks(sp, sp[:yaxis], update = false)
-    @test filter(<(2), PlotsBase.get_minor_ticks(sp, sp[:yaxis], ticks)) == [0.5, 1, 1.5]
+@testset "minor steps of 1 or 5 times a power of 10 (#5874)" begin
+    function minor_step(major; kw...)
+        pl = plot([0, 4major]; minorgrid = true, yticks = 0:major:4major, ylims = (0, 4major), kw...)
+        sp = first(pl)
+        minor = PlotsBase.get_minor_ticks(sp, sp[:yaxis], PlotsBase.get_ticks(sp, sp[:yaxis], update = false))
+        return major / (count(<(major), minor) + 1)
+    end
+    for (major, minor) in ((1, 0.5), (2, 0.5), (2.5, 0.5), (3, 0.5), (5, 1), (10, 5), (0.1, 0.05), (0.2, 0.05))
+        @test minor_step(major) ≈ minor
+    end
+    @test minor_step(7.5) ≈ 1.5  # no such step, default count
+    @test minor_step(2; yminorticks = 4) ≈ 0.4
 end
 
 @testset "log minor ticks" begin
