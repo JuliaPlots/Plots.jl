@@ -1253,10 +1253,10 @@ pgfx_thickness_scaling(sp::Subplot) = pgfx_thickness_scaling(sp.plt)
 pgfx_thickness_scaling(series) = pgfx_thickness_scaling(series[:subplot])
 
 function pgfx_fillstyle(plotattributes, i = 1)
-    if (a = get_fillalpha(plotattributes, i)) ≡ nothing
-        a = alpha(single_color(get_fillcolor(plotattributes, i)))
-    end
-    return Options("fill" => get_fillcolor(plotattributes, i), "fill opacity" => a)
+    # a gradient without values to look up takes its middle color
+    fc = single_color(get_fillcolor(plotattributes, i))
+    (a = get_fillalpha(plotattributes, i)) ≡ nothing && (a = alpha(fc))
+    return Options("fill" => fc, "fill opacity" => a)
 end
 
 function pgfx_linestyle(linewidth::Real, color, α = 1, linestyle = :solid)
@@ -1310,8 +1310,10 @@ pgfx_shape_mark(plotattributes, i) =
 
 function pgfx_marker(plotattributes, i = 1)
     shape = _cycle(plotattributes[:markershape], i)
-    cstr =
-        plot_color(get_markercolor(plotattributes, i), get_markeralpha(plotattributes, i))
+    cstr = plot_color(
+        single_color(get_markercolor(plotattributes, i)),
+        get_markeralpha(plotattributes, i),
+    )
     cstr_stroke = plot_color(
         get_markerstrokecolor(plotattributes, i),
         get_markerstrokealpha(plotattributes, i),
