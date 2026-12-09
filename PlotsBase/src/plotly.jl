@@ -274,6 +274,9 @@ plotly_annotation_dict(
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
 
+# plotly.js names the first scene `scene`, not `scene1`, and the axes in a scene `xaxis`, `yaxis` and `zaxis`
+plotly_scene(sp::Subplot) = Symbol(:scene, sp[:subplot_index] == 1 ? "" : sp[:subplot_index])
+
 function shrink_by(lo, sz, ratio)
     amt = 0.5(1 - ratio) * sz
     return lo + amt, sz - 2amt
@@ -516,11 +519,11 @@ function plotly_layout(plt::Plot)
             if RecipesPipeline.is3d(sp)
                 azim = sp[:camera][1] - 90 #convert azimuthal to match GR behaviour
                 theta = 90 - sp[:camera][2] #spherical coordinate angle from z axis
-                plotattributes_out[Symbol(:scene, spidx)] = KW(
+                plotattributes_out[plotly_scene(sp)] = KW(
                     :domain => KW(:x => x_domain, :y => y_domain),
-                    Symbol("xaxis$(spidx)") => plotly_axis(sp[:xaxis], sp),
-                    Symbol("yaxis$(spidx)") => plotly_axis(sp[:yaxis], sp),
-                    Symbol("zaxis$(spidx)") => plotly_axis(sp[:zaxis], sp),
+                    :xaxis => plotly_axis(sp[:xaxis], sp),
+                    :yaxis => plotly_axis(sp[:yaxis], sp),
+                    :zaxis => plotly_axis(sp[:zaxis], sp),
                     plotly_scene_aspect(sp)...,
 
                     #2.6 multiplier set camera eye such that whole plot can be seen
@@ -856,7 +859,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:xaxis] = "x$spidx"
         plotattributes_out[:yaxis] = "y$spidx"
         plotattributes_out[:zaxis] = "z$spidx"
-        plotattributes_out[:scene] = "scene$spidx"
+        plotattributes_out[:scene] = string(plotly_scene(sp))
     else
         x_idx, y_idx = length(plt.subplots) > 1 ? plotly_link_indices(plt, sp) : ("", "")
         plotattributes_out[:xaxis] = "x$(x_idx)"
