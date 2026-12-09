@@ -33,6 +33,13 @@ Sys.isunix() && with(:plotly) do
         @test ann[:textangle] == -90
     end
 
+    @testset "Annotations on a log axis (#2604)" begin
+        pl = plot([1, 10, 100], [1, 10, 1000]; xscale = :log10, yscale = :log10, series_annotations = ["a", "b", "c"])
+        annotate!(pl, 10, 100, "d")
+        anns = Dict(a[:text] => (a[:x], a[:y]) for a in PlotsBase.plotly_layout(pl)[:annotations])
+        @test anns["b"] == (1, 1) && anns["c"] == (2, 3) && anns["d"] == (1, 2)
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π

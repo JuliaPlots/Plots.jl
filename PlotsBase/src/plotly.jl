@@ -274,6 +274,13 @@ plotly_annotation_dict(
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
 
+# plotly places an annotation on a log axis by the log10 of its position
+plotly_annotation_position(sp, args...) = args
+function plotly_annotation_position(sp, x, y, txt)
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    return pos(x, :x), pos(y, :y), txt
+end
+
 # plotly.js names the first scene `scene`, not `scene1`, and the axes in a scene `xaxis`, `yaxis` and `zaxis`
 plotly_scene(sp::Subplot) = Symbol(:scene, sp[:subplot_index] == 1 ? "" : sp[:subplot_index])
 
@@ -569,7 +576,7 @@ function plotly_layout(plt::Plot)
                 plotattributes_out[:annotations],
                 KW[
                     plotly_annotation_dict(
-                        locate_annotation(sp, ann...)...;
+                        plotly_annotation_position(sp, locate_annotation(sp, ann...)...)...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -583,9 +590,7 @@ function plotly_layout(plt::Plot)
                 push!(
                     plotattributes_out[:annotations],
                     plotly_annotation_dict(
-                        xi,
-                        yi,
-                        PlotText(str, fnt);
+                        plotly_annotation_position(sp, xi, yi, PlotText(str, fnt))...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
