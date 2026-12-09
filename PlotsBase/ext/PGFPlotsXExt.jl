@@ -729,27 +729,28 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
                 ),
             )
             isempty(opt[:label]) && push!(arrow_opt, "forget plot" => nothing)
-            rx, ry = opt[:x][rng], opt[:y][rng]
-            nx, ny = length(rx), length(ry)
-            x_arrow, y_arrow, x_path, y_path = if arrow.side ≡ :head
-                rx[(nx - 1):nx], ry[(ny - 1):ny], rx[1:(nx - 1)], ry[1:(ny - 1)]
+            letters = RecipesPipeline.is3d(series) ? (:x, :y, :z) : (:x, :y)
+            length(letters) == 3 && push!(arrow_opt["quiver"], "w" => "\\thisrow{w}")
+            cols = map(letter -> opt[letter][rng], letters)
+            n = length(rng)
+            # the start and tip of each arrow, and the path left between them
+            ia, ip = if arrow.side ≡ :head
+                [n - 1, n], 1:(n - 1)
             elseif arrow.side ≡ :tail
-                rx[2:-1:1], ry[2:-1:1], rx[2:nx], ry[2:ny]
+                [2, 1], 2:n
             elseif arrow.side ≡ :both
-                rx[[2, 1, nx - 1, nx]], ry[[2, 1, ny - 1, ny]], rx[2:(nx - 1)], ry[2:(ny - 1)]
+                [2, 1, n - 1, n], 2:(n - 1)
             end
             coords = Table(
                 [
-                    :x => x_arrow[1:2:(end - 1)],
-                    :y => y_arrow[1:2:(end - 1)],
-                    :u => [x_arrow[i] - x_arrow[i - 1] for i in 2:2:lastindex(x_arrow)],
-                    :v => [y_arrow[i] - y_arrow[i - 1] for i in 2:2:lastindex(y_arrow)],
+                    (letter => c[ia[1:2:end]] for (letter, c) in zip(letters, cols))...,
+                    (d => c[ia[2:2:end]] .- c[ia[1:2:end]] for (d, c) in zip((:u, :v, :w), cols))...,
                 ]
             )
             arrow_plot = series_func(merge(series_opt, arrow_opt), coords)
             push!(series_opt, "forget plot" => nothing)
             push!(axis, arrow_plot)
-            Table(x_path, y_path)
+            Table(map(c -> c[ip], cols)...)
         else
             Table(pgfx_series_arguments(series, opt, rng)...)
         end

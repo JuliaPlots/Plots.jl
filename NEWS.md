@@ -337,6 +337,7 @@
   the axis line
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX backend: a 3d path with an `arrow` draws, with its head in 3d, where the LaTeX run failed on a table without z
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
