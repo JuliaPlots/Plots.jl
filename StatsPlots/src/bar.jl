@@ -1,3 +1,23 @@
+"""
+    groupedbar(x, y; kw...)
+    groupedbar!(x, y; kw...)
+    groupedbar(y; kw...)
+
+Draw grouped bars. Each row of the matrix `y` is one position on the x axis (given by `x`, or `1:size(y, 1)` if omitted) and each column is one group (series), drawn side by side or stacked.
+With `group`, the values in `y` are split into one column per group.
+
+# Keyword arguments
+- `bar_position = :dodge`: `:dodge` draws the groups side by side, `:stack` stacks them.
+- `spacing = 0`: fraction of each group's slot left empty between the bars of a group (for `:dodge`), between 0 and 1.
+- `bar_width`: total width of a group of bars; defaults to 0.8 times the spacing of `x` (0.8 for non-numeric `x`).
+
+# Example
+```julia
+using StatsPlots
+groupedbar(rand(5, 3), bar_position = :stack)
+groupedbar(["a", "b", "c"], rand(3, 2), spacing = 0.1)
+```
+"""
 @userplot GroupedBar
 
 recipetype(::Val{:groupedbar}, args...) = GroupedBar(args)
@@ -13,7 +33,7 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
     nr, nc = size(y)
     isstack = pop!(plotattributes, :bar_position, :dodge) ≡ :stack
     isylog = pop!(plotattributes, :yscale, :identity) ∈ (:log10, :log)
-    the_ylims = pop!(plotattributes, :ylims, (-Inf, Inf))
+    the_ylims = get(plotattributes, :ylims, (-Inf, Inf))
 
     # extract xnums and set default bar width.
     # might need to set xticks as well
@@ -25,14 +45,15 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
         bar_width --> 0.8
         ux = unique(x)
         xnums = (1:length(ux)) .- 0.5
-        xticks --> (xnums, ux)
+        fmt = get(plotattributes, :xformatter, nothing)
+        xticks --> (xnums, fmt isa Function ? map(fmt, ux) : ux)
         xnums
     end
     @assert length(xnums) == nr
 
     # compute the x centers.  for dodge, make a matrix for each column
     x = if isstack
-        x
+        xnums
     else
         bws = plotattributes[:bar_width] / nc
         bar_width := bws * clamp(1 - spacing, 0, 1)
