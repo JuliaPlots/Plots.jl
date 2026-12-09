@@ -449,6 +449,9 @@ function _userplot(expr::Expr)
 
     typename = gettypename(expr.args[2])
     funcname = Symbol(lowercase(string(typename)))
+    funcname ≡ typename && error(
+        "@userplot names the plotting function after the type in lowercase, so `$typename` would get a method of its own constructor. Use a name with an uppercase letter, such as `$(uppercasefirst(string(typename)))`.",
+    )
     funcname2 = Symbol(funcname, "!")
 
     # return a code block with the type definition and convenience plotting methods
