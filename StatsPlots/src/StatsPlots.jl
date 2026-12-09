@@ -23,6 +23,11 @@ import KernelDensity
 
 @shorthands cdensity
 
+# these read their data from `y` but draw it against the x axis
+for st in (:density, :cdensity, :ea_histogram, :ecdf)
+    @eval RecipesPipeline.treats_y_as_x(::Type{Val{$(QuoteNode(st))}}) = true
+end
+
 export dataviewer
 
 include("corrplot.jl")

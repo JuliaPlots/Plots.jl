@@ -300,6 +300,8 @@
   `:outerbottom` and `:outerleft` covered them
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- StatsPlots: `density`, `cdensity`, `ecdfplot` and `ea_histogram` put the unit or formatter of their samples on the x
+  axis, as `histogram` does, where a Unitful unit or a date formatter went to the y axis (#5637)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
