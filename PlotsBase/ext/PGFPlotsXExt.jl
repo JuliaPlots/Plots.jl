@@ -1538,7 +1538,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         opt,
         "$(letter)label style" => Options(
             labelpos => nothing,
-            "at" => "{(ticklabel cs:$(get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
+            "at" => "{(ticklabel cs:$(letter ≡ :y ? get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5) : get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
             "anchor" => "near ticklabel",
             "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
             "color" => cstr,
