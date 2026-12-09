@@ -1651,6 +1651,19 @@ end
 # Only allow matrices through, and make it seriestype :spy so the backend can
 # optionally handle it natively.
 
+"""
+    spy(A)
+    spy!(A)
+
+Plot the sparsity pattern of the matrix `A`: a marker for each nonzero entry at its column and row, with row 1
+at the top. The markers take the color of their value, unless all the nonzero values are equal.
+
+# Example
+```julia
+using SparseArrays
+spy(sprandn(50, 50, 0.1))
+```
+"""
 @userplot Spy
 
 @recipe function f(g::Spy)  # COV_EXCL_LINE
@@ -1728,11 +1741,25 @@ end
 end
 
 # Moved in from PlotRecipes - see: http://stackoverflow.com/a/37732384/5075246
+"""
+    portfoliocomposition(weights, returns)
+    portfoliocomposition!(weights, returns)
+
+Show how the composition of a basket shifts with `returns`: row `i` of the matrix `weights` holds the share of
+each item at `returns[i]`, and each item is a filled band, so each can take its own label.
+
+# Example
+```julia
+weights = rand(10, 3)
+weights ./= sum(weights, dims = 2)
+portfoliocomposition(weights, sort(randn(10)), label = ["A" "B" "C"])
+```
+"""
 @userplot PortfolioComposition
 
 # this shows the shifting composition of a basket of something over a variable
 # - "returns" are the dependent variable
-# - "weights" are a matrix where the ith column is the composition for returns[i]
+# - "weights" are a matrix where the ith row is the composition for returns[i]
 # - since each polygon is its own series, you can assign labels easily
 @recipe function f(pc::PortfolioComposition)  # COV_EXCL_LINE
     weights, returns = pc.args
