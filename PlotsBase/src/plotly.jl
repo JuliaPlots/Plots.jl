@@ -274,6 +274,13 @@ plotly_annotation_dict(
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
 
+# plotly places an annotation on a log axis by the log10 of its position
+plotly_annotation_position(sp, args...) = args
+function plotly_annotation_position(sp, x, y, txt)
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    return pos(x, :x), pos(y, :y), txt
+end
+
 function shrink_by(lo, sz, ratio)
     amt = 0.5(1 - ratio) * sz
     return lo + amt, sz - 2amt
@@ -566,7 +573,7 @@ function plotly_layout(plt::Plot)
                 plotattributes_out[:annotations],
                 KW[
                     plotly_annotation_dict(
-                        locate_annotation(sp, ann...)...;
+                        plotly_annotation_position(sp, locate_annotation(sp, ann...)...)...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -580,9 +587,7 @@ function plotly_layout(plt::Plot)
                 push!(
                     plotattributes_out[:annotations],
                     plotly_annotation_dict(
-                        xi,
-                        yi,
-                        PlotText(str, fnt);
+                        plotly_annotation_position(sp, xi, yi, PlotText(str, fnt))...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -662,26 +667,15 @@ plotly_legend_position_mapping = let center = 0.5,
         bottomright = (coords = [xright, ybot], xanchor = "right", yanchor = "bottom"),
         topright = (coords = [xright, ytop], xanchor = "right", yanchor = "top"),
         topleft = (coords = [xleft, ytop], xanchor = "left", yanchor = "top"),
-        outertop = (coords = [center, youtertop], xanchor = "upper", yanchor = "middle"),
-        outerbottom = (coords = [center, youterbot], xanchor = "lower", yanchor = "middle"),
-        outerleft = (coords = [xouterleft, center], xanchor = "left", yanchor = "top"),
-        outerright = (coords = [xouterright, center], xanchor = "right", yanchor = "top"),
-        outertopleft = (coords = [xouterleft, ytop], xanchor = "upper", yanchor = "left"),
-        outertopright = (
-            coords = [xouterright, ytop],
-            xanchor = "upper",
-            yanchor = "right",
-        ),
-        outerbottomleft = (
-            coords = [xouterleft, ybot],
-            xanchor = "lower",
-            yanchor = "left",
-        ),
-        outerbottomright = (
-            coords = [xouterright, ybot],
-            xanchor = "lower",
-            yanchor = "right",
-        ),
+        # an outer legend is anchored on its side away from the plot
+        outertop = (coords = [center, youtertop], xanchor = "center", yanchor = "middle"),
+        outerbottom = (coords = [center, youterbot], xanchor = "center", yanchor = "middle"),
+        outerleft = (coords = [xouterleft, center], xanchor = "right", yanchor = "middle"),
+        outerright = (coords = [xouterright, center], xanchor = "left", yanchor = "middle"),
+        outertopleft = (coords = [xouterleft, ytop], xanchor = "right", yanchor = "top"),
+        outertopright = (coords = [xouterright, ytop], xanchor = "left", yanchor = "top"),
+        outerbottomleft = (coords = [xouterleft, ybot], xanchor = "right", yanchor = "bottom"),
+        outerbottomright = (coords = [xouterright, ybot], xanchor = "left", yanchor = "bottom"),
         default = (coords = [xright, ytop], xanchor = "auto", yanchor = "auto"),
     )
 end
