@@ -1,7 +1,9 @@
 # pick a nice default x range given a distribution
 function default_range(dist::Distribution, alpha = 0.0001)
-    minval = isfinite(minimum(dist)) ? minimum(dist) : quantile(dist, alpha)
-    maxval = isfinite(maximum(dist)) ? maximum(dist) : quantile(dist, 1 - alpha)
+    qmin, qmax = quantile(dist, alpha), quantile(dist, 1 - alpha)
+    # a finite bound is kept unless it lies further from the quantile than the quantiles are apart
+    minval = isfinite(minimum(dist)) ? max(minimum(dist), qmin - (qmax - qmin)) : qmin
+    maxval = isfinite(maximum(dist)) ? min(maximum(dist), qmax + (qmax - qmin)) : qmax
     return minval, maxval
 end
 
@@ -61,7 +63,12 @@ end
 end
 
 # this "type recipe" replaces any instance of a distribution with a function mapping xi to yi
-@recipe f(::Type{T}, dist::T; func = pdf) where {T <: Distribution} = xi -> func(dist, xi)
+@recipe function f(::Type{T}, dist::T; func = pdf) where {T <: Distribution}
+    if get(plotattributes, :seriestype, :path) ≡ :density
+        seriestype := T <: DiscreteUnivariateDistribution ? :sticks : :path
+    end
+    xi -> func(dist, xi)
+end
 
 #-----------------------------------------------------------------------------
 # qqplots
@@ -95,10 +102,38 @@ end
 loc(D::Type{T}, x) where {T <: Distribution} = fit(D, x), x
 loc(D, x) = D, x
 
+"""
+    qqplot(x, y; kw...)
+    qqplot!(x, y; kw...)
+
+Plot the quantiles of `y` against the quantiles of `x`. Each argument can be a data vector or a `Distribution`; a distribution type such as `Normal` as the first argument is fitted to `y` first.
+
+# Keyword arguments
+- `qqline = :identity`: reference line to draw, one of `:identity`, `:fit` (least squares), `:quantile` or `:R` (through the quartiles); any other value draws no line
+
+# Example
+```julia
+using StatsPlots, Distributions
+qqplot(randn(100), randn(100))
+qqplot(Normal, randn(100))
+```
+"""
 @userplot QQPlot
 recipetype(::Val{:qqplot}, args...) = QQPlot(args)
 @recipe f(h::QQPlot) = qqbuild(loc(h.args[1], h.args[2])...)
 
+"""
+    qqnorm(y; kw...)
+    qqnorm!(y; kw...)
+
+Plot the quantiles of `y` against the quantiles of a normal distribution fitted to `y`. Equivalent to `qqplot(Normal, y)`.
+
+# Example
+```julia
+using StatsPlots
+qqnorm(randn(100))
+```
+"""
 @userplot QQNorm
 recipetype(::Val{:qqnorm}, args...) = QQNorm(args)
 @recipe f(h::QQNorm) = QQPlot((Normal, h.args[1]))

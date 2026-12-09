@@ -185,35 +185,40 @@ function Commons.axis_limits(
         amin, amax = expand_limits_to_ticks(amin, amax, n, axis[:scale])
     end
 
-    aspect_ratio = get_aspect_ratio(sp)
-    if (
-            !has_user_lims &&
-                consider_aspect &&
-                letter in (:x, :y) &&
-                !(aspect_ratio ≡ :none || RecipesPipeline.is3d(sp))
-        )
-        aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
-        area = PlotsBase.plotarea(sp)
-        plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
-        dist = amax - amin
-
-        factor = if letter ≡ :x
-            ydist, = axis_limits(sp, :y, limits_modifiers(sp[:yaxis]), false) |> collect |> diff
-            axis_ratio = aspect_ratio * ydist / dist
-            axis_ratio / plot_ratio
-        else
-            xdist, = axis_limits(sp, :x, limits_modifiers(sp[:xaxis]), false) |> collect |> diff
-            axis_ratio = aspect_ratio * dist / xdist
-            plot_ratio / axis_ratio
-        end
-
-        if factor > 1
-            center = (amin + amax) / 2
-            amin = center + factor * (amin - center)
-            amax = center + factor * (amax - center)
+    if !has_user_lims && consider_aspect && letter in (:x, :y)
+        # a linked axis takes the aspect ratio of each subplot it is shared by, a twin's that of its parent
+        for s in axis.sps
+            PlotsBase.istwin(s) && s.parent in axis.sps && continue
+            amin, amax = widen_to_aspect_ratio(s, letter, amin, amax)
         end
     end
 
+    return amin, amax
+end
+
+function widen_to_aspect_ratio(sp, letter, amin, amax)
+    aspect_ratio = get_aspect_ratio(sp)
+    (aspect_ratio ≡ :none || RecipesPipeline.is3d(sp)) && return amin, amax
+    aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
+    area = PlotsBase.plotarea(sp)
+    plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
+    dist = amax - amin
+
+    factor = if letter ≡ :x
+        ydist, = axis_limits(sp, :y, limits_modifiers(sp[:yaxis]), false) |> collect |> diff
+        axis_ratio = aspect_ratio * ydist / dist
+        axis_ratio / plot_ratio
+    else
+        xdist, = axis_limits(sp, :x, limits_modifiers(sp[:xaxis]), false) |> collect |> diff
+        axis_ratio = aspect_ratio * dist / xdist
+        plot_ratio / axis_ratio
+    end
+
+    if factor > 1
+        center = (amin + amax) / 2
+        amin = center + factor * (amin - center)
+        amax = center + factor * (amax - center)
+    end
     return amin, amax
 end
 
@@ -435,7 +440,7 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     for (k, v) in kw
         haskey(plotattributes, k) || continue
         if k ≡ :discrete_values
-            foreach(x -> discrete_value!(axis, x), v)  # add these discrete values to the axis
+            foreach(x -> PlotsBase.discrete_value!(axis, x), v)  # add these discrete values to the axis
         elseif k ≡ :lims && isa(v, NTuple{2, Dates.TimeType})
             plotattributes[k] = (Dates.value(v[1]), Dates.value(v[2]))
         elseif k ≡ :guide && v isa AbstractString && isempty(v)

@@ -46,6 +46,21 @@ end
     @test [s[:seriestype] for s in pl[1].series_list] == [:path3d]
 end
 
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
@@ -73,6 +88,11 @@ end
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
     eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
+
+    # an error bar does not carry the annotations of its data points (#5448)
+    pl = plot(1:3; yerror = 1, series_annotations = ["a", "b", "c"])
+    @test pl[1][1][:series_annotations] !== nothing
+    @test pl[1][2][:series_annotations] === nothing
 end
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
@@ -114,6 +134,19 @@ end
         @test sr[:linecolor][1:3:end] == expected
         @test sr[:linecolor][1:3] == fill(expected[1], 3)
     end
+end
+
+@testset "3D plot of a function of two variables" begin
+    # a function draws as the matrix of its values does, #4628
+    x = 0:0.5:1
+    f(x, y) = x^2 + y^2
+    z = [f(xi, yi) for yi in x, xi in x]
+    for pl in (plot3d(x, x, f), plot(x, x, f))
+        @test pl[1][1][:seriestype] ≡ :contour
+        @test pl[1][1][:z].surf == z
+        @test_nowarn png(pl, tempname() * ".png")
+    end
+    @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
 end
 
 @testset "vline, vspan" begin
@@ -306,6 +339,13 @@ end
     end
 end
 
+@testset "fillrange with dates" begin
+    D = PlotsBase.Dates
+    d, f = D.Date.(2022:2023), [D.Date(2021, 1, 1), D.Date(2022, 1, 1)]
+    @test D.value.(f) ⊆ bar(1:2, d; fillrange = f)[1][1][:y]
+    @test plot(d, 1:2; fillrange = D.Date(2020, 1, 1))[1][1][:fillrange] == D.value(D.Date(2020, 1, 1))
+end
+
 @testset "Histograms on log axes" begin
     # the bins are spaced evenly in the log, github.com/JuliaPlots/Plots.jl/pull/2208
     x = 10 .^ range(0, 3, length = 200)
@@ -379,6 +419,15 @@ end
     end
 end
 
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+    end
+end
+
 @testset "quiver of a function" begin
     # the longest arrow spans the smallest grid step
     s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
@@ -406,4 +455,24 @@ end
     pl = plot(1:2, layout = 2)
     quiver!(pl[2], f)
     @test length(pl[2].series_list) == 1
+end
+
+@testset "Symmetric matrix" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5177
+    using LinearAlgebra
+    m = Symmetric([1.0 2 3; 2 4 5; 3 5 6])
+    pl = heatmap(m)
+    @test pl[1][1][:z].surf == m
+    @test eltype(pl[1][1][:z].surf) == Float64
+end
+
+@testset "quiver label and line_z (#1589, #2925)" begin
+    with(:gr) do
+        x, y, u, v = [0, 1, 2], [0, 0, 0], [1, 1, 1], [0, 1, 2]
+        @test quiver(x, y; quiver = (u, v))[1][1][:label] == ""
+        s = quiver(x, y; quiver = (u, v), label = "field", line_z = [1, 2, 3])[1][1]
+        @test s[:label] == "field"
+        @test length(s[:line_z]) == length(s[:x])
+        @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
+    end
 end

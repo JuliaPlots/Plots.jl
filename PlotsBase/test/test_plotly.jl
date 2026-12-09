@@ -33,6 +33,13 @@ Sys.isunix() && with(:plotly) do
         @test ann[:textangle] == -90
     end
 
+    @testset "Annotations on a log axis (#2604)" begin
+        pl = plot([1, 10, 100], [1, 10, 1000]; xscale = :log10, yscale = :log10, series_annotations = ["a", "b", "c"])
+        annotate!(pl, 10, 100, "d")
+        anns = Dict(a[:text] => (a[:x], a[:y]) for a in PlotsBase.plotly_layout(pl)[:annotations])
+        @test anns["b"] == (1, 1) && anns["c"] == (2, 3) && anns["d"] == (1, 2)
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π
@@ -150,6 +157,37 @@ Sys.isunix() && with(:plotly) do
         @test logged[:zmin] ≈ -2 && logged[:zmax] ≈ 0
         @test logged[:z] ≈ log10.(linear[:z])
         @test logged[:colorbar][:tickvals] ≈ [-2, -1, 0]
+    end
+
+    @testset "Ribbon with a gap (#2923)" begin
+        t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
+        # a polygon for each side of the gap, which `toself` closes on its own
+        @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+    end
+
+    @testset "Scatter with markers per point (#3778)" begin
+        colors = [:red, :blue, :green]
+        traces = PlotsBase.plotly_series(scatter(1:3, 1:3; markercolor = colors, hover = ["a", "b", "c"]))
+        @test length(traces) == 1
+        @test only(traces)[:marker][:color] == PlotsBase.rgba_string.(PlotsBase.plot_color.(colors))
+        @test only(traces)[:text] == ["a", "b", "c"]
+        @test length(PlotsBase.plotly_series(scatter(1:3, 1:3, 1:3; markersize = 1:3))) == 1
+        # plotly draws markers of varying size at 0.7 opacity unless told otherwise
+        @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
+    end
+
+    @testset "Legend of a subplot that is not the last" begin
+        l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
+        @test l[:showlegend] && l[:legend][:xanchor] == "left"
+        @test !PlotsBase.plotly_layout(plot(plot(1:2; legend = false), plot(1:2; legend = false)))[:showlegend]
+    end
+
+    @testset "Outer legends sit outside the plot" begin
+        for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
+            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
+            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+        end
     end
 
     @testset "Legend order" begin
@@ -312,6 +350,23 @@ Sys.isunix() && with(:plotly) do
         trace = only(filter(t -> t[:type] == :scatterpolar, PlotsBase.plotly_series(pl)))
         @test trace[:subplot] == "polar"
         @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
+    end
+
+    @testset "Surface with mismatched arrays" begin
+        xs = range(-1, 1, length = 5)
+        zs = [x^2 + y^2 for x in xs, y in xs]
+        @test_throws ArgumentError PlotsBase.plotly_series(surface(xs, zs, xs))
+        @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
+    end
+
+    @testset "Images are drawn as an image trace (#5050)" begin
+        trace = only(PlotsBase.plotly_series(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        @test trace[:type] == "image"
+        @test trace[:z] == [[(255, 0, 0, 1.0), (0, 0, 255, 1.0)]]
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (1, 1, 1, 1)
+        trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
+        @test trace[:z][1][1] == (51, 51, 51, 1.0)
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
     end
 
     @testset "Requirejs" begin
