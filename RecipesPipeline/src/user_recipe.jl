@@ -248,7 +248,11 @@ end
 # 3 arguments
 
 # surface-like... function
-@recipe f(x::AVec, y::AVec, zf::Function) = x, y, Surface(zf, x, y).surf  # TODO: replace with SurfaceFunction when supported
+@recipe function f(x::AVec, y::AVec, zf::Function)  # COV_EXCL_LINE
+    z = Surface(zf, x, y)  # TODO: replace with SurfaceFunction when supported
+    # values that are not numbers, as the `(u, v)` of a quiver, stay a Surface for the series recipe
+    x, y, eltype(z.surf) <: Number ? z.surf : z
+end
 
 # surface-like... matrix grid
 @recipe function f(x::AVec, y::AVec, z::AMat)  # COV_EXCL_LINE
