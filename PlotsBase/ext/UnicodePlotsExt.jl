@@ -317,6 +317,7 @@ function addUnicodeSeries!(
         z = Array(series[:z])
         return UnicodePlots.surfaceplot(x, y, z isa AMat ? transpose(z) : z; kw...)
     elseif st ≡ :mesh3d
+        PlotsBase.mesh3d_check_connections(series[:connections])
         return UnicodePlots.lineplot!(
             up,
             PlotsBase.mesh3d_triangles(x, y, series[:z], series[:connections])...,
@@ -380,6 +381,8 @@ function unsupported_layout_error()
 end
 
 # ------------------------------------------------------------------------------------------
+
+Base.showable(::MIME"image/png", ::Type{Plot{UnicodePlotsBackend}}) = applicable(UnicodePlots.save_image, devnull)
 
 function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBackend})
     applicable(UnicodePlots.save_image, io) ||

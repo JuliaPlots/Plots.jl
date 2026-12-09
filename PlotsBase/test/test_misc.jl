@@ -167,6 +167,13 @@ end
     end
 end
 
+@testset "Ribbon as a vector of two vectors" begin
+    y, lo, hi = 1:3, [0.1, 0.2, 0.3], [0.4, 0.5, 0.6]
+    fr = plot(y; ribbon = [lo, hi])[1][1][:fillrange]
+    @test fr == plot(y; ribbon = (lo, hi))[1][1][:fillrange]
+    @test fr == (y .- lo, y .+ hi)
+end
+
 @testset "Extract subplot" begin  # github.com/JuliaPlots/Plots.jl/issues/4045
     x1, y1 = -1:5, 4:10
     x2, y2 = rand(10), rand(10)
@@ -323,6 +330,9 @@ with(:gr) do
                 @test [length(p.vertices) for p in only(pl[1][1][:serieshandle]).get_paths()] == fill(4, 4)
             end
         end
+
+        # github.com/JuliaPlots/Plots.jl/issues/4692
+        @test_throws "needs the triangles as `connections`" show(IOBuffer(), MIME("image/png"), mesh3d(x, y, z))
 
         # github.com/JuliaPlots/Plots.jl/pull/3835#issue-1002117649
         p0 = [0.0, 0.0, 0.0]
