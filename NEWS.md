@@ -189,6 +189,7 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- PGFPlotsX backend: plotting empty vectors, as in `plot([], [])`, gives an empty plot instead of a `BoundsError` (#2795)
 - Log axes put minor ticks and a minor grid between major ticks less than a decade apart, as when zoomed in to
   `xlims = (1, 1.2)`, where there were none (#4443)
 - `mesh3d` without `connections` throws an error saying they are needed on all backends but plotly, the only one
