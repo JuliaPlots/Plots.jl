@@ -313,6 +313,30 @@ end
 @deps steppost path scatter
 
 # ---------------------------------------------------------------------------
+# contour3d
+
+# the contour lines at the height of their level, for a backend without 3d contours
+@recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
+    xs, ys, zs = Float64[], Float64[], Float64[]
+    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+        for line in Contour.lines(cl)
+            lx, ly = Contour.coordinates(line)
+            isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
+            append!(xs, lx)
+            append!(ys, ly)
+            append!(zs, fill(Contour.level(cl), length(lx)))
+        end
+    end
+    x := xs
+    y := ys
+    z := zs
+    line_z := zs
+    seriestype := :path3d
+    ()
+end
+@deps contour3d path3d
+
+# ---------------------------------------------------------------------------
 # sticks
 
 # create vertical line segments from fill

@@ -119,6 +119,17 @@ end
     @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
 end
 
+@testset "contour3d draws its lines at the height of their level" begin
+    with(:gr) do
+        x = range(-1, 1; length = 20)
+        z = [xi^2 + yi^2 for yi in x, xi in x]
+        s = contour3d(x, x, z; levels = [0.25, 0.5])[1][1]
+        @test s[:seriestype] ≡ :path3d
+        @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
+        @test isequal(s[:line_z], s[:z])
+    end
+end
+
 @testset "vline, vspan" begin
     vl = vline([1], limits_modifiers = :none)
     @test PlotsBase.xlims(vl) == (1, 2)
