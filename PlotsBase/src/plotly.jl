@@ -1140,6 +1140,7 @@ function plotly_series_shapes(plt::Plot, series::Series, clims)
         :yaxis => "y$(y_idx)",
         :name => series[:label],
         :legendgroup => series[:label],
+        :colorbar => plotly_colorbar(series[:subplot]),
     )
 
     x, y = (
