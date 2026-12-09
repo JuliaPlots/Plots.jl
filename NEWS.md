@@ -52,6 +52,8 @@
 
 ### Fixed
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
+- PGFPlotsX backend: `draw_arrow` only adds the arrows, where it also reset the guide font and position on a
+  mirrored or `:origin` axis and the tick direction (#5166)
 - `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
   the type's constructor and return the type when called with one argument (#4428)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
