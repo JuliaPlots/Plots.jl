@@ -322,6 +322,8 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
+  the axis line
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 
