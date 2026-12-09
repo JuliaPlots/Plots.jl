@@ -169,6 +169,12 @@ Sys.isunix() && with(:plotly) do
         @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
     end
 
+    @testset "Legend of a subplot that is not the last" begin
+        l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
+        @test l[:showlegend] && l[:legend][:xanchor] == "left"
+        @test !PlotsBase.plotly_layout(plot(plot(1:2; legend = false), plot(1:2; legend = false)))[:showlegend]
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)
