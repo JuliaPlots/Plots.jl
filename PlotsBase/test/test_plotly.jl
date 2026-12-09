@@ -162,7 +162,7 @@ Sys.isunix() && with(:plotly) do
         # a polygon for each side of the gap, which `toself` closes on its own
         @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
     end
-    
+
     @testset "Scatter with markers per point (#3778)" begin
         colors = [:red, :blue, :green]
         traces = PlotsBase.plotly_series(scatter(1:3, 1:3; markercolor = colors, hover = ["a", "b", "c"]))
