@@ -186,8 +186,9 @@ function Commons.axis_limits(
     end
 
     if !has_user_lims && consider_aspect && letter in (:x, :y)
-        # a linked axis takes the aspect ratio of each subplot it is shared by
+        # a linked axis takes the aspect ratio of each subplot it is shared by, a twin's that of its parent
         for s in axis.sps
+            PlotsBase.istwin(s) && s.parent in axis.sps && continue
             amin, amax = widen_to_aspect_ratio(s, letter, amin, amax)
         end
     end
@@ -439,7 +440,7 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     for (k, v) in kw
         haskey(plotattributes, k) || continue
         if k ≡ :discrete_values
-            foreach(x -> discrete_value!(axis, x), v)  # add these discrete values to the axis
+            foreach(x -> PlotsBase.discrete_value!(axis, x), v)  # add these discrete values to the axis
         elseif k ≡ :lims && isa(v, NTuple{2, Dates.TimeType})
             plotattributes[k] = (Dates.value(v[1]), Dates.value(v[2]))
         elseif k ≡ :guide && v isa AbstractString && isempty(v)
