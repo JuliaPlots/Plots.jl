@@ -24,6 +24,17 @@ function _apply_type_recipe(plotattributes, v, letter)
     return rdvec[1].args[1]
 end
 
+# a `NaN` marking a break between segments is no element of the type, so it stays as it is
+_isnan(x) = x isa AbstractFloat && isnan(x)
+function _numeric(numfunc, v)
+    any(_isnan, v) || return map(numfunc, v)
+    return map(v) do x
+        _isnan(x) && return NaN
+        n = numfunc(x)
+        return n isa Real ? float(n) : n
+    end
+end
+
 # Handle type recipes when the recipe is defined on the elements.
 # This sort of recipe should return a pair of functions... one to convert to number,
 # and one to format tick values, and optionally a third to convert the numbers back.
@@ -48,7 +59,7 @@ function _apply_type_recipe(plotattributes, v::AbstractArray, letter)
         postprocess_axis_attrs!(plt, plotattributes, letter)
         return if length(args) in (2, 3) && all(arg -> arg isa Function, args)
             numfunc, fmt... = args
-            Formatted(map(numfunc, v), fmt...)
+            Formatted(_numeric(numfunc, v), fmt...)
         else
             v
         end
@@ -93,7 +104,7 @@ function _apply_type_recipe(plotattributes, v::AVec{<:AVec}, letter)
         postprocess_axis_attrs!(plt, plotattributes, letter)
         return if length(args) in (2, 3) && all(arg -> arg isa Function, args)
             numfunc, fmt... = args
-            Formatted(map(u -> map(numfunc, u), v), fmt...)
+            Formatted(map(u -> _numeric(numfunc, u), v), fmt...)
         else
             v
         end
