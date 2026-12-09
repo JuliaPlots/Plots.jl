@@ -45,6 +45,11 @@ Sys.isunix() && with(:plotly) do
         y = (-π):0.1:π
         z = cos.(y) .* sin.(x')
 
+        @testset "Contour line style" begin
+            line = only(PlotsBase.plotly_series(contour(z; linewidth = 3, linestyle = :dash)))[:line]
+            @test line[:width] == 3 && line[:dash] == "dash"
+        end
+
         @testset "Contour numbers" begin
             @testset "Default" begin
                 @test PlotsBase.plotly_series(contour(x, y, z))[1][:ncontours] ==

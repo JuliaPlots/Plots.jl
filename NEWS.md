@@ -310,6 +310,7 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- Plotly backend: contour lines take `linewidth` and `linestyle`, where they were drawn thin and solid
 - PGFPlotsX backend: a `Shape` marker is sized by `markersize` like the other markers and drawn in 3d, where it was
   sized in axis units, so it hardly showed unless the axes spanned about 0 to 1, and two series could share a shape
 - A histogram of no data, such as `histogram(Float64[])`, `histogram([NaN])` or the empty series of `histogram(2)`, is
