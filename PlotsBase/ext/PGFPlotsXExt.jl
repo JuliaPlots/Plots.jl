@@ -822,7 +822,16 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
 end
 
 function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_func, opt)
-    push!(series_opt, "mesh" => nothing, "mesh/rows" => length(opt[:x]))
+    series_opt = merge(series_opt, pgfx_linestyle(opt))
+    # pgfplots draws a mesh in the colormap, so it gets the line color as an explicit one
+    c = series_opt["color"]
+    push!(
+        series_opt,
+        "mesh" => nothing,
+        "mesh/rows" => length(opt[:x]),
+        "mesh/color input" => "explicit mathparse",
+        "point meta" => "{symbolic={$(red(c)),$(green(c)),$(blue(c))}}",
+    )
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 

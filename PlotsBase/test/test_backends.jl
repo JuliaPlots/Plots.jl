@@ -317,6 +317,14 @@ end
     end
 end
 
+@testset "GR draws a wireframe in its line color" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        png(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linecolor = :red, linewidth = 3, framestyle = :none), fn)
+        @test any(c -> red(c) > 0.9 && green(c) < 0.1 && blue(c) < 0.1, load(fn))
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
