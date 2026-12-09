@@ -266,6 +266,7 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- Plotly backend: annotations and `series_annotations` on a log axis are placed at their value, they landed far off (#2604)
 - `heatmap(Symmetric(m))` and other series data that cannot be written to element by element, such as `Hermitian`, no longer throw (#5177)
 - A recipe or `@series` block that ends by setting an attribute, as in `ribbon := ...`, returns no data, where the
   value it set was taken as the data of the series (#4426)
@@ -291,6 +292,13 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- GR backend: the outermost tick labels are no longer clipped by the edge of the plot when a tick sits at the end of an axis, as with `xlims = (0, 10)` and a large tick font (#3223)
+- UnicodePlots backend: `showable(MIME("image/png"), plt)` is `false` unless FreeType and FileIO are loaded for png
+  output, so VS Code shows the plot as text instead of failing (#4956)
+- PythonPlot backend: a colorbar on the left, top or bottom goes past the tick labels, guide and title on its side,
+  with its tick labels facing out, where it covered them
+- PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
+  `:outerbottom` and `:outerleft` covered them
 - GR keeps the transparency of the first lines in PDF output, where the grid lines drawn first were opaque on a
   transparent background (#4992)
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
