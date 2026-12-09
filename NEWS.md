@@ -324,6 +324,7 @@
   `:outerbottom` and `:outerleft` covered them
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- UnicodePlots backend: a contour, heatmap, surface or wireframe of a single color draws, where it threw a `MethodError`
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
