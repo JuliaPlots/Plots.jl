@@ -183,9 +183,19 @@ end
 
 process_recipe_body!(expr::Expr) = (_walk!(expr, false, true, true); nothing)
 
+# a body that ends by setting an attribute returns no arguments, rather than the value it set
+function _no_args_after_arrow!(body)
+    Meta.isexpr(body, :block) || return body
+    i = findlast(e -> !(e isa LineNumberNode), body.args)
+    i ≡ nothing && return body
+    e = body.args[i]
+    (Meta.isexpr(e, (:(:=), :(-->))) || (e isa Expr && _is_arrow_tuple(e))) && push!(body.args, :(()))
+    return body
+end
+
 function _walk!(expr::Expr, quoted::Bool, dollars::Bool, arrows::Bool)
     quoted |= expr.head ≡ :quote
-    expr.head ≡ :macrocall && (dollars = _macro_name(expr.args[1]) ≡ Symbol("@series"))
+    expr.head ≡ :macrocall && (dollars = _macro_name(expr.args[1]) ≡ Symbol("@series")) && _no_args_after_arrow!(expr.args[end])
     arrows &= expr.head ≢ :call
     for (i, e) in enumerate(expr.args)
         expr.args[i] = _node!(e, quoted, dollars, arrows)
@@ -353,7 +363,7 @@ macro recipe(funcexpr::Expr)
     # this is where the recipe func_body is processed
     # replace all the key => value lines with argument setting logic
     # and break up by series.
-    process_recipe_body!(func_body)
+    process_recipe_body!(_no_args_after_arrow!(func_body))
 
     # now build a function definition for apply_recipe, wrapping the return value in a tuple if needed.
     # we are creating a vector of RecipeData objects, one per series.
