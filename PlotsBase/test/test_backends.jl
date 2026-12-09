@@ -314,6 +314,10 @@ end
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
         @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
+        r, θ = range(0, 1, 5), range(0, 2π, 9)
+        X, Y = r .* cos.(θ'), r .* sin.(θ')
+        Z = X .^ 2 .- Y .^ 2 .+ 2
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
     end
 end
 

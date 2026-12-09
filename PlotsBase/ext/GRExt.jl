@@ -2525,6 +2525,7 @@ end
 
 function gr_draw_surface_cells(series, x, y, z, clims)
     fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
+    clims = gr_log_scaled(series[:subplot], :z, clims)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(c -> all(isfinite, z[c]), [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)])
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
