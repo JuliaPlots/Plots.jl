@@ -432,6 +432,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             )
             sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
             sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
+            pgfx_bare_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -1248,6 +1250,11 @@ else
     default_style
 end
 
+pgfx_bare_axis(sp) = isempty(sp[:title]) && all((:x, :y)) do letter
+    axis = sp[get_attr_symbol(letter, :axis)]
+    axis[:ticks] in (nothing, false, :none) && isempty(PlotsBase.get_guide(axis))
+end
+
 pgfx_thickness_scaling(plt::Plot) = plt[:thickness_scaling]
 pgfx_thickness_scaling(sp::Subplot) = pgfx_thickness_scaling(sp.plt)
 pgfx_thickness_scaling(series) = pgfx_thickness_scaling(series[:subplot])
@@ -1649,6 +1656,9 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 ),
             )
         end
+    elseif axis[:ticks] ≢ :native
+        # else pgfplots places ticks, grid lines and room for labels of its own
+        push!(opt, "$(letter)tick" => "\\empty")
     end
 
     # framestyle

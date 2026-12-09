@@ -338,6 +338,12 @@ with(:pgfplotsx) do
             end
             @test true
         end
+
+        # no ticks of pgfplots' own, and an axis with nothing around it fills its size
+        opts = first(get_pgf_axes(plot(1:3; ticks = nothing))).options
+        @test opts["xtick"] == opts["ytick"] == "\\empty"
+        @test haskey(opts.dict, "scale only axis")
+        @test !haskey(first(get_pgf_axes(plot(1:3; ticks = nothing, title = "t"))).options.dict, "scale only axis")
     end
 
     @testset "draw_arrow keeps the axis styles (#5166)" begin
