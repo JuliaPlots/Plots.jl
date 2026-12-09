@@ -317,6 +317,21 @@ end
     end
 end
 
+@testset "PythonPlot keeps an outer legend off the title, tick labels and guides" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        for (pos, clear) in (
+                :outertop => (l, ax) -> PlotsBase.bottom(l) ≤ PlotsBase.top(ext._py_bbox_title(ax)),
+                :outerbottom => (l, ax) -> PlotsBase.top(l) ≥ PlotsBase.bottom(ext._py_bbox_axis(ax, :x)),
+                :outerleft => (l, ax) -> PlotsBase.right(l) ≤ PlotsBase.left(ext._py_bbox_axis(ax, :y)),
+            )
+            pl = plot(1:2; label = "a", legend = pos, title = "t", xlabel = "x", ylabel = "y")
+            PlotsBase.prepare_output(pl)
+            @test clear(ext._py_bbox_legend(pl[1].o), pl[1].o)
+        end
+    end
+end
+
 @testset "GR keeps the tick labels of a 3d axis off it when x and y span different ranges" begin
     with(:gr) do
         png(pl) = sprint(show, MIME("image/png"), pl)
