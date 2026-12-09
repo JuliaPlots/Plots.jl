@@ -359,6 +359,16 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
     end
 
+    @testset "Images are drawn as an image trace (#5050)" begin
+        trace = only(PlotsBase.plotly_series(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        @test trace[:type] == "image"
+        @test trace[:z] == [[(255, 0, 0, 1.0), (0, 0, 255, 1.0)]]
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (1, 1, 1, 1)
+        trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
+        @test trace[:z][1][1] == (51, 51, 51, 1.0)
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
+    end
+
     @testset "Requirejs" begin
         pl = plot(sin, 0, 2pi)
         io = PipeBuffer()

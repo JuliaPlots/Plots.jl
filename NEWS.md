@@ -52,6 +52,8 @@
 
 ### Fixed
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
+- Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
+  pixel, which was slow to draw (#5050)
 - Linked axes line up: a linked axis takes the limits the aspect ratio of any of its subplots needs (#1990), and
   on `gr` subplots linked on x in a column, or on y in a row, keep the same plot area when a colorbar, an outer
   legend or the aspect ratio narrows one of them (#1912)
