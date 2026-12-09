@@ -45,10 +45,9 @@ Construct a polygon to be plotted
 """
 Shape(verts::AVec) = Shape(RecipesPipeline.unzip(verts)...)
 Shape(s::Shape) = deepcopy(s)
-# a `missing` is a `NaN`, which breaks the outline
-_nomissing(v::AVec{<:Number}) = convert(Vector{eltype(v)}, v)
-_nomissing(v::AVec) = Float64[ismissing(a) ? NaN : a for a in v]
-Shape(x::AVec, y::AVec) = Shape(_nomissing(x), _nomissing(y))
+Shape(x::AVec{X}, y::AVec{Y}) where {X <: Number, Y <: Number} =
+    Shape(convert(Vector{X}, x), convert(Vector{Y}, y))
+Shape(x::AVec, y::AVec) = Shape(Float64[coalesce(a, NaN) for a in x], Float64[coalesce(a, NaN) for a in y])
 
 # make it broadcast like a scalar
 Base.Broadcast.broadcastable(shape::Shape) = Ref(shape)

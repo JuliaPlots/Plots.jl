@@ -387,21 +387,26 @@ is_valid_cgrad_color(::Nothing) = false
 is_valid_cgrad_color(::Symbol) = true
 is_valid_cgrad_color(::Any) = false
 
+# `cgrad` makes a categorical gradient continuous unless asked otherwise
+_py_cgrad(color, alpha) = cgrad(
+    color; alpha, categorical = color isa PlotUtils.CategoricalColorGradient ? true : nothing,
+)
+
 _py_linecolormap(series::Series) =
 if (color = get(series, :linecolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_linealpha(series)))
+    _py_colormap(_py_cgrad(color, get_linealpha(series)))
 else
     nothing
 end
 _py_fillcolormap(series::Series) =
 if (color = get(series, :fillcolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_fillalpha(series)))
+    _py_colormap(_py_cgrad(color, get_fillalpha(series)))
 else
     nothing
 end
 _py_markercolormap(series::Series) =
 if (color = get(series, :markercolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(cgrad(color, alpha = get_markeralpha(series)))
+    _py_colormap(_py_cgrad(color, get_markeralpha(series)))
 else
     nothing
 end
@@ -779,6 +784,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         ) |> push_h
     elseif st ≡ :mesh3d
         cns = series[:connections]
+        PlotsBase.mesh3d_check_connections(cns)
         # a face is a tuple of its corners, as matplotlib takes the length of a Julia
         # matrix for its number of corners and can't convert a vector of vectors
         polygons = if cns isa AbstractVector{<:AbstractVector{<:Integer}}
@@ -865,6 +871,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if !ismatrix(x) || !ismatrix(y)
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
+            # 3d axes do not clip, so the cells outside the limits are left out
+            (x0, x1), (y0, y1), (z0, z1) = axis_limits.(Ref(sp), (:x, :y, :z))
+            z = @. ifelse((x0 ≤ x ≤ x1) & (y0 ≤ y ≤ y1) & (z0 ≤ z ≤ z1), z, NaN)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
@@ -1202,7 +1211,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             cbar_scale ≡ :identity && cbar.formatter.set_powerlimits((-Inf, Inf))
             cbar.update_ticks()
 
-            ticks = get_colorbar_ticks(sp)
+            ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
             axis, cbar_axis, ticks_letter = if sp[:colorbar] ∈ (:top, :bottom)
                 xaxis, cbar.ax.xaxis, :x  # colorbar inherits from x axis
             else
@@ -1265,9 +1274,6 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 pyspine = getproperty(ax.spines, xaxis[:mirror] ? "bottom" : "top")
                 pyspine.set_linewidth(_py_thickness_scale(plt, intensity))
                 pyspine.set_alpha(intensity)
-            elseif framestyle ≡ :box
-                ax.tick_params(top = true)   # Add ticks too
-                ax.tick_params(right = true) # Add ticks too
             elseif framestyle ∈ (:axes, :origin)
                 for loc in
                     (xaxis[:mirror] ? "bottom" : "top", yaxis[:mirror] ? "left" : "right")
@@ -1295,13 +1301,19 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
             if xaxis[:mirror]
                 ax.xaxis.set_label_position("top")  # the guides
-                framestyle ≡ :box || ax.xaxis.tick_top()
+                ax.xaxis.tick_top()
             end
 
             if yaxis[:mirror]
                 ax.yaxis.set_label_position("right")  # the guides
-                framestyle ≡ :box || ax.yaxis.tick_right()
+                ax.yaxis.tick_right()
             end
+
+            # a box has ticks on the other side too, unless the axis of a twin is there
+            framestyle ≡ :box && ax.tick_params(;
+                (xaxis[:mirror] ? :bottom : :top) => !PlotsBase.twin_on_other_side(sp, :x),
+                (yaxis[:mirror] ? :left : :right) => !PlotsBase.twin_on_other_side(sp, :y),
+            )
         end
 
         # axis attributes
@@ -1310,6 +1322,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             hasproperty(ax, axis_sym) || continue
             axis = sp[axis_sym]
             pyaxis = getproperty(ax, axis_sym)
+
+            if RecipesPipeline.is3d(sp)
+                pyaxis.set_pane_color(_py_color(sp[:background_color_inside]))
+                framestyle ≡ :box && pyaxis.pane.set_edgecolor(_py_color(axis[:foreground_color_axis]))
+            end
 
             if axis[:guide_position] ≢ :auto && letter ≢ :z
                 pyaxis.set_label_position(string(axis[:guide_position]))
@@ -1346,7 +1363,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 fontProperties = Dict(
                     "math_fontfamily" => _py_get_matching_math_font(axis[:tick_font_family]),
                     "size" => _py_thickness_scale(plt, axis[:tick_font_size]),
-                    "rotation" => axis[:tick_font_rotation],
+                    "rotation" => axis[:rotation],
                     "family" => axis[:tick_font_family],
                 )
                 positions = getproperty(ax, get_axis(letter, :ticks))()
@@ -1361,6 +1378,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
                 pyaxis.set_tick_params(
                     direction = axis[:tick_direction] ≡ :out ? "out" : "in",
+                    labelrotation = axis[:rotation],
                     width = _py_thickness_scale(plt, intensity),
                     length = axis[:tick_direction] ≡ :none ? 0 :
                         length_factor * _py_thickness_scale(plt, intensity),
