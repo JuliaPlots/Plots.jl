@@ -1,3 +1,22 @@
+"""
+    cornerplot(mat; kw...)
+    cornerplot!(mat; kw...)
+
+Draw a scatter plot matrix of the columns of `mat`, with a histogram of each column along the top and right edges. Scatter points are colored by the correlation of the pair.
+
+# Keyword arguments
+- `compact = false`: show only the lower triangle of scatter plots
+- `maxvariables = 30`: error out if `mat` has more columns than this (usually a sign it needs transposing)
+- `histpct = 0.1`: fraction of the plot width and height used by the histograms
+- `label`: vector with one name per column, used as axis labels (default `["x1", "x2", ...]`)
+
+# Example
+```julia
+using StatsPlots
+cornerplot(randn(100, 3))
+cornerplot(randn(100, 3), compact = true)
+```
+"""
 @userplot CornerPlot
 
 recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
