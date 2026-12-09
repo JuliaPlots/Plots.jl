@@ -1166,18 +1166,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 # divider approach works only with 2d plots, a subplot and its twins share one
                 base = first(PlotsBase.twins(sp)).o
                 divider = get!(() -> mpl_toolkits.axes_grid1.make_axes_locatable(base), dividers, base)
-                pos, pad, orientation = if cb_sym ≡ :left
-                    cb_sym, "5%", "vertical"
-                elseif cb_sym ≡ :top
-                    cb_sym, "2.5%", "horizontal"
-                elseif cb_sym ≡ :bottom
-                    cb_sym, "5%", "horizontal"
-                else  # :right or :best
-                    # widened in `_update_min_padding!` by the y axes on the right
-                    Size = mpl_toolkits.axes_grid1.axes_size
-                    sp.attr[:cbar_pad] = Size.Fixed(0)
-                    :right, Size.from_any("2.5%", fraction_ref = Size.AxesX(base)) + sp.attr[:cbar_pad], "vertical"
-                end
+                pos = cb_sym in (:left, :top, :bottom) ? cb_sym : :right  # `:right` or `:best`
+                orientation = pos in (:top, :bottom) ? "horizontal" : "vertical"
+                # widened in `_update_min_padding!` by the axis labels (and the title) on its side
+                Size = mpl_toolkits.axes_grid1.axes_size
+                sp.attr[:cbar_pad] = Size.Fixed(0)
+                ref = orientation == "vertical" ? Size.AxesX(base) : Size.AxesY(base)
+                pad = Size.from_any("2.5%", fraction_ref = ref) + sp.attr[:cbar_pad]
                 # thickness of the bar, `5%` is a reasonable value for most usecases
                 thickness =
                     sp[orientation == "vertical" ? :colorbar_width : :colorbar_height]
@@ -1189,16 +1184,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     sp[orientation == "vertical" ? :colorbar_height : :colorbar_width],
                     orientation == "horizontal",
                 )
-                if cb_sym ≡ :left
-                    cax.yaxis.set_ticks_position("left")
-                elseif cb_sym ≡ :right
-                    cax.yaxis.set_ticks_position("right")
-                elseif cb_sym ≡ :top
-                    cax.xaxis.set_ticks_position("top")
-                else  # :bottom or :best
-                    cax.xaxis.set_ticks_position("bottom")
-                end
-                fig.colorbar(handle; orientation, cax, kw...)
+                # the tick labels face away from the plot area
+                fig.colorbar(handle; orientation, cax, ticklocation = string(pos), kw...)
             end
 
             cbar.set_label(
@@ -1282,8 +1269,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     getproperty(ax.spines, loc).set_visible(false)
                 end
                 if framestyle ≡ :origin
-                    ax.spines.bottom.set_position("zero")
-                    ax.spines.left.set_position("zero")
+                    # a spine outside the limits stays at the edge
+                    (ymin, ymax) = axis_limits(sp, :y)
+                    (xmin, xmax) = axis_limits(sp, :x)
+                    ymin ≤ 0 ≤ ymax && ax.spines.bottom.set_position("zero")
+                    xmin ≤ 0 ≤ xmax && ax.spines.left.set_position("zero")
                 end
             elseif framestyle ∈ (:grid, :none, :zerolines)
                 _py_hide_spines(ax)
@@ -1532,17 +1522,33 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     # figure out how much the axis components and title "stick out" from the plot area
     padding = [0mm, 0mm, 0mm, 0mm]  # leftpad, toppad, rightpad, bottompad
 
-    for bb in (
-            _py_bbox_axis(ax, :x),
-            _py_bbox_axis(ax, :y),
-            _py_bbox_title(ax),
-            _py_bbox_legend(ax),
-        )
+    for bb in (_py_bbox_axis(ax, :x), _py_bbox_axis(ax, :y), _py_bbox_title(ax))
         expand_padding!(padding, bb, plotbb)
     end
+    legbb = _py_bbox_legend(ax)
+    if (side = _py_outer_legend_side(sp)) ≡ nothing
+        expand_padding!(padding, legbb, plotbb)
+    elseif ispos(width(legbb))
+        # an outer legend goes beyond the tick labels, guide and title on its side
+        i = (left = 1, top = 2, right = 3, bottom = 4)[side]
+        padding[i] += (side in (:left, :right) ? width(legbb) : height(legbb)) + 2mm
+    end
     if haskey(sp.attr, :cbar_pad)
+        side = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
+        past(bb, d) = ispos(width(bb)) && ispos(height(bb)) ? max(0mm, d) : 0mm
         sp.attr[:cbar_pad].fixed_size = maximum(PlotsBase.twins(sp)) do s
-            max(0mm, right(_py_bbox_axis(s.o, :y)) - right(_py_bbox(s.o))) / px / sp.plt[:dpi]
+            axbb, xbb, ybb = _py_bbox(s.o), _py_bbox_axis(s.o, :x), _py_bbox_axis(s.o, :y)
+            topbb = xbb + _py_bbox_title(s.o)
+            ext = if side ≡ :right
+                past(ybb, right(ybb) - right(axbb))
+            elseif side ≡ :left
+                past(ybb, left(axbb) - left(ybb))
+            elseif side ≡ :bottom
+                past(xbb, bottom(xbb) - bottom(axbb))
+            else
+                past(topbb, top(axbb) - top(topbb))
+            end
+            ext / px / sp.plt[:dpi]
         end
     end
     if haskey(sp.attr, :cbar_ax) # Treat colorbar the same way
@@ -1619,6 +1625,31 @@ end
 _py_legend_bbox(pos::Tuple{<:Real, Symbol}) =
     PlotsBase.legend_pos_from_angle(pos[1], 0.0, 0.5, 1.0, 0.0, 0.5, 1.0)
 _py_legend_bbox(pos) = pos
+
+# the side of the plot area an outer legend sits on, beside it unless it is straight above or below
+function _py_outer_legend_side(sp)
+    (leg = PlotsBase.legend_angle(sp[:legend_position])) isa Tuple{<:Real, Symbol} && leg[2] ≡ :outer ||
+        return nothing
+    c, s = cosd(leg[1]), sind(leg[1])
+    return abs(c) > 0.1 ? (c < 0 ? :left : :right) : (s > 0 ? :top : :bottom)
+end
+
+# an outer legend is anchored at the edge of its subplot, past the axis labels and the title
+function _py_outer_legend_anchor(sp, side)
+    pa, bb = sp.plotarea, sp.bbox
+    s = sind(first(PlotsBase.legend_angle(sp[:legend_position])))
+    va = s > 0.1 ? "upper" : s < -0.1 ? "lower" : "center"
+    y = va == "upper" ? top(pa) : va == "lower" ? bottom(pa) : top(pa) + 0.5height(pa)
+    return if side ≡ :left
+        left(bb) + sp[:left_margin], y, "$va left"
+    elseif side ≡ :right
+        right(bb) - sp[:right_margin], y, "$va right"
+    elseif side ≡ :top
+        left(pa) + 0.5width(pa), top(bb) + sp[:top_margin], "upper center"
+    else
+        left(pa) + 0.5width(pa), bottom(bb) - sp[:bottom_margin], "lower center"
+    end
+end
 
 function _py_add_legend(plt::Plot, sp::Subplot, ax)
     (leg = sp[:legend_position]) ≡ :none && return
@@ -1721,8 +1752,9 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg = ax.legend(
         handles[order],
         labels[order];
-        loc = _py_legend_pos(leg),
+        loc = (side = _py_outer_legend_side(sp)) ≡ nothing ? _py_legend_pos(leg) : last(_py_outer_legend_anchor(sp, side)),
         bbox_to_anchor = _py_legend_bbox(leg),
+        borderaxespad = side ≡ nothing ? 0.5 : 0,
         scatterpoints = 1,
         fontsize = _py_thickness_scale(plt, sp[:legend_font_size]),
         facecolor = _py_color(sp[:legend_background_color]),
@@ -1766,6 +1798,11 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
 
         # ax.set_position signature: `[left, bottom, width, height]`
         bbox_to_pcts(sp.plotarea, figw, figh) |> ax.set_position
+        leg = ax.get_legend()
+        if (side = _py_outer_legend_side(sp)) ≢ nothing && !pyisnone(leg)
+            x, y = _py_outer_legend_anchor(sp, side)
+            leg.set_bbox_to_anchor(xy_mm_to_pcts(x, y, figw, figh), transform = ax.figure.transFigure)
+        end
 
         if haskey(sp.attr, :cbar_ax) && RecipesPipeline.is3d(sp)  # 2D plots are completely handled by axis dividers
             bb = sp.attr[:cbar_bbox]
