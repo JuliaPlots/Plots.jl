@@ -13,6 +13,9 @@ const Shapes = PlotsBase.Shapes
         @test coords(square) isa Tuple{Vector{S}, Vector{T}} where {T, S}
         @test Shape(:circle) isa Shape
 
+        @test Shape(Any[], Any[]) isa Shape{Float64, Float64}
+        @test vertices(Shape(Any[1, 2], Any[3, 4])) == [(1.0, 3.0), (2.0, 4.0)]
+
         xs = view([0.0, 1.0, 2.0, 1.25], 1:3)
         ys = view([6 4 7; 9 9 9], 1, :)
         tri = Shape(xs, ys)

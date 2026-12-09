@@ -30,6 +30,7 @@ Transforms the input into a correlation plot matrix.
 Meant to be overloaded by other types!
 """
 to_corrplot_matrix(x) = x
+to_corrplot_matrix(x::AbstractVector{<:AbstractVector}) = reduce(hcat, x)
 
 function update_ticks_guides(d::KW, labs, i, j, n)
     # d[:title]  = (i==1 ? _cycle(labs,j) : "")
