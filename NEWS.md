@@ -298,6 +298,7 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- Plotly backend: the legend shows when any subplot has one, where the last subplot decided it for the whole plot
 - The axis limits of a quiver that the backend draws itself (PGFPlotsX, Gaston) reach the tips of the arrows, which
   were cut off
 - Plotly backend: `legend = :outerright` puts the legend beside the plot, where it covered the right of it, and the

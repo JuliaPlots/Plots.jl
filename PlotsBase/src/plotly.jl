@@ -629,9 +629,11 @@ function plotly_legendrank!(plotattributes_out::KW, series::Series)
 end
 
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
-    plotattributes_out[:showlegend] = sp[:legend_position] ≢ :none
+    # plotly.js draws one legend for the whole plot: shown if a subplot has one, as the first of those sets it
+    sp[:legend_position] ≡ :none && return get!(plotattributes_out, :showlegend, false)
+    get(plotattributes_out, :showlegend, false) && return
+    plotattributes_out[:showlegend] = true
     legend_position = plotly_legend_pos(sp[:legend_position])
-    sp[:legend_position] ≡ :none && return
     return plotattributes_out[:legend] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
