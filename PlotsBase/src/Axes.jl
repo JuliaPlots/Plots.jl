@@ -185,7 +185,9 @@ function Commons.axis_limits(
         amin, amax = expand_limits_to_ticks(amin, amax, n, axis[:scale])
     end
 
-    aspect_ratio = get_aspect_ratio(sp)
+    # the axis a twin shares with its parent is extended as the parent's is
+    asp_sp = PlotsBase.istwin(sp) && sp.parent in axis.sps ? sp.parent : sp
+    aspect_ratio = get_aspect_ratio(asp_sp)
     if (
             !has_user_lims &&
                 consider_aspect &&
@@ -193,16 +195,16 @@ function Commons.axis_limits(
                 !(aspect_ratio ≡ :none || RecipesPipeline.is3d(sp))
         )
         aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
-        area = PlotsBase.plotarea(sp)
+        area = PlotsBase.plotarea(asp_sp)
         plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
         dist = amax - amin
 
         factor = if letter ≡ :x
-            ydist, = axis_limits(sp, :y, limits_modifiers(sp[:yaxis]), false) |> collect |> diff
+            ydist, = axis_limits(asp_sp, :y, limits_modifiers(asp_sp[:yaxis]), false) |> collect |> diff
             axis_ratio = aspect_ratio * ydist / dist
             axis_ratio / plot_ratio
         else
-            xdist, = axis_limits(sp, :x, limits_modifiers(sp[:xaxis]), false) |> collect |> diff
+            xdist, = axis_limits(asp_sp, :x, limits_modifiers(asp_sp[:xaxis]), false) |> collect |> diff
             axis_ratio = aspect_ratio * dist / xdist
             plot_ratio / axis_ratio
         end
@@ -435,7 +437,7 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     for (k, v) in kw
         haskey(plotattributes, k) || continue
         if k ≡ :discrete_values
-            foreach(x -> discrete_value!(axis, x), v)  # add these discrete values to the axis
+            foreach(x -> PlotsBase.discrete_value!(axis, x), v)  # add these discrete values to the axis
         elseif k ≡ :lims && isa(v, NTuple{2, Dates.TimeType})
             plotattributes[k] = (Dates.value(v[1]), Dates.value(v[2]))
         elseif k ≡ :guide && v isa AbstractString && isempty(v)

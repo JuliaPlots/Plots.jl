@@ -248,7 +248,7 @@ end
 # 3 arguments
 
 # surface-like... function
-@recipe f(x::AVec, y::AVec, zf::Function) = x, y, Surface(zf, x, y)  # TODO: replace with SurfaceFunction when supported
+@recipe f(x::AVec, y::AVec, zf::Function) = x, y, Surface(zf, x, y).surf  # TODO: replace with SurfaceFunction when supported
 
 # surface-like... matrix grid
 @recipe function f(x::AVec, y::AVec, z::AMat)  # COV_EXCL_LINE
