@@ -508,6 +508,16 @@ end
     end
 end
 
+@testset "PythonPlot keeps the minor ticks of the x axis" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:4; minorgrid = true, xminorticks = 1, yminorticks = 3)
+        PlotsBase.prepare_output(pl)
+        ndivs(axis) = PythonPlot.pyconvert(Any, axis.get_minor_locator().ndivs)
+        @test ndivs(pl[1].o.xaxis) == 2
+        @test ndivs(pl[1].o.yaxis) == 4
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
