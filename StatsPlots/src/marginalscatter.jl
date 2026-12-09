@@ -1,3 +1,18 @@
+"""
+    marginalscatter(x, y; kw...)
+    marginalscatter!(x, y; kw...)
+
+Draw a scatter plot of `x` and `y`, with the points of each variable projected onto the top and right edges. Non-finite points are dropped.
+
+# Keyword arguments
+- `density = false`: draw the marginals as kernel density estimates instead of scatters
+
+# Example
+```julia
+using StatsPlots
+marginalscatter(randn(1000), randn(1000))
+```
+"""
 @shorthands marginalscatter
 
 @recipe function f(::Type{Val{:marginalscatter}}, plt::AbstractPlot; density = false)
