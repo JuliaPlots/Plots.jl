@@ -52,6 +52,10 @@
 
 ### Fixed
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
+- PGFPlotsX backend: `draw_arrow` only adds the arrows, where it also reset the guide font and position on a
+  mirrored or `:origin` axis and the tick direction (#5166)
+- `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
+  the type's constructor and return the type when called with one argument (#4428)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
@@ -187,6 +191,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- PGFPlotsX backend: `yguide_font_valign` places the y guide along the axis, as in GR, where `yguide_font_halign` moved it (#3524)
+- PGFPlotsX backend: plotting empty vectors, as in `plot([], [])`, gives an empty plot instead of a `BoundsError` (#2795)
 - Log axes put minor ticks and a minor grid between major ticks less than a decade apart, as when zoomed in to
   `xlims = (1, 1.2)`, where there were none (#4443)
 - `mesh3d` without `connections` throws an error saying they are needed on all backends but plotly, the only one
@@ -266,6 +272,7 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- Plotly backend: annotations and `series_annotations` on a log axis are placed at their value, they landed far off (#2604)
 - `heatmap(Symmetric(m))` and other series data that cannot be written to element by element, such as `Hermitian`, no longer throw (#5177)
 - A recipe or `@series` block that ends by setting an attribute, as in `ribbon := ...`, returns no data, where the
   value it set was taken as the data of the series (#4426)
@@ -293,6 +300,16 @@
   `BoundsError` (#1589, #2925)
 - Plotly backend: `legend = :outerright` puts the legend beside the plot, where it covered the right of it, and the
   outer legend positions use anchors plotly.js knows
+- PythonPlot backend: a log axis shows values below `1e-16` apart, they were squashed into its linear part (#4206)
+- `framestyle = :origin` draws an axis whose origin is outside the limits at the nearest edge: GR left it out and
+  PythonPlot drew an empty image (#1848)
+- GR backend: the outermost tick labels are no longer clipped by the edge of the plot when a tick sits at the end of an axis, as with `xlims = (0, 10)` and a large tick font (#3223)
+- UnicodePlots backend: `showable(MIME("image/png"), plt)` is `false` unless FreeType and FileIO are loaded for png
+  output, so VS Code shows the plot as text instead of failing (#4956)
+- PythonPlot backend: a colorbar on the left, top or bottom goes past the tick labels, guide and title on its side,
+  with its tick labels facing out, where it covered them
+- PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
+  `:outerbottom` and `:outerleft` covered them
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 
