@@ -1342,7 +1342,7 @@ end
 
 # the plot area as drawn, narrowed by the colorbar, the legend and the aspect ratio, and for
 # a twin that of the subplot it overlays
-function gr_plotarea_viewport(sp, w, h, vp_canvas)
+function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     if PlotsBase.istwin(sp)
         vp = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
         return vp, gr_get_legend_geometry(vp, sp)
@@ -1351,7 +1351,25 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas)
     leg = gr_get_legend_geometry(vp, sp)
     gr_update_viewport_legend!(vp, sp, leg)
     gr_update_viewport_ratio!(vp, sp)
+    align && gr_align_linked!(vp, sp, w, h, vp_canvas)
     return vp, leg
+end
+
+# subplots linked on x in the same column, or on y in the same row, share the extent of their plot areas
+function gr_align_linked!(vp, sp, args...)
+    pa = plotarea(sp)
+    aligned(s, f, g) = s ≢ sp && !PlotsBase.istwin(s) && f(plotarea(s)) == f(pa) && g(plotarea(s)) == g(pa)
+    for s in sp[:xaxis].sps
+        aligned(s, left, right) || continue
+        v = first(gr_plotarea_viewport(s, args...; align = false))
+        vp.xmin, vp.xmax = max(vp.xmin, v.xmin), min(vp.xmax, v.xmax)
+    end
+    for s in sp[:yaxis].sps
+        aligned(s, top, bottom) || continue
+        v = first(gr_plotarea_viewport(s, args...; align = false))
+        vp.ymin, vp.ymax = max(vp.ymin, v.ymin), min(vp.ymax, v.ymax)
+    end
+    return vp
 end
 
 function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
@@ -1997,7 +2015,7 @@ function gr_label_ticks(sp, letter, ticks)
     y_offset = isy ? 0 : -0.008out_factor
 
     rot = ax[:rotation] % 360
-    ov = sp[:framestyle] ≡ :origin ? 0 : xor(oax[:flip], ax[:mirror]) ? oamax : oamin
+    ov = sp[:framestyle] ≡ :origin ? clamp(0, oamin, oamax) : xor(oax[:flip], ax[:mirror]) ? oamax : oamin
     sgn = ax[:mirror] ? -1 : 1
     sgn2 = iseven(Int(floor(rot / 90))) ? -1 : 1
     sgn3 = if isy
@@ -2046,6 +2064,7 @@ function gr_label_ticks_3d(sp, letter, ticks)
 
     cvs, dvs = ticks
 
+    GR.setwindow(-1, 1, -1, 1)
     axisθ = isz ? 270 : mod(gr_get_3d_axis_angle(cvs, nt, ft, letter), 360)  # issue: doesn't work with 1 tick
     axisϕ = mod(axisθ - 90, 360)
 
@@ -2081,7 +2100,6 @@ function gr_label_ticks_3d(sp, letter, ticks)
             -1 : 1
     end
 
-    GR.setwindow(-1, 1, -1, 1)
     for (cv, dv) in zip((ax[:flip] ? reverse(cvs) : cvs, dvs)...)
         xi, yi = gr_w3tondc(sort_3d_axes(cv, nt, ft, letter)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
