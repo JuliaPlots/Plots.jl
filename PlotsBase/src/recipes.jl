@@ -795,10 +795,11 @@ function _auto_binning_nbins(
     end
 end
 
+# with no data, a single empty bin
 _hist_edge(vs::NTuple{N, AbstractVector}, dim::Integer, binning::Integer) where {N} =
-    StatsBase.histrange(vs[dim], binning, :left)
+    isempty(vs[dim]) ? (0.0:1.0) : StatsBase.histrange(vs[dim], binning, :left)
 _hist_edge(vs::NTuple{N, AbstractVector}, dim::Integer, binning::Symbol) where {N} =
-    _hist_edge(vs, dim, _auto_binning_nbins(vs, dim, mode = binning))
+    _hist_edge(vs, dim, isempty(vs[dim]) ? 1 : _auto_binning_nbins(vs, dim, mode = binning))
 _hist_edge(vs::NTuple{N, AbstractVector}, dim::Integer, binning::AbstractVector) where {N} =
     binning
 
