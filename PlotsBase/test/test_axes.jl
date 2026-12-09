@@ -542,6 +542,13 @@ end
     end
 end
 
+@testset "minor ticks of a major step of 2 fall on halves (#5874)" begin
+    pl = plot(0:10; minorgrid = true, yticks = 0:2:10)
+    sp = first(pl)
+    ticks = PlotsBase.get_ticks(sp, sp[:yaxis], update = false)
+    @test filter(<(2), PlotsBase.get_minor_ticks(sp, sp[:yaxis], ticks)) == [0.5, 1, 1.5]
+end
+
 @testset "log minor ticks" begin
     # github.com/JuliaPlots/Plots.jl/issues/5789
     function minors(ylims, yticks; kw...)

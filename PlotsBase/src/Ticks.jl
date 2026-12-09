@@ -41,17 +41,26 @@ _transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Dates.TimeType} =
     Dates.value.(ticks)
 _transform_ticks(ticks::NTuple{2, Any}, axis) = (_transform_ticks(ticks[1], axis), ticks[2])
 
-function num_minor_intervals(axis)
+function num_minor_intervals(axis, ticks = ())
     n_ticks = axis[:minorticks]
     return if !(n_ticks isa Bool) && n_ticks isa Integer && n_ticks ≥ 0
         n_ticks + 1  # `n` minor ticks cut a major interval into `n + 1` pieces
     else   # `:auto` or `true`
         if (base = get(_log_scale_bases, axis[:scale], nothing)) == 10
             Int(base - 1)
+        elseif axis[:scale] ≡ :identity && _step_of_2(ticks)
+            4  # minor steps of 0.5, not 0.4
         else
             DEFAULT_MINOR_TICKS[] + 1
         end
     end::Int
+end
+
+# a major step of 2, 20, 0.2, ...
+function _step_of_2(ticks)
+    (ticks isa AVec{<:Real} && length(ticks) ≥ 2 && ticks[2] > ticks[1]) || return false
+    step = ticks[2] - ticks[1]
+    return step / exp10(floor(log10(step))) ≈ 2
 end
 
 no_minor_intervals(axis) =
@@ -86,7 +95,7 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
         ticks = [ticks[1] - first_step / ratio; ticks; ticks[end] + last_step * ratio]
     end
 
-    n_minor_intervals = num_minor_intervals(axis)
+    n_minor_intervals = num_minor_intervals(axis, first(ticks_and_labels))
     minorticks = sizehint!(eltype(ticks)[], n_minor_intervals * sub * length(ticks))
     for i in 2:length(ticks)
         lo = ticks[i - 1]
