@@ -592,6 +592,19 @@ end
     @test all(t -> any(m -> m ≈ t, mt), (2.0e4, 1.0e5, 1.0e10, 2.0e10))
 end
 
+@testset "log minor ticks inside a decade" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4443
+    for xlims in ((1, 1.2), (1, 2), (1, 5))
+        pl = plot(1:3; xscale = :log10, xlims, xminorgrid = true)
+        sp = first(pl)
+        t = PlotsBase.get_ticks(sp, sp[:xaxis], update = false)
+        mt = PlotsBase.get_minor_ticks(sp, sp[:xaxis], t)
+        @test !isempty(mt)
+        @test all(x -> xlims[1] ≤ x ≤ xlims[2], mt)
+        @test !any(x -> any(m -> m ≈ x, first(t)), mt)
+    end
+end
+
 @testset "axis guides (labels)" begin
     yguide(pl, idx = length(pl.subplots)) = PlotsBase.get_guide(pl.subplots[idx].attr[:yaxis])
 

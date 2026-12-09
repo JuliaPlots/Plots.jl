@@ -105,10 +105,11 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
         lo = ticks[i - 1]
         hi = ticks[i]
         (isfinite(lo) && isfinite(hi) && hi > lo) || continue
-        if log_scaled
+        decades = log_scaled ? round(Int, log(base, hi / lo)) : 0
+        if decades > 0
             # a pair can span several decades, not all pairs the same, so the count has
             # to be taken per pair rather than once for the whole axis
-            for e in 1:round(Int, log(base, hi / lo))
+            for e in 1:decades
                 lo_ = lo * base^(e - 1)
                 hi_ = lo_ * base
                 step = (hi_ - lo_) / n_minor_intervals
