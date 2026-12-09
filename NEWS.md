@@ -52,6 +52,9 @@
 
 ### Fixed
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
+- Linked axes line up: a linked axis takes the limits the aspect ratio of any of its subplots needs (#1990), and
+  on `gr` subplots linked on x in a column, or on y in a row, keep the same plot area when a colorbar, an outer
+  legend or the aspect ratio narrows one of them (#1912)
 - PGFPlotsX backend: `draw_arrow` only adds the arrows, where it also reset the guide font and position on a
   mirrored or `:origin` axis and the tick direction (#5166)
 - `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
