@@ -196,6 +196,8 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: `marginalscatter(x, y; density = true)` draws the densities of `x` and `y` on the margins, where it drew
+  that of the constant marker positions (#5397)
 - A `@userplot` such as `areaplot!` can be added to a subplot, as in `areaplot!(plt[1], x, y)` (#4898)
 - A type recipe gets its keywords for each argument of its type, as in `plot(x, x; mysize = 8)`, where only the first
   got them and the others the defaults (#4430)
