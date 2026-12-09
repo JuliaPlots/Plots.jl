@@ -224,6 +224,11 @@ with(:pgfplotsx) do
 
         @test wireframe(xs, ys, z, aspect_ratio = 1) isa PlotsBase.Plot
         # TODO: clims are wrong
+
+        # the axis shrinks to the aspect ratio, as with the other backends, github.com/JuliaPlots/Plots.jl/issues/4766
+        axis = first(get_pgf_axes(heatmap(1:4, 1:4, rand(4, 4); aspect_ratio = :equal, xlims = (0.5, 4.5))))
+        @test axis["unit vector ratio"] == "1 1" && axis["unit rescale keep size"] == "false"
+        @test !haskey(first(get_pgf_axes(plot(1:3))).options.dict, "unit vector ratio")
     end
 
     @testset "Colorbar style" begin
