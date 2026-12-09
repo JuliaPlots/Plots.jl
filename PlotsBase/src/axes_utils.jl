@@ -274,8 +274,8 @@ function add_major_or_minor_segments_2d(
         f, invf = scale_inverse_scale_func(oax[:scale])
         tick_start, tick_stop = if sp[:framestyle] ≡ :origin
             oamin, oamax = oamM
-            t = invf(f(0) + factor * (f(oamax) - f(oamin)))
-            (-t, t)
+            t = factor * (f(oamax) - f(oamin))
+            (invf(f(first(oas)) - t), invf(f(first(oas)) + t))
         else
             ticks_in = ax[:tick_direction] ≡ :out ? -1 : 1
             oa1, oa2 = oas
@@ -315,7 +315,11 @@ function axis_drawing_info(sp, letter)
 
     if sp[:framestyle] ≢ :none
         isy = letter ≡ :y
-        oa1, oa2 = oas = if sp[:framestyle] in (:origin, :zerolines)
+        oa1, oa2 = oas = if sp[:framestyle] ≡ :origin
+            # at the nearest edge when the origin is outside the limits
+            o = clamp(0, oamM...)
+            o, o
+        elseif sp[:framestyle] ≡ :zerolines
             0, 0
         else
             xor(ax[:mirror], oax[:flip]) ? reverse(oamM) : oamM
