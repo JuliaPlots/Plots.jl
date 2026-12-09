@@ -176,13 +176,11 @@ end
         if errorstyle ≡ :ribbon
             seriestype := :path
             @series begin
-                x := x
-                y := y_central
                 ribbon := y_error
                 fillalpha --> 0.1
                 linecolor := groupcolor[g]
                 fillcolor := groupcolor[g]
-                () # Suppress implicit return
+                x, y_central
             end
 
         elseif errorstyle ≡ :stick
@@ -222,10 +220,8 @@ end
             seriestype := :line
             @series begin
                 primary := true
-                x := x
-                y := y_central
                 linecolor := groupcolor[g]
-                ()
+                x, y_central
             end
 
         elseif errorstyle ≡ :plume
@@ -241,8 +237,6 @@ end
                 # Background paths
                 @series begin
                     primary := false
-                    x := x
-                    y := y_sub_sample[:, i]
                     # Set the stick color
                     if secondarycolor ≡ nothing || secondarycolor ≡ :matched
                         linecolor := groupcolor[g]
@@ -251,7 +245,7 @@ end
                     end
                     linealpha := secondarylinealpha
                     linewidth := secondarylinewidth
-                    () # Suppress implicit return
+                    x, y_sub_sample[:, i]
                 end
             end
 
@@ -259,11 +253,9 @@ end
             seriestype := :line
             @series begin
                 primary := true
-                x := x
-                y := y_central
                 linecolor := groupcolor[g]
                 linewidth --> 3 # Make it stand out against the plume better
-                ()
+                x, y_central
             end
         else
             error("Invalid error style. Valid symbols include :ribbon, :stick, or :plume.")
