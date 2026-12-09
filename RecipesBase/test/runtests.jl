@@ -9,7 +9,7 @@ const KW = Dict{Symbol, Any}
 
 RB.is_key_supported(k::Symbol) = true
 
-for t in map(i -> Symbol(:T, i), 1:8)
+for t in map(i -> Symbol(:T, i), 1:9)
     @eval struct $t end
 end
 
@@ -190,6 +190,19 @@ end
             )
             1
         end
+    end
+
+    @testset "a body that ends by setting an attribute returns no arguments (#4426)" begin
+        RB.@recipe function plot(t::T9, n::Integer)
+            RB.@series begin
+                y := n
+            end
+            x := 1
+            ribbon --> 2n
+        end
+        data_list = RB.apply_recipe(KW(), T9(), 3)
+        @test [d.args for d in data_list] == [(), ()]
+        @test data_list[2].plotattributes[:ribbon] == 6
     end
 end  # @testset "@recipe"
 

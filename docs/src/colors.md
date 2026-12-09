@@ -83,3 +83,4 @@ foreground\_color\_text    | foreground\_color\_subplot
 - `color_palette` determines the colors assigned when `seriescolor ≡ :auto`:
     - If passed a vector of colors, it will force cycling of those colors
     - If passed a gradient, it will infinitely draw unique colors from that gradient, attempting to spread them out
+    - The palette of a theme is `theme_palette(:wong)`, and `seriescolor = i` picks the `i`th color of the palette

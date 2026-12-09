@@ -1,5 +1,6 @@
 using MultivariateStats
 using Distributions
+using Dates
 using StableRNGs
 using Clustering
 using StatsPlots
@@ -8,7 +9,9 @@ using RDatasets
 using Interact
 using NaNMath
 using Plots
+using Dates
 using Test
+import GR
 
 const PlotsBase = Plots.PlotsBase
 
@@ -49,6 +52,32 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     gplr = groupedbar(data, bar_position = :stack)
     @test NaNMath.maximum(gplr[1][1][:y]) == 22
     @test NaNMath.maximum(gplr[1][end][:y]) == 12
+
+    dates = Date(2020):Day(1):Date(2020, 1, 4)
+    gpd = groupedbar(dates, rand(4, 2), bar_position = :stack)
+    @test gpd[1][:xaxis][:ticks][2] == collect(dates)
+    @test gpd[1][:xaxis][:extrema].emax < 5
+
+    gpf = groupedbar(
+        repeat(["a", "b"], inner = 2),
+        rand(4),
+        group = repeat(["x", "y"], 2),
+        xformatter = s -> "<$s>",
+    )
+    @test gpf[1][:xaxis][:ticks][2] == ["<a>", "<b>"]
+
+    for perm in ((:y, :x), (:x, :y))
+        gpp = groupedbar(rand(3, 2), permute = perm, ylims = (0, 5))
+        @test gpp[1][:xaxis][:lims] == (0, 5)
+        @test gpp[1][:yaxis][:lims] ≡ :auto
+        gph = groupedhist(randn(100), group = rand(1:2, 100), permute = perm, ylims = (0, 5))
+        @test gph[1][:xaxis][:lims] == (0, 5)
+    end
+
+    # each group gets its own annotations (#5398)
+    pl = groupedbar(["A", "A", "B"], [1, 2, 3]; group = ["2020", "2021", "2020"], series_annotations = [1, 2, 3])
+    anns = [s[:series_annotations] for s in pl[1].series_list]
+    @test [[t.str for t in a.strs] for a in filter(!isnothing, anns)] == [["1", "3"], ["2", ""]]
 end # testset
 
 @testset "dendrogram" begin
@@ -96,6 +125,11 @@ end
         @test pbern[1][1][:x][4:5] == ones(2)
         @test pbern[1][1][:y][[1, 4]] == zeros(2)
         @test pbern[1][1][:y][[2, 5]] == [0.75, 0.25]
+
+        # github.com/JuliaPlots/Plots.jl/issues/5404
+        x = plot(LogNormal(0, 1.0e-3))[1][1][:x]
+        @test 0.98 < first(x) && last(x) < 1.01
+        @test StatsPlots.default_range(Beta(2, 5)) == (0, 1)
 
         pdirac = plot(Dirac(0.25))
         @test pdirac[1][1][:x][1:2] == [0.25, 0.25]
@@ -210,6 +244,13 @@ end
         errorline!(x, y[:, :, 6], errortype = :percentile, errorstyle = :stick)
         @test show(devnull, pl) isa Nothing
     end
+
+    # date x values stay dates, github.com/JuliaPlots/Plots.jl/issues/5290
+    t = DateTime(2000):Hour(1):DateTime(2000, 1, 2)
+    pl = plot(t, randn(StableRNG(1), length(t)))
+    errorline!(t[10:20], randn(StableRNG(2), 11, 5))
+    @test isempty(pl[1][:xaxis][:discrete_values])
+    @test show(devnull, MIME("image/png"), pl) isa Nothing
 end
 
 @testset "qqplot" begin
@@ -243,6 +284,11 @@ end
     y = randn(rng, 1024)
     pl = marginalkde(x, x + y)
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
+    @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
+    @test_throws "has only 1 subplot" marginalkde!(plot(), x, y)
+    @test marginalkde!(pl, x, y) isa PlotsBase.Plot
 end
 
 @testset "violin" begin
@@ -288,6 +334,14 @@ end
 @testset "density" begin
     pl = density(rand(StableRNG(1337), 100_000), label = "density(rand())")
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5509, a distribution is drawn as its pdf
+    with(:gr) do
+        for d in (Normal(), Poisson(3))
+            a, b = density(d)[1][1], plot(d)[1][1]
+            @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
+        end
+    end
 end
 
 @testset "permute" begin
@@ -312,6 +366,13 @@ end
     pl = plot(StatsBase.ecdf(randn(StableRNG(1337), 100)), label = "Normal")
     ecdfplot!(rand(Cauchy(), 100); label = "Cauchy")
     @test show(devnull, pl) isa Nothing
+
+    # github.com/JuliaPlots/Plots.jl/issues/5292
+    with(:gr) do
+        pl = ecdfplot(1:100; group = repeat(["A", "B"]; inner = 50))
+        @test extrema(pl[1][1][:x]) == (1, 50) && pl[1][1][:y][end] == 1
+        @test extrema(pl[1][2][:x]) == (51, 100) && pl[1][2][:y][end] == 1
+    end
 end
 
 @testset "corrplot / cornerplot" begin
@@ -323,6 +384,11 @@ end
     # the 2d histograms keep their gradient, only the histograms take the foreground color
     @test pl[2][1][:fillcolor] isa PlotsBase.ColorGradient
     @test pl[1][1][:fillcolor] == PlotsBase.plot_color(:black)
+
+    # a vector of columns gives the same plot as the matrix, github.com/JuliaPlots/Plots.jl/issues/5513
+    pl = corrplot([M[:, 1], M[:, 2]])
+    @test length(pl.subplots) == 4
+    @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
 
     pl = cornerplot(M)
     @test show(devnull, pl) isa Nothing
@@ -336,6 +402,13 @@ end
     @df singers boxplot!(string.(:VoicePart), :Height, fillalpha = 0.75, linewidth = 2)
     @df singers dotplot!(string.(:VoicePart), :Height, marker = (:black, stroke(0)))
     @test true
+
+    # github.com/JuliaPlots/Plots.jl/issues/5306
+    x = ones(7)
+    x[2] -= 1.0e-16
+    with(:gr) do
+        @test all(==(1), dotplot(x)[1][1][:x])
+    end
 end
 
 @testset "ea_histogram" begin
@@ -648,4 +721,13 @@ end
 
     pl = boxplot(xx * 20_000, yy, xticks = (xtick * 20_000, xtick))
     @test show(devnull, pl) isa Nothing
+end
+
+@testset "boxplot and violin with missing values" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5401
+    x, y = repeat(["a", "b"], 5), [1.0, 2.0, 3.0, 4.0, NaN, 5.0, missing, 6.0, 7.0, 8.0]
+    with(:gr) do
+        @test show(devnull, boxplot(x, y)) isa Nothing
+        @test show(devnull, violin(x, y)) isa Nothing
+    end
 end
