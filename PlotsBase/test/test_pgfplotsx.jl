@@ -146,6 +146,17 @@ with(:pgfplotsx) do
         ) isa PlotsBase.Plot
     end
 
+    @testset "Shape markers" begin
+        # sized by the mark size, and declared for each series on the plot drawn
+        tri, sq = Shape([(-1, -1), (1, -1), (0, 1)]), Shape([-1, 1, 1, -1], [-1, -1, 1, 1])
+        pl = plot(scatter(1:2; marker = tri), scatter([1:2 1:2]; marker = [tri sq]))
+        marks = [p.options["mark"] for ax in get_pgf_axes(pl) for p in ax.contents if p isa PGFPlotsX.Plot && haskey(p.options.dict, "mark")]
+        decls = filter(contains("pgfdeclareplotmark"), pl.o.the_plot.preamble)
+        @test length(marks) == 3 && allunique(marks)
+        @test all(m -> any(contains("{$m}"), decls), marks)
+        @test all(contains("\\pgfplotmarksize"), decls)
+    end
+
     @testset "Layout" begin
         @test plot(
             PlotsBase.fakedata(100, 10),

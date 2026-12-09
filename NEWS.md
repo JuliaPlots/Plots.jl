@@ -303,6 +303,8 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- PGFPlotsX backend: a `Shape` marker is sized by `markersize` like the other markers and drawn in 3d, where it was
+  sized in axis units, so it hardly showed unless the axes spanned about 0 to 1, and two series could share a shape
 - A histogram of no data, such as `histogram(Float64[])`, `histogram([NaN])` or the empty series of `histogram(2)`, is
   drawn empty, where it threw `ArgumentError: reducing over an empty collection` (#931)
 - Plotly backend: the legend shows when any subplot has one, where the last subplot decided it for the whole plot
@@ -320,6 +322,8 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
+  the axis line
 - GR, PGFPlotsX and Plotly backends: a `wireframe` takes its `linecolor` and `linewidth`, where GR drew it black,
   PGFPlotsX in the default blue of pgfplots, and Plotly only widened the lines it highlights on hover
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
