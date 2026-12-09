@@ -1418,7 +1418,6 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
             # minorticks
             if !no_minor_intervals(axis) && has_major_ticks
-                ax.minorticks_on()
                 t = ttype ≡ :ticks_and_labels ? first(ticks) : ticks
                 step = t isa AVec{<:Real} && length(t) ≥ 2 ? t[2] - t[1] : nothing
                 n_minor_intervals = num_minor_intervals(axis, step)
