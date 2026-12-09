@@ -52,6 +52,11 @@
 
 ### Fixed
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
+- Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
+  pixel, which was slow to draw (#5050)
+- Linked axes line up: a linked axis takes the limits the aspect ratio of any of its subplots needs (#1990), and
+  on `gr` subplots linked on x in a column, or on y in a row, keep the same plot area when a colorbar, an outer
+  legend or the aspect ratio narrows one of them (#1912)
 - PGFPlotsX backend: `draw_arrow` only adds the arrows, where it also reset the guide font and position on a
   mirrored or `:origin` axis and the tick direction (#5166)
 - `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
@@ -298,6 +303,13 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- A histogram of no data, such as `histogram(Float64[])`, `histogram([NaN])` or the empty series of `histogram(2)`, is
+  drawn empty, where it threw `ArgumentError: reducing over an empty collection` (#931)
+- Plotly backend: the legend shows when any subplot has one, where the last subplot decided it for the whole plot
+- The axis limits of a quiver that the backend draws itself (PGFPlotsX, Gaston) reach the tips of the arrows, which
+  were cut off
+- Plotly backend: `legend = :outerright` puts the legend beside the plot, where it covered the right of it, and the
+  outer legend positions use anchors plotly.js knows
 - PythonPlot backend: a log axis shows values below `1e-16` apart, they were squashed into its linear part (#4206)
 - `framestyle = :origin` draws an axis whose origin is outside the limits at the nearest edge: GR left it out and
   PythonPlot drew an empty image (#1848)

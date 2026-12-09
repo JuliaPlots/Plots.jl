@@ -69,6 +69,11 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Quiver limits reach the arrow tips" begin
+        pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
+        @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+    end
+
     @testset "Heatmap with a reversed x keeps the y axis on the left" begin
         # seen from above in 3d, where pgfplots puts the axis on the side of the data
         opt(pl) = first(get_pgf_axes(pl)).options

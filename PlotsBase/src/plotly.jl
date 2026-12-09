@@ -180,6 +180,7 @@ const _plotly_seriestypes = [
     :scattergl,
     :straightline,
     :mesh3d,
+    :image,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -629,9 +630,11 @@ function plotly_legendrank!(plotattributes_out::KW, series::Series)
 end
 
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
-    plotattributes_out[:showlegend] = sp[:legend_position] ≢ :none
+    # plotly.js draws one legend for the whole plot: shown if a subplot has one, as the first of those sets it
+    sp[:legend_position] ≡ :none && return get!(plotattributes_out, :showlegend, false)
+    get(plotattributes_out, :showlegend, false) && return
+    plotattributes_out[:showlegend] = true
     legend_position = plotly_legend_pos(sp[:legend_position])
-    sp[:legend_position] ≡ :none && return
     return plotattributes_out[:legend] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
@@ -665,26 +668,15 @@ plotly_legend_position_mapping = let center = 0.5,
         bottomright = (coords = [xright, ybot], xanchor = "right", yanchor = "bottom"),
         topright = (coords = [xright, ytop], xanchor = "right", yanchor = "top"),
         topleft = (coords = [xleft, ytop], xanchor = "left", yanchor = "top"),
-        outertop = (coords = [center, youtertop], xanchor = "upper", yanchor = "middle"),
-        outerbottom = (coords = [center, youterbot], xanchor = "lower", yanchor = "middle"),
-        outerleft = (coords = [xouterleft, center], xanchor = "left", yanchor = "top"),
-        outerright = (coords = [xouterright, center], xanchor = "right", yanchor = "top"),
-        outertopleft = (coords = [xouterleft, ytop], xanchor = "upper", yanchor = "left"),
-        outertopright = (
-            coords = [xouterright, ytop],
-            xanchor = "upper",
-            yanchor = "right",
-        ),
-        outerbottomleft = (
-            coords = [xouterleft, ybot],
-            xanchor = "lower",
-            yanchor = "left",
-        ),
-        outerbottomright = (
-            coords = [xouterright, ybot],
-            xanchor = "lower",
-            yanchor = "right",
-        ),
+        # an outer legend is anchored on its side away from the plot
+        outertop = (coords = [center, youtertop], xanchor = "center", yanchor = "middle"),
+        outerbottom = (coords = [center, youterbot], xanchor = "center", yanchor = "middle"),
+        outerleft = (coords = [xouterleft, center], xanchor = "right", yanchor = "middle"),
+        outerright = (coords = [xouterright, center], xanchor = "left", yanchor = "middle"),
+        outertopleft = (coords = [xouterleft, ytop], xanchor = "right", yanchor = "top"),
+        outertopright = (coords = [xouterright, ytop], xanchor = "left", yanchor = "top"),
+        outerbottomleft = (coords = [xouterleft, ybot], xanchor = "right", yanchor = "bottom"),
+        outerbottomright = (coords = [xouterright, ybot], xanchor = "left", yanchor = "bottom"),
         default = (coords = [xright, ytop], xanchor = "auto", yanchor = "auto"),
     )
 end
@@ -815,6 +807,13 @@ plotly_data(v) = v ≢ nothing ? collect(v) : v
 plotly_data(v::AbstractArray) = v
 plotly_data(surf::Surface) = surf.surf
 plotly_data(v::AbstractArray{R}) where {R <: Rational} = float(v)
+
+# the center of the first pixel and the size of one, from the edges of an image
+function plotly_image_pixels(edges, n)
+    d = (last(edges) - first(edges)) / n
+    return first(edges) + d / 2, d
+end
+plotly_rgba(c) = (c = RGBA(c); (round.(Int, 255 .* (red(c), green(c), blue(c)))..., alpha(c)))
 
 plotly_native_data(axis::Axis, a::Surface) = Surface(plotly_native_data(axis, a.surf))
 plotly_native_data(axis::Axis, data::AbstractArray) =
@@ -1034,6 +1033,12 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
         end
         plotattributes_out[:showscale] = hascolorbar(sp)
+    elseif st ≡ :image
+        plotattributes_out[:type] = "image"
+        plotattributes_out[:colormodel] = "rgba"
+        plotattributes_out[:z] = [plotly_rgba.(row) for row in eachrow(z)]
+        plotattributes_out[:x0], plotattributes_out[:dx] = plotly_image_pixels(x, size(z, 2))
+        plotattributes_out[:y0], plotattributes_out[:dy] = plotly_image_pixels(y, size(z, 1))
     else
         @maxlog_warn "Plotly: seriestype $st isn't supported."
         return KW()
