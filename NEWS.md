@@ -51,6 +51,7 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
@@ -186,6 +187,47 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- `mesh3d` without `connections` throws an error saying they are needed on all backends but plotly, the only one
+  that finds the triangles itself (#4692)
+- `ohlc` takes `Date` and `DateTime` x values, where it failed with an `InexactError` from the bar width (#4086)
+- StatsPlots: a distribution far from its bound, as `LogNormal(0, 1e-3)`, is plotted around its quantiles and no
+  longer as a flat line from the bound (#5404)
+- StatsPlots: `boxplot` and `violin` drop `missing` and `NaN` values of each group, where they threw that quantiles are
+  undefined (#5401)
+- StatsPlots: `dotplot` no longer throws on values that are almost identical (#5306)
+- StatsPlots: `ecdfplot` with `group` computes the ECDF of each group, where it drew the ECDF of all the data for
+  every group (#5292)
+- StatsPlots: `errorline` with date or time `x` values no longer fails when drawing, and keeps them as dates on the axis (#5290)
+- A series asking for a subplot the plot does not have, as `marginalkde!` does on a plot with one subplot, gives a
+  clear error where it gave a `BoundsError` (#5384)
+- StatsPlots: `marginalkde` with `group` gives a clear error, where the density vectors were filtered as if they
+  held the data (#5310)
+- StatsPlots: `corrplot` and `cornerplot` take a vector of columns, as in `@df df corrplot([:x1, :x2])`, where it
+  threw a `MethodError` (#5513)
+- StatsPlots: stacked `groupedbar` with `Date` or other non-numeric `x` places the bars at the ticks, as with `bar_position = :dodge` (#5387, #5550)
+- StatsPlots: `groupedbar` with categorical `x` applies `xformatter` to the tick labels (#5280)
+- StatsPlots: `groupedbar` and `groupedhist` with `permute` apply `ylims` to the same axis as `bar` does (#5300)
+- Error bars no longer repeat the `series_annotations` of their data points, so `yerror` with `series_annotations` labels each point once (#5448)
+- GraphRecipes: `graphplot` draws self edges on graphs with one node, on every node of a circular layout, and in 3d,
+  and draws `dim = 3` graphs with `curves = false` and nodes sharing a position, where they threw (#5335, #5241, #5354,
+  #5247, #5238), and an edge label on a self edge is drawn once when `curves = false` (#5108)
+- GraphRecipes: nodes with an empty name are drawn, `nothing` and `missing` names are left blank, `edgelabel`
+  accepts any `AbstractDict` and is no longer changed, `method = :tree` and `:buchheim` draw `edgelabel`, and
+  `TreePlot` plots a tree of one node (#5244, #5245, #5252, #5279, #5265, #5239)
+- `Date` ticks given as `xticks` are labeled with the date alone, as `2021-01-10`, rather than `2021-01-10T00:00:00` (#4323)
+- `link = :all` (or `:x`, `:y`) no longer errors for plots that are themselves a plot nested in a plot (#2767)
+- `fillrange` takes `Date` and `DateTime` values, so `bar` of dates filled down to a date no longer errors (#4397)
+- `Shape(Any[], Any[])` makes an empty shape, where it ran into a `StackOverflowError` (#3578)
+- StatsPlots: `groupedbar` with `group` and `series_annotations` gives each group its own annotations, where it threw
+  (#5398)
+- A subplot keeps `framestyle = :box` under `twinx` or `twiny`, where it became `:axes`, and the box no longer repeats
+  the ticks of an axis on the side where the twin has its own. PythonPlot puts the labels of a mirrored axis in a box
+  on its side, and PGFPlotsX keeps the ticks of a boxed twin off the other side too (#4951)
+- StatsPlots: `density` of a distribution draws its pdf as `plot` does, where it drew a kernel density estimate of the pdf values (#5509, #4882)
+- A `NaN` between dates or times in a data vector, which breaks the line into segments, no longer errors (#1465)
+- GR backend: a grid of plots with a negative `margin` no longer draws over itself: tick labels of hidden axes took up
+  room, and the outer subplots were pushed off the canvas (#2817)
+- `ribbon` takes the distances below and above the line as a vector of two vectors, as it does as a tuple (#3162)
 - `palette` (`color_palette`) takes the name of a color scheme as a `String`, as it does a `Symbol` (#4839)
 - A keyword that starts with an axis letter and is no attribute, such as `xribbon`, is ignored with a warning, where it threw a `KeyError` (#2702)
 - Plotly backend: a `ribbon` no longer draws markers on its bounds (#3537)
@@ -222,6 +264,31 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- `heatmap(Symmetric(m))` and other series data that cannot be written to element by element, such as `Hermitian`, no longer throw (#5177)
+- A recipe or `@series` block that ends by setting an attribute, as in `ribbon := ...`, returns no data, where the
+  value it set was taken as the data of the series (#4426)
+- GR backend: `contourf` and its colorbar take the values below the lowest of the given `levels` as those above the highest,
+  with the lowest color, where they were left blank (#3106)
+- GR backend: a polar plot is no longer mirrored when a plot with a flipped axis was drawn before it
+- `xdiscrete_values` and the other `discrete_values` attributes no longer error with `UndefVarError: discrete_value!` (#5439)
+- GR and Plotly backends: a ribbon or fillrange with `NaN` gaps is filled on each side of them, where the fill was
+  joined across the gaps (#2923)
+- Plotly backends: a scatter whose markers vary from point to point is one trace taking them per point, where it was a
+  trace a point and slow to draw: 2500 points in 3d with a color each render in 1.8 s, where they took 6.8 s (#3778)
+- Plotly and PlotlyJS: a `surface` whose `x`, `y` and `z` do not have matching dimensions throws an `ArgumentError`, where it
+  silently drew nothing (#3498)
+- GR draws `contour` and `contourf` with `projection = :polar` inside the polar axes, where it drew a
+  cartesian square over them (#5760)
+- A `twinx` or `twiny` overlay takes the aspect-extended limits of the axis it shares with its parent, as with `aspect_ratio = :equal` on the parent, where it kept its own and drew out of line (#4987)
+- GR backend: the bars of a polar `histogram` (any `bar` or `shape` series in a polar plot) are drawn around the center instead of in cartesian coordinates, so `histogram(θ; projection = :polar)` no longer shows rectangles (#1952)
+- GR backend: 3d axes, grids and back walls follow the camera azimuth, so the axes stay on the front edges for
+  cameras such as `(-45, 50)` and `(135, 30)` (#4699)
+- `plot3d(x, y, f)` with a function of two variables no longer errors, and `plot(x, y, f)` draws the contours as a matrix `z` does, where it drew a line (#4628)
+- GR draws `surface`, `wireframe` and `mesh3d` series on a log x or y axis, where they were drawn as on a linear one
+  (#4969)
+- PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
+- `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
+  `BoundsError` (#1589, #2925)
 - UnicodePlots backend: `showable(MIME("image/png"), plt)` is `false` unless FreeType and FileIO are loaded for png
   output, so VS Code shows the plot as text instead of failing (#4956)
 

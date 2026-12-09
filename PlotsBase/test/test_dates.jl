@@ -33,3 +33,28 @@ end
     pl = plot(x, y, xlims = span, limits_modifiers = :none)
     @test PlotsBase.xlims(pl) == ref_xlims
 end
+
+@testset "ohlc on dates" begin
+    o = PlotsBase.OHLC[(2i, 4i, i, 3i) for i in 1:5]
+    for x in (Date(2019, 11, 1):Day(1):Date(2019, 11, 5), DateTime(2019, 11, 1) .+ Hour.(0:4))
+        pl = ohlc(x, o)
+        @test filter(!isnan, pl[1][1][:x])[1] < Dates.value(first(x))
+        @test PlotsBase.xlims(pl)[2] > Dates.value(last(x))
+    end
+end
+
+@testset "Date ticks are labeled by their date" begin
+    x = Date(2021, 1, 1):Day(1):Date(2021, 12, 31)
+    pl = plot(x, 1:length(x); xticks = x[10]:Day(60):x[end - 10])
+    _, labels = PlotsBase.Commons.get_ticks(pl[1], pl[1][:xaxis])
+    @test first(labels) == "2021-01-10"
+end
+
+@testset "NaN breaks between date segments" begin
+    x = Any[DateTime(2017, 1, 1), DateTime(2017, 1, 5), NaN, DateTime(2017, 1, 10), DateTime(2017, 1, 15)]
+    pl = plot(x, Any[Date(2017, 1, 1), Date(2017, 1, 5), NaN, Date(2017, 1, 10), Date(2017, 1, 15)])
+    xs = pl[1][1][:x]
+    @test isnan(xs[3])
+    @test xs[[1, 2, 4, 5]] == Dates.value.(x[[1, 2, 4, 5]])
+    @test PlotsBase.xlims(pl)[2] ≥ Dates.value(DateTime(2017, 1, 15))
+end

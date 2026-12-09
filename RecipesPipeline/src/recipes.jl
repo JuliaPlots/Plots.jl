@@ -14,7 +14,8 @@ epochdays2epochms(x) = Dates.datetime2epochms(epochdays2datetime(x))
 
 dateformatter(dt::Integer) = string(Date(Dates.UTD(dt)))
 
-dateformatter(dt::Real) = string(DateTime(Dates.UTM(epochdays2epochms(dt))))
+dateformatter(dt::Real) =
+    isinteger(dt) ? dateformatter(Int(dt)) : string(DateTime(Dates.UTM(epochdays2epochms(dt))))
 
 datetimeformatter(dt) = string(DateTime(Dates.UTM(round(dt))))
 timeformatter(t) = string(Dates.Time(Dates.Nanosecond(round(t))))
