@@ -44,6 +44,9 @@ with(:pgfplotsx) do
         @test reversed(plot(rand(5, 2), legend_order = :reversed))
         pl = plot(rand(5, 2), legend_order = [2, 1])
         @test_logs (:warn, r"can only reverse") get_pgf_axes(pl)
+        # a legend placed by its angle
+        leg = first(get_pgf_axes(plot(1:2; label = "a", legend = (0, :outer)))).options["legend style"]
+        @test leg["anchor"] == "west"
     end
 
     @testset "3D docs example" begin

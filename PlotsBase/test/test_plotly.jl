@@ -188,6 +188,9 @@ Sys.isunix() && with(:plotly) do
             @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
             @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
         end
+        # a legend placed by its angle
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
     @testset "Legend order" begin

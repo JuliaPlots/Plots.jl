@@ -1103,11 +1103,11 @@ function pgfx_get_legend_pos(v::Tuple{<:Real, Symbol})
         "west" "center" "east"
         "north west" "north" "north east"
     ]
-    I = legend_anchor_index(s)
+    i, j = PlotsBase.legend_anchor_index(s), PlotsBase.legend_anchor_index(c)
     rect, anchor = if v[2] ≡ :inner
-        (0.07, 0.5, 1.0, 0.07, 0.52, 1.0), anchors[I, I]
+        (0.07, 0.5, 1.0, 0.07, 0.52, 1.0), anchors[i, j]
     else
-        (-0.15, 0.5, 1.05, -0.15, 0.52, 1.1), anchors[4 - I, 4 - I]
+        (-0.15, 0.5, 1.05, -0.15, 0.52, 1.1), anchors[4 - i, 4 - j]
     end
     return "at" => string(PlotsBase.legend_pos_from_angle(v[1], rect...)),
         "anchor" => anchor
