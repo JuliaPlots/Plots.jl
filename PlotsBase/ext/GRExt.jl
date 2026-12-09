@@ -1151,6 +1151,18 @@ function gr_get_ticks_size(ticks, rot)
     return w, h
 end
 
+# half the size along the axis of the tick labels at its two ends
+function gr_tick_overhang(ax, ticks, lims)
+    lo = hi = 0.0
+    for (cv, dv) in zip(ticks...)
+        w, h = gr_text_size(dv)
+        half = (ax[:letter] ≡ :y ? h : w) / 2
+        isapprox(cv, lims[1]) && (lo = max(lo, half))
+        isapprox(cv, lims[2]) && (hi = max(hi, half))
+    end
+    return lo, hi
+end
+
 function gr_extra_distance(sp, key, fallback_key = key)
     kwargs = sp[:extra_kwargs]
     selected = haskey(kwargs, key) ? key : fallback_key
@@ -1298,6 +1310,14 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 else
                     padding[guide_side][] += 1mm + last(gr_text_size(guide)) * unit
                 end
+            end
+            # the outermost tick labels overhang the ends of the axis (#3223)
+            if ax[:showaxis] && ax[:rotation] == 0 && !isempty(first(tc))
+                gr_set_tickfont(sp, ax)
+                lo, hi = gr_tick_overhang(ax, tc, axis_limits(sp, ax[:letter]))
+                lo_side, hi_side = ax[:letter] ≡ :y ? (:bottom, :top) : (:left, :right)
+                padding[lo_side][] = max(padding[lo_side][], lo * unit)
+                padding[hi_side][] = max(padding[hi_side][], hi * unit)
             end
         end
     end
