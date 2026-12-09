@@ -292,6 +292,7 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- GR backend: the outermost tick labels are no longer clipped by the edge of the plot when a tick sits at the end of an axis, as with `xlims = (0, 10)` and a large tick font (#3223)
 - UnicodePlots backend: `showable(MIME("image/png"), plt)` is `false` unless FreeType and FileIO are loaded for png
   output, so VS Code shows the plot as text instead of failing (#4956)
 - PythonPlot backend: a colorbar on the left, top or bottom goes past the tick labels, guide and title on its side,
