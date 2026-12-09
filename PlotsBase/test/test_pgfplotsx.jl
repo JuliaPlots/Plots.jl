@@ -331,6 +331,13 @@ with(:pgfplotsx) do
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
         # end
+
+        # pgfplots has no quiver on a log axis, the arrows are paths with tips there
+        plots(pl) = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        tips(p) = !haskey(p.options.dict, "quiver") && any(k -> occursin("Stealth", k), keys(p.options.dict))
+        pl = plot(1:3, 1:3; quiver = ([1, 1, 1], [1, 1, 1]), seriestype = :quiver, xscale = :log10)
+        @test length(plots(pl)) == 3 && all(tips, plots(pl))
+        @test tips(only(plots(plot([1, 10, 100], [1, 3, 2]; arrow = true, yscale = :log10))))
     end
 
     @testset "Annotations" begin
