@@ -293,6 +293,10 @@
   `BoundsError` (#1589, #2925)
 - UnicodePlots backend: `showable(MIME("image/png"), plt)` is `false` unless FreeType and FileIO are loaded for png
   output, so VS Code shows the plot as text instead of failing (#4956)
+- PythonPlot backend: a colorbar on the left, top or bottom goes past the tick labels, guide and title on its side,
+  with its tick labels facing out, where it covered them
+- PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
+  `:outerbottom` and `:outerleft` covered them
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 
