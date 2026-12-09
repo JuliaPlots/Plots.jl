@@ -407,9 +407,10 @@ gr_set_projectiontype(sp) = GR.setprojectiontype(gr_projections[sp[:projection_t
 function gr_drawarrow(x1, y1, x2, y2)
     scale = Int(GR.inqscale())
     (x1, y1), (x2, y2) = GR.wctondc(x1, y1), GR.wctondc(x2, y2)
-    # `drawarrow` also draws the shaft, which would cover the line drawn already with its own dashes
+    # `drawarrow` also draws the shaft, which would cover the line drawn already with its own dashes,
+    # and sizes the head apart from it, so the head gets the shortest shaft that keeps its direction
     d = hypot(x2 - x1, y2 - y1)
-    d > 0 && ((x1, y1) = (x2, y2) .- 1.0e-6 .* (x2 - x1, y2 - y1) ./ d)
+    d > 0 && ((x1, y1) = (x2, y2) .- sqrt(eps(d)) .* (x2 - x1, y2 - y1) ./ d)
     GR.setscale(0)
     GR.drawarrow(GR.ndctowc(x1, y1)..., GR.ndctowc(x2, y2)...)
     GR.setscale(scale)
