@@ -51,6 +51,7 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
@@ -188,6 +189,8 @@
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
 - StatsPlots: `marginalscatter(x, y; density = true)` draws the densities of `x` and `y` on the margins, where it drew
   that of the constant marker positions (#5397)
+- Log axes put minor ticks and a minor grid between major ticks less than a decade apart, as when zoomed in to
+  `xlims = (1, 1.2)`, where there were none (#4443)
 - `mesh3d` without `connections` throws an error saying they are needed on all backends but plotly, the only one
   that finds the triangles itself (#4692)
 - `ohlc` takes `Date` and `DateTime` x values, where it failed with an `InexactError` from the bar width (#4086)
@@ -265,6 +268,9 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- `heatmap(Symmetric(m))` and other series data that cannot be written to element by element, such as `Hermitian`, no longer throw (#5177)
+- A recipe or `@series` block that ends by setting an attribute, as in `ribbon := ...`, returns no data, where the
+  value it set was taken as the data of the series (#4426)
 - GR backend: `contourf` and its colorbar take the values below the lowest of the given `levels` as those above the highest,
   with the lowest color, where they were left blank (#3106)
 - GR backend: a polar plot is no longer mirrored when a plot with a flipped axis was drawn before it
@@ -287,6 +293,8 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
+  automatic ones
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
@@ -320,6 +328,9 @@
   The old names remain aliases on the input side, so passing them to `plot` keeps working.
 - StatsPlots: `boxplot`, `density`, `cdensity` and `dendrogram` lie on their side with `permute = (:x, :y)`, as any
   series does, where they read `orientation`, which v2 removed
+- The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 2
+  is cut in halves and one of 10 in two, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
+  and 2. Pass `minorticks = 4` for the old spacing (#5874)
 
 ---
 
