@@ -242,6 +242,11 @@ Sys.isunix() && with(:plotly) do
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
     end
 
+    @testset "Wireframe line width" begin
+        s = only(PlotsBase.plotly_series(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linewidth = 3)))
+        @test s[:contours][:x][:width] == 3
+    end
+
     @testset "3D scene aspect" begin
         scene(pl) = PlotsBase.plotly_layout(pl)[:scene]
 
