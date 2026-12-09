@@ -335,6 +335,9 @@
 - The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 2
   is cut in halves and one of 10 in two, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
   and 2. Pass `minorticks = 4` for the old spacing (#5874)
+- StatsPlots: `groupedhist` with `group` normalizes each group on its own, as `histogram` does, so with `normalize = true`
+  each group has area 1, where the bars of all groups together summed to 1 whatever the bin width. `normalize = :pdf`,
+  `:probability` and `:density` work with `group` too, they threw a `TypeError` (#5190)
 
 ---
 

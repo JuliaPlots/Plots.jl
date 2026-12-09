@@ -127,7 +127,6 @@ PlotsBase.group_as_matrix(g::GroupedHist) = true
         gb = RecipesPipeline._extract_group_attributes(group)
         labels, idxs = getfield(gb, 1), getfield(gb, 2)
         ngroups = length(labels)
-        ntot = count(x -> !isnan(x), v)
 
         # compute weights (frequencies) by group using those edges
         y = fill(NaN, nbins, ngroups)
@@ -135,12 +134,7 @@ PlotsBase.group_as_matrix(g::GroupedHist) = true
             groupinds = idxs[i]
             v_i = filter(x -> !isnan(x), v[:, i])
             w_i = weights == nothing ? nothing : weights[groupinds]
-            h_i = PlotsBase._make_hist((v_i,), h.edges; normed = false, weights = w_i)
-            if normed
-                y[:, i] .= h_i.weights .* (length(v_i) / ntot / sum(h_i.weights))
-            else
-                y[:, i] .= h_i.weights
-            end
+            y[:, i] .= PlotsBase._make_hist((v_i,), h.edges; normed, weights = w_i).weights
         end
     end
 
