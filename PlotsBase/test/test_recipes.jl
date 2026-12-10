@@ -31,6 +31,21 @@ using OffsetArrays
     end
 end
 
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
@@ -106,6 +121,23 @@ end
     end
 end
 
+@testset "line_z follows the points of hline, vline, sticks and steps" begin
+    y = [1, 3, 2]
+    for (pl, lz) in (
+            hline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            vline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            sticks(1:3, y; line_z = 1:3) => repeat(1:3, inner = 3),
+            plot(1:3, y; seriestype = :steppre, line_z = 1:3) => [1, 1, 2, 2, 3],
+            plot(1:3, y; seriestype = :stepmid, line_z = 1:3) => [1, 1, 2, 2, 3, 3],
+        )
+        @test pl[1][1][:line_z] == lz
+    end
+    # the markers keep one value per point
+    pl = plot(1:3, y; seriestype = :steppost, line_z = 1:3, marker = :circle, marker_z = 1:3)
+    @test pl[1][1][:line_z] == [1, 1, 2, 2, 3]
+    @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
+end
+
 @testset "3D plot of a function of two variables" begin
     # a function draws as the matrix of its values does, #4628
     x = 0:0.5:1
@@ -117,6 +149,17 @@ end
         @test_nowarn png(pl, tempname() * ".png")
     end
     @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
+end
+
+@testset "contour3d draws its lines at the height of their level" begin
+    with(:gr) do
+        x = range(-1, 1; length = 20)
+        z = [xi^2 + yi^2 for yi in x, xi in x]
+        s = contour3d(x, x, z; levels = [0.25, 0.5])[1][1]
+        @test s[:seriestype] ≡ :path3d
+        @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
+        @test isequal(s[:line_z], s[:z])
+    end
 end
 
 @testset "vline, vspan" begin
@@ -344,6 +387,8 @@ end
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
     @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
+    # a negative bar takes no part in the baseline
+    @test minimum(filter(>(0), bar([1.5, -2, 15]; yscale = :log10)[1][1][:y])) == 1
 end
 
 @testset "histogram3d" begin
@@ -391,6 +436,15 @@ end
             @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
         end
         @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
+
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
     end
 end
 
