@@ -338,6 +338,8 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- GR draws a text with several scripts, such as `\mu_1 = 1, \mu_2 = 2`, where it printed `duplicate expression`
+  and left the text out (#3936)
 - GR draws `surface(X, Y, Z)` with matrices for `X` and `Y` as it does with vectors, and a curvilinear grid such as
   a sphere cell by cell, where it drew a garbled mesh (#4794)
 - Plotly backend: the 3d subplots of a plot with several subplots keep their axis scales, limits, ticks and guides,
