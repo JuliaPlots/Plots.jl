@@ -825,15 +825,21 @@ end
 
 function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func, opt)
     push!(axis.options, "view" => "{0}{90}")
+    # `matrix plot*` puts a cell around each point, so the edges of the cells, as an image gives, become their centers
+    x, y = map((:x, :y), reverse(size(opt[:z]))) do letter, n
+        (v = opt[letter]) isa AVec && length(v) == n + 1 || return v
+        f, invf, _ = scale_inverse_scale_func(series[:subplot][get_attr_symbol(letter, :axis)][:scale])
+        invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2)
+    end
     push!(
         series_opt,
         "matrix plot*" => nothing,
-        "mesh/rows" => length(opt[:x]),
-        "mesh/cols" => length(opt[:y]),
+        "mesh/rows" => length(x),
+        "mesh/cols" => length(y),
         "point meta" => "\\thisrow{meta}",
         "opacity" => something(get_fillalpha(series), 1.0),
     )
-    args = pgfx_series_arguments(series, opt)
+    args = surface_to_vecs(x, y, opt[:z])
     sf = pgfx_colorbar_scale_func(series[:subplot])
     meta = map(r -> any(!isfinite, r) ? NaN : sf(r[3]), zip(args...))
     for arg in args
