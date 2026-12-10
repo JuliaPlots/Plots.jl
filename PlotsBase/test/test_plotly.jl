@@ -268,6 +268,15 @@ Sys.isunix() && with(:plotly) do
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
     end
 
+    @testset "3D subplots keep their axes" begin
+        t = 1:3
+        pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
+        l = PlotsBase.plotly_layout(pl)
+        @test l[:scene][:zaxis][:type] == "log" && l[:scene][:zaxis][:title] == "z1"
+        @test l[:scene2][:xaxis][:title] == "x2"
+        @test [s[:scene] for s in PlotsBase.plotly_series(pl)] == ["scene", "scene2"]
+    end
+
     @testset "3D scene aspect" begin
         scene(pl) = PlotsBase.plotly_layout(pl)[:scene]
 
