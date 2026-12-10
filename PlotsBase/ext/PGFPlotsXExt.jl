@@ -564,6 +564,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     push!(axis_opt, "unit vector ratio" => ar ≡ :equal ? 1 : join(ar, ' '))
                 end
                 push!(axis_opt, "view" => tuple(sp[:camera]))
+            elseif (ar = get_aspect_ratio(sp)) ≢ :none
+                # shrink the axis as the other backends do, rather than change the limits
+                push!(axis_opt, "unit vector ratio" => "1 $(ar ≡ :equal ? 1 : ar)", "unit rescale keep size" => "false")
             end
             axisf = if sp[:projection] ≡ :polar
                 # push!(axis_opt, "xmin" => 90)
@@ -619,7 +622,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     )
                     push!(series_opt, "area legend" => nothing)
                 end
+                n_contents = length(axis.contents)
                 pgfx_add_series!(Val(st), axis, series_opt, series, series_func, opt)
+                length(axis.contents) == n_contents && continue
                 last_plot =
                     axis.contents[end] isa PGFPlotsX.LegendEntry ? axis.contents[end - 1] :
                     axis.contents[end]
@@ -677,20 +682,12 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         series[:seriestype] ≡ :shape && (segment_opt = merge(segment_opt, pgfx_fillstyle(opt, i)))
         if opt[:markershape] ≢ :none
             if (marker = _cycle(opt[:markershape], i)) isa Shape
-                scale_factor = 0.00125
-                msize = opt[:markersize] * scale_factor
-                path = join(
-                    map((x, y) -> "($(x * msize), $(y * msize))", marker.x, marker.y),
-                    " -- ",
-                )
+                # in units of the mark size, as a coordinate without one is taken in axis units
+                pts = map((x, y) -> "\\pgfqpoint{$(round(x, digits = 4))\\pgfplotmarksize}{$(round(y, digits = 4))\\pgfplotmarksize}", marker.x, marker.y)
+                path = "\\pgfpathmoveto{$(first(pts))}" * prod(p -> "\\pgfpathlineto{$p}", pts[2:end]; init = "")
                 PGFPlotsX.push_preamble!(
-                    series[:plot_object].o.the_plot,
-                    """
-                    \\pgfdeclareplotmark{PlotsShape$(series[:series_plotindex])}{
-                    \\filldraw
-                    $path;
-                    }
-                    """,
+                    series[:subplot].plt.o.the_plot,
+                    "\\pgfdeclareplotmark{$(pgfx_shape_mark(opt, i))}{$path\\pgfpathclose\\pgfusepathqfillstroke}",
                 )
             end
             segment_opt = merge(segment_opt, pgfx_marker(opt, i))
@@ -1208,7 +1205,7 @@ end
 pgfx_arrow(::Nothing) = "every arrow/.append style={-}"
 function pgfx_arrow(arr::Arrow, side = arr.side)
     components = ""
-    arrow_head = "{Stealth[length = $(arr.headlength)pt, width = $(arr.headwidth)pt"
+    arrow_head = "{Stealth[scale length = $(arr.headlength), scale width = $(arr.headwidth)"
     arr.style ≡ :open && (arrow_head *= ", open")
     arrow_head *= "]}"
     (side ≡ :both || side ≡ :tail) && (components *= arrow_head)
@@ -1308,6 +1305,9 @@ pgfx_should_add_to_legend(series::Series) =
     :image,
 )
 
+pgfx_shape_mark(plotattributes, i) =
+    "PlotsShape$(plotattributes[:subplot][:subplot_index])-$(plotattributes[:series_plotindex])-$i"
+
 function pgfx_marker(plotattributes, i = 1)
     shape = _cycle(plotattributes[:markershape], i)
     cstr =
@@ -1326,7 +1326,7 @@ function pgfx_marker(plotattributes, i = 1)
         1
     end
     return Options(
-        "mark" => shape isa Shape ? "PlotsShape$i" : pgfx_get_marker(shape),
+        "mark" => shape isa Shape ? pgfx_shape_mark(plotattributes, i) : pgfx_get_marker(shape),
         "mark size" => "$mark_size pt",
         "mark repeat" => mark_freq,
         "mark options" => Options(
@@ -1536,7 +1536,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         opt,
         "$(letter)label style" => Options(
             labelpos => nothing,
-            "at" => "{(ticklabel cs:$(get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
+            "at" => "{(ticklabel cs:$(letter ≡ :y ? get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5) : get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
             "anchor" => "near ticklabel",
             "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
             "color" => cstr,
@@ -1654,8 +1654,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     # framestyle
     if framestyle in (:axes, :origin)
         push!(
-            opt,  # the * after line disables the arrow at the axis
-            "axis $letter line$(axis[:draw_arrow] ? "" : "*")" =>
+            opt,  # the unstarred key would also reset the label style, so the arrow goes in the line style
+            "axis $letter line*" =>
                 (axis[:mirror] ? "right" : framestyle ≡ :axes ? "left" : "middle"),
         )
     end
@@ -1687,11 +1687,13 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             if !axis[:showaxis] || framestyle in (:zerolines, :grid, :none)
             "{draw opacity = 0}"
         else
-            pgfx_linestyle(
+            ls = pgfx_linestyle(
                 pgfx_thickness_scaling(sp),
                 axis[:foreground_color_border],
                 1,
             )
+            axis[:draw_arrow] && framestyle in (:axes, :origin) && push!(ls, "-stealth" => nothing)
+            ls
         end,
     )
     return nothing

@@ -276,6 +276,9 @@ end
     rng = StableRNG(1337)
     pl = marginalscatter(rand(rng, 100), rand(rng, 100))
     @test show(devnull, pl) isa Nothing
+    # the densities are those of the samples, as in `marginalhist` (#5397)
+    pl = marginalscatter(rand(rng, 100), rand(rng, 100); density = true)
+    @test !allequal(pl[1][1][:y]) && !allequal(pl[3][1][:x])
 end
 
 @testset "marginalkde" begin
