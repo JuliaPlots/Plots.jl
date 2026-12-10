@@ -185,6 +185,14 @@ end
         AbstractTrees.children(::Leaf5239) = ()
         @test plot(TreePlot(Leaf5239())) isa PlotsBase.Plot
     end
+
+    @testset "tree layout of a graph with a cycle" begin
+        # the edges against the tree loop around, with more points than the others
+        g = [0 1 1 0; 0 0 1 1; 0 0 0 1; 1 0 0 0]
+        for seed in 1:4
+            @test graphplot(g; method = :tree, root = :left, rng = StableRNG(seed)) isa PlotsBase.Plot
+        end
+    end
 end
 
 @testset "utils.jl" begin

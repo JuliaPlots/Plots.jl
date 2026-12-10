@@ -95,18 +95,22 @@ const POTENTIAL_VECTOR_ARGUMENTS = [
 end
 @deps line path
 
-# every line becomes three points, so per-line attributes are repeated for each of them
-function _repeat_per_line!(plotattributes, n)
-    for k in (:seriescolor, :linecolor, :linealpha, :linewidth, :linestyle)
+# a recipe that turns each of the `n` given points into several takes their per-point attributes along,
+# `idx` being the given point of each new one; returns the attributes as they were given
+function _spread_per_point!(plotattributes, n, idx)
+    given = Dict{Symbol, Any}()
+    for k in (:seriescolor, :linecolor, :linealpha, :linewidth, :linestyle, :line_z)
         v = get(plotattributes, k, nothing)
-        v isa AVec && length(v) == n && (plotattributes[k] = repeat(v, inner = 3))
+        v isa AVec && length(v) == n || continue
+        given[k] = v
+        plotattributes[k] = v[idx]
     end
-    return
+    return given
 end
 
 @recipe function f(::Type{Val{:hline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
-    _repeat_per_line!(plotattributes, n)
+    _spread_per_point!(plotattributes, n, repeat(1:n, inner = 3))
     newx = repeat(Float64[1, 2, NaN], n)
     newy = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
@@ -118,7 +122,7 @@ end
 
 @recipe function f(::Type{Val{:vline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
-    _repeat_per_line!(plotattributes, n)
+    _spread_per_point!(plotattributes, n, repeat(1:n, inner = 3))
     newx = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
     y := repeat(Float64[1, 2, NaN], n)
@@ -238,6 +242,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
 @recipe function f(::Type{Val{:steppre}}, x, y, z)  # COV_EXCL_LINE
     plotattributes[:x] = make_steps(x, :post, false)
     plotattributes[:y] = make_steps(y, :pre, false)
+    given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
     # handle fillrange
@@ -252,6 +257,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
         seriestype := :scatter
         x := x
         y := y
+        merge!(plotattributes, given)
         fillrange := nothing
         label := ""
         primary := false
@@ -264,6 +270,7 @@ end
 @recipe function f(::Type{Val{:stepmid}}, x, y, z)  # COV_EXCL_LINE
     plotattributes[:x] = make_steps(x, :mid, true)
     plotattributes[:y] = make_steps(y, :post, true)
+    given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
     # handle fillrange
@@ -278,6 +285,7 @@ end
         seriestype := :scatter
         x := x
         y := y
+        merge!(plotattributes, given)
         fillrange := nothing
         label := ""
         primary := false
@@ -290,6 +298,7 @@ end
 @recipe function f(::Type{Val{:steppost}}, x, y, z)  # COV_EXCL_LINE
     plotattributes[:x] = make_steps(x, :pre, false)
     plotattributes[:y] = make_steps(y, :post, false)
+    given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
     # handle fillrange
@@ -304,6 +313,7 @@ end
         seriestype := :scatter
         x := x
         y := y
+        merge!(plotattributes, given)
         fillrange := nothing
         label := ""
         primary := false
@@ -311,6 +321,30 @@ end
     ()
 end
 @deps steppost path scatter
+
+# ---------------------------------------------------------------------------
+# contour3d
+
+# the contour lines at the height of their level, for a backend without 3d contours
+@recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
+    xs, ys, zs = Float64[], Float64[], Float64[]
+    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+        for line in Contour.lines(cl)
+            lx, ly = Contour.coordinates(line)
+            isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
+            append!(xs, lx)
+            append!(ys, ly)
+            append!(zs, fill(Contour.level(cl), length(lx)))
+        end
+    end
+    x := xs
+    y := ys
+    z := zs
+    line_z := zs
+    seriestype := :path3d
+    ()
+end
+@deps contour3d path3d
 
 # ---------------------------------------------------------------------------
 # sticks
@@ -372,6 +406,7 @@ end
         end
         markershape := :none
     end
+    _spread_per_point!(plotattributes, n, repeat(1:n, inner = 3))
     ()
 end
 @deps sticks path scatter
@@ -487,7 +522,7 @@ _scale(plotattributes, letter) = get(
         # github.com/JuliaPlots/Plots.jl/issues/4502
         # https://github.com/JuliaPlots/Plots.jl/issues/4774
         T = float(eltype(y))
-        min_y = NaNMath.minimum(y)
+        min_y = NaNMath.minimum(_positive_else_nan.(T, y))
         base = _log_scale_bases[yscale]
         baseline = floor_base(min_y, base)
         if min_y == baseline
@@ -1373,6 +1408,35 @@ end
 # ---------------------------------------------------------------------------
 # quiver
 
+# the vector of an arrow at a point, given as a tuple, a number or a function of the point
+_quiver_vector(v::Tuple, pt...) = v
+_quiver_vector(v::Real, pt...) = map(_ -> v, pt)
+_quiver_vector(f::Function, pt...) = f(pt...)
+
+# `(u, v) = f(x, y)` on the grid of `x` and `y`, as arrows from the grid points
+function quiver_field!(plotattributes::AKW)
+    (z = plotattributes[:z]) isa Surface || return nothing
+    x, y, uv = plotattributes[:x], plotattributes[:y], vec(z.surf)
+    # the longest arrow spans the smallest grid step
+    gap(v) = minimum(diff(sort(unique(v))); init = Inf)
+    scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
+    isfinite(scale) || (scale = 1)
+    plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
+    plotattributes[:z] = nothing
+    plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
+    is_explicit(plotattributes, :aspect_ratio) || (plotattributes[:aspect_ratio] = :equal)
+    return nothing
+end
+
+# the arrows of a quiver as one vector per coordinate, for the backends that draw it themselves
+function quiver_components(plotattributes::AKW)
+    (q = plotattributes[:quiver]) isa Tuple{Vararg{AbstractVector}} && return q
+    letters = plotattributes[:z] ≡ nothing ? (:x, :y) : (:x, :y, :z)
+    pts = zip((plotattributes[l] for l in letters)...)
+    vs = [_quiver_vector(_cycle(error_zipit(q), i), pt...) for (i, pt) in enumerate(pts)]
+    return ntuple(k -> getindex.(vs, k), length(letters))
+end
+
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_arrows(plotattributes::AKW)
     is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
@@ -1393,33 +1457,11 @@ function quiver_using_arrows(plotattributes::AKW)
         xi = _cycle(xorig, i)
         yi = _cycle(yorig, i)
         zi = is_3d ? _cycle(zorig, i) : 0
-        # get the velocity
-        vi = _cycle(velocity, i)
-        if is_3d
-            vx, vy, vz = if istuple(vi)
-                vi[1], vi[2], vi[3]
-            elseif isscalar(vi)
-                vi, vi, vi
-            elseif isa(vi, Function)
-                vi(xi, yi, zi)
-            else
-                error("unexpected vi type $(typeof(vi)) for quiver: $vi")
-            end
-        else # 2D quiver
-            vx, vy = if istuple(vi)
-                first(vi), last(vi)
-            elseif isscalar(vi)
-                vi, vi
-            elseif isa(vi, Function)
-                vi(xi, yi)
-            else
-                error("unexpected vi type $(typeof(vi)) for quiver: $vi")
-            end
-        end
+        v = _quiver_vector(_cycle(velocity, i), (is_3d ? (xi, yi, zi) : (xi, yi))...)
         # add the points
-        nanappend!(x, [xi, xi + vx, NaN])
-        nanappend!(y, [yi, yi + vy, NaN])
-        is_3d && nanappend!(z, [zi, zi + vz, NaN])
+        nanappend!(x, [xi, xi + v[1], NaN])
+        nanappend!(y, [yi, yi + v[2], NaN])
+        is_3d && nanappend!(z, [zi, zi + v[3], NaN])
         lz ≡ nothing || nanappend!(lz, [_cycle(line_z, i), _cycle(line_z, i), NaN])
     end
     plotattributes[:x], plotattributes[:y] = x, y
@@ -1445,18 +1487,7 @@ function quiver_using_hack(plotattributes::AKW)
         yi = _cycle(yorig, i)
         p = P2((xi, yi))
 
-        # get the velocity
-        vi = _cycle(velocity, i)
-        vx, vy = if istuple(vi)
-            first(vi), last(vi)
-        elseif isscalar(vi)
-            vi, vi
-        elseif isa(vi, Function)
-            vi(xi, yi)
-        else
-            error("unexpected vi type $(typeof(vi)) for quiver: $vi")
-        end
-        v = P2((vx, vy))
+        v = P2(_quiver_vector(_cycle(velocity, i), xi, yi))
 
         dist = norm(v)
         arrow_h = 0.1dist          # height of arrowhead
@@ -1476,17 +1507,7 @@ end
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 @recipe function f(::Type{Val{:quiver}}, x, y, z)  # COV_EXCL_LINE
     @nospecialize
-    if z isa Surface  # `(u, v) = f(x, y)` on the grid of `x` and `y`
-        uv = vec(z.surf)
-        # the longest arrow spans the smallest grid step
-        gap(v) = minimum(diff(sort(unique(v))); init = Inf)
-        scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
-        isfinite(scale) || (scale = 1)
-        plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
-        plotattributes[:z] = nothing
-        plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
-        aspect_ratio --> :equal
-    end
+    quiver_field!(plotattributes)
     if :arrow in supported_attrs()
         quiver_using_arrows(plotattributes)
     else
