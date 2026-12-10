@@ -499,13 +499,18 @@ function gr_polyline3d(x, y, z, func = GR.polyline3d)
     return
 end
 
+gr_is_textext(s) =
+    (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
+
+# GR.textext rejects a second script that is not in braces ("duplicate expression")
+gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{\2}")
+
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
     coords =
-    if (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) &&
-            match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
-        GR.inqtextext(x, y, s)
+    if gr_is_textext(s)
+        GR.inqtextext(x, y, gr_brace_scripts(s))
     else
         GR.inqtext(x, y, s)
     end
@@ -519,9 +524,8 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
-    if (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) &&
-            match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
-        GR.textext(x, y, s)
+    if gr_is_textext(s)
+        GR.textext(x, y, gr_brace_scripts(s))
     else
         GR.text(x, y, s)
     end

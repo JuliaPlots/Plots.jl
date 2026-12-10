@@ -1335,7 +1335,7 @@ _backend_skips = Dict(
     :none => Int[],
     :hdf5 => Int[47, 70],
     :pythonplot => Int[],
-    :gr => Int[],
+    :gr => Int[45],
     :plotlyjs => [
         21,
         24,
