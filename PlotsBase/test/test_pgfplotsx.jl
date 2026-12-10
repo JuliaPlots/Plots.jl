@@ -72,6 +72,14 @@ with(:pgfplotsx) do
     @testset "Quiver limits reach the arrow tips" begin
         pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
         @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+        # every form of `quiver` the recipe takes
+        for (q, u) in (([(1, 0.5), (0.5, 1), (-1, 1)], [1, 0.5, -1]), ((x, y) -> (x / 2, y / 2), [0.5, 1, 1.5]), (0.5, [0.5, 0.5, 0.5]))
+            plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(quiver([1, 2, 3], [1, 2, 1]; quiver = q))).contents)
+            @test only(plots).data.content.data[:, 3] == u
+        end
+        pl = quiver(-1:1, -1:1, (x, y) -> (-y, x))
+        @test size(only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).data.content.data, 1) == 9
+        @test pl[1][:aspect_ratio] ≡ :equal
     end
 
     @testset "Color docs example" begin
