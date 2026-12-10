@@ -558,7 +558,7 @@ function plotly_layout(plt::Plot)
         # annotations
         for ann in sp[:annotations]
             if RecipesPipeline.is3d(sp)
-                scene = plotattributes_out[Symbol(:scene, spidx)]
+                scene = plotattributes_out[plotly_scene(sp)]
                 push!(
                     get!(scene, :annotations, KW[]),
                     plotly_scene_annotation_dict(locate_annotation(sp, ann...)...),
