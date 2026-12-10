@@ -354,6 +354,8 @@ end
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
     @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
+    # a negative bar takes no part in the baseline
+    @test minimum(filter(>(0), bar([1.5, -2, 15]; yscale = :log10)[1][1][:y])) == 1
 end
 
 @testset "histogram3d" begin
