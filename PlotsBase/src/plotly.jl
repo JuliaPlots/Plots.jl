@@ -180,6 +180,7 @@ const _plotly_seriestypes = [
     :scattergl,
     :straightline,
     :mesh3d,
+    :image,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -273,6 +274,16 @@ plotly_annotation_dict(
 )
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
+
+# plotly places an annotation on a log axis by the log10 of its position
+plotly_annotation_position(sp, args...) = args
+function plotly_annotation_position(sp, x, y, txt)
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    return pos(x, :x), pos(y, :y), txt
+end
+
+# plotly.js names the first scene `scene`, not `scene1`, and the axes in a scene `xaxis`, `yaxis` and `zaxis`
+plotly_scene(sp::Subplot) = Symbol(:scene, sp[:subplot_index] == 1 ? "" : sp[:subplot_index])
 
 function shrink_by(lo, sz, ratio)
     amt = 0.5(1 - ratio) * sz
@@ -516,11 +527,11 @@ function plotly_layout(plt::Plot)
             if RecipesPipeline.is3d(sp)
                 azim = sp[:camera][1] - 90 #convert azimuthal to match GR behaviour
                 theta = 90 - sp[:camera][2] #spherical coordinate angle from z axis
-                plotattributes_out[Symbol(:scene, spidx)] = KW(
+                plotattributes_out[plotly_scene(sp)] = KW(
                     :domain => KW(:x => x_domain, :y => y_domain),
-                    Symbol("xaxis$(spidx)") => plotly_axis(sp[:xaxis], sp),
-                    Symbol("yaxis$(spidx)") => plotly_axis(sp[:yaxis], sp),
-                    Symbol("zaxis$(spidx)") => plotly_axis(sp[:zaxis], sp),
+                    :xaxis => plotly_axis(sp[:xaxis], sp),
+                    :yaxis => plotly_axis(sp[:yaxis], sp),
+                    :zaxis => plotly_axis(sp[:zaxis], sp),
                     plotly_scene_aspect(sp)...,
 
                     #2.6 multiplier set camera eye such that whole plot can be seen
@@ -566,7 +577,7 @@ function plotly_layout(plt::Plot)
                 plotattributes_out[:annotations],
                 KW[
                     plotly_annotation_dict(
-                        locate_annotation(sp, ann...)...;
+                        plotly_annotation_position(sp, locate_annotation(sp, ann...)...)...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -580,9 +591,7 @@ function plotly_layout(plt::Plot)
                 push!(
                     plotattributes_out[:annotations],
                     plotly_annotation_dict(
-                        xi,
-                        yi,
-                        PlotText(str, fnt);
+                        plotly_annotation_position(sp, xi, yi, PlotText(str, fnt))...;
                         xref = "x$(x_idx)",
                         yref = "y$(y_idx)",
                     ),
@@ -590,15 +599,35 @@ function plotly_layout(plt::Plot)
             end
         end
 
-        # # arrows
-        # for sargs in seriesargs
-        #     a = sargs[:arrow]
-        #     if sargs[:seriestype] in (:path, :line) && typeof(a) <: Arrow
-        #         add_arrows(sargs[:x], sargs[:y]) do xyprev, xy
-        #             push!(plotattributes_out[:annotations], get_annotation_dict_for_arrow(sargs, xyprev, xy, a))
-        #         end
-        #     end
-        # end
+        # arrows
+        if !RecipesPipeline.is3d(sp) && !ispolar(sp)
+            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
+            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            for series in series_list(sp)
+                (a = series[:arrow]) isa PlotsBase.Arrow || continue
+                color = rgba_string(
+                    plot_color(get_linecolor(series, 1), get_linealpha(series, 1)),
+                )
+                # plotly takes "x" but not "x1" as `axref`
+                xr, yr = string("x", x_idx == 1 ? "" : x_idx), string("y", y_idx == 1 ? "" : y_idx)
+                x, y = series[:x], series[:y]
+                for (side, xs, ys) in ((:head, x, y), (:tail, reverse(x), reverse(y)))
+                    a.side in (side, :both) || continue
+                    PlotsBase.add_arrows(xs, ys) do (x0, y0), (x1, y1)
+                        ann = KW(
+                            :x => xscale(x1), :y => yscale(y1),
+                            :ax => xscale(x0), :ay => yscale(y0),
+                            :xref => xr, :yref => yr, :axref => xr, :ayref => yr,
+                            :text => "", :showarrow => true, :arrowhead => 2,
+                            :arrowsize => (a.headlength + a.headwidth) / 2,
+                            :arrowwidth => get_linewidth(series, 1),
+                            :arrowcolor => color,
+                        )
+                        push!(plotattributes_out[:annotations], ann)
+                    end
+                end
+            end
+        end
 
         ispolar(sp) && (plotattributes_out[:direction] = "counterclockwise")
 
@@ -624,9 +653,11 @@ function plotly_legendrank!(plotattributes_out::KW, series::Series)
 end
 
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
-    plotattributes_out[:showlegend] = sp[:legend_position] ≢ :none
+    # plotly.js draws one legend for the whole plot: shown if a subplot has one, as the first of those sets it
+    sp[:legend_position] ≡ :none && return get!(plotattributes_out, :showlegend, false)
+    get(plotattributes_out, :showlegend, false) && return
+    plotattributes_out[:showlegend] = true
     legend_position = plotly_legend_pos(sp[:legend_position])
-    sp[:legend_position] ≡ :none && return
     return plotattributes_out[:legend] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
@@ -660,26 +691,15 @@ plotly_legend_position_mapping = let center = 0.5,
         bottomright = (coords = [xright, ybot], xanchor = "right", yanchor = "bottom"),
         topright = (coords = [xright, ytop], xanchor = "right", yanchor = "top"),
         topleft = (coords = [xleft, ytop], xanchor = "left", yanchor = "top"),
-        outertop = (coords = [center, youtertop], xanchor = "upper", yanchor = "middle"),
-        outerbottom = (coords = [center, youterbot], xanchor = "lower", yanchor = "middle"),
-        outerleft = (coords = [xouterleft, center], xanchor = "left", yanchor = "top"),
-        outerright = (coords = [xouterright, center], xanchor = "right", yanchor = "top"),
-        outertopleft = (coords = [xouterleft, ytop], xanchor = "upper", yanchor = "left"),
-        outertopright = (
-            coords = [xouterright, ytop],
-            xanchor = "upper",
-            yanchor = "right",
-        ),
-        outerbottomleft = (
-            coords = [xouterleft, ybot],
-            xanchor = "lower",
-            yanchor = "left",
-        ),
-        outerbottomright = (
-            coords = [xouterright, ybot],
-            xanchor = "lower",
-            yanchor = "right",
-        ),
+        # an outer legend is anchored on its side away from the plot
+        outertop = (coords = [center, youtertop], xanchor = "center", yanchor = "middle"),
+        outerbottom = (coords = [center, youterbot], xanchor = "center", yanchor = "middle"),
+        outerleft = (coords = [xouterleft, center], xanchor = "right", yanchor = "middle"),
+        outerright = (coords = [xouterright, center], xanchor = "left", yanchor = "middle"),
+        outertopleft = (coords = [xouterleft, ytop], xanchor = "right", yanchor = "top"),
+        outertopright = (coords = [xouterright, ytop], xanchor = "left", yanchor = "top"),
+        outerbottomleft = (coords = [xouterleft, ybot], xanchor = "right", yanchor = "bottom"),
+        outerbottomright = (coords = [xouterright, ybot], xanchor = "left", yanchor = "bottom"),
         default = (coords = [xright, ytop], xanchor = "auto", yanchor = "auto"),
     )
 end
@@ -811,6 +831,13 @@ plotly_data(v::AbstractArray) = v
 plotly_data(surf::Surface) = surf.surf
 plotly_data(v::AbstractArray{R}) where {R <: Rational} = float(v)
 
+# the center of the first pixel and the size of one, from the edges of an image
+function plotly_image_pixels(edges, n)
+    d = (last(edges) - first(edges)) / n
+    return first(edges) + d / 2, d
+end
+plotly_rgba(c) = (c = RGBA(c); (round.(Int, 255 .* (red(c), green(c), blue(c)))..., alpha(c)))
+
 plotly_native_data(axis::Axis, a::Surface) = Surface(plotly_native_data(axis, a.surf))
 plotly_native_data(axis::Axis, data::AbstractArray) =
 if !isempty(axis[:discrete_values])
@@ -856,7 +883,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:xaxis] = "x$spidx"
         plotattributes_out[:yaxis] = "y$spidx"
         plotattributes_out[:zaxis] = "z$spidx"
-        plotattributes_out[:scene] = "scene$spidx"
+        plotattributes_out[:scene] = string(plotly_scene(sp))
     else
         x_idx, y_idx = length(plt.subplots) > 1 ? plotly_link_indices(plt, sp) : ("", "")
         plotattributes_out[:xaxis] = "x$(x_idx)"
@@ -926,6 +953,7 @@ function plotly_series(plt::Plot, series::Series)
             :coloring => filled ? "fill" : "lines",
             :showlabels => series[:contour_labels] == true,
         )
+        plotattributes_out[:line] = KW(:width => series[:linewidth], :dash => string(get_linestyle(series)))
         # Plotly does not support arbitrary sets of contours
         # (https://github.com/plotly/plotly.js/issues/4503)
         # so we distinguish AbstractRanges and AbstractVectors
@@ -1029,6 +1057,12 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
         end
         plotattributes_out[:showscale] = hascolorbar(sp)
+    elseif st ≡ :image
+        plotattributes_out[:type] = "image"
+        plotattributes_out[:colormodel] = "rgba"
+        plotattributes_out[:z] = [plotly_rgba.(row) for row in eachrow(z)]
+        plotattributes_out[:x0], plotattributes_out[:dx] = plotly_image_pixels(x, size(z, 2))
+        plotattributes_out[:y0], plotattributes_out[:dy] = plotly_image_pixels(y, size(z, 1))
     else
         @maxlog_warn "Plotly: seriestype $st isn't supported."
         return KW()
