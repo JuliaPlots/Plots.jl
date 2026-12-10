@@ -51,6 +51,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
+  `InexactError`
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)

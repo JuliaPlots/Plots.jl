@@ -769,8 +769,8 @@ function _auto_binning_nbins(
 
     # The nd estimator is the key to most automatic binning methods, and is modified for twodimensional histograms to include correlation
     nd = n_samples^(1 / (2 + N))
-    nd = if N == 2
-        min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
+    nd = if N == 2  # a constant variable has no correlation, but `NaN`
+        NaNMath.min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
     else # the >2-dimensional case does not have a nice solution to correlations
         nd
     end
