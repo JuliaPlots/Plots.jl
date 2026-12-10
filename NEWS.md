@@ -348,6 +348,8 @@
   where plotly.js ignored them, as it names the first scene `scene` and the axes of a scene `xaxis`, `yaxis`, `zaxis`
 - GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
   the axis line
+- GR backend: a `Shape` marker in 3d is drawn at its point, where it was left out or misplaced unless x and y
+  spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 - `line_z`, `linecolor`, `linewidth`, `linealpha` and `linestyle` with one value per point follow the points of `sticks`,

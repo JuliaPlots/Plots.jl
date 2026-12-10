@@ -643,6 +643,10 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     xi, yi = if zi ≡ nothing
         GR.wctondc(xi, yi)
     else
+        # a 3d point is projected onto this window, where the shape is drawn too
+        GR.savestate()
+        GR.setwindow(-1, 1, -1, 1)
+        GR.setscale(0)
         gr_w3tondc(xi, yi, zi)
     end
     f = msize / sum(get_size(series))
@@ -665,6 +669,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
+    zi ≡ nothing || GR.restorestate()
     return nothing
 end
 
