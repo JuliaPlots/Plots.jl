@@ -188,6 +188,22 @@ julia> violin(repeat([1,2,3],outer=100),randn(300))
 # ------------------------------------------------------------------------------
 # Grouped Violin
 
+"""
+    groupedviolin(x, y; kw...)
+    groupedviolin!(x, y; kw...)
+
+Draw violin plots of `y` for each value of `x`, with the violins of each `group` placed side by side within an `x` position. If only `y` is given, `x` is `1:size(y, 1)`. Takes the same keyword arguments as `violin`.
+
+# Keyword arguments
+- `spacing = 0.1`: fraction of each group's slot left empty between violins
+- `group`: grouping vector, one violin per group at each `x`
+
+# Example
+```julia
+using StatsPlots
+groupedviolin(repeat(["a", "b"], outer = 100), randn(200), group = repeat(["g1", "g2"], inner = 100))
+```
+"""
 @userplot GroupedViolin
 
 recipetype(::Val{:groupedviolin}, args...) = GroupedViolin(args)
