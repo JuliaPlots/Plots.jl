@@ -291,12 +291,13 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
-- `gif(anim, "x.mp4")` makes the format of the extension it is given, as `mp4` does, where it ran the gif pipeline and
-  gave an mp4 many players could not show, and `gif(anim, "x.png")` an apng, where ffmpeg failed (#3764, #3982)
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 
 ## Breaking changes
+- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
+  so `gif(anim, "x.mp4")` points to `mp4`, where it gave an mp4 many players could not show, and `"x.png"` to `apng`,
+  where ffmpeg failed (#3764, #3982)
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
   above and below of their own (#3942). The default is 3mm, which is what GR drew, so plots without a margin
   look the same there, and the backends agree on what a margin is
