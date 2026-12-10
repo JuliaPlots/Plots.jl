@@ -121,6 +121,23 @@ end
     end
 end
 
+@testset "line_z follows the points of hline, vline, sticks and steps" begin
+    y = [1, 3, 2]
+    for (pl, lz) in (
+            hline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            vline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            sticks(1:3, y; line_z = 1:3) => repeat(1:3, inner = 3),
+            plot(1:3, y; seriestype = :steppre, line_z = 1:3) => [1, 1, 2, 2, 3],
+            plot(1:3, y; seriestype = :stepmid, line_z = 1:3) => [1, 1, 2, 2, 3, 3],
+        )
+        @test pl[1][1][:line_z] == lz
+    end
+    # the markers keep one value per point
+    pl = plot(1:3, y; seriestype = :steppost, line_z = 1:3, marker = :circle, marker_z = 1:3)
+    @test pl[1][1][:line_z] == [1, 1, 2, 2, 3]
+    @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
+end
+
 @testset "3D plot of a function of two variables" begin
     # a function draws as the matrix of its values does, #4628
     x = 0:0.5:1
