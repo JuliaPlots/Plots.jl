@@ -97,6 +97,7 @@ const _unicodeplots_markers = [
     :x,
 ]
 const _unicodeplots_scales = [:identity, :ln, :log2, :log10]
+_up_scale(axis) = axis[:scale] ∈ _unicodeplots_scales ? axis[:scale] : :identity
 
 # https://github.com/JuliaPlots/UnicodePlots.jl
 
@@ -200,8 +201,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
             xlabel = texmath2unicode(PlotsBase.get_guide(xaxis)),
             ylabel = texmath2unicode(PlotsBase.get_guide(yaxis)),
             labels = !plot_3d,  # guide labels and limits do not make sense in 3d
-            xscale = xaxis[:scale],
-            yscale = yaxis[:scale],
+            xscale = _up_scale(xaxis),
+            yscale = _up_scale(yaxis),
             xflip = xaxis[:flip],
             yflip = yaxis[:flip],
             xticks = has_ticks(xaxis),
