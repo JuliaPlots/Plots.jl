@@ -14,6 +14,18 @@
     x, y
 end
 
+"""
+    ecdfplot(x; kw...)
+    ecdfplot!(x; kw...)
+
+Plot the empirical cumulative distribution function of `x` as a step plot. `x` can be a vector of data or a `StatsBase.ECDF`.
+
+# Example
+```julia
+using StatsPlots
+ecdfplot(randn(100))
+```
+"""
 @userplot ECDFPlot
 recipetype(::Val{:ecdfplot}, args...) = ECDFPlot(args)
 @recipe function f(p::ECDFPlot)
