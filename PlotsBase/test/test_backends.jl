@@ -77,6 +77,8 @@ end
 
         pl = histogram(randn(100))
         @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
+
+        @test show(io, scatter3d(1:5, 1:5, 1:5)) isa Nothing
     end
 end
 
@@ -323,6 +325,10 @@ end
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
         @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
+        r, θ = range(0, 1, 5), range(0, 2π, 9)
+        X, Y = r .* cos.(θ'), r .* sin.(θ')
+        Z = X .^ 2 .- Y .^ 2 .+ 2
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
     end
 end
 
@@ -339,6 +345,18 @@ end
             cax = pl[1][:cbar_handle].ax
             @test clear(ext._py_bbox(cax) + ext._py_bbox_axis(cax, :x) + ext._py_bbox_axis(cax, :y), pl[1].o)
         end
+    end
+end
+
+@testset "PythonPlot lets matplotlib place a `:best` legend (#4725)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function loc(; kw...)
+            pl = plot(1:2; label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Int, pl[1].o.get_legend()._loc)
+        end
+        @test loc() == 0  # matplotlib's "best"
+        @test loc(legend = :topright) == 1
     end
 end
 
@@ -393,6 +411,20 @@ end
         @test wide[2] > narrow[2]
     end
 end
+@testset "GR draws a surface of matrices as one of vectors (#4794)" begin
+    with(:gr) do
+        xs, ys = range(-2, 2, 21), [-3, -1, 0, 1, 3]
+        z = [x^2 - y for x in xs, y in ys]
+        render(args...) = sprint(show, MIME("image/png"), surface(args...; camera = (30, 30)))
+        render(xs, ys, z')  # the first gr3 render of a process differs from later ones
+        @test render([x for x in xs, _ in ys], [y for _ in xs, y in ys], z) == render(xs, ys, z')
+        # a curvilinear grid, whose points meet at the center, is drawn one cell at a time
+        r, θ = range(0, 1, 5), range(0, 2π, 9)
+        X, Y = r .* cos.(θ'), r .* sin.(θ')
+        paths(z) = count("<path", sprint(show, MIME("image/svg+xml"), surface(X, Y, z; zlims = (-1, 1), clims = (-1, 1))))
+        @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -425,11 +457,31 @@ end
     end
 end
 
+@testset "GR draws a marker stroke as wide as a line of the same width (#5765)" begin
+    with(:gr) do
+        for size in ((300, 200), (600, 400), (1100, 1000))
+            pl = plot([0, 1], [0, 0]; lw = 2, size, framestyle = :none, grid = false, legend = false)
+            svg = sprint(show, MIME("image/svg+xml"), scatter!(pl, [0.5], [0]; msw = 2))
+            line = match(r"<polyline[^>]* stroke-width:([\d.]+)", svg)[1]
+            @test match(r"<circle[^>]* stroke-width=\"([\d.]+)\"", svg)[1] == line
+        end
+    end
+end
+
 @testset "GR closes the outline of a shape marker (#4260)" begin
     with(:gr) do
         pl = scatter([1]; markershape = Shape([(-1, -1), (0, 1), (1, -1)]), framestyle = :none, legend = false)
         pts = split(only(m[1] for m in eachmatch(r"<polyline[^>]* points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))))
         @test length(pts) == 4 && first(pts) == last(pts)
+    end
+end
+
+@testset "GR scales the stroke of a shape marker once by thickness_scaling" begin
+    with(:gr) do
+        pl = plot([0, 1], [0, 0]; lw = 2, thickness_scaling = 2, framestyle = :none, legend = false)
+        scatter!(pl, [0.5], [0]; msw = 2, markershape = Shape([(-1, -1), (0, 1), (1, -1)]))
+        line, marker = (m[1] for m in eachmatch(r"<polyline[^>]* stroke-width:([\d.]+)", sprint(show, MIME("image/svg+xml"), pl)))
+        @test marker == line
     end
 end
 
