@@ -205,6 +205,14 @@ end
         @test any(p -> occursin(last(split(path)), p), setdiff(points(arrow = true), [path]))
     end
 end
+@testset "GR keeps the line style under an arrow (#4852)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot([0, 1], [0, 1]; arrow = true, ls = :dash, legend = false))
+        dashed = [parse.(Float64, split(m[1], r"[ ,]+"; keepempty = false)) for m in eachmatch(r"stroke-dasharray=\"[^\"]*\" points=\"([^\"]*)\"", svg)]
+        # only the line itself, not a second dashed shaft from the head
+        @test count(p -> hypot(p[3] - p[1], p[4] - p[2]) > 1, dashed) == 1
+    end
+end
 
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
@@ -376,6 +384,54 @@ end
     end
 end
 
+@testset "GR puts the title above an outer top legend" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        pl = plot(1:2; label = "a", legend = :outertop, title = "title", title_font_color = :red, legend_foreground_color = :blue)
+        png(pl, fn)
+        img = load(fn)
+        rows(f) = unique(first.(Tuple.(findall(f, img))))
+        title = rows(c -> red(c) > 0.8 && green(c) < 0.3 && blue(c) < 0.3)
+        frame = rows(c -> blue(c) > 0.8 && red(c) < 0.3 && green(c) < 0.3)
+        @test maximum(title) < minimum(frame)
+    end
+end
+
+@testset "GR draws a wireframe in its line color" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        png(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linecolor = :red, linewidth = 3, framestyle = :none), fn)
+        @test any(c -> red(c) > 0.9 && green(c) < 0.1 && blue(c) < 0.1, load(fn))
+    end
+end
+
+@testset "GR places the ticks of 3d log axes" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        axkw(nt, letters...) = (Symbol(l, k) => v for l in letters for (k, v) in pairs(nt))
+        lin = (; lims = (0, 3), ticks = 0:3, formatter = v -> string(round(Int, v)))
+        lg = (; scale = :log10, lims = (1, 1000), ticks = 10.0 .^ (0:3), formatter = v -> string(round(Int, log10(v))))
+        t = range(0, 3, 20)
+        plain = png(path3d(t, t, t; axkw(lin, :x, :y, :z)...))
+        @test png(path3d(t, t, 10 .^ t; axkw(lin, :x, :y)..., axkw(lg, :z)...)) == plain
+        @test png(path3d(10 .^ t, 10 .^ t, t; axkw(lg, :x, :y)..., axkw(lin, :z)...)) == plain
+    end
+end
+
+@testset "GR draws shape markers in 3d" begin
+    with(:gr) do
+        function red_pixels(marker)
+            fn = tempname() * ".png"
+            png(scatter3d([1, 3], [1, 3], [1, 3]; marker, mc = :red, msw = 0, ms = 10, lims = (0, 4), framestyle = :none, legend = false), fn)
+            return Tuple.(findall(c -> red(c) > 0.9 && green(c) < 0.1, load(fn)))
+        end
+        center(px) = map(i -> sum(extrema(getindex.(px, i))) / 2, (1, 2))
+        circle, tri = red_pixels(:circle), red_pixels(Shape([(-1, -1), (1, -1), (0, 1)]))
+        @test !isempty(tri)
+        @test all(abs.(center(tri) .- center(circle)) .≤ 2)
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -387,6 +443,14 @@ end
         pl = surface(1:3, 1:3, *; background_color_inside = :red)
         PlotsBase.prepare_output(pl)
         @test rgba(pl[1].o.xaxis.pane.get_edgecolor()) == [1, 0, 0, 1]
+    end
+end
+
+@testset "PythonPlot leaves the guide position of a 3d axis to matplotlib" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter3d(1:3, 1:3, 1:3; yguide = "y", yguideposition = :right)
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(String, pl[1].o.yaxis.get_label().get_text()) == "y"
     end
 end
 
