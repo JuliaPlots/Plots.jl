@@ -44,6 +44,11 @@ end
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
 
+        # a single color for the values
+        for f in (contour, heatmap, wireframe)
+            @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing
+        end
+
         pl = plot([1, 2], [3, 4])
         annotate!(pl, [(1.5, 3.2, PlotsBase.text("Test", :red, :center))])
         hline!(pl, [3.1])
