@@ -345,6 +345,14 @@ end
             @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
         end
     end
+
+    # the axis of the samples takes the formatter or unit of their type (#5637)
+    days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
+    for f in (density, cdensity, ecdfplot, ea_histogram)
+        sp = f(days)[1]
+        @test sp[:xaxis][:formatter] ≢ :auto
+        @test sp[:yaxis][:formatter] ≡ :auto
+    end
 end
 
 @testset "permute" begin
