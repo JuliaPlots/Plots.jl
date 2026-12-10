@@ -94,6 +94,12 @@ file_extension(fn) = Base.Filesystem.splitext(fn)[2][2:end]
 """
     gif(animation[, filename]; fps=20, loop=0, variable_palette=false, verbose=false, show_msg=true)
 Creates an animated .gif-file from an `Animation` object.
+
+- `fps`: frames per second
+- `loop`: how many times the animation repeats, `0` for ever and `-1` to play it once
+- `variable_palette`: a color palette for each frame rather than one for all, for sharper colors in a larger file
+- `verbose`: print the messages of `ffmpeg`, or its log level as an `Int`
+- `show_msg`: log where the file is saved
 """
 gif(anim::Animation, fn = giffn(anim.dir); kw...) = build_animation(anim, fn; kw...)
 """
@@ -317,6 +323,13 @@ anim = @animate for x=0:0.1:5
     push!(p, 1, sin(x))
 end
 gif(anim)
+```
+Each frame can also be a new plot, which is simpler but slower than updating one:
+```
+anim = @animate for xmax in 1:5
+    plot(sin, 0, xmax)
+end
+gif(anim, fps = 2)
 ```
 This macro supports additional parameters, that may be added after the main loop body.
 - Add `every n` with positive Integer n, to take only one frame every nth iteration.

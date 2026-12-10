@@ -15,13 +15,10 @@ function _prepare_series_data(a::AbstractArray{T}) where {T <: MaybeNumber}
     # Get a non-missing AbstractFloat type for the array
     # There may be a better way to do this?
     F = typeof(float(zero(nonmissingtype(T))))
-    # Create a new array with this type to write to
-    float_a = similar(a, F)
     # Replace missing and inf values with NaN
-    broadcast!(float_a, a) do x
-        ismissing(x) || isinf(x) ? NaN : x
+    return map(a) do x
+        ismissing(x) || isinf(x) ? F(NaN) : F(x)
     end
-    return float_a
 end
 _prepare_series_data(a::Base.SkipMissing) = collect(a)
 _prepare_series_data(a::AbstractArray{<:Missing}) = fill(NaN, axes(a))

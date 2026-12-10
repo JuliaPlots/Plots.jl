@@ -272,7 +272,8 @@ function buchheim_graph(
         dim = 2,
         kw...,
     )
-    # @show adjlist typeof(adjlist)
+    # NetworkLayout.buchheim fails on a single node
+    length(adjlist) == 1 && return points(dim, [(0.0, 0.0, 0.0)])
     positions =
         NetworkLayout.buchheim(adjlist; nodesize = convert(Vector{Float64}, node_weights))
     return points(dim, positions)

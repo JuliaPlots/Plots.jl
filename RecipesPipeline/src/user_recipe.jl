@@ -111,14 +111,25 @@ end
 # These call `_apply_type_recipe` in type_recipe.jl and finally the `SliceIt` recipe in
 # series.jl.
 
+# a type recipe takes its keywords out of `plotattributes` once it used them, so they are put back
+# for the next argument and taken out after the last
+function _apply_type_recipes(plotattributes, args...)
+    given, taken = copy(plotattributes), Set{Symbol}()
+    news = map(args, (:x, :y, :z)[1:length(args)]) do v, letter
+        for k in keys(given)
+            haskey(plotattributes, k) || (push!(taken, k); plotattributes[k] = given[k])
+        end
+        _apply_type_recipe(plotattributes, v, letter)
+    end
+    foreach(k -> delete!(plotattributes, k), taken)
+    return news
+end
+
 # handle "type recipes" by converting inputs, and then either re-calling or slicing
 @recipe function f(x, y, z)  # COV_EXCL_LINE
     wrap_surfaces!(plotattributes, x, y, z)
-    did_replace = false
-    did_replace |= x ≢ (newx = _apply_type_recipe(plotattributes, x, :x))
-    did_replace |= y ≢ (newy = _apply_type_recipe(plotattributes, y, :y))
-    did_replace |= z ≢ (newz = _apply_type_recipe(plotattributes, z, :z))
-    if did_replace
+    newx, newy, newz = _apply_type_recipes(plotattributes, x, y, z)
+    if newx ≢ x || newy ≢ y || newz ≢ z
         newx, newy, newz
     else
         SliceIt, x, y, z
@@ -126,10 +137,8 @@ end
 end
 @recipe function f(x, y)  # COV_EXCL_LINE
     wrap_surfaces!(plotattributes, x, y)
-    did_replace = false
-    did_replace |= x ≢ (newx = _apply_type_recipe(plotattributes, x, :x))
-    did_replace |= y ≢ (newy = _apply_type_recipe(plotattributes, y, :y))
-    if did_replace
+    newx, newy = _apply_type_recipes(plotattributes, x, y)
+    if newx ≢ x || newy ≢ y
         newx, newy
     else
         SliceIt, x, y, nothing
@@ -248,7 +257,11 @@ end
 # 3 arguments
 
 # surface-like... function
-@recipe f(x::AVec, y::AVec, zf::Function) = x, y, Surface(zf, x, y)  # TODO: replace with SurfaceFunction when supported
+@recipe function f(x::AVec, y::AVec, zf::Function)  # COV_EXCL_LINE
+    z = Surface(zf, x, y)  # TODO: replace with SurfaceFunction when supported
+    # values that are not numbers, as the `(u, v)` of a quiver, stay a Surface for the series recipe
+    x, y, eltype(z.surf) <: Number ? z.surf : z
+end
 
 # surface-like... matrix grid
 @recipe function f(x::AVec, y::AVec, z::AMat)  # COV_EXCL_LINE
