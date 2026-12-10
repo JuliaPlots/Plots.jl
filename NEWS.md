@@ -339,6 +339,7 @@
   the axis line
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX backend: `colorbar = :top` puts the bar above the title, which it covered
 - StatsPlots: `density`, `cdensity`, `ecdfplot` and `ea_histogram` put the unit or formatter of their samples on the x
   axis, as `histogram` does, where a Unitful unit or a date formatter went to the y axis (#5637)
 - GR backend: the stroke of a `Shape` marker is scaled once by `thickness_scaling`, where it was scaled twice
