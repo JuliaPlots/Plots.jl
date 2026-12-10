@@ -765,6 +765,7 @@ get_plotly_marker(k, def) = get(
     k,
     def,
 )
+get_plotly_marker(::PlotsBase.Shapes.Shape, def) = "circle"  # plotly has no custom markers, the series warns about it
 
 # find indices of axes to which the subplot links to
 function plotly_link_indices(plt::Plot, sp::Subplot)
