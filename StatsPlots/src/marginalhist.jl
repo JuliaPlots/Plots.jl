@@ -1,3 +1,19 @@
+"""
+    marginalhist(x, y; kw...)
+    marginalhist!(x, y; kw...)
+
+Draw a 2D histogram of `x` and `y`, with the 1D histogram of each variable along the top and right edges. Non-finite points are dropped.
+
+# Keyword arguments
+- `bins = :auto`: bin specification, shared by all three histograms
+- `density = false`: draw the marginals as kernel density estimates instead of histograms
+
+# Example
+```julia
+using StatsPlots
+marginalhist(randn(1000), randn(1000))
+```
+"""
 @shorthands marginalhist
 
 @recipe function f(::Type{Val{:marginalhist}}, plt::AbstractPlot; density = false)

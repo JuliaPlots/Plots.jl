@@ -21,7 +21,29 @@ import KernelDensity
 @recipe f(k::KernelDensity.UnivariateKDE) = k.x, k.density
 @recipe f(k::KernelDensity.BivariateKDE) = k.x, k.y, permutedims(k.density)
 
+"""
+    cdensity(y; kw...)
+    cdensity!(y; kw...)
+
+Plot the cumulative distribution of `y`, computed by integrating a kernel density estimate.
+
+# Keyword arguments
+- `trim = false`: restrict the curve to the range of the data
+- `bandwidth`: kernel bandwidth (default `KernelDensity.default_bandwidth(y)`)
+- `weights`: optional observation weights
+
+# Example
+```julia
+using StatsPlots
+cdensity(randn(1000))
+```
+"""
 @shorthands cdensity
+
+# these read their data from `y` but draw it against the x axis
+for st in (:density, :cdensity, :ea_histogram, :ecdf)
+    @eval RecipesPipeline.treats_y_as_x(::Type{Val{$(QuoteNode(st))}}) = true
+end
 
 export dataviewer
 
