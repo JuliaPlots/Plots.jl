@@ -349,6 +349,15 @@ end
     end
 end
 
+@testset "GR keeps the tick labels of a 3d axis off it when x and y span different ranges" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        t = range(0, 3, 20)
+        plain = png(path3d(t, t, t; xlims = (0, 3), xticks = 0:3))
+        @test png(path3d(1000t, t, t; xlims = (0, 3000), xticks = (0:1000:3000, string.(0:3)))) == plain
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)

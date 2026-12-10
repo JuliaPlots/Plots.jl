@@ -196,6 +196,15 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- StatsPlots: `marginalscatter(x, y; density = true)` draws the densities of `x` and `y` on the margins, where it drew
+  that of the constant marker positions (#5397)
+- A `@userplot` such as `areaplot!` can be added to a subplot, as in `areaplot!(plt[1], x, y)` (#4898)
+- A type recipe gets its keywords for each argument of its type, as in `plot(x, x; mysize = 8)`, where only the first
+  got them and the others the defaults (#4430)
+- PGFPlotsX backend: arrow heads take their size from tikz, scaled by `headlength` and `headwidth`, where those were
+  taken as points and gave heads too small to see (#4909)
+- PGFPlotsX backend: `aspect_ratio` shrinks the axis of a 2d plot as with the other backends, where it was left out and
+  only took effect through the limits, so not at all when they were given (#4766)
 - PGFPlotsX backend: `yguide_font_valign` places the y guide along the axis, as in GR, where `yguide_font_halign` moved it (#3524)
 - PGFPlotsX backend: plotting empty vectors, as in `plot([], [])`, gives an empty plot instead of a `BoundsError` (#2795)
 - Log axes put minor ticks and a minor grid between major ticks less than a decade apart, as when zoomed in to
@@ -303,6 +312,12 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- A log axis leaves values ≤ 0 out of its limits, which came out as `(0, NaN)`, so GR drew an empty axis and PythonPlot
+  threw `Axis limits cannot be NaN or Inf`, also when the scale is set after the data (#5071)
+- A `Shape` made from vectors with `missing` entries takes them as `NaN`, where it ended in a `StackOverflowError` (#4257)
+- Plotly backend: contour lines take `linewidth` and `linestyle`, where they were drawn thin and solid
+- PGFPlotsX backend: a `Shape` marker is sized by `markersize` like the other markers and drawn in 3d, where it was
+  sized in axis units, so it hardly showed unless the axes spanned about 0 to 1, and two series could share a shape
 - A histogram of no data, such as `histogram(Float64[])`, `histogram([NaN])` or the empty series of `histogram(2)`, is
   drawn empty, where it threw `ArgumentError: reducing over an empty collection` (#931)
 - Plotly backend: the legend shows when any subplot has one, where the last subplot decided it for the whole plot
@@ -321,6 +336,8 @@
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
 - PGFPlotsX backend: a heatmap or contour with `xflip = true` keeps its y axis on the left, where it moved to the right
+- GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
+  the axis line
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 
