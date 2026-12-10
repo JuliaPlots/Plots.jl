@@ -201,12 +201,17 @@ const _best_html_output_type = KW(
     :gr => :png,
 )
 
+function html_output_type(plt::Plot)
+    output_type = Symbol(plt.attr[:html_output_format])
+    output_type ≡ :auto || return output_type
+    output_type = get(_best_html_output_type, backend_name(plt.backend), :svg)
+    # unicodeplots needs FreeType and FileIO for png
+    return output_type ≡ :png && !showable(MIME("image/png"), plt) ? :txt : output_type
+end
+
 # a backup for html... passes to svg or png depending on the html_output_format arg
 function _show(io::IO, ::MIME"text/html", plt::Plot)
-    output_type = Symbol(plt.attr[:html_output_format])
-    if output_type ≡ :auto
-        output_type = get(_best_html_output_type, backend_name(plt.backend), :svg)
-    end
+    output_type = html_output_type(plt)
     return if output_type ≡ :png
         # @info "writing png to html output"
         print(
@@ -219,7 +224,8 @@ function _show(io::IO, ::MIME"text/html", plt::Plot)
         # @info "writing svg to html output"
         show(io, MIME("image/svg+xml"), plt)
     elseif output_type ≡ :txt
-        show(io, MIME("text/plain"), plt)
+        txt = sprint(show, MIME("text/plain"), plt)
+        print(io, "<pre>", replace(txt, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;"), "</pre>")
     else
         error("only png or svg allowed. got: $(repr(output_type))")
     end
