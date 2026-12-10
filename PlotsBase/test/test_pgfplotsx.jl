@@ -157,6 +157,9 @@ with(:pgfplotsx) do
         @test reversed(plot(rand(5, 2), legend_order = :reversed))
         pl = plot(rand(5, 2), legend_order = [2, 1])
         @test_logs (:warn, r"can only reverse") get_pgf_axes(pl)
+        # a legend placed by its angle
+        leg = first(get_pgf_axes(plot(1:2; label = "a", legend = (0, :outer)))).options["legend style"]
+        @test leg["anchor"] == "west"
     end
 
     @testset "3D docs example" begin
@@ -185,6 +188,20 @@ with(:pgfplotsx) do
     @testset "Quiver limits reach the arrow tips" begin
         pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
         @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+    end
+
+    @testset "Wireframe in its line color" begin
+        pl = wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linecolor = :red, linewidth = 2)
+        opts = only(first(get_pgf_axes(pl)).contents).options
+        @test opts["point meta"] == "{symbolic={1.0,0.0,0.0}}" && opts["line width"] == 2
+    end
+
+    @testset "Surface on a log z axis" begin
+        # colored by z, not by the log of z that pgfplots takes by default there
+        meta(pl) = get(only(first(get_pgf_axes(pl)).contents).options.dict, "point meta", nothing)
+        x = y = 1:3
+        @test meta(surface(x, y, (a, b) -> a * b; zscale = :log10)) == "rawz"
+        @test meta(surface(x, y, (a, b) -> a * b)) ≡ nothing
     end
 
     @testset "Color docs example" begin
@@ -420,6 +437,12 @@ with(:pgfplotsx) do
         @test plot(p1, p2) isa PlotsBase.Plot
         @test_nowarn PlotsBase._update_plot_object(p3)
         # TODO: colorbar for filled contours
+
+        # contour lines of a single color, as on a heatmap
+        pl = contour!(heatmap(x, y, Z), x, y, Z; color = :white)
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        @test last(plots)["contour prepared"]["draw color"] == RGBA(1, 1, 1, 1)
+        @test first(get_pgf_axes(contour(x, y, Z; color = :black))) isa PGFPlotsX.Axis
     end
 
     @testset "Varying colors" begin
