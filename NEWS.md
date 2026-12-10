@@ -351,6 +351,7 @@
   where plotly.js ignored them, as it names the first scene `scene` and the axes of a scene `xaxis`, `yaxis`, `zaxis`
 - GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
   the axis line
+- GR backend: the title goes above a `legend = :outertop`, where the legend covered it
 - GR, PGFPlotsX and Plotly backends: a `wireframe` takes its `linecolor` and `linewidth`, where GR drew it black,
   PGFPlotsX in the default blue of pgfplots, and Plotly only widened the lines it highlights on hover
 - GR backend: the tick labels of a log axis in 3d sit at their ticks, where they bunched up at one end, and a log z

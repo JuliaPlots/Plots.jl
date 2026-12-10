@@ -384,6 +384,19 @@ end
     end
 end
 
+@testset "GR puts the title above an outer top legend" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        pl = plot(1:2; label = "a", legend = :outertop, title = "title", title_font_color = :red, legend_foreground_color = :blue)
+        png(pl, fn)
+        img = load(fn)
+        rows(f) = unique(first.(Tuple.(findall(f, img))))
+        title = rows(c -> red(c) > 0.8 && green(c) < 0.3 && blue(c) < 0.3)
+        frame = rows(c -> blue(c) > 0.8 && red(c) < 0.3 && green(c) < 0.3)
+        @test maximum(title) < minimum(frame)
+    end
+end
+
 @testset "GR draws a wireframe in its line color" begin
     with(:gr) do
         fn = tempname() * ".png"

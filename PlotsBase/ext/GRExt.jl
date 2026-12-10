@@ -1414,7 +1414,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
 
     # draw the axes
     gr_draw_axes(sp, vp_plt)
-    gr_add_title(sp, vp_plt, vp_sp)
+    gr_add_title(sp, vp_plt, vp_sp, leg)
 
     _debug[] && gr_viewport_bbox(vp_sp, sp, :red)
     _debug[] && gr_viewport_bbox(vp_plt, sp, :green)
@@ -2212,10 +2212,12 @@ function gr_label_axis_3d(sp, letter)
     end
 end
 
-gr_add_title(sp, vp_plt, vp_sp) =
+gr_add_title(sp, vp_plt, vp_sp, leg) =
 if (title = sp[:title]) |> !isempty
     GR.savestate()
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
+    # an outer top legend sits between the plot area and the title
+    sp[:legend_position] ≡ :outertop && (title_gap_ndc += leg.yoffset + leg.h + leg.dy)
     # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks,
     # and where the plot area leaves no room above it, as for the subplot of `plot_title`
     top_axis =
