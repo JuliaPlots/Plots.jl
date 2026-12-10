@@ -53,6 +53,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
+  backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
 - PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as
   a range, which threw an error
 - UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
