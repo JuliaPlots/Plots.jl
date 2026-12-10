@@ -97,6 +97,7 @@ const _unicodeplots_markers = [
     :x,
 ]
 const _unicodeplots_scales = [:identity, :ln, :log2, :log10]
+_up_scale(axis) = axis[:scale] ∈ _unicodeplots_scales ? axis[:scale] : :identity
 
 # https://github.com/JuliaPlots/UnicodePlots.jl
 
@@ -200,8 +201,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
             xlabel = texmath2unicode(PlotsBase.get_guide(xaxis)),
             ylabel = texmath2unicode(PlotsBase.get_guide(yaxis)),
             labels = !plot_3d,  # guide labels and limits do not make sense in 3d
-            xscale = xaxis[:scale],
-            yscale = yaxis[:scale],
+            xscale = _up_scale(xaxis),
+            yscale = _up_scale(yaxis),
             xflip = xaxis[:flip],
             yflip = yaxis[:flip],
             xticks = has_ticks(xaxis),
@@ -299,7 +300,11 @@ function addUnicodeSeries!(
         if st ≡ :contour
             isfilledcontour(series) &&
                 @maxlog_warn "PlotsBase(UnicodePlots): filled contour is not implemented"
-            return UnicodePlots.contourplot(x, y, z; kw..., levels = series[:levels])
+            if (levels = series[:levels]) isa AbstractVector
+                @maxlog_warn "PlotsBase(UnicodePlots): contour levels are spread evenly, as many as given"
+                levels = length(levels)
+            end
+            return UnicodePlots.contourplot(x, y, z; kw..., levels)
         elseif st ≡ :heatmap
             return UnicodePlots.heatmap(z; fix_ar = fix_ar, kw...)
         end
