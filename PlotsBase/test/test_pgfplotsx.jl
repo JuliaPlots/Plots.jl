@@ -46,6 +46,15 @@ with(:pgfplotsx) do
         @test_logs (:warn, r"can only reverse") get_pgf_axes(pl)
     end
 
+    @testset "Colorbar of a single value" begin
+        for pl in (heatmap(fill(2.0, 2, 2)), scatter([1], [1]; marker_z = [2]))
+            axis = first(get_pgf_axes(pl))
+            @test (axis["point meta min"], axis["point meta max"]) == (1.5, 2.5)
+        end
+        axis = first(get_pgf_axes(scatter(1:2; marker_z = [NaN, NaN])))
+        @test (axis["point meta min"], axis["point meta max"]) == (0, 1)
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)

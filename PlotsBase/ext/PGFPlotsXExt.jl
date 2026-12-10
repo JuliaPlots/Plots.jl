@@ -332,18 +332,21 @@ end
 # color limits mapped through the colorbar scale, falling back to the extrema of the scaled data
 # whenever a limit is out of the domain of the scale (non-positive data on a log scale)
 function pgfx_colorbar_limits(sp)
-    (sf = pgfx_colorbar_scale_func(sp)) ≡ identity && return get_clims(sp)
+    sf = pgfx_colorbar_scale_func(sp)
     cmin, cmax = map(sf, get_clims(sp))
-    (isnan(cmin) || isnan(cmax)) || return cmin, cmax
-    zmin, zmax = Inf, -Inf
-    for series in series_list(sp)
-        (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
-        for v in Iterators.map(sf, handle_surface(z))
-            isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+    if isnan(cmin) || isnan(cmax)
+        zmin, zmax = Inf, -Inf
+        for series in series_list(sp)
+            (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
+            for v in Iterators.map(sf, handle_surface(z))
+                isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+            end
         end
+        isfinite(zmin) && isfinite(zmax) || return 0.0, 1.0  # nothing left to scale
+        cmin, cmax = isnan(cmin) ? zmin : cmin, isnan(cmax) ? zmax : cmax
     end
-    isfinite(zmin) && isfinite(zmax) || return 0.0, 1.0  # nothing left to scale
-    return isnan(cmin) ? zmin : cmin, isnan(cmax) ? zmax : cmax
+    # pgfplots needs a span, a single value gets the middle of the colormap
+    return cmin == cmax ? (cmin - 0.5, cmax + 0.5) : (cmin, cmax)
 end
 
 PlotsBase.labelfunc(scale::Symbol, backend::PGFPlotsXBackend) =
@@ -473,11 +476,10 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 cbar_ticks, cbar_labels = get_colorbar_ticks(sp; formatter = formatter)
                 # the colorbar axis carries the scaled meta values, hence its ticks have to be
                 # scaled as well, keeping the unscaled values as labels
-                if (cbar_sf = pgfx_colorbar_scale_func(sp)) ≢ identity
-                    keep = findall(t -> isfinite(cbar_sf(t)), cbar_ticks)
-                    isempty(cbar_labels) || (cbar_labels = cbar_labels[keep])
-                    cbar_ticks = map(cbar_sf, cbar_ticks[keep])
-                end
+                cbar_sf = pgfx_colorbar_scale_func(sp)
+                keep = findall(t -> isfinite(cbar_sf(t)), cbar_ticks)
+                isempty(cbar_labels) || (cbar_labels = cbar_labels[keep])
+                cbar_ticks = map(cbar_sf, cbar_ticks[keep])
                 cticks = curly(join(cbar_ticks, ','))
                 letter = sp[:colorbar] ≡ :top ? :x : :y
 
