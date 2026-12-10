@@ -714,6 +714,17 @@ end
     end
 end
 
+@testset "PythonPlot takes the middle color of a gradient without values" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        PlotsBase.prepare_output(bar(1:3; fillcolor = :viridis))
+        pl = scatter(1:3; markercolor = :viridis)
+        PlotsBase.prepare_output(pl)
+        rgb = PythonPlot.pyconvert(Matrix{Float64}, pl[1].o.collections[0].get_facecolors())[1, 1:3]
+        mid = PlotsBase.single_color(pl[1][1][:markercolor])
+        @test rgb ≈ [PlotsBase.Colors.red(mid), PlotsBase.Colors.green(mid), PlotsBase.Colors.blue(mid)]
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)

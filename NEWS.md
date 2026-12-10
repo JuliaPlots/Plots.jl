@@ -362,6 +362,8 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX and PythonPlot backends: a gradient as the fill or marker color of a series without `fill_z` or `marker_z`
+  (`bar(x; fillcolor = :viridis)`) draws in its middle color, where it threw
 - PGFPlotsX backend: an axis with `ticks = nothing` or `false` has no ticks and grid lines, where pgfplots drew its own, and
   one with no ticks, guide or title fills its size, so the small axes of `marginalhist`, `marginalkde`, `marginalscatter`
   and `cornerplot` compile, where pgfplots refused to leave room for labels in them

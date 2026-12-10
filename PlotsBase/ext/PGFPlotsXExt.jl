@@ -1329,10 +1329,9 @@ const pgfx_patterns = (
 )
 
 function pgfx_fillstyle(plotattributes, i = 1)
-    fc = get_fillcolor(plotattributes, i)
-    if (a = get_fillalpha(plotattributes, i)) ≡ nothing
-        a = alpha(single_color(fc))
-    end
+    # a gradient without values to look up takes its middle color
+    fc = single_color(get_fillcolor(plotattributes, i))
+    (a = get_fillalpha(plotattributes, i)) ≡ nothing && (a = alpha(fc))
     # a hatch is drawn in the fill color, without a solid background
     (fs = get_fillstyle(plotattributes, i)) ≡ nothing && return Options("fill" => fc, "fill opacity" => a)
     return Options("pattern" => get(pgfx_patterns, fs, "north east lines"), "pattern color" => fc, "fill opacity" => a)
@@ -1389,8 +1388,10 @@ pgfx_shape_mark(plotattributes, i) =
 
 function pgfx_marker(plotattributes, i = 1)
     shape = _cycle(plotattributes[:markershape], i)
-    cstr =
-        plot_color(get_markercolor(plotattributes, i), get_markeralpha(plotattributes, i))
+    cstr = plot_color(
+        single_color(get_markercolor(plotattributes, i)),
+        get_markeralpha(plotattributes, i),
+    )
     cstr_stroke = plot_color(
         get_markerstrokecolor(plotattributes, i),
         get_markerstrokealpha(plotattributes, i),

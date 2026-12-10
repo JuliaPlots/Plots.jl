@@ -604,6 +604,11 @@ with(:pgfplotsx) do
         @test !haskey(plots[3].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+
+        # a gradient without values to look up fills with one color
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(bar(1:3; fillcolor = :viridis))).contents)
+        fills = [p["fill"] for p in plots if haskey(p.options.dict, "fill")]
+        @test !isempty(fills) && all(c -> c isa PlotsBase.Colorant, fills)
     end
 
     @testset "Fill styles" begin
