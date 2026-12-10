@@ -69,6 +69,11 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Quiver limits reach the arrow tips" begin
+        pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
+        @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+    end
+
     @testset "Color docs example" begin
         y = rand(100)
         plot(
@@ -133,6 +138,17 @@ with(:pgfplotsx) do
             xlim = (0, 10),
             ylim = (0, 10),
         ) isa PlotsBase.Plot
+    end
+
+    @testset "Shape markers" begin
+        # sized by the mark size, and declared for each series on the plot drawn
+        tri, sq = Shape([(-1, -1), (1, -1), (0, 1)]), Shape([-1, 1, 1, -1], [-1, -1, 1, 1])
+        pl = plot(scatter(1:2; marker = tri), scatter([1:2 1:2]; marker = [tri sq]))
+        marks = [p.options["mark"] for ax in get_pgf_axes(pl) for p in ax.contents if p isa PGFPlotsX.Plot && haskey(p.options.dict, "mark")]
+        decls = filter(contains("pgfdeclareplotmark"), pl.o.the_plot.preamble)
+        @test length(marks) == 3 && allunique(marks)
+        @test all(m -> any(contains("{$m}"), decls), marks)
+        @test all(contains("\\pgfplotmarksize"), decls)
     end
 
     @testset "Layout" begin
@@ -208,6 +224,11 @@ with(:pgfplotsx) do
 
         @test wireframe(xs, ys, z, aspect_ratio = 1) isa PlotsBase.Plot
         # TODO: clims are wrong
+
+        # the axis shrinks to the aspect ratio, as with the other backends, github.com/JuliaPlots/Plots.jl/issues/4766
+        axis = first(get_pgf_axes(heatmap(1:4, 1:4, rand(4, 4); aspect_ratio = :equal, xlims = (0.5, 4.5))))
+        @test axis["unit vector ratio"] == "1 1" && axis["unit rescale keep size"] == "false"
+        @test !haskey(first(get_pgf_axes(plot(1:3))).options.dict, "unit vector ratio")
     end
 
     @testset "Colorbar style" begin
@@ -266,6 +287,11 @@ with(:pgfplotsx) do
         axis = first(get_pgf_axes(heatmap(z)))
         @test axis["point meta min"] ≈ 0.01
         @test axis["point meta max"] ≈ 1
+
+        # a colorbar on top goes above the title
+        axis = first(get_pgf_axes(heatmap(z; colorbar = :top, title = "t")))
+        @test axis["colorbar style"]["at"] == "(parent axis.north |- $(axis["title style"]["name"]).north)"
+        @test axis["colorbar shift/.style"] == ""
     end
 
     @testset "Contours" begin
@@ -319,6 +345,15 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "draw_arrow keeps the axis styles (#5166)" begin
+        for da in (false, true)
+            opts = first(get_pgf_axes(plot(1:5, framestyle = :axes, draw_arrow = da))).options
+            @test opts["axis y line*"] == "left"
+            @test !haskey(opts.dict, "axis y line")
+            @test haskey(opts["y axis line style"].dict, "-stealth") == da
+        end
+    end
+
     @testset "Quiver" begin
         x = (-2pi):0.2:(2 * pi)
         y = sin.(x)
@@ -327,6 +362,9 @@ with(:pgfplotsx) do
         v = cos.(x)
         pl = plot(x, y, quiver = (u, v), arrow = true)
         @test pl isa PlotsBase.Plot
+        # the head is tikz's own scaled by the arrow, not one point long, github.com/JuliaPlots/Plots.jl/issues/4909
+        tex = sprint(PGFPlotsX.print_tex, first(get_pgf_axes(plot([1, 2], [2, 2]; arrow = arrow(:closed, :head, 2, 1.5)))))
+        @test occursin("Stealth[scale length = 2.0, scale width = 1.5]", tex)
         # TODO: could adjust limits to fit arrows if too long, but how ?
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
@@ -410,6 +448,17 @@ with(:pgfplotsx) do
         @test !haskey(plots[3].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+    end
+
+    @testset "Fill styles" begin
+        pl = plot(1:3; fillrange = 0, fillstyle = :x, fillcolor = :red)
+        fr = first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test fr["pattern"] == "crosshatch"
+        @test fr["pattern color"] == RGBA(1, 0, 0, 1)
+        @test fr["draw"] == "none"
+        @test !haskey(fr.dict, "fill")
+        pl = bar(1:2; fillstyle = :/)
+        @test first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["pattern"] == "north east lines"
     end
 
     @testset "Markers and Paths" begin
@@ -538,6 +587,22 @@ with(:pgfplotsx) do
             PlotsBase.pdf(pl, fn)
             @test isfile(fn)
         end
+    end
+
+    @testset "Guide alignment" begin
+        guide_at(letter; kw...) = match(
+            Regex("$(letter)label style=\\{.*?ticklabel cs:([\\d.]+)\\)\\}\\}"),
+            sprint(show, MIME("application/x-tex"), plot(1:3; xguide = "x", yguide = "y", kw...)),
+        ).captures[1]
+        @test guide_at(:y; yguide_font_valign = :top) == "1"
+        @test guide_at(:y; yguide_font_valign = :bottom) == "0"
+        @test guide_at(:y) == "0.5"
+        @test guide_at(:x; xguide_font_halign = :right) == "1"
+    end
+
+    @testset "Empty series" begin
+        pl = plot([], [], label = "hello")
+        @test sprint(show, MIME("application/x-tex"), pl) isa String
     end
 
     @testset "Unitful interaction" begin
