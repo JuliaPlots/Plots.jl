@@ -108,6 +108,11 @@ end
         pl.attr[:html_output_format] = :txt
         PlotsBase._show(io, MIME("text/html"), pl)
     end
+    # a saved file states its encoding, github.com/JuliaPlots/Plots.jl/issues/4776
+    with(:plotly) do
+        fn = PlotsBase.html(plot(1:2; ylabel = "mean ± SE"), tempname())
+        @test startswith(read(fn, String), "<meta charset=\"utf-8\">")
+    end
 end
 
 @testset "title location and gap" begin

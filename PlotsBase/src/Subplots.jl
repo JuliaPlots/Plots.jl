@@ -164,7 +164,9 @@ end
 function _update_subplot_colors(sp::Subplot)
     # background colors
     color_or_nothing!(sp.attr, :background_color_subplot)
-    sp.attr[:color_palette] = PlotUtils.get_color_palette(sp.attr[:color_palette], 30)
+    cp = sp.attr[:color_palette]
+    sp.attr[:color_palette] =
+        PlotUtils.get_color_palette(cp isa AbstractString ? Symbol(cp) : cp, 30)
     color_or_nothing!(sp.attr, :legend_background_color)
     color_or_nothing!(sp.attr, :background_color_inside)
 
@@ -237,6 +239,13 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
             foreach(x -> expand_extrema!(axis, x), fr)
         else
             expand_extrema!(axis, fr)
+        end
+    end
+
+    # a quiver that the backend draws itself reaches to the tips of its arrows
+    if plotattributes[:seriestype] ≡ :quiver && (q = plotattributes[:quiver]) isa Tuple
+        for (letter, d) in zip((:x, :y, :z), q)
+            expand_extrema!(sp[get_attr_symbol(letter, :axis)], plotattributes[letter] .+ d)
         end
     end
 
