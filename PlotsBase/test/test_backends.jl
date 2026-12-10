@@ -412,6 +412,14 @@ end
     end
 end
 
+@testset "PythonPlot leaves the guide position of a 3d axis to matplotlib" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter3d(1:3, 1:3, 1:3; yguide = "y", yguideposition = :right)
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(String, pl[1].o.yaxis.get_label().get_text()) == "y"
+    end
+end
+
 @testset "GR keeps room for tick labels at the ends of the axes (#3223)" begin
     with(:gr) do
         minpad(lim) = begin
