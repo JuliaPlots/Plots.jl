@@ -665,7 +665,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
-    GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth : 0)
+    GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth / gr_nominal_size(series) : 0)
     gr_set_bordercolor(msc)
     mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     gr_set_markercolor(mc)

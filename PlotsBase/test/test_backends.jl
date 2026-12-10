@@ -417,6 +417,17 @@ end
     end
 end
 
+@testset "GR draws a marker stroke as wide as a line of the same width (#5765)" begin
+    with(:gr) do
+        for size in ((300, 200), (600, 400), (1100, 1000))
+            pl = plot([0, 1], [0, 0]; lw = 2, size, framestyle = :none, grid = false, legend = false)
+            svg = sprint(show, MIME("image/svg+xml"), scatter!(pl, [0.5], [0]; msw = 2))
+            line = match(r"<polyline[^>]* stroke-width:([\d.]+)", svg)[1]
+            @test match(r"<circle[^>]* stroke-width=\"([\d.]+)\"", svg)[1] == line
+        end
+    end
+end
+
 @testset "GR closes the outline of a shape marker (#4260)" begin
     with(:gr) do
         pl = scatter([1]; markershape = Shape([(-1, -1), (0, 1), (1, -1)]), framestyle = :none, legend = false)
