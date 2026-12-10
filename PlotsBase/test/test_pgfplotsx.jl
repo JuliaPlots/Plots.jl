@@ -188,6 +188,14 @@ with(:pgfplotsx) do
     @testset "Quiver limits reach the arrow tips" begin
         pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
         @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+        # every form of `quiver` the recipe takes
+        for (q, u) in (([(1, 0.5), (0.5, 1), (-1, 1)], [1, 0.5, -1]), ((x, y) -> (x / 2, y / 2), [0.5, 1, 1.5]), (0.5, [0.5, 0.5, 0.5]))
+            plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(quiver([1, 2, 3], [1, 2, 1]; quiver = q))).contents)
+            @test only(plots).data.content.data[:, 3] == u
+        end
+        pl = quiver(-1:1, -1:1, (x, y) -> (-y, x))
+        @test size(only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).data.content.data, 1) == 9
+        @test pl[1][:aspect_ratio] ≡ :equal
     end
 
     @testset "Heatmap with a reversed x keeps the y axis on the left" begin
@@ -489,6 +497,12 @@ with(:pgfplotsx) do
             end
             @test true
         end
+
+        # no ticks of pgfplots' own, and an axis with nothing around it fills its size
+        opts = first(get_pgf_axes(plot(1:3; ticks = nothing))).options
+        @test opts["xtick"] == opts["ytick"] == "\\empty"
+        @test haskey(opts.dict, "scale only axis")
+        @test !haskey(first(get_pgf_axes(plot(1:3; ticks = nothing, title = "t"))).options.dict, "scale only axis")
     end
 
     @testset "draw_arrow keeps the axis styles (#5166)" begin
@@ -592,12 +606,21 @@ with(:pgfplotsx) do
         pl = plot(collect(1:10), fill(1, 10), ribbon = (conf[:, 1], conf[:, 2]))
         axis_contents = first(get_pgf_axes(pl)).contents
         plots = filter(x -> x isa PGFPlotsX.Plot, axis_contents)
-        @test length(plots) == 3
+        @test length(plots) == 2
         @test haskey(plots[1].options.dict, "fill")
-        @test haskey(plots[2].options.dict, "fill")
-        @test !haskey(plots[3].options.dict, "fill")
+        @test !haskey(plots[2].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+
+        pl = plot(1:3, [2, 3, 2]; fillrange = (0, [1, 1.5, 1]))
+        plots = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        @test length(plots) == 2
+        @test [c.data[2] for c in plots[1].data.data] == [0, 0, 0, 1, 1.5, 1, 0]
+  
+        # a gradient without values to look up fills with one color
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(bar(1:3; fillcolor = :viridis))).contents)
+        fills = [p["fill"] for p in plots if haskey(p.options.dict, "fill")]
+        @test !isempty(fills) && all(c -> c isa PlotsBase.Colorant, fills)
     end
 
     @testset "Fill styles" begin

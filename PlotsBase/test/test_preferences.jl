@@ -54,8 +54,9 @@ const DEBUG = false
             @test backend() == PlotsBase.backend_instance(:unicodeplots)
             @test !PlotsBase.SAVEFIG_OVERWRITE[]
             @test !showable(MIME("image/png"), plot(1:2))  # no FreeType and FileIO (#4956)
+            @test startswith(sprint(show, MIME("text/html"), plot(1:2)), "<pre>")
         end
-        exit(res.n_passed == 4 ? 0 : 123)
+        exit(res.n_passed == 5 ? 0 : 123)
         """,
     )
     DEBUG && print(read(script, String))
