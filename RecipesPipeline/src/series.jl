@@ -68,7 +68,7 @@ function _series_data_vector(v::AMat{<:DataPoint}, plotattributes)
     return if is3d(plotattributes)
         [_prepare_series_data(Surface(v))]
     else
-        [_prepare_series_data(v[:, i]) for i in axes(v, 2)]
+        _one_based([_prepare_series_data(v[:, i]) for i in axes(v, 2)])
     end
 end
 
@@ -93,6 +93,11 @@ _nobigs(v::AVec{BigFloat}) = map(Float64, v)
 _nobigs(v::AVec{BigInt}) = map(Int64, v)
 _nobigs(v) = v
 
+# an Array of data indexed otherwise, such as an OffsetArray, whose indices are already in x and y
+_one_based(a::AbstractArray) = Base.has_offset_axes(a) ? copyto!(Array{eltype(a)}(undef, size(a)), a) : a
+_one_based(s::Surface) = Surface(_one_based(s.surf))
+_one_based(x) = x
+
 @noinline function _compute_xyz(x, y, z, nice_error = false)
     x = _compute_x(x, y, z)
     y = _compute_y(x, y, z)
@@ -103,7 +108,7 @@ _nobigs(v) = v
             size(y, 1) != n &&
             error("Expects $n elements in each col of y, found $(size(y, 1)).")
     end
-    return _nobigs(x), _nobigs(y), _nobigs(z)
+    return _one_based(_nobigs(x)), _one_based(_nobigs(y)), _one_based(_nobigs(z))
 end
 
 # --------------------------------------------------------------------
