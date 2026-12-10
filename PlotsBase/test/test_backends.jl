@@ -760,6 +760,18 @@ end
     end
 end
 
+@testset "PythonPlot draws negative polar radii without changing the data" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        r = [1.0, -1, 2]
+        pl = plot(range(0, π, 3), r; projection = :polar)
+        PlotsBase.prepare_output(pl)
+        @test pl[1][1][:y] == r
+        line = pl[1][1][:serieshandle][1][0]
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_ydata()) == [1, 1, 2]
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_xdata()) ≈ [0, -π / 2, π]
+    end
+end
+
 @testset "PythonPlot draws a natural log axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:10; xscale = :ln)
