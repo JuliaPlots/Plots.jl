@@ -498,8 +498,8 @@ can be plotted as scatter plots.
 using MultivariateStats, RDatasets, StatsPlots
 
 iris = dataset("datasets", "iris")
-X = convert(Matrix, iris[:, 1:4])
-M = fit(MDS, X'; maxoutdim=2)
+X = Matrix(iris[:, 1:4])
+M = fit(MDS, X'; maxoutdim=2, distances=false)
 
 plot(M, group=iris.Species)
 ```

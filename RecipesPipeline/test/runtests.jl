@@ -77,7 +77,8 @@ end
     @test RecipesPipeline._nobigs(zeros(BigInt, 2)) |> eltype == Int64
 
     @test dateformatter(1) == "0001-01-01"
-    @test dateformatter(1.0) == "0001-01-01T00:00:00"
+    @test dateformatter(1.0) == "0001-01-01"
+    @test dateformatter(1.5) == "0001-01-01T12:00:00"
     @test datetimeformatter(1) == "0000-12-31T00:00:00.001"
     @test timeformatter(1) == "00:00:00.000000001"
     @test RecipesPipeline.epochdays2epochms(1) == 86_400_000
@@ -149,6 +150,13 @@ end
     sd = _prepare_series_data(skipmissing(1:5))
     @test length(sd) == 5
     # TODO String, Volume etc
+end
+
+@testset "functions returning missing (#1706)" begin
+    f(x) = x < 0 ? missing : x
+    @test isequal(RecipesPipeline._compute_y(-2:2, f, nothing), [NaN, NaN, 0, 1, 2])
+    xs, ys = RecipesPipeline._scaled_adapted_grid(f, :identity, :identity, -2, 2)
+    @test any(isnan, ys) && all(y -> isnan(y) || y ≥ 0, ys)
 end
 
 @testset "takes_positions" begin
