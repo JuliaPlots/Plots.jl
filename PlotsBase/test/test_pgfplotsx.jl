@@ -46,6 +46,11 @@ with(:pgfplotsx) do
         @test_logs (:warn, r"can only reverse") get_pgf_axes(pl)
     end
 
+    @testset "Surface with NaN" begin
+        opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
+        @test opts["unbounded coords"] == "jump"
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)
