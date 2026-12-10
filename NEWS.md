@@ -340,6 +340,8 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- PGFPlotsX backend: a surface on a log z axis is colored by z, where pgfplots took the log of z against the
+  color limits of z, so it came out in the lowest color
 - GR draws a text with several scripts, such as `\mu_1 = 1, \mu_2 = 2`, where it printed `duplicate expression`
   and left the text out (#3936)
 - GR draws `surface(X, Y, Z)` with matrices for `X` and `Y` as it does with vectors, and a curvilinear grid such as
