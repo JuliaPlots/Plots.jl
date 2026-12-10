@@ -241,6 +241,8 @@ _py_color(c::Colorant) = [red(c), green(c), blue(c), alpha(c)]  # NOTE: returnin
 _py_color(cs::AVec) = map(_py_color, cs)
 _py_color(grad::PlotUtils.AbstractColorList) = _py_color(color_list(grad))
 _py_color(c::Colorant, α) = _py_color(plot_color(c, α))
+# a gradient without values to look up takes its middle color
+_py_color(grad::PlotUtils.ColorGradient, α) = _py_color(single_color(grad), α)
 
 function _py_colormap(cg::PlotUtils.ColorGradient)
     pyvals = collect(zip(cg.values, _py_color(PlotUtils.color_list(cg))))
@@ -573,11 +575,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     # make negative radii positive and flip the angle (PythonPlot ignores negative radii)
-    ispolar(series) && for i in eachindex(y)
-        if y[i] < 0
-            y[i] = -y[i]
-            x[i] -= π
-        end
+    if ispolar(series) && length(x) == length(y)
+        x = @. ifelse(y < 0, x - π, x)
+        y = abs.(y)
     end
 
     xyargs = st ∈ Commons._3dTypes ? (x, y, z) : (x, y)
@@ -1007,16 +1007,18 @@ function _py_set_ticks(sp, ax, ticks, letter)
 end
 
 function _py_compute_axis_minval(sp::Subplot, axis::Axis)
-    # compute the smallest absolute value for the log scale's linear threshold
+    # compute the smallest nonzero absolute value for the log scale's linear threshold
     minval = 1.0
     for sp in axis.sps, series in series_list(sp)
-        (v = series.plotattributes[axis[:letter]]) |> isempty && continue
-        minval = NaNMath.min(minval, ignorenan_minimum(abs.(v)))
+        (v = filter(!iszero, abs.(series.plotattributes[axis[:letter]]))) |> isempty && continue
+        minval = NaNMath.min(minval, ignorenan_minimum(v))
     end
 
     # now if the axis limits go to a smaller abs value, use that instead
-    vmin, vmax = axis_limits(sp, axis[:letter])
-    return NaNMath.min(minval, abs(vmin), abs(vmax))
+    for lim in axis_limits(sp, axis[:letter])
+        iszero(lim) || (minval = NaNMath.min(minval, abs(lim)))
+    end
+    return minval
 end
 
 function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
@@ -1027,9 +1029,9 @@ function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
     else
         "symlog",
             KW(
-                get_attr_symbol(:base, Symbol()) => Commons._log_scale_bases[scale],
+                get_attr_symbol(:base, Symbol()) => float(Commons._log_scale_bases[scale]),
                 get_attr_symbol(:linthresh, Symbol()) => NaNMath.max(
-                    1.0e-16,
+                    floatmin(Float64),
                     _py_compute_axis_minval(sp, sp[get_attr_symbol(letter, :axis)]),
                 ),
             )
@@ -1267,8 +1269,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     getproperty(ax.spines, loc).set_visible(false)
                 end
                 if framestyle ≡ :origin
-                    ax.spines.bottom.set_position("zero")
-                    ax.spines.left.set_position("zero")
+                    # a spine outside the limits stays at the edge
+                    (ymin, ymax) = axis_limits(sp, :y)
+                    (xmin, xmax) = axis_limits(sp, :x)
+                    ymin ≤ 0 ≤ ymax && ax.spines.bottom.set_position("zero")
+                    xmin ≤ 0 ≤ xmax && ax.spines.left.set_position("zero")
                 end
             elseif framestyle ∈ (:grid, :none, :zerolines)
                 _py_hide_spines(ax)
@@ -1315,7 +1320,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 framestyle ≡ :box && pyaxis.pane.set_edgecolor(_py_color(axis[:foreground_color_axis]))
             end
 
-            if axis[:guide_position] ≢ :auto && letter ≢ :z
+            # a 3d axis has no sides to put its guide on
+            if axis[:guide_position] ≢ :auto && !RecipesPipeline.is3d(sp)
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
 
@@ -1462,8 +1468,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     nothing
                 elseif ratio ≡ :equal  # equal units, the box sized by the axis spans
                     ax.set_box_aspect(axis_spans(sp))
-                else
-                    ax.set_box_aspect(ratio)
+                else  # a y unit `ratio` times as long as an x unit, as in 2d
+                    ax.set_box_aspect(axis_spans(sp) .* (1, ratio, 1))
                 end
             else
                 ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio, anchor = "C")
@@ -1740,6 +1746,8 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     # if anything was added, call ax.legend and set the colors
     isempty(handles) && return
 
+    # matplotlib places a `:best` legend where it covers the least data
+    best = leg ≡ :best
     leg = PlotsBase.legend_angle(leg)
     ncol = PlotsBase.legend_ncols(sp, nseries)
     # matplotlib fills a column before the next, reordered to read row by row as in GR
@@ -1747,8 +1755,12 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg = ax.legend(
         handles[order],
         labels[order];
-        loc = (side = _py_outer_legend_side(sp)) ≡ nothing ? _py_legend_pos(leg) : last(_py_outer_legend_anchor(sp, side)),
-        bbox_to_anchor = _py_legend_bbox(leg),
+        loc = if (side = _py_outer_legend_side(sp)) ≢ nothing
+            last(_py_outer_legend_anchor(sp, side))
+        else
+            best ? "best" : _py_legend_pos(leg)
+        end,
+        bbox_to_anchor = best ? nothing : _py_legend_bbox(leg),
         borderaxespad = side ≡ nothing ? 0.5 : 0,
         scatterpoints = 1,
         fontsize = _py_thickness_scale(plt, sp[:legend_font_size]),
