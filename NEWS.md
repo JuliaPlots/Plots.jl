@@ -337,6 +337,8 @@
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
 - `annotations = (x, y, z, "text")` on a 3d plot is read as a 3d annotation, where the text was taken as a font family and the `z` as its label. The Plotly backend places the text of a 3d annotation in the scene, in data coordinates, where it was drawn on the 2d axes (#362)
+- GR draws `surface(X, Y, Z)` with matrices for `X` and `Y` as it does with vectors, and a curvilinear grid such as
+  a sphere cell by cell, where it drew a garbled mesh (#4794)
 - Plotly backend: the 3d subplots of a plot with several subplots keep their axis scales, limits, ticks and guides,
   where plotly.js ignored them, as it names the first scene `scene` and the axes of a scene `xaxis`, `yaxis`, `zaxis`
 - GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
