@@ -334,6 +334,18 @@ end
     end
 end
 
+@testset "PythonPlot lets matplotlib place a `:best` legend (#4725)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function loc(; kw...)
+            pl = plot(1:2; label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Int, pl[1].o.get_legend()._loc)
+        end
+        @test loc() == 0  # matplotlib's "best"
+        @test loc(legend = :topright) == 1
+    end
+end
+
 @testset "PythonPlot keeps an outer legend off the title, tick labels and guides" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         ext = Base.get_extension(PlotsBase, :PythonPlotExt)

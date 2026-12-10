@@ -342,6 +342,8 @@
   the axis line
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PythonPlot backend: a `:best` legend goes where matplotlib's `loc = "best"` puts it, away from the data, where it was
+  always in the top right corner (#4725)
 - PGFPlotsX backend: `colorbar = :top` puts the bar above the title, which it covered
 - StatsPlots: `density`, `cdensity`, `ecdfplot` and `ea_histogram` put the unit or formatter of their samples on the x
   axis, as `histogram` does, where a Unitful unit or a date formatter went to the y axis (#5637)
