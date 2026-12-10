@@ -497,6 +497,12 @@ with(:pgfplotsx) do
             end
             @test true
         end
+
+        # no ticks of pgfplots' own, and an axis with nothing around it fills its size
+        opts = first(get_pgf_axes(plot(1:3; ticks = nothing))).options
+        @test opts["xtick"] == opts["ytick"] == "\\empty"
+        @test haskey(opts.dict, "scale only axis")
+        @test !haskey(first(get_pgf_axes(plot(1:3; ticks = nothing, title = "t"))).options.dict, "scale only axis")
     end
 
     @testset "draw_arrow keeps the axis styles (#5166)" begin
@@ -606,6 +612,11 @@ with(:pgfplotsx) do
         @test !haskey(plots[3].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+
+        # a gradient without values to look up fills with one color
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(bar(1:3; fillcolor = :viridis))).contents)
+        fills = [p["fill"] for p in plots if haskey(p.options.dict, "fill")]
+        @test !isempty(fills) && all(c -> c isa PlotsBase.Colorant, fills)
     end
 
     @testset "Fill styles" begin
