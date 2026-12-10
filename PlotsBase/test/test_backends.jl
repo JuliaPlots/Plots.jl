@@ -317,6 +317,10 @@ end
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
         @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
+        r, θ = range(0, 1, 5), range(0, 2π, 9)
+        X, Y = r .* cos.(θ'), r .* sin.(θ')
+        Z = X .^ 2 .- Y .^ 2 .+ 2
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
     end
 end
 
@@ -405,6 +409,20 @@ end
         # the right and top ends hold the labels `10`
         @test wide[3] > narrow[3]
         @test wide[2] > narrow[2]
+    end
+end
+@testset "GR draws a surface of matrices as one of vectors (#4794)" begin
+    with(:gr) do
+        xs, ys = range(-2, 2, 21), [-3, -1, 0, 1, 3]
+        z = [x^2 - y for x in xs, y in ys]
+        render(args...) = sprint(show, MIME("image/png"), surface(args...; camera = (30, 30)))
+        render(xs, ys, z')  # the first gr3 render of a process differs from later ones
+        @test render([x for x in xs, _ in ys], [y for _ in xs, y in ys], z) == render(xs, ys, z')
+        # a curvilinear grid, whose points meet at the center, is drawn one cell at a time
+        r, θ = range(0, 1, 5), range(0, 2π, 9)
+        X, Y = r .* cos.(θ'), r .* sin.(θ')
+        paths(z) = count("<path", sprint(show, MIME("image/svg+xml"), surface(X, Y, z; zlims = (-1, 1), clims = (-1, 1))))
+        @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
     end
 end
 @testset "GR colors a surface by its clims (#3289)" begin
