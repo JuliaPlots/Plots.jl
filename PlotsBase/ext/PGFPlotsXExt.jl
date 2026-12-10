@@ -742,17 +742,8 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         if (sf = opt[:fillrange]) ≢ nothing && !isfilledcontour(series)
             if sf isa Number || sf isa AVec
                 pgfx_fillrange_series!(axis, series, series_func, i, _cycle(sf, rng), rng)
-            elseif sf isa Tuple && series[:ribbon] ≢ nothing
-                for sfi in sf
-                    pgfx_fillrange_series!(
-                        axis,
-                        series,
-                        series_func,
-                        i,
-                        _cycle(sfi, rng),
-                        rng,
-                    )
-                end
+            elseif sf isa Tuple
+                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> _cycle(f, rng), sf), rng)
             end
             if (
                     i == 1 &&
@@ -800,21 +791,6 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
             Table(pgfx_series_arguments(series, opt, rng)...)
         end
         push!(axis, series_func(merge(series_opt, segment_opt), coordinates))
-        # fill between functions
-        if sf isa Tuple && series[:ribbon] ≡ nothing
-            sf1, sf2 = sf
-            @assert sf1 == series_index "First index of the tuple has to match the current series index."
-            push!(
-                axis,
-                series_func(
-                    merge(
-                        pgfx_fillstyle(opt, series_index),
-                        Options("forget plot" => nothing),
-                    ),
-                    "fill between [of=$series_id and $(_pgfplotsx_series_ids[Symbol(string(sf2))])]",
-                ),
-            )
-        end
         pgfx_add_legend!(axis, series, opt, k)
     end  # for segments
 
@@ -1497,10 +1473,14 @@ end
 function pgfx_fillrange_attrs(fillrange, x, y, z)
     n = length(x)
     x_fill = [x; x[n:-1:1]; x[1]]
-    y_fill = [y; y[n:-1:1]; x[1]]
+    y_fill = [y; y[n:-1:1]; y[1]]
     z_fill = [z; _cycle(fillrange, n:-1:1); z[1]]
     return PGFPlotsX.Coordinates(x_fill, y_fill, z_fill)
 end
+
+# a tuple fills between its lower and upper bounds
+pgfx_fillrange_attrs((lo, hi)::Tuple, x, y) = pgfx_fillrange_attrs(hi, x, lo)
+pgfx_fillrange_attrs((lo, hi)::Tuple, x, y, z) = pgfx_fillrange_attrs(hi, x, y, lo)
 
 pgfx_sanitize_string(p::PlotText) = PlotText(pgfx_sanitize_string(p.str), p.font)
 pgfx_sanitize_string(s::LaTeXString) = LaTeXString(replace(s, r"\\?([#%])" => s"\\\1"))
