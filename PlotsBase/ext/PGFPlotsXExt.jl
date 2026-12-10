@@ -674,6 +674,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 # add series annotations
                 anns = series[:series_annotations]
                 for (xi, yi, str, fnt) in EachAnn(anns, series[:x], series[:y])
+                    # a node at a NaN coordinate fails the LaTeX run
+                    isfinite(xi) && isfinite(yi) || continue
                     pgfx_add_annotation!(
                         axis,
                         (xi, yi),
