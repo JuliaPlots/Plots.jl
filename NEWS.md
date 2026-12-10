@@ -362,6 +362,8 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- UnicodePlots backend: a contour with a vector of `levels` (as `marginalkde` has) draws as many levels, evenly spread, with a
+  warning, where it threw a `TypeError`
 - PGFPlotsX backend: a series annotation at a point that is not drawn (a `NaN`, or the gaps of `hline`) is left out,
   where its node failed the LaTeX run
 - UnicodePlots backend: a contour, heatmap, surface or wireframe of a single color draws, where it threw a `MethodError`
