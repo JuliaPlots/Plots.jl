@@ -2506,22 +2506,28 @@ function gr_draw_surface(series, x, y, z, clims)
     if (st = series[:seriestype]) ≡ :surface
         gr_set_surface_gradient(series, clims)
         if ndims(x) == ndims(y) == ndims(z) == 2
-            GR.gr3.surface(x', y', z, GR.OPTION_3D_MESH)
-        else
-            fillalpha = get_fillalpha(series)
-            fillcolor = get_fillcolor(series)
-            # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
-            nx, ny = get(e_kwargs, :nx, 200), get(e_kwargs, :ny, 200)
-            if length(x) == length(y) == length(z) && nx > 0 && ny > 0
-                x, y, z = gr_gridit(x, y, z, nx, ny)
-            end
-            d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
-            if (!isnothing(fillalpha) && fillalpha < 1) || alpha(first(fillcolor)) < 1
-                gr_set_transparency(fillcolor, fillalpha)
-                GR.surface(x, y, z, d_opt)
+            # gr3 takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
+            if all(==(x[1, :]), eachrow(x)) && all(==(y[:, 1]), eachcol(y))
+                x, y, z = x[1, :], y[:, 1], permutedims(z)
+            elseif all(==(x[:, 1]), eachcol(x)) && all(==(y[1, :]), eachrow(y))
+                x, y = x[:, 1], y[1, :]
             else
-                GR.gr3.surface(x, y, z, d_opt)
+                return gr_draw_surface_cells(series, x, y, z, clims)
             end
+        end
+        fillalpha = get_fillalpha(series)
+        fillcolor = get_fillcolor(series)
+        # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
+        nx, ny = get(e_kwargs, :nx, 200), get(e_kwargs, :ny, 200)
+        if length(x) == length(y) == length(z) && nx > 0 && ny > 0
+            x, y, z = gr_gridit(x, y, z, nx, ny)
+        end
+        d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
+        if (!isnothing(fillalpha) && fillalpha < 1) || alpha(first(fillcolor)) < 1
+            gr_set_transparency(fillcolor, fillalpha)
+            GR.surface(x, y, z, d_opt)
+        else
+            GR.gr3.surface(x, y, z, d_opt)
         end
     elseif st ≡ :wireframe
         GR.setfillcolorind(0)
@@ -2557,6 +2563,18 @@ function gr_draw_surface(series, x, y, z, clims)
     else
         throw(ArgumentError("Not handled !"))
     end
+    return nothing
+end
+
+function gr_draw_surface_cells(series, x, y, z, clims)
+    fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
+    clims = gr_log_scaled(series[:subplot], :z, clims)
+    corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
+    cells = filter(c -> all(isfinite, z[c]), [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)])
+    cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
+    colors = map(c -> plot_color(get(fillgrad, sum(z[c]) / 4, clims), fillalpha), cells)
+    GR.setborderwidth(0)
+    GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
     return nothing
 end
 
