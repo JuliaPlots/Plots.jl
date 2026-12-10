@@ -49,6 +49,7 @@
 - A formatter given as a function labels an axis of dates and times too, called with the values as they were
   given, `Date`s, `DateTime`s, `Time`s or periods, where the formatter of their type replaced it (#4817). The
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
+- PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
 - `abline!` is exported, as its docstring has it (#4831)
@@ -336,10 +337,27 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- GR draws `surface(X, Y, Z)` with matrices for `X` and `Y` as it does with vectors, and a curvilinear grid such as
+  a sphere cell by cell, where it drew a garbled mesh (#4794)
+- Plotly backend: the 3d subplots of a plot with several subplots keep their axis scales, limits, ticks and guides,
+  where plotly.js ignored them, as it names the first scene `scene` and the axes of a scene `xaxis`, `yaxis`, `zaxis`
 - GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
   the axis line
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- `line_z`, `linecolor`, `linewidth`, `linealpha` and `linestyle` with one value per point follow the points of `sticks`,
+  `steppre`, `stepmid` and `steppost`, and `line_z` the lines of `hline` and `vline`, where they threw a `BoundsError`
+- UnicodePlots backend: `scatter3d` draws its points as pixels, the only 3d markers UnicodePlots has, where it threw
+  `unsupported scatter with 3D data`
+- Plotly backend: `arrow` and `quiver` draw their arrow heads (#4593)
+- PythonPlot backend: a `:best` legend goes where matplotlib's `loc = "best"` puts it, away from the data, where it was
+  always in the top right corner (#4725)
+- PGFPlotsX backend: `colorbar = :top` puts the bar above the title, which it covered
+- StatsPlots: `density`, `cdensity`, `ecdfplot` and `ea_histogram` put the unit or formatter of their samples on the x
+  axis, as `histogram` does, where a Unitful unit or a date formatter went to the y axis (#5637)
+- GR backend: the stroke of a `Shape` marker is scaled once by `thickness_scaling`, where it was scaled twice
+- GR backend: `markerstrokewidth` no longer scales with the plot size, so a marker stroke is as wide as a line of the same
+  width, where it was thinner at the default size and thicker in larger plots (#5765)
 
 ## Breaking changes
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
@@ -376,6 +394,9 @@
 - The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 2
   is cut in halves and one of 10 in two, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
   and 2. Pass `minorticks = 4` for the old spacing (#5874)
+- StatsPlots: `groupedhist` with `group` normalizes each group on its own, as `histogram` does, so with `normalize = true`
+  each group has area 1, where the bars of all groups together summed to 1 whatever the bin width. `normalize = :pdf`,
+  `:probability` and `:density` work with `group` too, they threw a `TypeError` (#5190)
 
 ---
 
