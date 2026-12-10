@@ -408,6 +408,16 @@ end
         @test wide[2] > narrow[2]
     end
 end
+@testset "GR draws several scripts and symbols in a text (#3936)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        width(s) = first(GRExt.gr_text_size(s))
+        @test width("\\mu_1 = 1, \\mu_2 = 2") > width("\\mu_1 = 1")
+        @test width("\\mu_1 = 1, \\mu_2 = 2") ≈ width("\\mu_{1} = 1, \\mu_{2} = 2")
+        @test width("\\alpha^1 \\beta^2") > 0
+    end
+end
+
 @testset "GR draws a surface of matrices as one of vectors (#4794)" begin
     with(:gr) do
         xs, ys = range(-2, 2, 21), [-3, -1, 0, 1, 3]
