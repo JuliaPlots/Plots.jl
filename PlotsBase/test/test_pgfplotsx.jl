@@ -287,6 +287,11 @@ with(:pgfplotsx) do
         axis = first(get_pgf_axes(heatmap(z)))
         @test axis["point meta min"] ≈ 0.01
         @test axis["point meta max"] ≈ 1
+
+        # a colorbar on top goes above the title
+        axis = first(get_pgf_axes(heatmap(z; colorbar = :top, title = "t")))
+        @test axis["colorbar style"]["at"] == "(parent axis.north |- $(axis["title style"]["name"]).north)"
+        @test axis["colorbar shift/.style"] == ""
     end
 
     @testset "Contours" begin
@@ -447,6 +452,17 @@ with(:pgfplotsx) do
         @test !haskey(plots[3].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+    end
+
+    @testset "Fill styles" begin
+        pl = plot(1:3; fillrange = 0, fillstyle = :x, fillcolor = :red)
+        fr = first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test fr["pattern"] == "crosshatch"
+        @test fr["pattern color"] == RGBA(1, 0, 0, 1)
+        @test fr["draw"] == "none"
+        @test !haskey(fr.dict, "fill")
+        pl = bar(1:2; fillstyle = :/)
+        @test first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["pattern"] == "north east lines"
     end
 
     @testset "Markers and Paths" begin
