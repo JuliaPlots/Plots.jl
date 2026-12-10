@@ -49,6 +49,7 @@
 - A formatter given as a function labels an axis of dates and times too, called with the values as they were
   given, `Date`s, `DateTime`s, `Time`s or periods, where the formatter of their type replaced it (#4817). The
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
+- `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
