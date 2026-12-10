@@ -517,8 +517,15 @@ function gr_formula_outline(f, s)
     return ret
 end
 
+# GR.textext leaves out the whole text at a backslash it can't read, such text is drawn as is.
+# GR reads a double backslash as a single one before that.
+const gr_greek = split("alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu xi omicron pi rho sigma tau upsilon phi chi psi omega")
+const gr_textext_command = Regex("\\\\(\\\\|[\\^_+\\-/*{} ()n]|v|sub|over|underline|$(join([gr_greek; uppercasefirst.(gr_greek); "Nu"], '|')))?")
+gr_textext_reads(s) = all(m -> m[1] ≢ nothing, eachmatch(gr_textext_command, replace(s, "\\\\" => "\\")))
+
 gr_is_textext(s) =
-    (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
+    (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing &&
+    gr_textext_reads(s)
 
 # GR.textext rejects a second script that is not in braces ("duplicate expression")
 gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{\2}")
