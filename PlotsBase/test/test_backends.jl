@@ -38,6 +38,7 @@ end
         # lets just make sure it runs without error
         pl = plot(rand(10))
         @test show(io, pl) isa Nothing
+        @test showable(MIME("image/png"), pl)  # FreeType and FileIO are loaded
         @test !pl[:warn_on_unsupported]  # unless the plot asks for the warnings
 
         pl = bar(randn(10))
@@ -76,6 +77,8 @@ end
 
         pl = histogram(randn(100))
         @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
+
+        @test show(io, scatter3d(1:5, 1:5, 1:5)) isa Nothing
     end
 end
 
@@ -126,6 +129,13 @@ end
         PlotsBase.prepare_output(pl)
         outline = pl[1].attr[:cbar_handle].outline.get_edgecolor()
         @test PythonPlot.pyconvert(Vector{Float64}, outline) == [1, 0, 0, 1]
+    end
+end
+
+@testset "GR fills a ribbon with a gap in two parts (#2923)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
+        @test count(r"<path[^>]*fill-opacity=\"0.5\"", svg) == 2
     end
 end
 
@@ -230,6 +240,17 @@ end
     end
 end
 
+@testset "GR draws a polar plot unflipped after a flipped plot" begin
+    with(:gr) do
+        sprint(show, MIME("image/svg+xml"), plot(1:3; xflip = true, yflip = true))
+        svg = sprint(show, MIME("image/svg+xml"), plot([0, π / 2], [1, 1]; projection = :polar))
+        pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+        x0, y0, x1, y1 = parse.(Float64, pts.captures)
+        # θ = 0 lies right of the center, θ = π / 2 above it
+        @test x0 > x1 && y0 > y1
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -267,6 +288,125 @@ end
     end
 end
 
+@testset "GR draws a polar contour inside the disk (#5760)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        θ, r = range(0, 2π, 40), range(0, 10, 20)
+        xs, _, zs = GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (0, 10), 51)
+        @test zs[26, 26] ≈ 0 atol = 1.0e-8  # center
+        @test zs[26, 51] ≈ 10 atol = 0.2  # θ = π / 2, on the rim
+        @test isnan(zs[1, 1])  # corner of the square, outside the disk
+        @test isnan(GRExt.gr_polar_contour_grid(θ, r, [ρ for _ in θ, ρ in r], (2, 8), 51)[3][6, 6])  # ylims narrower than the data
+        pl = contourf(θ, r, (a, b) -> b; projection = :polar)
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
+    end
+end
+
+@testset "GR draws the bars of a polar histogram around the center (#1952)" begin
+    with(:gr) do
+        pl = bar([π], [1]; projection = :polar, legend = false)
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        fill = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#009af9\"", svg)[1]
+        xs = [parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*([-\d.e]+)", fill)]
+        # the bar points to the left of the center, which is about half of the 2400 wide canvas
+        @test maximum(xs) < 1300
+    end
+end
+
+@testset "GR draws a surface on log axes (#4969)" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (; framestyle = :none, ticks = false, grid = false, colorbar = false, legend = false)
+        x, y = [0.0, 1, 2, 3], [1.0, 2, 3, 4, 5]
+        z = [a + 2b + 1 for b in y, a in x]
+        png(surface(x, y, z; kw...))  # the first image drawn differs in shading
+        plain = png(surface(x, y, z; kw...))
+        @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
+        @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(10 .^ x, y, z; kw...)) != plain
+    end
+end
+
+@testset "PythonPlot keeps a colorbar off the tick labels, guides and title" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        for (side, clear) in (
+                :left => (c, ax) -> PlotsBase.right(c) ≤ PlotsBase.left(ext._py_bbox_axis(ax, :y)),
+                :top => (c, ax) -> PlotsBase.bottom(c) ≤ PlotsBase.top(ext._py_bbox_title(ax)),
+                :bottom => (c, ax) -> PlotsBase.top(c) ≥ PlotsBase.bottom(ext._py_bbox_axis(ax, :x)),
+            )
+            pl = heatmap([1 2; 3 4]; colorbar = side, title = "t", xlabel = "x", ylabel = "y")
+            PlotsBase.prepare_output(pl)
+            cax = pl[1][:cbar_handle].ax
+            @test clear(ext._py_bbox(cax) + ext._py_bbox_axis(cax, :x) + ext._py_bbox_axis(cax, :y), pl[1].o)
+        end
+    end
+end
+
+@testset "PythonPlot lets matplotlib place a `:best` legend (#4725)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function loc(; kw...)
+            pl = plot(1:2; label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Int, pl[1].o.get_legend()._loc)
+        end
+        @test loc() == 0  # matplotlib's "best"
+        @test loc(legend = :topright) == 1
+    end
+end
+
+@testset "PythonPlot keeps an outer legend off the title, tick labels and guides" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        for (pos, clear) in (
+                :outertop => (l, ax) -> PlotsBase.bottom(l) ≤ PlotsBase.top(ext._py_bbox_title(ax)),
+                :outerbottom => (l, ax) -> PlotsBase.top(l) ≥ PlotsBase.bottom(ext._py_bbox_axis(ax, :x)),
+                :outerleft => (l, ax) -> PlotsBase.right(l) ≤ PlotsBase.left(ext._py_bbox_axis(ax, :y)),
+            )
+            pl = plot(1:2; label = "a", legend = pos, title = "t", xlabel = "x", ylabel = "y")
+            PlotsBase.prepare_output(pl)
+            @test clear(ext._py_bbox_legend(pl[1].o), pl[1].o)
+        end
+    end
+end
+
+@testset "GR keeps the tick labels of a 3d axis off it when x and y span different ranges" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        t = range(0, 3, 20)
+        plain = png(path3d(t, t, t; xlims = (0, 3), xticks = 0:3))
+        @test png(path3d(1000t, t, t; xlims = (0, 3000), xticks = (0:1000:3000, string.(0:3)))) == plain
+    end
+end
+
+@testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
+        pl = surface(1:3, 1:3, *; background_color_inside = :red, framestyle = :box, foreground_color_axis = :blue)
+        PlotsBase.prepare_output(pl)
+        pane = pl[1].o.xaxis.pane
+        @test rgba(pane.get_facecolor()) == [1, 0, 0, 1]
+        @test rgba(pane.get_edgecolor()) == [0, 0, 1, 1]
+        pl = surface(1:3, 1:3, *; background_color_inside = :red)
+        PlotsBase.prepare_output(pl)
+        @test rgba(pl[1].o.xaxis.pane.get_edgecolor()) == [1, 0, 0, 1]
+    end
+end
+
+@testset "GR keeps room for tick labels at the ends of the axes (#3223)" begin
+    with(:gr) do
+        minpad(lim) = begin
+            pl = plot(1:10; xlims = lim, ylims = lim, tickfontsize = 30)
+            PlotsBase.prepare_output(pl)
+            PlotsBase._update_min_padding!(pl[1])
+        end
+        wide, narrow = minpad((0, 10)), minpad((0, 9.5))
+        # the right and top ends hold the labels `10`
+        @test wide[3] > narrow[3]
+        @test wide[2] > narrow[2]
+    end
+end
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -299,11 +439,31 @@ end
     end
 end
 
+@testset "GR draws a marker stroke as wide as a line of the same width (#5765)" begin
+    with(:gr) do
+        for size in ((300, 200), (600, 400), (1100, 1000))
+            pl = plot([0, 1], [0, 0]; lw = 2, size, framestyle = :none, grid = false, legend = false)
+            svg = sprint(show, MIME("image/svg+xml"), scatter!(pl, [0.5], [0]; msw = 2))
+            line = match(r"<polyline[^>]* stroke-width:([\d.]+)", svg)[1]
+            @test match(r"<circle[^>]* stroke-width=\"([\d.]+)\"", svg)[1] == line
+        end
+    end
+end
+
 @testset "GR closes the outline of a shape marker (#4260)" begin
     with(:gr) do
         pl = scatter([1]; markershape = Shape([(-1, -1), (0, 1), (1, -1)]), framestyle = :none, legend = false)
         pts = split(only(m[1] for m in eachmatch(r"<polyline[^>]* points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))))
         @test length(pts) == 4 && first(pts) == last(pts)
+    end
+end
+
+@testset "GR scales the stroke of a shape marker once by thickness_scaling" begin
+    with(:gr) do
+        pl = plot([0, 1], [0, 0]; lw = 2, thickness_scaling = 2, framestyle = :none, legend = false)
+        scatter!(pl, [0.5], [0]; msw = 2, markershape = Shape([(-1, -1), (0, 1), (1, -1)]))
+        line, marker = (m[1] for m in eachmatch(r"<polyline[^>]* stroke-width:([\d.]+)", sprint(show, MIME("image/svg+xml"), pl)))
+        @test marker == line
     end
 end
 
@@ -441,6 +601,24 @@ end
         pl = heatmap(rand(3, 3))
         PlotsBase.prepare_output(pl)
         @test any(t -> PythonPlot.pyconvert(Bool, t.label2.get_visible()), pl[1].attr[:cbar_ax].yaxis.get_major_ticks())
+    end
+end
+
+@testset "PythonPlot log axis keeps values below 1e-16 apart (#4206)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(0:25, 10.0 .^ (-25:0); yscale = :log10, ylims = (1.0e-25, 1))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Float64, pl[1].o.yaxis.get_transform().linthresh) ≤ 1.0e-25
+    end
+end
+
+@testset "PythonPlot keeps the minor ticks of the x axis" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:4; minorgrid = true, xminorticks = 1, yminorticks = 3)
+        PlotsBase.prepare_output(pl)
+        ndivs(axis) = PythonPlot.pyconvert(Any, axis.get_minor_locator().ndivs)
+        @test ndivs(pl[1].o.xaxis) == 2
+        @test ndivs(pl[1].o.yaxis) == 4
     end
 end
 
