@@ -652,7 +652,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
 
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
-    gr_set_line(strokewidth, :solid, msc, series)
+    # `strokewidth` comes scaled by `thickness_scaling` already
+    gr_set_line(strokewidth / get_thickness_scaling(series), :solid, msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
