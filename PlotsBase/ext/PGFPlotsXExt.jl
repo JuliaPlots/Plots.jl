@@ -61,6 +61,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :fillrange,
         :fillcolor,
         :fillalpha,
+        :fillstyle,
         :bins,
         :layout,
         :title,
@@ -229,6 +230,7 @@ Base.@kwdef mutable struct PGFPlotsXPlot
         # tikz libraries
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{arrows.meta}")
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{backgrounds}")
+        PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{patterns}")
         # pgfplots libraries
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usepgfplotslibrary{patchplots}")
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usepgfplotslibrary{fillbetween}")
@@ -505,9 +507,17 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 end
 
                 if sp[:colorbar] ≡ :top
+                    # above the title, whose node is drawn before the colorbar
+                    at = if isempty(sp[:title])
+                        "(0.5, 1.05)"
+                    else
+                        name = "sp$(sp[:subplot_index]) title"
+                        push!(axis_opt["title style"], "name" => name)
+                        "(parent axis.north |- $name.north)"
+                    end
                     push!(
                         colorbar_style,
-                        "at" => "(0.5, 1.05)",
+                        "at" => at,
                         "anchor" => "south",
                         "xticklabel pos" => "upper",
                     )
@@ -558,6 +568,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     "colorbar $(pgfx_get_colorbar_pos(sp[:colorbar]))" => nothing,
                     "colorbar style" => colorbar_style,
                 )
+                # `colorbar horizontal` shifts the bar down to clear the x tick labels below the axis
+                sp[:colorbar] ≡ :top && push!(axis_opt, "colorbar shift/.style" => "")
             else
                 push!(axis_opt, "colorbar" => "false")
             end
@@ -1254,11 +1266,23 @@ pgfx_thickness_scaling(plt::Plot) = plt[:thickness_scaling]
 pgfx_thickness_scaling(sp::Subplot) = pgfx_thickness_scaling(sp.plt)
 pgfx_thickness_scaling(series) = pgfx_thickness_scaling(series[:subplot])
 
+const pgfx_patterns = (
+    (/) = "north east lines",
+    (\) = "north west lines",
+    (|) = "vertical lines",
+    (-) = "horizontal lines",
+    (+) = "grid",
+    (x) = "crosshatch",
+)
+
 function pgfx_fillstyle(plotattributes, i = 1)
+    fc = get_fillcolor(plotattributes, i)
     if (a = get_fillalpha(plotattributes, i)) ≡ nothing
-        a = alpha(single_color(get_fillcolor(plotattributes, i)))
+        a = alpha(single_color(fc))
     end
-    return Options("fill" => get_fillcolor(plotattributes, i), "fill opacity" => a)
+    # a hatch is drawn in the fill color, without a solid background
+    (fs = get_fillstyle(plotattributes, i)) ≡ nothing && return Options("fill" => fc, "fill opacity" => a)
+    return Options("pattern" => get(pgfx_patterns, fs, "north east lines"), "pattern color" => fc, "fill opacity" => a)
 end
 
 function pgfx_linestyle(linewidth::Real, color, α = 1, linestyle = :solid)
@@ -1388,7 +1412,8 @@ function pgfx_add_annotation!(
 end
 
 function pgfx_fillrange_series!(axis, series, series_func, i, fillrange, rng)
-    fr_opt = Options("line width" => "0", "draw opacity" => "0")
+    # not `draw opacity = 0`, which also hides the lines of a `pattern`
+    fr_opt = Options("draw" => "none")
     fr_opt = merge(fr_opt, pgfx_fillstyle(series, i))
     push!(
         fr_opt,
