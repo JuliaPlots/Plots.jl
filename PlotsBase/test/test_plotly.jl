@@ -40,10 +40,29 @@ Sys.isunix() && with(:plotly) do
         @test anns["b"] == (1, 1) && anns["c"] == (2, 3) && anns["d"] == (1, 2)
     end
 
+    @testset "Arrow heads (#4593)" begin
+        arrows(pl) = filter(
+            a -> a[:showarrow], (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:annotations])
+        )
+        @test isempty(arrows(plot(1:3)))
+        anns = arrows(quiver([1, 2, 3], [3, 2, 1]; quiver = ([1, 1, 1], [1, 2, 3])))
+        @test length(anns) == 3
+        @test (anns[1][:ax], anns[1][:ay], anns[1][:x], anns[1][:y]) == (1, 3, 2, 4)
+        head, tail = arrows(plot(1:3; arrow = :both))
+        @test (head[:ax], head[:ay], head[:x], head[:y]) == (2, 2, 3, 3)
+        @test (tail[:ax], tail[:ay], tail[:x], tail[:y]) == (2, 2, 1, 1)
+        @test only(arrows(plot(plot(1:2; arrow = true), plot(1:2))))[:axref] == "x"
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π
         z = cos.(y) .* sin.(x')
+
+        @testset "Contour line style" begin
+            line = only(PlotsBase.plotly_series(contour(z; linewidth = 3, linestyle = :dash)))[:line]
+            @test line[:width] == 3 && line[:dash] == "dash"
+        end
 
         @testset "Contour numbers" begin
             @testset "Default" begin
@@ -176,6 +195,20 @@ Sys.isunix() && with(:plotly) do
         @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
     end
 
+    @testset "Legend of a subplot that is not the last" begin
+        l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
+        @test l[:showlegend] && l[:legend][:xanchor] == "left"
+        @test !PlotsBase.plotly_layout(plot(plot(1:2; legend = false), plot(1:2; legend = false)))[:showlegend]
+    end
+
+    @testset "Outer legends sit outside the plot" begin
+        for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
+            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
+            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+        end
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)
@@ -247,6 +280,15 @@ Sys.isunix() && with(:plotly) do
         @test minor[:ticks] == "inside"
         @test !minor[:showgrid]
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
+    end
+
+    @testset "3D subplots keep their axes" begin
+        t = 1:3
+        pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
+        l = PlotsBase.plotly_layout(pl)
+        @test l[:scene][:zaxis][:type] == "log" && l[:scene][:zaxis][:title] == "z1"
+        @test l[:scene2][:xaxis][:title] == "x2"
+        @test [s[:scene] for s in PlotsBase.plotly_series(pl)] == ["scene", "scene2"]
     end
 
     @testset "3D scene aspect" begin
@@ -343,6 +385,16 @@ Sys.isunix() && with(:plotly) do
         zs = [x^2 + y^2 for x in xs, y in xs]
         @test_throws ArgumentError PlotsBase.plotly_series(surface(xs, zs, xs))
         @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
+    end
+
+    @testset "Images are drawn as an image trace (#5050)" begin
+        trace = only(PlotsBase.plotly_series(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        @test trace[:type] == "image"
+        @test trace[:z] == [[(255, 0, 0, 1.0), (0, 0, 255, 1.0)]]
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (1, 1, 1, 1)
+        trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
+        @test trace[:z][1][1] == (51, 51, 51, 1.0)
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
     end
 
     @testset "Requirejs" begin

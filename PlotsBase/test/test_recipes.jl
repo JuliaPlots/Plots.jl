@@ -31,6 +31,21 @@ using OffsetArrays
     end
 end
 
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
@@ -104,6 +119,23 @@ end
         @test sr[:linecolor][1:3:end] == expected
         @test sr[:linecolor][1:3] == fill(expected[1], 3)
     end
+end
+
+@testset "line_z follows the points of hline, vline, sticks and steps" begin
+    y = [1, 3, 2]
+    for (pl, lz) in (
+            hline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            vline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            sticks(1:3, y; line_z = 1:3) => repeat(1:3, inner = 3),
+            plot(1:3, y; seriestype = :steppre, line_z = 1:3) => [1, 1, 2, 2, 3],
+            plot(1:3, y; seriestype = :stepmid, line_z = 1:3) => [1, 1, 2, 2, 3, 3],
+        )
+        @test pl[1][1][:line_z] == lz
+    end
+    # the markers keep one value per point
+    pl = plot(1:3, y; seriestype = :steppost, line_z = 1:3, marker = :circle, marker_z = 1:3)
+    @test pl[1][1][:line_z] == [1, 1, 2, 2, 3]
+    @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
 end
 
 @testset "3D plot of a function of two variables" begin
@@ -386,6 +418,15 @@ end
             @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
         end
         @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
+
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
     end
 end
 

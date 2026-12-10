@@ -1007,16 +1007,18 @@ function _py_set_ticks(sp, ax, ticks, letter)
 end
 
 function _py_compute_axis_minval(sp::Subplot, axis::Axis)
-    # compute the smallest absolute value for the log scale's linear threshold
+    # compute the smallest nonzero absolute value for the log scale's linear threshold
     minval = 1.0
     for sp in axis.sps, series in series_list(sp)
-        (v = series.plotattributes[axis[:letter]]) |> isempty && continue
-        minval = NaNMath.min(minval, ignorenan_minimum(abs.(v)))
+        (v = filter(!iszero, abs.(series.plotattributes[axis[:letter]]))) |> isempty && continue
+        minval = NaNMath.min(minval, ignorenan_minimum(v))
     end
 
     # now if the axis limits go to a smaller abs value, use that instead
-    vmin, vmax = axis_limits(sp, axis[:letter])
-    return NaNMath.min(minval, abs(vmin), abs(vmax))
+    for lim in axis_limits(sp, axis[:letter])
+        iszero(lim) || (minval = NaNMath.min(minval, abs(lim)))
+    end
+    return minval
 end
 
 function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
@@ -1029,7 +1031,7 @@ function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
             KW(
                 get_attr_symbol(:base, Symbol()) => Commons._log_scale_bases[scale],
                 get_attr_symbol(:linthresh, Symbol()) => NaNMath.max(
-                    1.0e-16,
+                    floatmin(Float64),
                     _py_compute_axis_minval(sp, sp[get_attr_symbol(letter, :axis)]),
                 ),
             )
@@ -1267,8 +1269,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     getproperty(ax.spines, loc).set_visible(false)
                 end
                 if framestyle ≡ :origin
-                    ax.spines.bottom.set_position("zero")
-                    ax.spines.left.set_position("zero")
+                    # a spine outside the limits stays at the edge
+                    (ymin, ymax) = axis_limits(sp, :y)
+                    (xmin, xmax) = axis_limits(sp, :x)
+                    ymin ≤ 0 ≤ ymax && ax.spines.bottom.set_position("zero")
+                    xmin ≤ 0 ≤ xmax && ax.spines.left.set_position("zero")
                 end
             elseif framestyle ∈ (:grid, :none, :zerolines)
                 _py_hide_spines(ax)
@@ -1740,6 +1745,8 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     # if anything was added, call ax.legend and set the colors
     isempty(handles) && return
 
+    # matplotlib places a `:best` legend where it covers the least data
+    best = leg ≡ :best
     leg = PlotsBase.legend_angle(leg)
     ncol = PlotsBase.legend_ncols(sp, nseries)
     # matplotlib fills a column before the next, reordered to read row by row as in GR
@@ -1747,8 +1754,12 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg = ax.legend(
         handles[order],
         labels[order];
-        loc = (side = _py_outer_legend_side(sp)) ≡ nothing ? _py_legend_pos(leg) : last(_py_outer_legend_anchor(sp, side)),
-        bbox_to_anchor = _py_legend_bbox(leg),
+        loc = if (side = _py_outer_legend_side(sp)) ≢ nothing
+            last(_py_outer_legend_anchor(sp, side))
+        else
+            best ? "best" : _py_legend_pos(leg)
+        end,
+        bbox_to_anchor = best ? nothing : _py_legend_bbox(leg),
         borderaxespad = side ≡ nothing ? 0.5 : 0,
         scatterpoints = 1,
         fontsize = _py_thickness_scale(plt, sp[:legend_font_size]),
