@@ -168,6 +168,9 @@ end
     @test pl[1][1][:x] == -1:2 && pl[1][1][:y] == 0:2
     @test !Base.has_offset_axes(pl[1][1][:z].surf)
     @test sprint(show, MIME("image/png"), pl) isa String
+    # values given per point pair with the data in order
+    ov = OffsetVector([1.0, 2, 3], -1:1)
+    @test first(plot(ov; ribbon = ov)[1][1][:fillrange]) == zeros(3)
 end
 
 @testset "offset images" begin
