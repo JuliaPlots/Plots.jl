@@ -1318,7 +1318,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 framestyle ≡ :box && pyaxis.pane.set_edgecolor(_py_color(axis[:foreground_color_axis]))
             end
 
-            if axis[:guide_position] ≢ :auto && letter ≢ :z
+            # a 3d axis has no sides to put its guide on
+            if axis[:guide_position] ≢ :auto && !RecipesPipeline.is3d(sp)
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
 
