@@ -282,6 +282,9 @@ function plotly_annotation_position(sp, x, y, txt)
     return pos(x, :x), pos(y, :y), txt
 end
 
+# plotly.js names the first scene `scene`, not `scene1`, and the axes in a scene `xaxis`, `yaxis` and `zaxis`
+plotly_scene(sp::Subplot) = Symbol(:scene, sp[:subplot_index] == 1 ? "" : sp[:subplot_index])
+
 function shrink_by(lo, sz, ratio)
     amt = 0.5(1 - ratio) * sz
     return lo + amt, sz - 2amt
@@ -524,11 +527,11 @@ function plotly_layout(plt::Plot)
             if RecipesPipeline.is3d(sp)
                 azim = sp[:camera][1] - 90 #convert azimuthal to match GR behaviour
                 theta = 90 - sp[:camera][2] #spherical coordinate angle from z axis
-                plotattributes_out[Symbol(:scene, spidx)] = KW(
+                plotattributes_out[plotly_scene(sp)] = KW(
                     :domain => KW(:x => x_domain, :y => y_domain),
-                    Symbol("xaxis$(spidx)") => plotly_axis(sp[:xaxis], sp),
-                    Symbol("yaxis$(spidx)") => plotly_axis(sp[:yaxis], sp),
-                    Symbol("zaxis$(spidx)") => plotly_axis(sp[:zaxis], sp),
+                    :xaxis => plotly_axis(sp[:xaxis], sp),
+                    :yaxis => plotly_axis(sp[:yaxis], sp),
+                    :zaxis => plotly_axis(sp[:zaxis], sp),
                     plotly_scene_aspect(sp)...,
 
                     #2.6 multiplier set camera eye such that whole plot can be seen
@@ -596,15 +599,35 @@ function plotly_layout(plt::Plot)
             end
         end
 
-        # # arrows
-        # for sargs in seriesargs
-        #     a = sargs[:arrow]
-        #     if sargs[:seriestype] in (:path, :line) && typeof(a) <: Arrow
-        #         add_arrows(sargs[:x], sargs[:y]) do xyprev, xy
-        #             push!(plotattributes_out[:annotations], get_annotation_dict_for_arrow(sargs, xyprev, xy, a))
-        #         end
-        #     end
-        # end
+        # arrows
+        if !RecipesPipeline.is3d(sp) && !ispolar(sp)
+            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
+            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            for series in series_list(sp)
+                (a = series[:arrow]) isa PlotsBase.Arrow || continue
+                color = rgba_string(
+                    plot_color(get_linecolor(series, 1), get_linealpha(series, 1)),
+                )
+                # plotly takes "x" but not "x1" as `axref`
+                xr, yr = string("x", x_idx == 1 ? "" : x_idx), string("y", y_idx == 1 ? "" : y_idx)
+                x, y = series[:x], series[:y]
+                for (side, xs, ys) in ((:head, x, y), (:tail, reverse(x), reverse(y)))
+                    a.side in (side, :both) || continue
+                    PlotsBase.add_arrows(xs, ys) do (x0, y0), (x1, y1)
+                        ann = KW(
+                            :x => xscale(x1), :y => yscale(y1),
+                            :ax => xscale(x0), :ay => yscale(y0),
+                            :xref => xr, :yref => yr, :axref => xr, :ayref => yr,
+                            :text => "", :showarrow => true, :arrowhead => 2,
+                            :arrowsize => (a.headlength + a.headwidth) / 2,
+                            :arrowwidth => get_linewidth(series, 1),
+                            :arrowcolor => color,
+                        )
+                        push!(plotattributes_out[:annotations], ann)
+                    end
+                end
+            end
+        end
 
         ispolar(sp) && (plotattributes_out[:direction] = "counterclockwise")
 
@@ -861,7 +884,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:xaxis] = "x$spidx"
         plotattributes_out[:yaxis] = "y$spidx"
         plotattributes_out[:zaxis] = "z$spidx"
-        plotattributes_out[:scene] = "scene$spidx"
+        plotattributes_out[:scene] = string(plotly_scene(sp))
     else
         x_idx, y_idx = length(plt.subplots) > 1 ? plotly_link_indices(plt, sp) : ("", "")
         plotattributes_out[:xaxis] = "x$(x_idx)"
