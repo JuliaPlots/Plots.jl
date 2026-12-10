@@ -186,6 +186,9 @@ Sys.isunix() && with(:plotly) do
         t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
         # a polygon for each side of the gap, which `toself` closes on its own
         @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+        # a gap in the data splits the line, each part takes its part of the ribbon
+        fills = filter(t -> get(t, :fill, nothing) == "toself", PlotsBase.plotly_series(plot(1:5, [1, 2, NaN, 2, 1]; ribbon = 0.5)))
+        @test [t[:x] for t in fills] == [[1, 2, 2, 1], [4, 5, 5, 4]]
     end
 
     @testset "Scatter with markers per point (#3778)" begin
