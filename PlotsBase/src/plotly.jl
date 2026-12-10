@@ -995,6 +995,7 @@ function plotly_series(plt::Plot, series::Series)
                 :color =>
                     rgba_string(plot_color(series[:linecolor], series[:linealpha])),
                 :highlightwidth => series[:linewidth],
+                :width => clamp(series[:linewidth], 1, 16),  # the range plotly.js takes
             )
             plotattributes_out[:contours] =
                 KW(:x => wirelines, :y => wirelines, :z => wirelines)

@@ -2552,6 +2552,7 @@ function gr_draw_surface(series, x, y, z, clims)
         end
     elseif st ≡ :wireframe
         GR.setfillcolorind(0)
+        gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
     elseif st ≡ :mesh3d
         PlotsBase.mesh3d_check_connections(series[:connections])
