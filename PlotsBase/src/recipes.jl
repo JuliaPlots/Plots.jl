@@ -318,6 +318,8 @@ end
 # create vertical line segments from fill
 @recipe function f(::Type{Val{:sticks}}, x, y, z)  # COV_EXCL_LINE
     n = length(x)
+    # categories become their positions on the axis, as for bar
+    eltype(x) <: Number || (x = map(xi -> discrete_value!(plotattributes, :x, xi)[1], x))
     if (fr = plotattributes[:fillrange]) ≡ nothing
         sp = plotattributes[:subplot]
         fr = if sp[:yaxis][:scale] ≡ :identity

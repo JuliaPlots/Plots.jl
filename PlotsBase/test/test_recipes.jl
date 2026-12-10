@@ -159,6 +159,12 @@ end
     @test_nowarn plot(data, linetype = :steppost)
 end
 
+@testset "sticks of categories" begin
+    pl = sticks(["a", "b", "c"], [1, 3, 2])
+    @test filter(!isnan, pl[1][1][:x]) == [0.5, 0.5, 1.5, 1.5, 2.5, 2.5]
+    @test pl[1][:xaxis][:discrete_values] == ["a", "b", "c"]
+end
+
 @testset "offset axes" begin
     tri = OffsetVector(vcat(1:5, 4:-1:1), 11:19)
     sticks = plot(tri, seriestype = :sticks)
