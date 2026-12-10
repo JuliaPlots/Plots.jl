@@ -53,6 +53,9 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- UnicodePlots backend: html output falls back to the text of the plot when png cannot be made without FreeType
+  and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
+  text in `<pre>`
 - PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each

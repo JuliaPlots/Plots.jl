@@ -86,6 +86,10 @@ end
         pl = histogram(randn(100))
         @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
 
+        html = sprint(show, MIME("text/html"), plot(1:2; title = "a<b", html_output_format = :txt))
+        @test startswith(html, "<pre>")
+        @test occursin("a&lt;b", html)
+
         @test show(io, scatter3d(1:5, 1:5, 1:5)) isa Nothing
     end
 end
