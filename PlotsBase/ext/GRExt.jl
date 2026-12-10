@@ -407,6 +407,10 @@ gr_set_projectiontype(sp) = GR.setprojectiontype(gr_projections[sp[:projection_t
 function gr_drawarrow(x1, y1, x2, y2)
     scale = Int(GR.inqscale())
     (x1, y1), (x2, y2) = GR.wctondc(x1, y1), GR.wctondc(x2, y2)
+    # `drawarrow` also draws the shaft, which would cover the line drawn already with its own dashes,
+    # and sizes the head apart from it, so the head gets the shortest shaft that keeps its direction
+    d = hypot(x2 - x1, y2 - y1)
+    d > 0 && ((x1, y1) = (x2, y2) .- sqrt(eps(d)) .* (x2 - x1, y2 - y1) ./ d)
     GR.setscale(0)
     GR.drawarrow(GR.ndctowc(x1, y1)..., GR.ndctowc(x2, y2)...)
     GR.setscale(scale)
@@ -639,6 +643,10 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     xi, yi = if zi ≡ nothing
         GR.wctondc(xi, yi)
     else
+        # a 3d point is projected onto this window, where the shape is drawn too
+        GR.savestate()
+        GR.setwindow(-1, 1, -1, 1)
+        GR.setscale(0)
         gr_w3tondc(xi, yi, zi)
     end
     f = msize / sum(get_size(series))
@@ -661,6 +669,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
+    zi ≡ nothing || GR.restorestate()
     return nothing
 end
 
@@ -732,6 +741,16 @@ function gr_w3tondc(x, y, z)
     xw, yw, _ = GR.wc3towc(x, y, z)
     return GR.wctondc(xw, yw)  # x, y
 end
+
+# on a log axis `polyline3d` maps the log of a value onto the axis limits, `wc3towc` does not
+gr_w3tondc(sp::Subplot, x, y, z) = gr_w3tondc(
+    map((:x, :y, :z), (x, y, z)) do letter, v
+        sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales || return v
+        amin, amax = lims = axis_limits(sp, letter)
+        lmin, lmax = gr_log_scaled(sp, letter, lims)
+        amin + (gr_log_scaled(sp, letter, v) - lmin) * (amax - amin) / (lmax - lmin)
+    end...,
+)
 
 # --------------------------------------------------------------------------------------
 # viewport plot area
@@ -1427,7 +1446,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
         x, y = if PlotsBase.is3d(sp)
             x, y, z, val = locate_annotation(sp, ann...)
             GR.setwindow(-1, 1, -1, 1)
-            gr_w3tondc(x, y, z)
+            gr_w3tondc(sp, x, y, z)
         else
             x, y, val = locate_annotation(sp, ann...)
             GR.wctondc(x, y)
@@ -1822,6 +1841,8 @@ else
         (needs_3d && sp[:zaxis][:flip]) && (scaleop |= GR.OPTION_FLIP_Z)
         # NOTE: setwindow sets the "data coordinate" limits of the current "viewport"
         GR.setwindow(x_min, x_max, y_min, y_max)
+        # GR takes the z limits of a log z axis from the 3d window
+        needs_3d && GR.setwindow3d(x_min, x_max, y_min, y_max, z_min, z_max)
         GR.setscale(scaleop)
     end
 end
@@ -2106,7 +2127,7 @@ function gr_label_ticks_3d(sp, letter, ticks)
     end
 
     for (cv, dv) in zip((ax[:flip] ? reverse(cvs) : cvs, dvs)...)
-        xi, yi = gr_w3tondc(sort_3d_axes(cv, nt, ft, letter)...)
+        xi, yi = gr_w3tondc(sp, sort_3d_axes(cv, nt, ft, letter)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
         x_off = x_offset + 0.5(sgn2a * first(sz_rot) + sgn3 * last(sz) * sind(rot))
         y_off = y_offset + 0.5(sgn2b * last(sz_rot) + sgn3 * last(sz) * cosd(rot))
@@ -2531,6 +2552,7 @@ function gr_draw_surface(series, x, y, z, clims)
         end
     elseif st ≡ :wireframe
         GR.setfillcolorind(0)
+        gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
     elseif st ≡ :mesh3d
         PlotsBase.mesh3d_check_connections(series[:connections])

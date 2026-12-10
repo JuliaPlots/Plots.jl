@@ -282,6 +282,11 @@ Sys.isunix() && with(:plotly) do
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
     end
 
+    @testset "Wireframe line width" begin
+        s = only(PlotsBase.plotly_series(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linewidth = 3)))
+        @test s[:contours][:x][:width] == 3
+    end
+
     @testset "3D subplots keep their axes" begin
         t = 1:3
         pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
