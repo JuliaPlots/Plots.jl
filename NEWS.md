@@ -125,6 +125,8 @@
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
+- Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
+  (#3959)
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
