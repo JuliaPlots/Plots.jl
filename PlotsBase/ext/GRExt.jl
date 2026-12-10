@@ -652,7 +652,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
 
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
-    gr_set_line(strokewidth, :solid, msc, series)
+    # `strokewidth` comes scaled by `thickness_scaling` already
+    gr_set_line(strokewidth / get_thickness_scaling(series), :solid, msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
@@ -665,7 +666,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
-    GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth : 0)
+    GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth / gr_nominal_size(series) : 0)
     gr_set_bordercolor(msc)
     mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     gr_set_markercolor(mc)
@@ -2064,6 +2065,7 @@ function gr_label_ticks_3d(sp, letter, ticks)
 
     cvs, dvs = ticks
 
+    GR.setwindow(-1, 1, -1, 1)
     axisθ = isz ? 270 : mod(gr_get_3d_axis_angle(cvs, nt, ft, letter), 360)  # issue: doesn't work with 1 tick
     axisϕ = mod(axisθ - 90, 360)
 
@@ -2099,7 +2101,6 @@ function gr_label_ticks_3d(sp, letter, ticks)
             -1 : 1
     end
 
-    GR.setwindow(-1, 1, -1, 1)
     for (cv, dv) in zip((ax[:flip] ? reverse(cvs) : cvs, dvs)...)
         xi, yi = gr_w3tondc(sort_3d_axes(cv, nt, ft, letter)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)

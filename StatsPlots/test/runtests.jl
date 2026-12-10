@@ -45,6 +45,13 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     gpl2 = groupedhist(data[.!mask], group = mask[.!mask], color = 2)
     gpl12 = groupedhist(data, group = mask, nbins = 5, bar_position = :stack)
     @test NaNMath.maximum(gpl12[1][end][:y]) == NaNMath.maximum(gpl1[1][1][:y])
+
+    # each group is normalized on its own, as `histogram` does with `group` (#5190)
+    data, grp = [1.0, 1.2, 1.7, 2.6, 3.1, 1.1, 2.2], [1, 1, 1, 1, 1, 2, 2]
+    for (normalize, binwidth, totals) in ((true, 0.5, [1, 1]), (:pdf, 0.5, [1, 1]), (:probability, 1, [1, 1]), (:density, 0.5, [5, 2]), (:none, 1, [5, 2]))
+        gpl = with(() -> groupedhist(data; group = grp, bins = 1:0.5:3.5, normalize), :none)
+        @test [binwidth * sum(s[:y]) for s in gpl[1].series_list] ≈ totals
+    end
     data = [10 12; 1 1; 0.25 0.25]
     gplr = groupedbar(data)
     @test NaNMath.maximum(gplr[1][1][:y]) == 10
@@ -276,6 +283,9 @@ end
     rng = StableRNG(1337)
     pl = marginalscatter(rand(rng, 100), rand(rng, 100))
     @test show(devnull, pl) isa Nothing
+    # the densities are those of the samples, as in `marginalhist` (#5397)
+    pl = marginalscatter(rand(rng, 100), rand(rng, 100); density = true)
+    @test !allequal(pl[1][1][:y]) && !allequal(pl[3][1][:x])
 end
 
 @testset "marginalkde" begin
@@ -341,6 +351,14 @@ end
             a, b = density(d)[1][1], plot(d)[1][1]
             @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
         end
+    end
+
+    # the axis of the samples takes the formatter or unit of their type (#5637)
+    days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
+    for f in (density, cdensity, ecdfplot, ea_histogram)
+        sp = f(days)[1]
+        @test sp[:xaxis][:formatter] ≢ :auto
+        @test sp[:yaxis][:formatter] ≡ :auto
     end
 end
 
