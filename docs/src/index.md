@@ -7,6 +7,7 @@ PlotsBase.reset_defaults()
 **Author: Thomas Breloff (@tbreloff)**
 
 To get started, [see the tutorial](@ref tutorial).
+What changed in each release, and what to do about it, is in the [News](news.md).
 
 Almost everything in Plots is done by specifying plot [attributes](@ref attributes).
 
