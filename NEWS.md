@@ -53,6 +53,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
+  threw an error
 - UnicodePlots backend: html output falls back to the text of the plot when png cannot be made without FreeType
   and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
   text in `<pre>`
