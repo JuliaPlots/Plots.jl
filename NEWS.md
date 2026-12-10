@@ -74,6 +74,8 @@
 - GR backend: the outline of a `Shape` marker is closed, where the segment back to its first point was left out (#4260)
 - GR backend: a line of width 0 is left out, where GR drew its thinnest line (#1416)
 - GR backend: `background_color_inside` fills the circle of a polar plot, where it filled the whole plot area (#3296)
+- GR backend: an arrow keeps the line style of its line, where the head drew the last segment again over it and
+  broke the dashes (#4852)
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
   caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)
@@ -338,6 +340,9 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- `annotations = (x, y, z, "text")` on a 3d plot is read as a 3d annotation, where the text was taken as a font family and the `z` as its label. The Plotly backend places the text of a 3d annotation in the scene, in data coordinates, where it was drawn on the 2d axes (#362)
+- PGFPlotsX backend: a surface on a log z axis is colored by z, where pgfplots took the log of z against the
+  color limits of z, so it came out in the lowest color
 - GR draws a text with several scripts, such as `\mu_1 = 1, \mu_2 = 2`, where it printed `duplicate expression`
   and left the text out (#3936)
 - GR draws `surface(X, Y, Z)` with matrices for `X` and `Y` as it does with vectors, and a curvilinear grid such as
@@ -346,10 +351,20 @@
   where plotly.js ignored them, as it names the first scene `scene` and the axes of a scene `xaxis`, `yaxis`, `zaxis`
 - GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
   the axis line
+- GR backend: the title goes above a `legend = :outertop`, where the legend covered it
+- GR, PGFPlotsX and Plotly backends: a `wireframe` takes its `linecolor` and `linewidth`, where GR drew it black,
+  PGFPlotsX in the default blue of pgfplots, and Plotly only widened the lines it highlights on hover
+- GR backend: the tick labels of a log axis in 3d sit at their ticks, where they bunched up at one end, and a log z
+  axis is no longer drawn linear when the plot before had z limits reaching 0
+- GR backend: a `Shape` marker in 3d is drawn at its point, where it was left out or misplaced unless x and y
+  spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 - Plotly backend: a bar, histogram or shape with `marker_z`, `line_z` or `fill_z` draws again, it threw a `KeyError`
   for `:colorbar`
+- PythonPlot backend: a 3d axis leaves its guide where matplotlib puts it, where `guide_position = :right` (or `:left`)
+  threw a `ValueError`
+- A log axis with no data to show takes the limits 1 to 10, where it got `(0, NaN)`, which PythonPlot refused
 - `line_z`, `linecolor`, `linewidth`, `linealpha` and `linestyle` with one value per point follow the points of `sticks`,
   `steppre`, `stepmid` and `steppost`, and `line_z` the lines of `hline` and `vline`, where they threw a `BoundsError`
 - UnicodePlots backend: `scatter3d` draws its points as pixels, the only 3d markers UnicodePlots has, where it threw
