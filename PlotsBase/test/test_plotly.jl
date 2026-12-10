@@ -45,6 +45,11 @@ Sys.isunix() && with(:plotly) do
         y = (-π):0.1:π
         z = cos.(y) .* sin.(x')
 
+        @testset "Contour line style" begin
+            line = only(PlotsBase.plotly_series(contour(z; linewidth = 3, linestyle = :dash)))[:line]
+            @test line[:width] == 3 && line[:dash] == "dash"
+        end
+
         @testset "Contour numbers" begin
             @testset "Default" begin
                 @test PlotsBase.plotly_series(contour(x, y, z))[1][:ncontours] ==
@@ -174,6 +179,20 @@ Sys.isunix() && with(:plotly) do
         @test length(PlotsBase.plotly_series(scatter(1:3, 1:3, 1:3; markersize = 1:3))) == 1
         # plotly draws markers of varying size at 0.7 opacity unless told otherwise
         @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
+    end
+
+    @testset "Legend of a subplot that is not the last" begin
+        l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
+        @test l[:showlegend] && l[:legend][:xanchor] == "left"
+        @test !PlotsBase.plotly_layout(plot(plot(1:2; legend = false), plot(1:2; legend = false)))[:showlegend]
+    end
+
+    @testset "Outer legends sit outside the plot" begin
+        for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
+            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
+            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+        end
     end
 
     @testset "Legend order" begin
@@ -352,6 +371,16 @@ Sys.isunix() && with(:plotly) do
         zs = [x^2 + y^2 for x in xs, y in xs]
         @test_throws ArgumentError PlotsBase.plotly_series(surface(xs, zs, xs))
         @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
+    end
+
+    @testset "Images are drawn as an image trace (#5050)" begin
+        trace = only(PlotsBase.plotly_series(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        @test trace[:type] == "image"
+        @test trace[:z] == [[(255, 0, 0, 1.0), (0, 0, 255, 1.0)]]
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (1, 1, 1, 1)
+        trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
+        @test trace[:z][1][1] == (51, 51, 51, 1.0)
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
     end
 
     @testset "Requirejs" begin
