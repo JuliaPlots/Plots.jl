@@ -288,6 +288,7 @@ function surface_to_vecs(x::AVec, y::AVec, s::Union{AMat, Surface})
     return xn, yn, zn
 end
 surface_to_vecs(x::AVec, y::AVec, z::AVec) = x, y, z
+surface_to_vecs(x, y, z) = vec(Array(x)), vec(Array(y)), vec(Array(z))  # matrix x and y, the size of z
 
 Base.push!(pgfx_plot::PGFPlotsXPlot, item) = push!(pgfx_plot.the_plot, item)
 
@@ -802,8 +803,9 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
     push!(
         series_opt,
         "surf" => nothing,
-        "mesh/rows" => length(unique(opt[:x])), # unique if its all vectors
-        "mesh/cols" => length(unique(opt[:y])),
+        # unique if its all vectors
+        "mesh/rows" => opt[:z] isa AVec ? length(unique(opt[:x])) : size(opt[:z], 2),
+        "mesh/cols" => opt[:z] isa AVec ? length(unique(opt[:y])) : size(opt[:z], 1),
         "z buffer" => "sort",
         "opacity" => something(get_fillalpha(series), 1.0),
     )
@@ -819,7 +821,7 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
 end
 
 function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_func, opt)
-    push!(series_opt, "mesh" => nothing, "mesh/rows" => length(opt[:x]))
+    push!(series_opt, "mesh" => nothing, "mesh/rows" => opt[:x] isa AVec ? length(opt[:x]) : size(opt[:z], 2))
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
