@@ -1031,7 +1031,7 @@ function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
     else
         "symlog",
             KW(
-                get_attr_symbol(:base, Symbol()) => Commons._log_scale_bases[scale],
+                get_attr_symbol(:base, Symbol()) => float(Commons._log_scale_bases[scale]),
                 get_attr_symbol(:linthresh, Symbol()) => NaNMath.max(
                     floatmin(Float64),
                     _py_compute_axis_minval(sp, sp[get_attr_symbol(letter, :axis)]),
