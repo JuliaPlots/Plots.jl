@@ -40,6 +40,20 @@ Sys.isunix() && with(:plotly) do
         @test anns["b"] == (1, 1) && anns["c"] == (2, 3) && anns["d"] == (1, 2)
     end
 
+    @testset "Arrow heads (#4593)" begin
+        arrows(pl) = filter(
+            a -> a[:showarrow], (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:annotations])
+        )
+        @test isempty(arrows(plot(1:3)))
+        anns = arrows(quiver([1, 2, 3], [3, 2, 1]; quiver = ([1, 1, 1], [1, 2, 3])))
+        @test length(anns) == 3
+        @test (anns[1][:ax], anns[1][:ay], anns[1][:x], anns[1][:y]) == (1, 3, 2, 4)
+        head, tail = arrows(plot(1:3; arrow = :both))
+        @test (head[:ax], head[:ay], head[:x], head[:y]) == (2, 2, 3, 3)
+        @test (tail[:ax], tail[:ay], tail[:x], tail[:y]) == (2, 2, 1, 1)
+        @test only(arrows(plot(plot(1:2; arrow = true), plot(1:2))))[:axref] == "x"
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π
