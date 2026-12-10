@@ -70,6 +70,9 @@ end
         pl = plot(map(plot, 1:4)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
+        pl = contour(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; levels = [2, 5])
+        @test (@test_logs (:warn, r"spread evenly") show(io, pl)) isa Nothing
+
         pl = plot(map(plot, 1:3)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
@@ -82,6 +85,13 @@ end
 
         pl = histogram(randn(100))
         @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
+
+        pl = plot(1:3; xscale = :sqrt, yscale = :asinh)
+        @test show(io, pl) isa Nothing
+
+        html = sprint(show, MIME("text/html"), plot(1:2; title = "a<b", html_output_format = :txt))
+        @test startswith(html, "<pre>")
+        @test occursin("a&lt;b", html)
 
         @test show(io, scatter3d(1:5, 1:5, 1:5)) isa Nothing
     end
@@ -711,6 +721,26 @@ end
     end
 end
 
+@testset "PythonPlot takes a number as the aspect ratio of a 3d plot" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter3d(1:3, 1:3, 1:3; aspect_ratio = 2)
+        PlotsBase.prepare_output(pl)
+        x, y, z = PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_box_aspect())
+        @test y / x ≈ 2 && z / x ≈ 1
+    end
+end
+
+@testset "PythonPlot takes the middle color of a gradient without values" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        PlotsBase.prepare_output(bar(1:3; fillcolor = :viridis))
+        pl = scatter(1:3; markercolor = :viridis)
+        PlotsBase.prepare_output(pl)
+        rgb = PythonPlot.pyconvert(Matrix{Float64}, pl[1].o.collections[0].get_facecolors())[1, 1:3]
+        mid = PlotsBase.single_color(pl[1][1][:markercolor])
+        @test rgb ≈ [PlotsBase.Colors.red(mid), PlotsBase.Colors.green(mid), PlotsBase.Colors.blue(mid)]
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
@@ -739,5 +769,13 @@ end
         line = pl[1][1][:serieshandle][1][0]
         @test PythonPlot.pyconvert(Vector{Float64}, line.get_ydata()) == [1, 1, 2]
         @test PythonPlot.pyconvert(Vector{Float64}, line.get_xdata()) ≈ [0, -π / 2, π]
+    end
+end
+
+@testset "PythonPlot draws a natural log axis" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:10; xscale = :ln)
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Float64, pl[1].o.xaxis.get_transform().base) ≈ ℯ
     end
 end
