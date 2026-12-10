@@ -160,7 +160,8 @@ function Commons.axis_limits(
         amax = amin + 1.0
     end
     if !isfinite(amin) && !isfinite(amax)
-        amin, amax = zero(amin), one(amax)
+        # with no data, a range a log axis can show too
+        amin, amax = axis[:scale] ≡ :identity ? (zero(amin), one(amax)) : (one(amin), 10one(amax))
     end
     chain = limits_modifiers(axis, modifiers)
     if ispolar(axis.sps[1])
@@ -185,35 +186,40 @@ function Commons.axis_limits(
         amin, amax = expand_limits_to_ticks(amin, amax, n, axis[:scale])
     end
 
-    aspect_ratio = get_aspect_ratio(sp)
-    if (
-            !has_user_lims &&
-                consider_aspect &&
-                letter in (:x, :y) &&
-                !(aspect_ratio ≡ :none || RecipesPipeline.is3d(sp))
-        )
-        aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
-        area = PlotsBase.plotarea(sp)
-        plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
-        dist = amax - amin
-
-        factor = if letter ≡ :x
-            ydist, = axis_limits(sp, :y, limits_modifiers(sp[:yaxis]), false) |> collect |> diff
-            axis_ratio = aspect_ratio * ydist / dist
-            axis_ratio / plot_ratio
-        else
-            xdist, = axis_limits(sp, :x, limits_modifiers(sp[:xaxis]), false) |> collect |> diff
-            axis_ratio = aspect_ratio * dist / xdist
-            plot_ratio / axis_ratio
-        end
-
-        if factor > 1
-            center = (amin + amax) / 2
-            amin = center + factor * (amin - center)
-            amax = center + factor * (amax - center)
+    if !has_user_lims && consider_aspect && letter in (:x, :y)
+        # a linked axis takes the aspect ratio of each subplot it is shared by, a twin's that of its parent
+        for s in axis.sps
+            PlotsBase.istwin(s) && s.parent in axis.sps && continue
+            amin, amax = widen_to_aspect_ratio(s, letter, amin, amax)
         end
     end
 
+    return amin, amax
+end
+
+function widen_to_aspect_ratio(sp, letter, amin, amax)
+    aspect_ratio = get_aspect_ratio(sp)
+    (aspect_ratio ≡ :none || RecipesPipeline.is3d(sp)) && return amin, amax
+    aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
+    area = PlotsBase.plotarea(sp)
+    plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
+    dist = amax - amin
+
+    factor = if letter ≡ :x
+        ydist, = axis_limits(sp, :y, limits_modifiers(sp[:yaxis]), false) |> collect |> diff
+        axis_ratio = aspect_ratio * ydist / dist
+        axis_ratio / plot_ratio
+    else
+        xdist, = axis_limits(sp, :x, limits_modifiers(sp[:xaxis]), false) |> collect |> diff
+        axis_ratio = aspect_ratio * dist / xdist
+        plot_ratio / axis_ratio
+    end
+
+    if factor > 1
+        center = (amin + amax) / 2
+        amin = center + factor * (amin - center)
+        amax = center + factor * (amax - center)
+    end
     return amin, amax
 end
 
@@ -435,7 +441,7 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     for (k, v) in kw
         haskey(plotattributes, k) || continue
         if k ≡ :discrete_values
-            foreach(x -> discrete_value!(axis, x), v)  # add these discrete values to the axis
+            foreach(x -> PlotsBase.discrete_value!(axis, x), v)  # add these discrete values to the axis
         elseif k ≡ :lims && isa(v, NTuple{2, Dates.TimeType})
             plotattributes[k] = (Dates.value(v[1]), Dates.value(v[2]))
         elseif k ≡ :guide && v isa AbstractString && isempty(v)
@@ -554,7 +560,10 @@ function _update_axis(
     end
 
     # update the axis
+    scale = axis[:scale]
     PlotsBase.attr!(axis; kw...)
+    # which values count depends on the scale
+    axis[:scale] ≡ scale || foreach(sp -> isempty(sp.series_list) || reset_extrema!(sp), axis.sps)
     if (f = get(plotattributes_in, get_attr_symbol(letter, :(_formatted)), nothing)) ≢ nothing
         axis[:formatted] = f
         # the formatter of the type is the default
@@ -623,7 +632,11 @@ function PlotsBase.expand_extrema!(ex::Extrema, v::Number)
     return ex
 end
 
-PlotsBase.expand_extrema!(axis::Axis, v::Number) = expand_extrema!(axis[:extrema], v)
+# a log axis cannot show a value ≤ 0, so it does not widen one
+_shown(axis::Axis) = axis[:scale] in _log_scales ? >(0) : _ -> true
+
+PlotsBase.expand_extrema!(axis::Axis, v::Number) =
+    _shown(axis)(v) ? expand_extrema!(axis[:extrema], v) : axis[:extrema]
 
 # these shouldn't impact the extrema
 PlotsBase.expand_extrema!(axis::Axis, ::Nothing) = axis[:extrema]
@@ -634,13 +647,15 @@ function PlotsBase.expand_extrema!(
         v::Tuple{MIN, MAX},
     ) where {MIN <: Number, MAX <: Number}
     ex = axis[:extrema]::Extrema
-    ex.emin = isfinite(v[1]) ? min(v[1], ex.emin) : ex.emin
-    ex.emax = isfinite(v[2]) ? max(v[2], ex.emax) : ex.emax
+    shown = _shown(axis)
+    ex.emin = isfinite(v[1]) && shown(v[1]) ? min(v[1], ex.emin) : ex.emin
+    ex.emax = isfinite(v[2]) && shown(v[2]) ? max(v[2], ex.emax) : ex.emax
     return ex
 end
 function PlotsBase.expand_extrema!(axis::Axis, v::AbstractArray{N}) where {N <: Number}
     ex = axis[:extrema]::Extrema
-    foreach(vi -> expand_extrema!(ex, vi), v)
+    shown = _shown(axis)
+    foreach(vi -> shown(vi) && expand_extrema!(ex, vi), v)
     return ex
 end
 

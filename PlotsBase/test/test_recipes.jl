@@ -31,6 +31,21 @@ using OffsetArrays
     end
 end
 
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
@@ -58,6 +73,11 @@ end
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
     eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
+
+    # an error bar does not carry the annotations of its data points (#5448)
+    pl = plot(1:3; yerror = 1, series_annotations = ["a", "b", "c"])
+    @test pl[1][1][:series_annotations] !== nothing
+    @test pl[1][2][:series_annotations] === nothing
 end
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
@@ -98,6 +118,47 @@ end
         sr = f([1, 2, 3, 4]; color = colors)[1][1]
         @test sr[:linecolor][1:3:end] == expected
         @test sr[:linecolor][1:3] == fill(expected[1], 3)
+    end
+end
+
+@testset "line_z follows the points of hline, vline, sticks and steps" begin
+    y = [1, 3, 2]
+    for (pl, lz) in (
+            hline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            vline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            sticks(1:3, y; line_z = 1:3) => repeat(1:3, inner = 3),
+            plot(1:3, y; seriestype = :steppre, line_z = 1:3) => [1, 1, 2, 2, 3],
+            plot(1:3, y; seriestype = :stepmid, line_z = 1:3) => [1, 1, 2, 2, 3, 3],
+        )
+        @test pl[1][1][:line_z] == lz
+    end
+    # the markers keep one value per point
+    pl = plot(1:3, y; seriestype = :steppost, line_z = 1:3, marker = :circle, marker_z = 1:3)
+    @test pl[1][1][:line_z] == [1, 1, 2, 2, 3]
+    @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
+end
+
+@testset "3D plot of a function of two variables" begin
+    # a function draws as the matrix of its values does, #4628
+    x = 0:0.5:1
+    f(x, y) = x^2 + y^2
+    z = [f(xi, yi) for yi in x, xi in x]
+    for pl in (plot3d(x, x, f), plot(x, x, f))
+        @test pl[1][1][:seriestype] ≡ :contour
+        @test pl[1][1][:z].surf == z
+        @test_nowarn png(pl, tempname() * ".png")
+    end
+    @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
+end
+
+@testset "contour3d draws its lines at the height of their level" begin
+    with(:gr) do
+        x = range(-1, 1; length = 20)
+        z = [xi^2 + yi^2 for yi in x, xi in x]
+        s = contour3d(x, x, z; levels = [0.25, 0.5])[1][1]
+        @test s[:seriestype] ≡ :path3d
+        @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
+        @test isequal(s[:line_z], s[:z])
     end
 end
 
@@ -291,6 +352,13 @@ end
     end
 end
 
+@testset "fillrange with dates" begin
+    D = PlotsBase.Dates
+    d, f = D.Date.(2022:2023), [D.Date(2021, 1, 1), D.Date(2022, 1, 1)]
+    @test D.value.(f) ⊆ bar(1:2, d; fillrange = f)[1][1][:y]
+    @test plot(d, 1:2; fillrange = D.Date(2020, 1, 1))[1][1][:fillrange] == D.value(D.Date(2020, 1, 1))
+end
+
 @testset "Histograms on log axes" begin
     # the bins are spaced evenly in the log, github.com/JuliaPlots/Plots.jl/pull/2208
     x = 10 .^ range(0, 3, length = 200)
@@ -314,6 +382,8 @@ end
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
     @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
+    # a negative bar takes no part in the baseline
+    @test minimum(filter(>(0), bar([1.5, -2, 15]; yscale = :log10)[1][1][:y])) == 1
 end
 
 @testset "histogram3d" begin
@@ -361,5 +431,63 @@ end
             @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
         end
         @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
+
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+    end
+end
+
+@testset "quiver of a function" begin
+    # the longest arrow spans the smallest grid step
+    s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
+    @test maximum(hypot.(s[:quiver]...)) ≈ 1
+    @test s[:quiver][2] ≈ repeat(0:2:4, outer = 3) / hypot(1, 4)
+    @test plot(-1:1, 0:2:4, (x, y) -> (x, y); seriestype = :quiver)[1][1][:quiver] == s[:quiver]
+    struct Field end
+    @recipe function f(::Field)
+        seriestype := :quiver
+        0:1, 0:1, (x, y) -> (1, 0)
+    end
+    @test plot(Field())[1][1][:quiver][1] == ones(4)
+    # the grid follows the limits
+    s = quiver((x, y) -> (1, 0); xlims = (0, 1))[1][1]
+    @test s[:quiver][1] ≈ fill(0.1, 11 * 11)
+    @test all(iszero, quiver((x, y) -> (0, 0))[1][1][:quiver][1])
+    f(x, y) = (-y, x)
+    pl = plot(1:2)
+    quiver!(pl, f)
+    quiver!(pl, 0:1, 0:1, f)
+    @test length(pl.series_list) == 3
+    quiver!(f)
+    quiver!(0:1, 0:1, f)
+    @test length(pl.series_list) == 5
+    pl = plot(1:2, layout = 2)
+    quiver!(pl[2], f)
+    @test length(pl[2].series_list) == 1
+end
+
+@testset "Symmetric matrix" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5177
+    using LinearAlgebra
+    m = Symmetric([1.0 2 3; 2 4 5; 3 5 6])
+    pl = heatmap(m)
+    @test pl[1][1][:z].surf == m
+    @test eltype(pl[1][1][:z].surf) == Float64
+end
+
+@testset "quiver label and line_z (#1589, #2925)" begin
+    with(:gr) do
+        x, y, u, v = [0, 1, 2], [0, 0, 0], [1, 1, 1], [0, 1, 2]
+        @test quiver(x, y; quiver = (u, v))[1][1][:label] == ""
+        s = quiver(x, y; quiver = (u, v), label = "field", line_z = [1, 2, 3])[1][1]
+        @test s[:label] == "field"
+        @test length(s[:line_z]) == length(s[:x])
+        @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
     end
 end

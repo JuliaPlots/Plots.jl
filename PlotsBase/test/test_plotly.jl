@@ -26,10 +26,43 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "Annotation rotation (#3769)" begin
+        pl = plot(rand(10))
+        annotate!(pl, 5, 0.5, text("test", 10, rotation = 90))
+        ann = only(filter(a -> a[:text] == "test", PlotsBase.plotly_layout(pl)[:annotations]))
+        @test ann[:textangle] == -90
+    end
+
+    @testset "Annotations on a log axis (#2604)" begin
+        pl = plot([1, 10, 100], [1, 10, 1000]; xscale = :log10, yscale = :log10, series_annotations = ["a", "b", "c"])
+        annotate!(pl, 10, 100, "d")
+        anns = Dict(a[:text] => (a[:x], a[:y]) for a in PlotsBase.plotly_layout(pl)[:annotations])
+        @test anns["b"] == (1, 1) && anns["c"] == (2, 3) && anns["d"] == (1, 2)
+    end
+
+    @testset "Arrow heads (#4593)" begin
+        arrows(pl) = filter(
+            a -> a[:showarrow], (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:annotations])
+        )
+        @test isempty(arrows(plot(1:3)))
+        anns = arrows(quiver([1, 2, 3], [3, 2, 1]; quiver = ([1, 1, 1], [1, 2, 3])))
+        @test length(anns) == 3
+        @test (anns[1][:ax], anns[1][:ay], anns[1][:x], anns[1][:y]) == (1, 3, 2, 4)
+        head, tail = arrows(plot(1:3; arrow = :both))
+        @test (head[:ax], head[:ay], head[:x], head[:y]) == (2, 2, 3, 3)
+        @test (tail[:ax], tail[:ay], tail[:x], tail[:y]) == (2, 2, 1, 1)
+        @test only(arrows(plot(plot(1:2; arrow = true), plot(1:2))))[:axref] == "x"
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π
         z = cos.(y) .* sin.(x')
+
+        @testset "Contour line style" begin
+            line = only(PlotsBase.plotly_series(contour(z; linewidth = 3, linestyle = :dash)))[:line]
+            @test line[:width] == 3 && line[:dash] == "dash"
+        end
 
         @testset "Contour numbers" begin
             @testset "Default" begin
@@ -113,6 +146,10 @@ Sys.isunix() && with(:plotly) do
         @test marker[:showscale]
         @test marker[:colorbar][:title][:text] == "z"
         @test marker[:colorbar][:x] == last(PlotsBase.Plotly.plotly_domain(pl[1])[1])
+        # and so does a bar, drawn as shapes
+        pl = bar(1:3; marker_z = 1:3, colorbar_title = "z")
+        PlotsBase.prepare_output(pl)
+        @test last(PlotsBase.plotly_series(pl))[:marker][:colorbar][:title][:text] == "z"
 
         cb = cbar(heatmap(rand(10, 10); colorbar_ticks = ([0.2, 0.8], ["lo", "hi"])))
         @test cb[:tickmode] == "array"
@@ -143,6 +180,43 @@ Sys.isunix() && with(:plotly) do
         @test logged[:zmin] ≈ -2 && logged[:zmax] ≈ 0
         @test logged[:z] ≈ log10.(linear[:z])
         @test logged[:colorbar][:tickvals] ≈ [-2, -1, 0]
+    end
+
+    @testset "Ribbon with a gap (#2923)" begin
+        t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
+        # a polygon for each side of the gap, which `toself` closes on its own
+        @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+        # a gap in the data splits the line, each part takes its part of the ribbon
+        fills = filter(t -> get(t, :fill, nothing) == "toself", PlotsBase.plotly_series(plot(1:5, [1, 2, NaN, 2, 1]; ribbon = 0.5)))
+        @test [t[:x] for t in fills] == [[1, 2, 2, 1], [4, 5, 5, 4]]
+    end
+
+    @testset "Scatter with markers per point (#3778)" begin
+        colors = [:red, :blue, :green]
+        traces = PlotsBase.plotly_series(scatter(1:3, 1:3; markercolor = colors, hover = ["a", "b", "c"]))
+        @test length(traces) == 1
+        @test only(traces)[:marker][:color] == PlotsBase.rgba_string.(PlotsBase.plot_color.(colors))
+        @test only(traces)[:text] == ["a", "b", "c"]
+        @test length(PlotsBase.plotly_series(scatter(1:3, 1:3, 1:3; markersize = 1:3))) == 1
+        # plotly draws markers of varying size at 0.7 opacity unless told otherwise
+        @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
+    end
+
+    @testset "Legend of a subplot that is not the last" begin
+        l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
+        @test l[:showlegend] && l[:legend][:xanchor] == "left"
+        @test !PlotsBase.plotly_layout(plot(plot(1:2; legend = false), plot(1:2; legend = false)))[:showlegend]
+    end
+
+    @testset "Outer legends sit outside the plot" begin
+        for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
+            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
+            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+        end
+        # a legend placed by its angle
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
     @testset "Legend order" begin
@@ -216,6 +290,20 @@ Sys.isunix() && with(:plotly) do
         @test minor[:ticks] == "inside"
         @test !minor[:showgrid]
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
+    end
+
+    @testset "Wireframe line width" begin
+        s = only(PlotsBase.plotly_series(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linewidth = 3)))
+        @test s[:contours][:x][:width] == 3
+    end
+
+    @testset "3D subplots keep their axes" begin
+        t = 1:3
+        pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
+        l = PlotsBase.plotly_layout(pl)
+        @test l[:scene][:zaxis][:type] == "log" && l[:scene][:zaxis][:title] == "z1"
+        @test l[:scene2][:xaxis][:title] == "x2"
+        @test [s[:scene] for s in PlotsBase.plotly_series(pl)] == ["scene", "scene2"]
     end
 
     @testset "3D scene aspect" begin
@@ -305,6 +393,31 @@ Sys.isunix() && with(:plotly) do
         trace = only(filter(t -> t[:type] == :scatterpolar, PlotsBase.plotly_series(pl)))
         @test trace[:subplot] == "polar"
         @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
+    end
+
+    @testset "Surface with mismatched arrays" begin
+        xs = range(-1, 1, length = 5)
+        zs = [x^2 + y^2 for x in xs, y in xs]
+        @test_throws ArgumentError PlotsBase.plotly_series(surface(xs, zs, xs))
+        @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
+    end
+
+    @testset "Images are drawn as an image trace (#5050)" begin
+        trace = only(PlotsBase.plotly_series(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        @test trace[:type] == "image"
+        @test trace[:z] == [[(255, 0, 0, 1.0), (0, 0, 255, 1.0)]]
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (1, 1, 1, 1)
+        trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
+        @test trace[:z][1][1] == (51, 51, 51, 1.0)
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
+    end
+
+    @testset "3d annotations are placed in the scene (#362)" begin
+        pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        ann = only(lay[:scene][:annotations])
+        @test (ann[:x], ann[:y], ann[:z], ann[:text]) == (1, 2, 3, "Hej")
     end
 
     @testset "Requirejs" begin
