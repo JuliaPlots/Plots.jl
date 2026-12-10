@@ -45,8 +45,9 @@ Construct a polygon to be plotted
 """
 Shape(verts::AVec) = Shape(RecipesPipeline.unzip(verts)...)
 Shape(s::Shape) = deepcopy(s)
-Shape(x::AVec{X}, y::AVec{Y}) where {X, Y} =
+Shape(x::AVec{X}, y::AVec{Y}) where {X <: Number, Y <: Number} =
     Shape(convert(Vector{X}, x), convert(Vector{Y}, y))
+Shape(x::AVec, y::AVec) = Shape(Float64[coalesce(a, NaN) for a in x], Float64[coalesce(a, NaN) for a in y])
 
 # make it broadcast like a scalar
 Base.Broadcast.broadcastable(shape::Shape) = Ref(shape)

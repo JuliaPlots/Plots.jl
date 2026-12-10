@@ -13,11 +13,17 @@ const Shapes = PlotsBase.Shapes
         @test coords(square) isa Tuple{Vector{S}, Vector{T}} where {T, S}
         @test Shape(:circle) isa Shape
 
+        @test Shape(Any[], Any[]) isa Shape{Float64, Float64}
+        @test vertices(Shape(Any[1, 2], Any[3, 4])) == [(1.0, 3.0), (2.0, 4.0)]
+
         xs = view([0.0, 1.0, 2.0, 1.25], 1:3)
         ys = view([6 4 7; 9 9 9], 1, :)
         tri = Shape(xs, ys)
         @test isa(tri, Shape{Float64, Int64})
         @test vertices(tri) == [(0.0, 6), (1.0, 4), (2.0, 7)]
+
+        gap = Shape(Union{Missing, Float64}[0, 1, missing, 2], Union{Missing, Float64}[0, 1, 1, 2])
+        @test isnan(get_xs(gap)[3]) && get_xs(gap)[[1, 2, 4]] == [0, 1, 2]
     end
 
     @testset "Copy" begin
@@ -180,6 +186,12 @@ end
         annotate!(sp = 1, (0.03, 0.95), text("Cats&Dogs", :left))
         annotate!(sp = 2, (0.03, 0.95), text("Cats&Dogs", :left))
     end
+
+    pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+    @test only(pl[1][:annotations])[1:3] == (1, 2, 3)
+    @test only(pl[1][:annotations])[4].str == "Hej"
+    pl = plot(1:3; annotations = (1, 2, 3, 12))
+    @test only(pl[1][:annotations])[3].str == "3"
 
     for scale in PlotsBase._log_scales
         pl = plot(xlim = (1, 10), xscale = scale)

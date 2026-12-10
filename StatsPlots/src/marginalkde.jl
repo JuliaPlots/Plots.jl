@@ -1,6 +1,23 @@
+"""
+    marginalkde(x, y; kw...)
+    marginalkde!(x, y; kw...)
+
+Draw the contours of a 2D kernel density estimate of `x` and `y`, with the 1D density of each variable along the top and right edges.
+
+# Keyword arguments
+- `levels = 10`: number of contour levels
+- `clip = ((-3.0, 3.0), (-3.0, 3.0))`: how far the x and y axes extend beyond the median, in units of the distance to the 16th and 84th percentiles
+
+# Example
+```julia
+using StatsPlots
+marginalkde(randn(1000), randn(1000))
+```
+"""
 @userplot MarginalKDE
 
 @recipe function f(kc::MarginalKDE; levels = 10, clip = ((-3.0, 3.0), (-3.0, 3.0)))
+    haskey(plotattributes, :group) && error("`marginalkde` does not support `group`")
     x, y = kc.args
 
     x = vec(x)
