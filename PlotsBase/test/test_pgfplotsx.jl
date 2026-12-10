@@ -437,12 +437,16 @@ with(:pgfplotsx) do
         pl = plot(collect(1:10), fill(1, 10), ribbon = (conf[:, 1], conf[:, 2]))
         axis_contents = first(get_pgf_axes(pl)).contents
         plots = filter(x -> x isa PGFPlotsX.Plot, axis_contents)
-        @test length(plots) == 3
+        @test length(plots) == 2
         @test haskey(plots[1].options.dict, "fill")
-        @test haskey(plots[2].options.dict, "fill")
-        @test !haskey(plots[3].options.dict, "fill")
+        @test !haskey(plots[2].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+
+        pl = plot(1:3, [2, 3, 2]; fillrange = (0, [1, 1.5, 1]))
+        plots = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        @test length(plots) == 2
+        @test [c.data[2] for c in plots[1].data.data] == [0, 0, 0, 1, 1.5, 1, 0]
     end
 
     @testset "Markers and Paths" begin
