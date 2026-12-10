@@ -712,3 +712,12 @@ end
         @test only(xs) == (xmax_side ? xhi : xlo)
     end
 end
+
+@testset "a log axis leaves out values ≤ 0 (#5071)" begin
+    lims(pl) = PlotsBase.axis_limits(pl[1], :y)
+    @test all(l -> isfinite(l) && l > 0, lims(plot([0.0; 1:10]; yscale = :log10)))
+    pl = plot([0, 1.0e-3, 1, 10])
+    @test lims(pl)[1] < 0
+    plot!(pl; yscale = :log10)
+    @test all(l -> isfinite(l) && l > 0, lims(pl))
+end
