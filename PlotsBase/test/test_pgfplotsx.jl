@@ -434,6 +434,12 @@ with(:pgfplotsx) do
         @test plot(p1, p2) isa PlotsBase.Plot
         @test_nowarn PlotsBase._update_plot_object(p3)
         # TODO: colorbar for filled contours
+
+        # contour lines of a single color, as on a heatmap
+        pl = contour!(heatmap(x, y, Z), x, y, Z; color = :white)
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        @test last(plots)["contour prepared"]["draw color"] == RGBA(1, 1, 1, 1)
+        @test first(get_pgf_axes(contour(x, y, Z; color = :black))) isa PGFPlotsX.Axis
     end
 
     @testset "Varying colors" begin
