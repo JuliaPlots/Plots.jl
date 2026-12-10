@@ -205,6 +205,14 @@ end
         @test any(p -> occursin(last(split(path)), p), setdiff(points(arrow = true), [path]))
     end
 end
+@testset "GR keeps the line style under an arrow (#4852)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot([0, 1], [0, 1]; arrow = true, ls = :dash, legend = false))
+        dashed = [parse.(Float64, split(m[1], r"[ ,]+"; keepempty = false)) for m in eachmatch(r"stroke-dasharray=\"[^\"]*\" points=\"([^\"]*)\"", svg)]
+        # only the line itself, not a second dashed shaft from the head
+        @test count(p -> hypot(p[3] - p[1], p[4] - p[2]) > 1, dashed) == 1
+    end
+end
 
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
@@ -373,6 +381,20 @@ end
         t = range(0, 3, 20)
         plain = png(path3d(t, t, t; xlims = (0, 3), xticks = 0:3))
         @test png(path3d(1000t, t, t; xlims = (0, 3000), xticks = (0:1000:3000, string.(0:3)))) == plain
+    end
+end
+
+@testset "GR draws shape markers in 3d" begin
+    with(:gr) do
+        function red_pixels(marker)
+            fn = tempname() * ".png"
+            png(scatter3d([1, 3], [1, 3], [1, 3]; marker, mc = :red, msw = 0, ms = 10, lims = (0, 4), framestyle = :none, legend = false), fn)
+            return Tuple.(findall(c -> red(c) > 0.9 && green(c) < 0.1, load(fn)))
+        end
+        center(px) = map(i -> sum(extrema(getindex.(px, i))) / 2, (1, 2))
+        circle, tri = red_pixels(:circle), red_pixels(Shape([(-1, -1), (1, -1), (0, 1)]))
+        @test !isempty(tri)
+        @test all(abs.(center(tri) .- center(circle)) .≤ 2)
     end
 end
 

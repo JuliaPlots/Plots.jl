@@ -857,6 +857,8 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         push!(axis, series_func(series_opt, table))
         return pgfx_add_legend!(axis, series, opt)
     end
+    # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
+    series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
