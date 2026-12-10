@@ -338,6 +338,8 @@
   `:outerbottom` and `:outerleft` covered them
 - PGFPlotsX backend: a surface on a log z axis is colored by z, where pgfplots took the log of z against the
   color limits of z, so it came out in the lowest color
+- GR draws `surface(X, Y, Z)` with matrices for `X` and `Y` as it does with vectors, and a curvilinear grid such as
+  a sphere cell by cell, where it drew a garbled mesh (#4794)
 - Plotly backend: the 3d subplots of a plot with several subplots keep their axis scales, limits, ticks and guides,
   where plotly.js ignored them, as it names the first scene `scene` and the axes of a scene `xaxis`, `yaxis`, `zaxis`
 - GR backend: the tick labels of a 3d axis stay off it when x and y span different ranges, where they could sit on
