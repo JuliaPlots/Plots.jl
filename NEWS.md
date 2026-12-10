@@ -360,6 +360,8 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- Plotly backend: a bar, histogram or shape with `marker_z`, `line_z` or `fill_z` draws again, it threw a `KeyError`
+  for `:colorbar`
 - PythonPlot backend: a 3d axis leaves its guide where matplotlib puts it, where `guide_position = :right` (or `:left`)
   threw a `ValueError`
 - A log axis with no data to show takes the limits 1 to 10, where it got `(0, NaN)`, which PythonPlot refused

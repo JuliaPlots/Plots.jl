@@ -146,6 +146,10 @@ Sys.isunix() && with(:plotly) do
         @test marker[:showscale]
         @test marker[:colorbar][:title][:text] == "z"
         @test marker[:colorbar][:x] == last(PlotsBase.Plotly.plotly_domain(pl[1])[1])
+        # and so does a bar, drawn as shapes
+        pl = bar(1:3; marker_z = 1:3, colorbar_title = "z")
+        PlotsBase.prepare_output(pl)
+        @test last(PlotsBase.plotly_series(pl))[:marker][:colorbar][:title][:text] == "z"
 
         cb = cbar(heatmap(rand(10, 10); colorbar_ticks = ([0.2, 0.8], ["lo", "hi"])))
         @test cb[:tickmode] == "array"
