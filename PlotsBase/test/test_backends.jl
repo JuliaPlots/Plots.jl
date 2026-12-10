@@ -70,6 +70,9 @@ end
         pl = plot(map(plot, 1:4)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
+        pl = contour(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; levels = [2, 5])
+        @test (@test_logs (:warn, r"spread evenly") show(io, pl)) isa Nothing
+
         pl = plot(map(plot, 1:3)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
