@@ -169,6 +169,11 @@ end
         @test xl() == default_widen(1, 5)                              # `:auto`
         @test xl(xlimits_modifiers = :round) == (1, 5)
         @test xl(xlimits_modifiers = (:widen, :round)) == (0, 6)
+        # out to the powers of the base on a log axis, github.com/JuliaPlots/Plots.jl/issues/2225
+        logxl(x, scale) = PlotsBase.xlims(plot(x, [1, 2]; xscale = scale, xlimits_modifiers = :round))
+        @test logxl([0.3, 70], :log10) == (0.1, 100)
+        @test logxl([0.01, 100], :log10) == (0.01, 100)
+        @test logxl([3, 70], :log2) == (2, 128)
 
         # applied left to right, so these two differ
         @test xl(xlimits_modifiers = (:symmetric, :widen)) == default_widen(-5, 5)
@@ -240,6 +245,13 @@ end
             @test PlotsBase.xlims(pl) == (-2.0, 4.0)
         end
     end
+
+    @testset "a log axis without data" begin
+        for y in (Float64[], [NaN, NaN])
+            lims = PlotsBase.axis_limits(plot(eachindex(y), y; yscale = :log10)[1], :y)
+            @test all(l -> isfinite(l) && l > 0, lims)
+        end
+    end
 end
 
 @testset "3D Axis" begin
@@ -291,6 +303,17 @@ end
     @test twpl[:bottom_margin] == 2PlotsBase.cm
 end
 
+@testset "Twin with a box (#4951)" begin
+    nticks(sp, letter) = (PlotsBase.prepare_output(sp.plt); length(PlotsBase.axis_drawing_info(sp, letter).tick_segments.pts))
+    single = plot(1:3; framestyle = :box)
+    pl = plot(1:3; framestyle = :box)
+    plot!(twinx(pl), 3:-1:1; framestyle = :box)
+    @test pl[1][:framestyle] ≡ :box
+    # neither y axis repeats its ticks on the side of the other, the x axis still does
+    @test nticks(pl[1], :y) == nticks(pl[2], :y) < nticks(single[1], :y) / 2
+    @test nticks(pl[1], :x) == nticks(single[1], :x)
+end
+
 @testset "GR twins keep the plot area of their subplot (#5763)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -315,6 +338,29 @@ end
         @test vp(pl[1])[2] < vp(twinned(twinx)[1])[2]
         @test GRExt.gr_right_axes_width(pl[1]) > 0
         @test GRExt.gr_right_axes_width(scatter(1:3; zcolor = 1:3)[1]) == 0
+    end
+end
+
+@testset "linked axes line up (#1912, #1990)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        vp(sp) = first(GRExt.gr_plotarea_viewport(sp, 600PlotsBase.px, 400PlotsBase.px, canvas))
+        function pl2(layout, link; kw...)
+            pl = plot(heatmap(rand(20, 100); kw...), plot(1:3); layout, link)
+            PlotsBase.prepare_output(pl)
+            return pl
+        end
+        # a colorbar narrows the x axis linked below it
+        @test vp(pl2((2, 1), :x)[2]).xmax == vp(pl2((2, 1), :x)[1]).xmax
+        @test vp(pl2((2, 1), :none)[2]).xmax > vp(pl2((2, 1), :none)[1]).xmax
+        # not across columns
+        sp = pl2((1, 2), :all)[2]
+        @test vp(sp).xmax ≈ PlotsBase.right(PlotsBase.plotarea(sp)) / 600PlotsBase.px
+        # an aspect ratio sets the limits and the height of the y axis linked beside it
+        pl = pl2((1, 2), :y; aspect_ratio = 1)
+        @test PlotsBase.axis_limits(pl[2], :y) == PlotsBase.axis_limits(pl[1], :y)
+        @test (vp(pl[2]).ymin, vp(pl[2]).ymax) == (vp(pl[1]).ymin, vp(pl[1]).ymax)
     end
 end
 
@@ -497,10 +543,11 @@ end
 @testset "minor ticks" begin
     # `minorticks = n` asks for `n` minor ticks between two major ticks
     for minorticks in (:auto, :none, nothing, false, true, 0, 1, 2, 3, 4, 5)
+        # the automatic minor ticks cut the major step of 1 in halves
         n_minor_ticks_per_major = if minorticks isa Bool
-            minorticks ? PlotsBase.Ticks.DEFAULT_MINOR_TICKS[] : 0
+            Int(minorticks)
         elseif minorticks ≡ :auto
-            PlotsBase.Ticks.DEFAULT_MINOR_TICKS[]
+            1
         elseif minorticks ≡ :none || minorticks isa Nothing
             0
         else
@@ -524,6 +571,20 @@ end
             @test n_minor_ticks == n_expected_minor_ticks
         end
     end
+end
+
+@testset "minor steps of 1 or 5 times a power of 10 (#5874)" begin
+    function minor_step(major; kw...)
+        pl = plot([0, 4major]; minorgrid = true, yticks = 0:major:4major, ylims = (0, 4major), kw...)
+        sp = first(pl)
+        minor = PlotsBase.get_minor_ticks(sp, sp[:yaxis], PlotsBase.get_ticks(sp, sp[:yaxis], update = false))
+        return major / (count(<(major), minor) + 1)
+    end
+    for (major, minor) in ((1, 0.5), (2, 0.5), (2.5, 0.5), (3, 0.5), (5, 1), (10, 5), (0.1, 0.05), (0.2, 0.05))
+        @test minor_step(major) ≈ minor
+    end
+    @test minor_step(7.5) ≈ 1.5  # no such step, default count
+    @test minor_step(2; yminorticks = 4) ≈ 0.4
 end
 
 @testset "log minor ticks" begin
@@ -561,6 +622,19 @@ end
     @test all(t -> any(m -> m ≈ t, mt), (2.0e4, 1.0e5, 1.0e10, 2.0e10))
 end
 
+@testset "log minor ticks inside a decade" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4443
+    for xlims in ((1, 1.2), (1, 2), (1, 5))
+        pl = plot(1:3; xscale = :log10, xlims, xminorgrid = true)
+        sp = first(pl)
+        t = PlotsBase.get_ticks(sp, sp[:xaxis], update = false)
+        mt = PlotsBase.get_minor_ticks(sp, sp[:xaxis], t)
+        @test !isempty(mt)
+        @test all(x -> xlims[1] ≤ x ≤ xlims[2], mt)
+        @test !any(x -> any(m -> m ≈ x, first(t)), mt)
+    end
+end
+
 @testset "axis guides (labels)" begin
     yguide(pl, idx = length(pl.subplots)) = PlotsBase.get_guide(pl.subplots[idx].attr[:yaxis])
 
@@ -576,4 +650,81 @@ end
 
     uf = (l, u) -> Symbol(l, "_symb_", u)
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello, unitformat = uf)) == :hello_symb_1
+end
+
+@testset "Ticks of dates set after the plot" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4829
+    dates = Date(2023, 1, 1):Day(1):Date(2023, 1, 5)
+    labels = Dates.format.(dates, "dd-u")
+    for p in (plot(dates, 1:5), plot(dates, 1:5)[1])
+        xticks!(p, (dates, labels))
+        @test PlotsBase.get_ticks(p isa Plot ? p[1] : p, :x)[2] == labels
+    end
+    p = plot(dates, 1:5)
+    xticks!(p, dates, labels)
+    @test PlotsBase.get_ticks(p[1], :x)[2] == labels
+end
+
+@testset "origin framestyle with the origin outside the limits (#1848)" begin
+    pl = plot(201:210, 1:10; framestyle = :origin, xlims = (190, 220))
+    info = PlotsBase.axis_drawing_info(pl[1], :y)
+    @test all(p -> first(p) == 190, filter(p -> !isnan(first(p)), info.segments.pts))
+    lo, hi = extrema(first.(filter(p -> !isnan(first(p)), info.tick_segments.pts)))
+    @test lo < 190 < hi
+end
+
+@testset "ticks for data around 1e-16 (#3830)" begin
+    pl = plot([0, 1.9e-16])
+    ticks = first(only(yticks(pl)))
+    @test length(ticks) ≥ 3
+    @test all(≤(3.0e-16) ∘ abs, ticks)
+end
+
+@testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; xrotation = 90, yrotation = 45)
+        PlotsBase.prepare_output(pl)
+        angles(labels) = PythonPlot.pyconvert(Vector{Float64}, [lab.get_rotation() for lab in labels])
+        @test all(==(90), angles(pl[1].o.get_xticklabels()))
+        @test all(==(45), angles(pl[1].o.get_yticklabels()))
+    end
+end
+
+@testset "discrete_values" begin
+    pl = plot(["a", "b"], 1:2; xdiscrete_values = ["b", "a"])
+    @test pl[1][:xaxis][:discrete_values] == ["b", "a"]
+end
+
+@testset "Twin axis limits follow the aspect ratio of the parent" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4987
+    x = 0:4
+    pl = plot(x ./ 4, 4x; aspect_ratio = :equal, size = (900, 300))
+    plot!(twinx(pl), x ./ 4, 10 .+ 4x)
+    show(devnull, MIME("image/png"), pl)  # lays out the plot areas
+    lims = PlotsBase.axis_limits.(pl.subplots, :x)
+    @test lims[1][1] < 0 && lims[1][2] > 1  # widened by the aspect ratio
+    @test lims[1] == lims[2]
+end
+
+@testset "3D axes sit on the front edges for any camera azimuth" begin
+    function axis_side(az, letter, coord)
+        sp = plot(1:3, 1:3, 1:3, camera = (az, 30))[1]
+        c = PlotsBase.coords(PlotsBase.axis_drawing_info_3d(sp, letter).segments)
+        return unique(c[coord]), PlotsBase.axis_limits(sp, coord ≡ 1 ? :x : :y)
+    end
+    for (az, ymin_side, xmax_side) in ((30, true, true), (-45, true, false), (-135, false, false), (135, false, true))
+        ys, (ylo, yhi) = axis_side(az, :x, 2)
+        @test only(ys) == (ymin_side ? ylo : yhi)
+        xs, (xlo, xhi) = axis_side(az, :y, 1)
+        @test only(xs) == (xmax_side ? xhi : xlo)
+    end
+end
+
+@testset "a log axis leaves out values ≤ 0 (#5071)" begin
+    lims(pl) = PlotsBase.axis_limits(pl[1], :y)
+    @test all(l -> isfinite(l) && l > 0, lims(plot([0.0; 1:10]; yscale = :log10)))
+    pl = plot([0, 1.0e-3, 1, 10])
+    @test lims(pl)[1] < 0
+    plot!(pl; yscale = :log10)
+    @test all(l -> isfinite(l) && l > 0, lims(pl))
 end
