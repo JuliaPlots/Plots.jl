@@ -300,7 +300,11 @@ function addUnicodeSeries!(
         if st ≡ :contour
             isfilledcontour(series) &&
                 @maxlog_warn "PlotsBase(UnicodePlots): filled contour is not implemented"
-            return UnicodePlots.contourplot(x, y, z; kw..., levels = series[:levels])
+            if (levels = series[:levels]) isa AbstractVector
+                @maxlog_warn "PlotsBase(UnicodePlots): contour levels are spread evenly, as many as given"
+                levels = length(levels)
+            end
+            return UnicodePlots.contourplot(x, y, z; kw..., levels)
         elseif st ≡ :heatmap
             return UnicodePlots.heatmap(z; fix_ar = fix_ar, kw...)
         end
