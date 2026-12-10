@@ -229,6 +229,25 @@ julia> boxplot(repeat([1,2,3],outer=100),randn(300))
 # ------------------------------------------------------------------------------
 # Grouped Boxplot
 
+"""
+    groupedboxplot(x, y; kw...)
+    groupedboxplot!(x, y; kw...)
+    groupedboxplot(y; kw...)
+
+Draw `boxplot`s for several groups side by side at each position of `x`. The groups are given by `group`, and `x` and `y` are given as for `groupedbar`.
+
+# Keyword arguments
+- `spacing = 0.1`: fraction of each group's slot left empty between boxes, between 0 and 1.
+- `bar_width`: total width of the groups at one position; defaults to 0.8 times the spacing of `x` (0.8 for non-numeric `x`).
+- other keywords are passed on to `boxplot`.
+
+# Example
+```julia
+using StatsPlots
+n = 60
+groupedboxplot(repeat(["a", "b", "c"], outer = n), randn(3n), group = repeat(1:2, inner = 3, outer = n ÷ 2))
+```
+"""
 @userplot GroupedBoxplot
 
 recipetype(::Val{:groupedboxplot}, args...) = GroupedBoxplot(args)

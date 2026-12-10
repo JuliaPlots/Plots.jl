@@ -245,6 +245,13 @@ end
             @test PlotsBase.xlims(pl) == (-2.0, 4.0)
         end
     end
+
+    @testset "a log axis without data" begin
+        for y in (Float64[], [NaN, NaN])
+            lims = PlotsBase.axis_limits(plot(eachindex(y), y; yscale = :log10)[1], :y)
+            @test all(l -> isfinite(l) && l > 0, lims)
+        end
+    end
 end
 
 @testset "3D Axis" begin
@@ -331,6 +338,29 @@ end
         @test vp(pl[1])[2] < vp(twinned(twinx)[1])[2]
         @test GRExt.gr_right_axes_width(pl[1]) > 0
         @test GRExt.gr_right_axes_width(scatter(1:3; zcolor = 1:3)[1]) == 0
+    end
+end
+
+@testset "linked axes line up (#1912, #1990)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        vp(sp) = first(GRExt.gr_plotarea_viewport(sp, 600PlotsBase.px, 400PlotsBase.px, canvas))
+        function pl2(layout, link; kw...)
+            pl = plot(heatmap(rand(20, 100); kw...), plot(1:3); layout, link)
+            PlotsBase.prepare_output(pl)
+            return pl
+        end
+        # a colorbar narrows the x axis linked below it
+        @test vp(pl2((2, 1), :x)[2]).xmax == vp(pl2((2, 1), :x)[1]).xmax
+        @test vp(pl2((2, 1), :none)[2]).xmax > vp(pl2((2, 1), :none)[1]).xmax
+        # not across columns
+        sp = pl2((1, 2), :all)[2]
+        @test vp(sp).xmax ≈ PlotsBase.right(PlotsBase.plotarea(sp)) / 600PlotsBase.px
+        # an aspect ratio sets the limits and the height of the y axis linked beside it
+        pl = pl2((1, 2), :y; aspect_ratio = 1)
+        @test PlotsBase.axis_limits(pl[2], :y) == PlotsBase.axis_limits(pl[1], :y)
+        @test (vp(pl[2]).ymin, vp(pl[2]).ymax) == (vp(pl[1]).ymin, vp(pl[1]).ymax)
     end
 end
 
@@ -688,4 +718,13 @@ end
         xs, (xlo, xhi) = axis_side(az, :y, 1)
         @test only(xs) == (xmax_side ? xhi : xlo)
     end
+end
+
+@testset "a log axis leaves out values ≤ 0 (#5071)" begin
+    lims(pl) = PlotsBase.axis_limits(pl[1], :y)
+    @test all(l -> isfinite(l) && l > 0, lims(plot([0.0; 1:10]; yscale = :log10)))
+    pl = plot([0, 1.0e-3, 1, 10])
+    @test lims(pl)[1] < 0
+    plot!(pl; yscale = :log10)
+    @test all(l -> isfinite(l) && l > 0, lims(pl))
 end

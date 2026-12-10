@@ -37,6 +37,17 @@ end
 
 @deprecate set_theme(s) theme(s)
 
+"""
+    showtheme(theme[, colorblind])
+
+Show the theme `theme`, a `Symbol` such as `:dark`, on a few sample plots. `colorblind` can be `:protanopic`,
+`:deuteranopic` or `:tritanopic`, to see the colors as someone with that color blindness would.
+
+# Example
+```julia
+showtheme(:dark)
+```
+"""
 @userplot ShowTheme
 
 _color_functions =
