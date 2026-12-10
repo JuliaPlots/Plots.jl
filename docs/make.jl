@@ -716,7 +716,7 @@ function main(args)
         end
     end
 
-    pages = Any["Home" => "index.md"]
+    pages = Any["Home" => "index.md", "News" => "news.md"]
     if debug
         :gallery ∈ build_cmds && push!(pages, "Gallery" => gallery)
         :generate ∈ build_cmds && push!(pages, "Series Attributes" => "generated/attributes_series.md")
@@ -830,6 +830,14 @@ function main(args)
         end
     end
     @info "copied $n source file(s) to scratch directory `$work_dir`"
+
+    # the changelog, with its issue and pull request numbers linked
+    news = read(joinpath(@__DIR__, "..", "NEWS.md"), String)
+    write(
+        joinpath(WRK_DIR, "news.md"),
+        "```@meta\nEditURL = \"https://github.com/JuliaPlots/Plots.jl/blob/$BRANCH/NEWS.md\"\n```\n\n",
+        replace(news, r"#(\d+)" => s"[#\1](https://github.com/JuliaPlots/Plots.jl/issues/\1)"),
+    )
 
     if !debug
         @info "UnitfulExt"
