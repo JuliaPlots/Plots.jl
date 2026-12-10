@@ -1743,6 +1743,8 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     # if anything was added, call ax.legend and set the colors
     isempty(handles) && return
 
+    # matplotlib places a `:best` legend where it covers the least data
+    best = leg ≡ :best
     leg = PlotsBase.legend_angle(leg)
     ncol = PlotsBase.legend_ncols(sp, nseries)
     # matplotlib fills a column before the next, reordered to read row by row as in GR
@@ -1750,8 +1752,12 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg = ax.legend(
         handles[order],
         labels[order];
-        loc = (side = _py_outer_legend_side(sp)) ≡ nothing ? _py_legend_pos(leg) : last(_py_outer_legend_anchor(sp, side)),
-        bbox_to_anchor = _py_legend_bbox(leg),
+        loc = if (side = _py_outer_legend_side(sp)) ≢ nothing
+            last(_py_outer_legend_anchor(sp, side))
+        else
+            best ? "best" : _py_legend_pos(leg)
+        end,
+        bbox_to_anchor = best ? nothing : _py_legend_bbox(leg),
         borderaxespad = side ≡ nothing ? 0.5 : 0,
         scatterpoints = 1,
         fontsize = _py_thickness_scale(plt, sp[:legend_font_size]),
