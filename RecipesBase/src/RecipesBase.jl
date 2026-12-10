@@ -462,7 +462,7 @@ function _userplot(expr::Expr)
             $RecipesBase.plot($typename(args); kw...)
         Core.@__doc__ $funcname2(args...; kw...) =
             $RecipesBase.plot!($typename(args); kw...)
-        Core.@__doc__ $funcname2(plt::$RecipesBase.AbstractPlot, args...; kw...) =
+        Core.@__doc__ $funcname2(plt::Union{$RecipesBase.AbstractPlot, $RecipesBase.AbstractLayout}, args...; kw...) =
             $RecipesBase.plot!(plt, $typename(args); kw...)
     end |> esc
 end
