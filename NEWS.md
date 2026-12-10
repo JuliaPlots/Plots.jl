@@ -51,6 +51,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 
 ### Fixed
+- PGFPlotsX backend: `mesh3d` splits polygons other than triangles given in `connections` into triangles, as
+  Plotly, UnicodePlots and Gaston do, where it threw an error
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)

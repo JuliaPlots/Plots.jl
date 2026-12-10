@@ -855,12 +855,12 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
     PlotsBase.mesh3d_check_connections(opt[:connections])
     ptable = if (cns = opt[:connections]) isa Tuple{Array, Array, Array}  # 0-based indexing
         map((i, j, k) -> "$i $j $k\\\\", cns...)
-    elseif typeof(cns) <: AVec{NTuple{3, Int}}  # 1-based indexing
-        map(c -> "$(c[1] - 1) $(c[2] - 1) $(c[3] - 1)\\\\", cns)
+    elseif cns isa AVec{<:Tuple{Vararg{Integer}}}  # 1-based indexing, other polygons split into triangles
+        ["$(c[1] - 1) $(c[n] - 1) $(c[n + 1] - 1)\\\\" for c in cns for n in 2:(length(c) - 1)]
     else
         """
         Argument connections has to be either a tuple of three arrays (0-based indexing)
-        or an AbstractVector{NTuple{3,Int}} (1-based indexing).
+        or an AbstractVector of NTuples (1-based indexing).
         """ |>
             ArgumentError |>
             throw
