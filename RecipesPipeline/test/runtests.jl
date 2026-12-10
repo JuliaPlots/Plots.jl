@@ -152,6 +152,13 @@ end
     # TODO String, Volume etc
 end
 
+@testset "functions returning missing (#1706)" begin
+    f(x) = x < 0 ? missing : x
+    @test isequal(RecipesPipeline._compute_y(-2:2, f, nothing), [NaN, NaN, 0, 1, 2])
+    xs, ys = RecipesPipeline._scaled_adapted_grid(f, :identity, :identity, -2, 2)
+    @test any(isnan, ys) && all(y -> isnan(y) || y ≥ 0, ys)
+end
+
 @testset "takes_positions" begin
     import RecipesPipeline: _series_data_vector
 
