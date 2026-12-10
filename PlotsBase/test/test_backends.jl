@@ -714,6 +714,15 @@ end
     end
 end
 
+@testset "PythonPlot takes a number as the aspect ratio of a 3d plot" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter3d(1:3, 1:3, 1:3; aspect_ratio = 2)
+        PlotsBase.prepare_output(pl)
+        x, y, z = PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_box_aspect())
+        @test y / x ≈ 2 && z / x ≈ 1
+    end
+end
+
 @testset "PythonPlot takes the middle color of a gradient without values" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         PlotsBase.prepare_output(bar(1:3; fillcolor = :viridis))
