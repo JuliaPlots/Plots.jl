@@ -354,6 +354,7 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- A log axis with no data to show takes the limits 1 to 10, where it got `(0, NaN)`, which PythonPlot refused
 - `line_z`, `linecolor`, `linewidth`, `linealpha` and `linestyle` with one value per point follow the points of `sticks`,
   `steppre`, `stepmid` and `steppost`, and `line_z` the lines of `hline` and `vline`, where they threw a `BoundsError`
 - UnicodePlots backend: `scatter3d` draws its points as pixels, the only 3d markers UnicodePlots has, where it threw
