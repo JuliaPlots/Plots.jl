@@ -340,6 +340,7 @@
   with its tick labels facing out, where it covered them
 - PythonPlot backend: an outer legend goes past the title, tick labels and guide on its side, where `:outertop`,
   `:outerbottom` and `:outerleft` covered them
+- `annotations = (x, y, z, "text")` on a 3d plot is read as a 3d annotation, where the text was taken as a font family and the `z` as its label. The Plotly backend places the text of a 3d annotation in the scene, in data coordinates, where it was drawn on the 2d axes (#362)
 - PGFPlotsX backend: a surface on a log z axis is colored by z, where pgfplots took the log of z against the
   color limits of z, so it came out in the lowest color
 - GR draws a text with several scripts, such as `\mu_1 = 1, \mu_2 = 2`, where it printed `duplicate expression`
