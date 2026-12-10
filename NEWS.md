@@ -360,6 +360,8 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX and Plotly backends: a legend placed by its angle (`legend = 45` or `(0, :outer)`) is drawn, where it threw an
+  `UndefVarError`, and on PGFPlotsX it is anchored on the side it points to
 - Plotly backend: a ribbon or fillrange pair on a line with gaps (`NaN` or `missing`) fills each part of the line,
   where it threw a `BoundsError`
 - PGFPlotsX backend: a contour, heatmap or surface of a single color draws, where it threw a `MethodError`, and contour
