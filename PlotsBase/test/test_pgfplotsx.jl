@@ -551,6 +551,7 @@ with(:pgfplotsx) do
         @test PlotsBase.pgfx_sanitize_string("plot 1 & 2 & 3").s == raw"plot 1 \& 2 \& 3"
         @test PlotsBase.pgfx_sanitize_string("GDP in \$").s == raw"GDP in \$"
         @test PlotsBase.pgfx_sanitize_string("curly { test }").s == raw"curly \{ test \}"
+        @test PlotsBase.pgfx_sanitize_string("area in m^2").s == raw"area in m\^{}2"
 
         @test PlotsBase.pgfx_sanitize_string(L"this is #5").s == raw"$this is \#5$"
         @test PlotsBase.pgfx_sanitize_string(L"10% increase").s == raw"$10\% increase$"
