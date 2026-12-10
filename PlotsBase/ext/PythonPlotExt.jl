@@ -573,11 +573,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     # make negative radii positive and flip the angle (PythonPlot ignores negative radii)
-    ispolar(series) && for i in eachindex(y)
-        if y[i] < 0
-            y[i] = -y[i]
-            x[i] -= π
-        end
+    if ispolar(series) && length(x) == length(y)
+        x = @. ifelse(y < 0, x - π, x)
+        y = abs.(y)
     end
 
     xyargs = st ∈ Commons._3dTypes ? (x, y, z) : (x, y)
