@@ -70,6 +70,9 @@ end
         pl = plot(map(plot, 1:4)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
+        pl = contour(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; levels = [2, 5])
+        @test (@test_logs (:warn, r"spread evenly") show(io, pl)) isa Nothing
+
         pl = plot(map(plot, 1:3)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
@@ -717,6 +720,17 @@ end
         PlotsBase.prepare_output(pl)
         x, y, z = PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_box_aspect())
         @test y / x ≈ 2 && z / x ≈ 1
+    end
+end
+
+@testset "PythonPlot takes the middle color of a gradient without values" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        PlotsBase.prepare_output(bar(1:3; fillcolor = :viridis))
+        pl = scatter(1:3; markercolor = :viridis)
+        PlotsBase.prepare_output(pl)
+        rgb = PythonPlot.pyconvert(Matrix{Float64}, pl[1].o.collections[0].get_facecolors())[1, 1:3]
+        mid = PlotsBase.single_color(pl[1][1][:markercolor])
+        @test rgb ≈ [PlotsBase.Colors.red(mid), PlotsBase.Colors.green(mid), PlotsBase.Colors.blue(mid)]
     end
 end
 
