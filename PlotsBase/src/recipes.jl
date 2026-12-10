@@ -522,7 +522,7 @@ _scale(plotattributes, letter) = get(
         # github.com/JuliaPlots/Plots.jl/issues/4502
         # https://github.com/JuliaPlots/Plots.jl/issues/4774
         T = float(eltype(y))
-        min_y = NaNMath.minimum(y)
+        min_y = NaNMath.minimum(_positive_else_nan.(T, y))
         base = _log_scale_bases[yscale]
         baseline = floor_base(min_y, base)
         if min_y == baseline
