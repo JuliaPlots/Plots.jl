@@ -384,6 +384,19 @@ end
     end
 end
 
+@testset "GR places the ticks of 3d log axes" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        axkw(nt, letters...) = (Symbol(l, k) => v for l in letters for (k, v) in pairs(nt))
+        lin = (; lims = (0, 3), ticks = 0:3, formatter = v -> string(round(Int, v)))
+        lg = (; scale = :log10, lims = (1, 1000), ticks = 10.0 .^ (0:3), formatter = v -> string(round(Int, log10(v))))
+        t = range(0, 3, 20)
+        plain = png(path3d(t, t, t; axkw(lin, :x, :y, :z)...))
+        @test png(path3d(t, t, 10 .^ t; axkw(lin, :x, :y)..., axkw(lg, :z)...)) == plain
+        @test png(path3d(10 .^ t, 10 .^ t, t; axkw(lg, :x, :y)..., axkw(lin, :z)...)) == plain
+    end
+end
+
 @testset "GR draws shape markers in 3d" begin
     with(:gr) do
         function red_pixels(marker)

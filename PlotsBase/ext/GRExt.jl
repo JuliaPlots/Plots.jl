@@ -742,6 +742,16 @@ function gr_w3tondc(x, y, z)
     return GR.wctondc(xw, yw)  # x, y
 end
 
+# on a log axis `polyline3d` maps the log of a value onto the axis limits, `wc3towc` does not
+gr_w3tondc(sp::Subplot, x, y, z) = gr_w3tondc(
+    map((:x, :y, :z), (x, y, z)) do letter, v
+        sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales || return v
+        amin, amax = lims = axis_limits(sp, letter)
+        lmin, lmax = gr_log_scaled(sp, letter, lims)
+        amin + (gr_log_scaled(sp, letter, v) - lmin) * (amax - amin) / (lmax - lmin)
+    end...,
+)
+
 # --------------------------------------------------------------------------------------
 # viewport plot area
 
@@ -1436,7 +1446,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
         x, y = if PlotsBase.is3d(sp)
             x, y, z, val = locate_annotation(sp, ann...)
             GR.setwindow(-1, 1, -1, 1)
-            gr_w3tondc(x, y, z)
+            gr_w3tondc(sp, x, y, z)
         else
             x, y, val = locate_annotation(sp, ann...)
             GR.wctondc(x, y)
@@ -1831,6 +1841,8 @@ else
         (needs_3d && sp[:zaxis][:flip]) && (scaleop |= GR.OPTION_FLIP_Z)
         # NOTE: setwindow sets the "data coordinate" limits of the current "viewport"
         GR.setwindow(x_min, x_max, y_min, y_max)
+        # GR takes the z limits of a log z axis from the 3d window
+        needs_3d && GR.setwindow3d(x_min, x_max, y_min, y_max, z_min, z_max)
         GR.setscale(scaleop)
     end
 end
@@ -2115,7 +2127,7 @@ function gr_label_ticks_3d(sp, letter, ticks)
     end
 
     for (cv, dv) in zip((ax[:flip] ? reverse(cvs) : cvs, dvs)...)
-        xi, yi = gr_w3tondc(sort_3d_axes(cv, nt, ft, letter)...)
+        xi, yi = gr_w3tondc(sp, sort_3d_axes(cv, nt, ft, letter)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
         x_off = x_offset + 0.5(sgn2a * first(sz_rot) + sgn3 * last(sz) * sind(rot))
         y_off = y_offset + 0.5(sgn2b * last(sz_rot) + sgn3 * last(sz) * cosd(rot))
