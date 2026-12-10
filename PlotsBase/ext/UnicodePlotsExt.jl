@@ -250,10 +250,12 @@ up_color(col::RGBA) =
     (c = convert(ARGB32, col); map(Int, (red(c).i, green(c).i, blue(c).i)))
 up_color(::Any) = :auto
 
-up_cmap(series) = map(
-    c -> (red(c), green(c), blue(c)),
-    get(get_colorgradient(series), range(0, 1, length = 256)),
-)
+function up_cmap(series)
+    cg = get_colorgradient(series)
+    # a single color, as `contour(x, y, z; color = :black)` has, colors every value alike
+    colors = cg isa Colorant ? fill(cg, 256) : get(cg, range(0, 1, length = 256))
+    return map(c -> (red(c), green(c), blue(c)), colors)
+end
 
 # add a single series
 function addUnicodeSeries!(
