@@ -146,6 +146,10 @@ Sys.isunix() && with(:plotly) do
         @test marker[:showscale]
         @test marker[:colorbar][:title][:text] == "z"
         @test marker[:colorbar][:x] == last(PlotsBase.Plotly.plotly_domain(pl[1])[1])
+        # and so does a bar, drawn as shapes
+        pl = bar(1:3; marker_z = 1:3, colorbar_title = "z")
+        PlotsBase.prepare_output(pl)
+        @test last(PlotsBase.plotly_series(pl))[:marker][:colorbar][:title][:text] == "z"
 
         cb = cbar(heatmap(rand(10, 10); colorbar_ticks = ([0.2, 0.8], ["lo", "hi"])))
         @test cb[:tickmode] == "array"
@@ -182,6 +186,9 @@ Sys.isunix() && with(:plotly) do
         t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
         # a polygon for each side of the gap, which `toself` closes on its own
         @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+        # a gap in the data splits the line, each part takes its part of the ribbon
+        fills = filter(t -> get(t, :fill, nothing) == "toself", PlotsBase.plotly_series(plot(1:5, [1, 2, NaN, 2, 1]; ribbon = 0.5)))
+        @test [t[:x] for t in fills] == [[1, 2, 2, 1], [4, 5, 5, 4]]
     end
 
     @testset "Scatter with markers per point (#3778)" begin
@@ -207,6 +214,9 @@ Sys.isunix() && with(:plotly) do
             @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
             @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
         end
+        # a legend placed by its angle
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
     @testset "Legend order" begin
@@ -280,6 +290,11 @@ Sys.isunix() && with(:plotly) do
         @test minor[:ticks] == "inside"
         @test !minor[:showgrid]
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
+    end
+
+    @testset "Wireframe line width" begin
+        s = only(PlotsBase.plotly_series(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linewidth = 3)))
+        @test s[:contours][:x][:width] == 3
     end
 
     @testset "3D subplots keep their axes" begin
@@ -401,6 +416,14 @@ Sys.isunix() && with(:plotly) do
         for pl in (scatter(1:3; markershape = PlotsBase.Shape(:star5)), scatter3d(1:3, 1:3, 1:3; markershape = PlotsBase.Shape(:star5)))
             @test all(t -> t[:marker][:symbol] == "circle", PlotsBase.plotly_series(pl))
         end
+    end
+
+    @testset "3d annotations are placed in the scene (#362)" begin
+        pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        ann = only(lay[:scene][:annotations])
+        @test (ann[:x], ann[:y], ann[:z], ann[:text]) == (1, 2, 3, "Hej")
     end
 
     @testset "Requirejs" begin
