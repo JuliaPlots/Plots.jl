@@ -367,6 +367,10 @@ RecipesPipeline.series_defaults(::Plot) = _series_defaults # in args.jl
 RecipesPipeline.is_seriestype_supported(::Plot, st) = is_seriestype_supported(st)
 
 function RecipesPipeline.add_series!(plt::Plot, plotattributes)
+    if plotattributes[:seriestype] ≡ :quiver  # drawn by the backend
+        quiver_field!(plotattributes)
+        plotattributes[:quiver] = quiver_components(plotattributes)
+    end
     sp = _prepare_subplot(plt, plotattributes)
     if (perm = plotattributes[:permute]) ≢ :none
         letter1, letter2 = perm

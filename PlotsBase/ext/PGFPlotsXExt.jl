@@ -61,6 +61,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :fillrange,
         :fillcolor,
         :fillalpha,
+        :fillstyle,
         :bins,
         :layout,
         :title,
@@ -229,6 +230,7 @@ Base.@kwdef mutable struct PGFPlotsXPlot
         # tikz libraries
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{arrows.meta}")
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{backgrounds}")
+        PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{patterns}")
         # pgfplots libraries
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usepgfplotslibrary{patchplots}")
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usepgfplotslibrary{fillbetween}")
@@ -291,8 +293,29 @@ surface_to_vecs(x::AVec, y::AVec, z::AVec) = x, y, z
 
 Base.push!(pgfx_plot::PGFPlotsXPlot, item) = push!(pgfx_plot.the_plot, item)
 
-pgfx_split_extra_kw(extra) =
-    (get(extra, :add, nothing), filter(x -> first(x) ≢ :add, extra))
+function pgfx_split_extra_kw(extra)
+    omit = get(extra, :omit, ())
+    keys = map(pgfx_option_name, omit isa Union{Tuple, AbstractVector} ? omit : (omit,))
+    return (
+        get(extra, :add, nothing),
+        keys,
+        filter(x -> first(x) ∉ (:add, :omit), extra),
+    )
+end
+
+# Match the public PGFPlotsX option-name convention.
+pgfx_option_name(key::Symbol) = replace(String(key), '_' => ' ')
+pgfx_option_name(key::AbstractString) = String(key)
+function pgfx_option_name(key)
+    throw(ArgumentError("PGFPlotsX :omit expects an option name or a tuple or vector of option names"))
+end
+
+function pgfx_omit_options!(options::Options, keys)
+    for key in keys
+        delete!(options, key)
+    end
+    return options
+end
 
 curly(obj) = "{$(string(obj))}"
 
@@ -355,7 +378,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
     if !pgfx_plot.is_created || pgfx_plot.was_shown
         pgfx_sanitize_plot!(plt)
         # extract extra kwargs
-        extra_plot, extra_plot_opt = pgfx_split_extra_kw(plt[:extra_plot_kwargs])
+        extra_plot, omit_plot, extra_plot_opt = pgfx_split_extra_kw(plt[:extra_plot_kwargs])
         the_plot = PGFPlotsX.TikzPicture(Options(extra_plot_opt...))
         extra_plot ≢ nothing && push!(the_plot, wraptuple(extra_plot)...)
         bgc = plt.attr[
@@ -379,7 +402,6 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "tight background" => nothing,
             )
         end
-
         for sp in plt.subplots
             bb2 = bbox(sp)
             dx, dy = bb2.x0
@@ -432,6 +454,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             )
             sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
             sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
+            pgfx_bare_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -503,9 +527,17 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 end
 
                 if sp[:colorbar] ≡ :top
+                    # above the title, whose node is drawn before the colorbar
+                    at = if isempty(sp[:title])
+                        "(0.5, 1.05)"
+                    else
+                        name = "sp$(sp[:subplot_index]) title"
+                        push!(axis_opt["title style"], "name" => name)
+                        "(parent axis.north |- $name.north)"
+                    end
                     push!(
                         colorbar_style,
-                        "at" => "(0.5, 1.05)",
+                        "at" => at,
                         "anchor" => "south",
                         "xticklabel pos" => "upper",
                     )
@@ -556,6 +588,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     "colorbar $(pgfx_get_colorbar_pos(sp[:colorbar]))" => nothing,
                     "colorbar style" => colorbar_style,
                 )
+                # `colorbar horizontal` shifts the bar down to clear the x tick labels below the axis
+                sp[:colorbar] ≡ :top && push!(axis_opt, "colorbar shift/.style" => "")
             else
                 push!(axis_opt, "colorbar" => "false")
             end
@@ -564,6 +598,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     push!(axis_opt, "unit vector ratio" => ar ≡ :equal ? 1 : join(ar, ' '))
                 end
                 push!(axis_opt, "view" => tuple(sp[:camera]))
+            elseif (ar = get_aspect_ratio(sp)) ≢ :none
+                # shrink the axis as the other backends do, rather than change the limits
+                push!(axis_opt, "unit vector ratio" => "1 $(ar ≡ :equal ? 1 : ar)", "unit rescale keep size" => "false")
             end
             axisf = if sp[:projection] ≡ :polar
                 # push!(axis_opt, "xmin" => 90)
@@ -572,7 +609,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             else
                 PGFPlotsX.Axis
             end
-            extra_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
+            extra_sp, omit_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
             axis = axisf(merge(axis_opt, Options(extra_sp_opt...)))
             extra_sp ≢ nothing && push!(axis, wraptuple(extra_sp)...)
             if sp[:legend_title] ≢ nothing
@@ -597,7 +634,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 _pgfplotsx_series_ids[Symbol("$series_index")] = series_id
                 opt = series.plotattributes
                 st = series[:seriestype]
-                extra_series, extra_series_opt = pgfx_split_extra_kw(series[:extra_kwargs])
+                extra_series, omit_series, extra_series_opt = pgfx_split_extra_kw(series[:extra_kwargs])
                 series_opt = Options(
                     "color" => single_color(opt[:linecolor]),
                     "name path" => string(series_id),
@@ -626,12 +663,21 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     axis.contents[end] isa PGFPlotsX.LegendEntry ? axis.contents[end - 1] :
                     axis.contents[end]
                 merge!(last_plot.options, Options(extra_series_opt...))
+                if !isempty(omit_series)
+                    # A single series may emit multiple \addplot commands.
+                    for i in (n_contents + 1):length(axis.contents)
+                        item = axis.contents[i]
+                        item isa PGFPlotsX.Plot && pgfx_omit_options!(item.options, omit_series)
+                    end
+                end
                 if extra_series ≢ nothing
                     push!(axis.contents[end], wraptuple(extra_series)...)
                 end
                 # add series annotations
                 anns = series[:series_annotations]
                 for (xi, yi, str, fnt) in EachAnn(anns, series[:x], series[:y])
+                    # a node at a NaN coordinate fails the LaTeX run
+                    isfinite(xi) && isfinite(yi) || continue
                     pgfx_add_annotation!(
                         axis,
                         (xi, yi),
@@ -651,6 +697,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     pgfx_thickness_scaling(sp),
                 )
             end
+            # Some series types set axis options while rendering their data.
+            pgfx_omit_options!(axis.options, omit_sp)
             push!(the_plot, axis)
             if length(plt.o.the_plot.elements) > 0
                 plt.o.the_plot.elements[1] = the_plot
@@ -658,6 +706,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 push!(plt.o, the_plot)
             end
         end  # for subplots
+        pgfx_omit_options!(the_plot.options, omit_plot)
         pgfx_plot.is_created = true
         pgfx_plot.was_shown = false
     end
@@ -679,20 +728,12 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         series[:seriestype] ≡ :shape && (segment_opt = merge(segment_opt, pgfx_fillstyle(opt, i)))
         if opt[:markershape] ≢ :none
             if (marker = _cycle(opt[:markershape], i)) isa Shape
-                scale_factor = 0.00125
-                msize = opt[:markersize] * scale_factor
-                path = join(
-                    map((x, y) -> "($(x * msize), $(y * msize))", marker.x, marker.y),
-                    " -- ",
-                )
+                # in units of the mark size, as a coordinate without one is taken in axis units
+                pts = map((x, y) -> "\\pgfqpoint{$(round(x, digits = 4))\\pgfplotmarksize}{$(round(y, digits = 4))\\pgfplotmarksize}", marker.x, marker.y)
+                path = "\\pgfpathmoveto{$(first(pts))}" * prod(p -> "\\pgfpathlineto{$p}", pts[2:end]; init = "")
                 PGFPlotsX.push_preamble!(
-                    series[:plot_object].o.the_plot,
-                    """
-                    \\pgfdeclareplotmark{PlotsShape$(series[:series_plotindex])}{
-                    \\filldraw
-                    $path;
-                    }
-                    """,
+                    series[:subplot].plt.o.the_plot,
+                    "\\pgfdeclareplotmark{$(pgfx_shape_mark(opt, i))}{$path\\pgfpathclose\\pgfusepathqfillstroke}",
                 )
             end
             segment_opt = merge(segment_opt, pgfx_marker(opt, i))
@@ -701,17 +742,8 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         if (sf = opt[:fillrange]) ≢ nothing && !isfilledcontour(series)
             if sf isa Number || sf isa AVec
                 pgfx_fillrange_series!(axis, series, series_func, i, _cycle(sf, rng), rng)
-            elseif sf isa Tuple && series[:ribbon] ≢ nothing
-                for sfi in sf
-                    pgfx_fillrange_series!(
-                        axis,
-                        series,
-                        series_func,
-                        i,
-                        _cycle(sfi, rng),
-                        rng,
-                    )
-                end
+            elseif sf isa Tuple
+                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> _cycle(f, rng), sf), rng)
             end
             if (
                     i == 1 &&
@@ -759,21 +791,6 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
             Table(pgfx_series_arguments(series, opt, rng)...)
         end
         push!(axis, series_func(merge(series_opt, segment_opt), coordinates))
-        # fill between functions
-        if sf isa Tuple && series[:ribbon] ≡ nothing
-            sf1, sf2 = sf
-            @assert sf1 == series_index "First index of the tuple has to match the current series index."
-            push!(
-                axis,
-                series_func(
-                    merge(
-                        pgfx_fillstyle(opt, series_index),
-                        Options("forget plot" => nothing),
-                    ),
-                    "fill between [of=$series_id and $(_pgfplotsx_series_ids[Symbol(string(sf2))])]",
-                ),
-            )
-        end
         pgfx_add_legend!(axis, series, opt, k)
     end  # for segments
 
@@ -820,11 +837,22 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         push!(axis, series_func(series_opt, table))
         return pgfx_add_legend!(axis, series, opt)
     end
+    # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
+    series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
 function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_func, opt)
-    push!(series_opt, "mesh" => nothing, "mesh/rows" => length(opt[:x]))
+    series_opt = merge(series_opt, pgfx_linestyle(opt))
+    # pgfplots draws a mesh in the colormap, so it gets the line color as an explicit one
+    c = series_opt["color"]
+    push!(
+        series_opt,
+        "mesh" => nothing,
+        "mesh/rows" => length(opt[:x]),
+        "mesh/color input" => "explicit mathparse",
+        "point meta" => "{symbolic={$(red(c)),$(green(c)),$(blue(c))}}",
+    )
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
@@ -908,7 +936,10 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
-    push!(series_opt, "contour prepared" => Options("labels" => opt[:contour_labels]))
+    contour_opt = Options("labels" => opt[:contour_labels])
+    # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
+    (lc = opt[:linecolor]) isa Colorant && push!(contour_opt, "draw color" => lc)
+    push!(series_opt, "contour prepared" => contour_opt)
     push!(
         axis,
         series_func(
@@ -1103,11 +1134,11 @@ function pgfx_get_legend_pos(v::Tuple{<:Real, Symbol})
         "west" "center" "east"
         "north west" "north" "north east"
     ]
-    I = legend_anchor_index(s)
+    i, j = PlotsBase.legend_anchor_index(s), PlotsBase.legend_anchor_index(c)
     rect, anchor = if v[2] ≡ :inner
-        (0.07, 0.5, 1.0, 0.07, 0.52, 1.0), anchors[I, I]
+        (0.07, 0.5, 1.0, 0.07, 0.52, 1.0), anchors[i, j]
     else
-        (-0.15, 0.5, 1.05, -0.15, 0.52, 1.1), anchors[4 - I, 4 - I]
+        (-0.15, 0.5, 1.05, -0.15, 0.52, 1.1), anchors[4 - i, 4 - j]
     end
     return "at" => string(PlotsBase.legend_pos_from_angle(v[1], rect...)),
         "anchor" => anchor
@@ -1210,7 +1241,7 @@ end
 pgfx_arrow(::Nothing) = "every arrow/.append style={-}"
 function pgfx_arrow(arr::Arrow, side = arr.side)
     components = ""
-    arrow_head = "{Stealth[length = $(arr.headlength)pt, width = $(arr.headwidth)pt"
+    arrow_head = "{Stealth[scale length = $(arr.headlength), scale width = $(arr.headwidth)"
     arr.style ≡ :open && (arrow_head *= ", open")
     arrow_head *= "]}"
     (side ≡ :both || side ≡ :tail) && (components *= arrow_head)
@@ -1229,6 +1260,8 @@ end
 
 # Generates a colormap for pgfplots based on a ColorGradient
 pgfx_colormap(cl::PlotUtils.AbstractColorList) = pgfx_colormap(PlotUtils.color_list(cl))
+# a single color, as `contour(x, y, z; color = :black)` has, colors every level alike
+pgfx_colormap(c::Colorant) = pgfx_colormap([c, c])
 pgfx_colormap(v::Vector{<:Colorant}) =
     join(map(c -> @sprintf("rgb=(%.8f,%.8f,%.8f)", red(c), green(c), blue(c)), v), '\n')
 pgfx_colormap(cg::PlotUtils.ColorGradient) = join(
@@ -1253,15 +1286,31 @@ else
     default_style
 end
 
+pgfx_bare_axis(sp) = isempty(sp[:title]) && all((:x, :y)) do letter
+    axis = sp[get_attr_symbol(letter, :axis)]
+    axis[:ticks] in (nothing, false, :none) && isempty(PlotsBase.get_guide(axis))
+end
+
 pgfx_thickness_scaling(plt::Plot) = plt[:thickness_scaling]
 pgfx_thickness_scaling(sp::Subplot) = pgfx_thickness_scaling(sp.plt)
 pgfx_thickness_scaling(series) = pgfx_thickness_scaling(series[:subplot])
 
+const pgfx_patterns = (
+    (/) = "north east lines",
+    (\) = "north west lines",
+    (|) = "vertical lines",
+    (-) = "horizontal lines",
+    (+) = "grid",
+    (x) = "crosshatch",
+)
+
 function pgfx_fillstyle(plotattributes, i = 1)
-    if (a = get_fillalpha(plotattributes, i)) ≡ nothing
-        a = alpha(single_color(get_fillcolor(plotattributes, i)))
-    end
-    return Options("fill" => get_fillcolor(plotattributes, i), "fill opacity" => a)
+    # a gradient without values to look up takes its middle color
+    fc = single_color(get_fillcolor(plotattributes, i))
+    (a = get_fillalpha(plotattributes, i)) ≡ nothing && (a = alpha(fc))
+    # a hatch is drawn in the fill color, without a solid background
+    (fs = get_fillstyle(plotattributes, i)) ≡ nothing && return Options("fill" => fc, "fill opacity" => a)
+    return Options("pattern" => get(pgfx_patterns, fs, "north east lines"), "pattern color" => fc, "fill opacity" => a)
 end
 
 function pgfx_linestyle(linewidth::Real, color, α = 1, linestyle = :solid)
@@ -1310,10 +1359,15 @@ pgfx_should_add_to_legend(series::Series) =
     :image,
 )
 
+pgfx_shape_mark(plotattributes, i) =
+    "PlotsShape$(plotattributes[:subplot][:subplot_index])-$(plotattributes[:series_plotindex])-$i"
+
 function pgfx_marker(plotattributes, i = 1)
     shape = _cycle(plotattributes[:markershape], i)
-    cstr =
-        plot_color(get_markercolor(plotattributes, i), get_markeralpha(plotattributes, i))
+    cstr = plot_color(
+        single_color(get_markercolor(plotattributes, i)),
+        get_markeralpha(plotattributes, i),
+    )
     cstr_stroke = plot_color(
         get_markerstrokecolor(plotattributes, i),
         get_markerstrokealpha(plotattributes, i),
@@ -1328,7 +1382,7 @@ function pgfx_marker(plotattributes, i = 1)
         1
     end
     return Options(
-        "mark" => shape isa Shape ? "PlotsShape$i" : pgfx_get_marker(shape),
+        "mark" => shape isa Shape ? pgfx_shape_mark(plotattributes, i) : pgfx_get_marker(shape),
         "mark size" => "$mark_size pt",
         "mark repeat" => mark_freq,
         "mark options" => Options(
@@ -1388,7 +1442,8 @@ function pgfx_add_annotation!(
 end
 
 function pgfx_fillrange_series!(axis, series, series_func, i, fillrange, rng)
-    fr_opt = Options("line width" => "0", "draw opacity" => "0")
+    # not `draw opacity = 0`, which also hides the lines of a `pattern`
+    fr_opt = Options("draw" => "none")
     fr_opt = merge(fr_opt, pgfx_fillstyle(series, i))
     push!(
         fr_opt,
@@ -1418,10 +1473,14 @@ end
 function pgfx_fillrange_attrs(fillrange, x, y, z)
     n = length(x)
     x_fill = [x; x[n:-1:1]; x[1]]
-    y_fill = [y; y[n:-1:1]; x[1]]
+    y_fill = [y; y[n:-1:1]; y[1]]
     z_fill = [z; _cycle(fillrange, n:-1:1); z[1]]
     return PGFPlotsX.Coordinates(x_fill, y_fill, z_fill)
 end
+
+# a tuple fills between its lower and upper bounds
+pgfx_fillrange_attrs((lo, hi)::Tuple, x, y) = pgfx_fillrange_attrs(hi, x, lo)
+pgfx_fillrange_attrs((lo, hi)::Tuple, x, y, z) = pgfx_fillrange_attrs(hi, x, y, lo)
 
 pgfx_sanitize_string(p::PlotText) = PlotText(pgfx_sanitize_string(p.str), p.font)
 pgfx_sanitize_string(s::LaTeXString) = LaTeXString(replace(s, r"\\?([#%])" => s"\\\1"))
@@ -1659,23 +1718,27 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 ),
             )
         end
+    elseif axis[:ticks] ≢ :native
+        # else pgfplots places ticks, grid lines and room for labels of its own
+        push!(opt, "$(letter)tick" => "\\empty")
     end
 
     # framestyle
+    # heatmaps and contours are seen from above in 3d, where a reversed x takes the y axis to the right
+    top_view = any(s -> s[:seriestype] in (:heatmap, :contour), series_list(sp))
+    side = xor(axis[:mirror], letter ≡ :y && sp[:xaxis][:flip] && top_view) ? "right" : "left"
     if framestyle in (:axes, :origin)
         push!(
-            opt,  # the * after line disables the arrow at the axis
-            "axis $letter line$(axis[:draw_arrow] ? "" : "*")" =>
-                (axis[:mirror] ? "right" : framestyle ≡ :axes ? "left" : "middle"),
+            opt,  # the unstarred key would also reset the label style, so the arrow goes in the line style
+            "axis $letter line*" => (framestyle ≡ :origin && !axis[:mirror] ? "middle" : side),
         )
     end
 
     # allow axis mirroring with :box framestyle
     if framestyle in (:box,)
-        push!(opt, "$(letter)ticklabel pos" => (axis[:mirror] ? "right" : "left"))
+        push!(opt, "$(letter)ticklabel pos" => side)
         # with no ticks on the side where a twin has its axis
-        PlotsBase.twin_on_other_side(sp, letter) &&
-            push!(opt, "$(letter)tick pos" => (axis[:mirror] ? "right" : "left"))
+        PlotsBase.twin_on_other_side(sp, letter) && push!(opt, "$(letter)tick pos" => side)
     end
 
     if framestyle ≡ :zerolines
@@ -1697,11 +1760,13 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             if !axis[:showaxis] || framestyle in (:zerolines, :grid, :none)
             "{draw opacity = 0}"
         else
-            pgfx_linestyle(
+            ls = pgfx_linestyle(
                 pgfx_thickness_scaling(sp),
                 axis[:foreground_color_border],
                 1,
             )
+            axis[:draw_arrow] && framestyle in (:axes, :origin) && push!(ls, "-stealth" => nothing)
+            ls
         end,
     )
     return nothing
