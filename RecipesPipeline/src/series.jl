@@ -30,6 +30,10 @@ _prepare_series_data(s::Surface) = s  # non-numeric Surface, such as an image
 _prepare_series_data(v::Volume) =
     Volume(_prepare_series_data(v.v), v.x_extents, v.y_extents, v.z_extents)
 
+_nan_missing(v) = v
+_nan_missing(::Missing) = NaN
+_nan_missing(v::AbstractArray{<:Union{Missing, Number}}) = Missing <: eltype(v) ? _prepare_series_data(v) : v
+
 # default: assume x represents a single series
 _series_data_vector(x, plotattributes) = [_prepare_series_data(x)]
 
@@ -76,15 +80,15 @@ end
 
 _compute_x(x::Nothing, y::Nothing, z) = axes(z, 1)
 _compute_x(x::Nothing, y, z) = axes(y, 1)
-_compute_x(x::Function, y, z) = map(x, y)
+_compute_x(x::Function, y, z) = _nan_missing(map(x, y))
 _compute_x(x, y, z) = x
 _compute_x(x::Nothing, y::NamedTuple, z) = length(y)
 
 _compute_y(x::Nothing, y::Nothing, z) = axes(z, 2)
-_compute_y(x, y::Function, z) = map(y, x)
+_compute_y(x, y::Function, z) = _nan_missing(map(y, x))
 _compute_y(x, y, z) = y
 
-_compute_z(x, y, z::Function) = map(z, x, y)
+_compute_z(x, y, z::Function) = _nan_missing(map(z, x, y))
 _compute_z(x, y, z::AbstractMatrix) = Surface(z)
 _compute_z(x, y, z::Nothing) = nothing
 _compute_z(x, y, z) = z
