@@ -317,6 +317,7 @@ function addUnicodeSeries!(
         z = Array(series[:z])
         return UnicodePlots.surfaceplot(x, y, z isa AMat ? transpose(z) : z; kw...)
     elseif st ≡ :mesh3d
+        PlotsBase.mesh3d_check_connections(series[:connections])
         return UnicodePlots.lineplot!(
             up,
             PlotsBase.mesh3d_triangles(x, y, series[:z], series[:connections])...,
@@ -329,7 +330,8 @@ function addUnicodeSeries!(
         series_kw = (; head_tail = series[:arrow] isa Arrow ? series[:arrow].side : nothing)
     elseif st in (:scatter, :scatter3d) || series[:markershape] ≢ :none
         func = UnicodePlots.scatterplot!
-        series_kw = (; marker = series[:markershape])
+        # UnicodePlots scatters 3d data as pixels only
+        series_kw = (; marker = plot_3d ? :pixel : series[:markershape])
     else
         throw(ArgumentError("PlotsBase(UnicodePlots): series type $st not supported"))
     end
@@ -339,6 +341,10 @@ function addUnicodeSeries!(
     for (n, segment) in enumerate(series_segments(series, st; check = true))
         i, rng = segment.attr_index, segment.range
         lc = get_linecolor(series, i)
+        # the default black outline of shapes (bars, histograms) is invisible on dark terminals
+        if st ≡ :shape && lc == plot_color(sp[:foreground_color_subplot])
+            lc = get_fillcolor(series, i)
+        end
         up = func(
             up,
             x[rng],
@@ -376,6 +382,8 @@ function unsupported_layout_error()
 end
 
 # ------------------------------------------------------------------------------------------
+
+Base.showable(::MIME"image/png", ::Type{Plot{UnicodePlotsBackend}}) = applicable(UnicodePlots.save_image, devnull)
 
 function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBackend})
     applicable(UnicodePlots.save_image, io) ||

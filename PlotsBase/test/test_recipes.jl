@@ -18,6 +18,32 @@ using OffsetArrays
     let pl = plot(LegendPlot(); legend = :inline, ymirror = true)
         @test pl[1][:legend_position] ≡ :inline
     end
+
+    struct SpyPlot end
+    @recipe function f(::SpyPlot)
+        seriestype := :spy
+        1:3, 1:2, [1 0 0; 0 0 2]
+    end
+    let pl = plot(SpyPlot())
+        @test pl[1][1][:seriestype] ≡ :scatter
+        @test pl[1][1][:x] == [1, 3]
+        @test pl[1][1][:y] == [1, 2]
+    end
+end
+
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
 end
 
 @testset "Series" begin
@@ -35,13 +61,47 @@ end
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
     @test added(plot(y; yerror = [0.5 1])) == [1, 2]
+
+    # an error bar takes the values of its data point (#5097)
+    eb = plot(1:3; yerror = 1, linecolor = [:red, :green, :blue], seriesalpha = [0.2, 0.6, 1])[1][2]
+    idx = [s.attr_index for s in PlotsBase.DataSeries.series_segments(eb)]
+    @test PlotsBase._cycle.(Ref(eb[:linecolor]), idx) == PlotsBase.plot_color.([:red, :green, :blue])
+    @test PlotsBase._cycle.(Ref(eb[:linealpha]), idx) == [0.2, 0.6, 1]
+
+    # markerstrokecolor colors the bar and caps over linecolor, which it takes when not set
+    eb = plot(1:3; yerror = 1, linecolor = :red, markerstrokecolor = :blue)[1][2]
+    @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
+    eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
+    @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
+
+    # an error bar does not carry the annotations of its data points (#5448)
+    pl = plot(1:3; yerror = 1, series_annotations = ["a", "b", "c"])
+    @test pl[1][1][:series_annotations] !== nothing
+    @test pl[1][2][:series_annotations] === nothing
 end
+@testset "error bars with a ribbon or fillrange" begin
+    # the error bars do not take the ribbon or fill of their data series, #4457
+    x = 1:10
+    for kw in ((; ribbon = 0.5), (; fillrange = 0)), err in (:xerror, :yerror)
+        pl = plot(x, x; kw..., err => 0.1)
+        data, bars = pl[1].series_list
+        @test data[:fillrange] ≢ nothing
+        @test bars[:fillrange] ≡ nothing
+        @test bars[:ribbon] ≡ nothing
+        @test length(bars[:x]) == 3length(x)
+    end
+end
+
 @testset "complex numbers" begin
     # each column of a complex matrix is a series in the complex plane, #4989
     pl = plot([[1 + 0.5im, 0.5 + 1im] [2 + 2im, 3 + 3im]])
     @test length(pl[1].series_list) == 2
     @test pl[1][2][:x] == [2, 3] && pl[1][2][:y] == [2, 3]
     @test pl[1][:xaxis][:guide] == "Re(x)"
+    # real x and complex y give the real and imaginary parts of y against x in 3d
+    pl = plot(1:2, [1 + 2im, 3 + 4im])
+    @test pl[1][1][:y] == [1, 3] && pl[1][1][:z] == [2, 4]
+    @test pl[1][:zaxis][:guide] == "Im(y)"
 end
 
 @testset "lens!" begin
@@ -49,6 +109,46 @@ end
     lens!(pl, [1, 2], [1, 2], inset = (1, bbox(0.0, 0.0, 0.2, 0.2)), colorbar = false)
     @test length(pl.series_list) == 4
     @test pl[2][:colorbar] ≡ :none
+end
+
+@testset "hline, vline colors" begin
+    colors = [:red, :green, :blue, :yellow]
+    expected = [RGBA(colorant"red"), RGBA(colorant"green"), RGBA(colorant"blue"), RGBA(colorant"yellow")]
+    for f in (hline, vline)
+        sr = f([1, 2, 3, 4]; color = colors)[1][1]
+        @test sr[:linecolor][1:3:end] == expected
+        @test sr[:linecolor][1:3] == fill(expected[1], 3)
+    end
+end
+
+@testset "line_z follows the points of hline, vline, sticks and steps" begin
+    y = [1, 3, 2]
+    for (pl, lz) in (
+            hline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            vline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            sticks(1:3, y; line_z = 1:3) => repeat(1:3, inner = 3),
+            plot(1:3, y; seriestype = :steppre, line_z = 1:3) => [1, 1, 2, 2, 3],
+            plot(1:3, y; seriestype = :stepmid, line_z = 1:3) => [1, 1, 2, 2, 3, 3],
+        )
+        @test pl[1][1][:line_z] == lz
+    end
+    # the markers keep one value per point
+    pl = plot(1:3, y; seriestype = :steppost, line_z = 1:3, marker = :circle, marker_z = 1:3)
+    @test pl[1][1][:line_z] == [1, 1, 2, 2, 3]
+    @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
+end
+
+@testset "3D plot of a function of two variables" begin
+    # a function draws as the matrix of its values does, #4628
+    x = 0:0.5:1
+    f(x, y) = x^2 + y^2
+    z = [f(xi, yi) for yi in x, xi in x]
+    for pl in (plot3d(x, x, f), plot(x, x, f))
+        @test pl[1][1][:seriestype] ≡ :contour
+        @test pl[1][1][:z].surf == z
+        @test_nowarn png(pl, tempname() * ".png")
+    end
+    @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
 end
 
 @testset "vline, vspan" begin
@@ -95,6 +195,18 @@ end
         plt = plot(data)
         length(plt) == 1
     end
+end
+
+@testset "image axes" begin
+    img = rand(RGB, 4, 6)
+    # x and y are the pixel centers, as in `plot(img)`
+    for m in (img, Gray.(img))
+        s = plot(1:6, 1:4, m)[1][1]
+        @test extrema(s[:x]) == (0.5, 6.5)
+        @test extrema(s[:y]) == (0.5, 4.5)
+    end
+    @test extrema(plot(0:6, 0:4, img)[1][1][:x]) == (0, 6)
+    @test extrema(plot([0, 1], [0, 1], img)[1][1][:x]) == (0, 1)
 end
 
 @testset "offset heatmap" begin
@@ -229,6 +341,13 @@ end
     end
 end
 
+@testset "fillrange with dates" begin
+    D = PlotsBase.Dates
+    d, f = D.Date.(2022:2023), [D.Date(2021, 1, 1), D.Date(2022, 1, 1)]
+    @test D.value.(f) ⊆ bar(1:2, d; fillrange = f)[1][1][:y]
+    @test plot(d, 1:2; fillrange = D.Date(2020, 1, 1))[1][1][:fillrange] == D.value(D.Date(2020, 1, 1))
+end
+
 @testset "Histograms on log axes" begin
     # the bins are spaced evenly in the log, github.com/JuliaPlots/Plots.jl/pull/2208
     x = 10 .^ range(0, 3, length = 200)
@@ -243,6 +362,15 @@ end
     weights = [5, 5, 1, 1, 1]
     @test sum(PlotsBase._make_hist(([-1, 0, 1, 10, 100],), 3; weights, scales = (:log10,)).weights) == 3
     @test sum(PlotsBase._make_hist(([1, NaN, 2, 3],), 3; weights = ones(4)).weights) == 3
+end
+
+@testset "Bars on log axes" begin
+    bottom(pl) = minimum(filter(isfinite, pl[1][1][:y]))
+    @test bottom(bar([1.5, 1.51]; yscale = :log10)) == 1
+    # down to a lower limit that is given, github.com/JuliaPlots/Plots.jl/issues/2922
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
+    @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
+    @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
 end
 
 @testset "histogram3d" begin
@@ -277,4 +405,76 @@ end
     # the connections as a vector of tuples, 1-based
     pl = mesh3d([0, 1, 2, 0], [0, 0, 1, 2], [0, 2, 0, 1]; connections = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4)])
     @test show(IOBuffer(), MIME("image/png"), pl) isa Nothing
+end
+
+@testset "step markers take the color of the path" begin
+    for st in (:steppre, :stepmid, :steppost)
+        pl = plot(1:3, 1:3; seriestype = st, markershape = :circle, mc = :match, label = "a")
+        plot!(pl, 1:3, 3:-1:1; seriestype = st, markershape = :circle, mc = :match, label = "b")
+        @test length(pl[1].series_list) == 4
+        for (path, marks) in ((pl[1][1], pl[1][2]), (pl[1][3], pl[1][4]))
+            @test path[:seriestype] ≡ :path && marks[:seriestype] ≡ :scatter
+            @test path[:markershape] ≡ :none
+            @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
+        end
+        @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
+
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+    end
+end
+
+@testset "quiver of a function" begin
+    # the longest arrow spans the smallest grid step
+    s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
+    @test maximum(hypot.(s[:quiver]...)) ≈ 1
+    @test s[:quiver][2] ≈ repeat(0:2:4, outer = 3) / hypot(1, 4)
+    @test plot(-1:1, 0:2:4, (x, y) -> (x, y); seriestype = :quiver)[1][1][:quiver] == s[:quiver]
+    struct Field end
+    @recipe function f(::Field)
+        seriestype := :quiver
+        0:1, 0:1, (x, y) -> (1, 0)
+    end
+    @test plot(Field())[1][1][:quiver][1] == ones(4)
+    # the grid follows the limits
+    s = quiver((x, y) -> (1, 0); xlims = (0, 1))[1][1]
+    @test s[:quiver][1] ≈ fill(0.1, 11 * 11)
+    @test all(iszero, quiver((x, y) -> (0, 0))[1][1][:quiver][1])
+    f(x, y) = (-y, x)
+    pl = plot(1:2)
+    quiver!(pl, f)
+    quiver!(pl, 0:1, 0:1, f)
+    @test length(pl.series_list) == 3
+    quiver!(f)
+    quiver!(0:1, 0:1, f)
+    @test length(pl.series_list) == 5
+    pl = plot(1:2, layout = 2)
+    quiver!(pl[2], f)
+    @test length(pl[2].series_list) == 1
+end
+
+@testset "Symmetric matrix" begin
+    # github.com/JuliaPlots/Plots.jl/issues/5177
+    using LinearAlgebra
+    m = Symmetric([1.0 2 3; 2 4 5; 3 5 6])
+    pl = heatmap(m)
+    @test pl[1][1][:z].surf == m
+    @test eltype(pl[1][1][:z].surf) == Float64
+end
+
+@testset "quiver label and line_z (#1589, #2925)" begin
+    with(:gr) do
+        x, y, u, v = [0, 1, 2], [0, 0, 0], [1, 1, 1], [0, 1, 2]
+        @test quiver(x, y; quiver = (u, v))[1][1][:label] == ""
+        s = quiver(x, y; quiver = (u, v), label = "field", line_z = [1, 2, 3])[1][1]
+        @test s[:label] == "field"
+        @test length(s[:line_z]) == length(s[:x])
+        @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
+    end
 end
