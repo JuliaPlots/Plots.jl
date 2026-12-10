@@ -95,18 +95,22 @@ const POTENTIAL_VECTOR_ARGUMENTS = [
 end
 @deps line path
 
-# every line becomes three points, so per-line attributes are repeated for each of them
-function _repeat_per_line!(plotattributes, n)
-    for k in (:seriescolor, :linecolor, :linealpha, :linewidth, :linestyle)
+# a recipe that turns each of the `n` given points into several takes their per-point attributes along,
+# `idx` being the given point of each new one; returns the attributes as they were given
+function _spread_per_point!(plotattributes, n, idx)
+    given = Dict{Symbol, Any}()
+    for k in (:seriescolor, :linecolor, :linealpha, :linewidth, :linestyle, :line_z)
         v = get(plotattributes, k, nothing)
-        v isa AVec && length(v) == n && (plotattributes[k] = repeat(v, inner = 3))
+        v isa AVec && length(v) == n || continue
+        given[k] = v
+        plotattributes[k] = v[idx]
     end
-    return
+    return given
 end
 
 @recipe function f(::Type{Val{:hline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
-    _repeat_per_line!(plotattributes, n)
+    _spread_per_point!(plotattributes, n, repeat(1:n, inner = 3))
     newx = repeat(Float64[1, 2, NaN], n)
     newy = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
@@ -118,7 +122,7 @@ end
 
 @recipe function f(::Type{Val{:vline}}, x, y, z)  # COV_EXCL_LINE
     n = length(y)
-    _repeat_per_line!(plotattributes, n)
+    _spread_per_point!(plotattributes, n, repeat(1:n, inner = 3))
     newx = vec(Float64[yi for i in 1:3, yi in y])
     x := newx
     y := repeat(Float64[1, 2, NaN], n)
@@ -238,6 +242,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
 @recipe function f(::Type{Val{:steppre}}, x, y, z)  # COV_EXCL_LINE
     plotattributes[:x] = make_steps(x, :post, false)
     plotattributes[:y] = make_steps(y, :pre, false)
+    given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
     # handle fillrange
@@ -252,6 +257,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
         seriestype := :scatter
         x := x
         y := y
+        merge!(plotattributes, given)
         fillrange := nothing
         label := ""
         primary := false
@@ -264,6 +270,7 @@ end
 @recipe function f(::Type{Val{:stepmid}}, x, y, z)  # COV_EXCL_LINE
     plotattributes[:x] = make_steps(x, :mid, true)
     plotattributes[:y] = make_steps(y, :post, true)
+    given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
     # handle fillrange
@@ -278,6 +285,7 @@ end
         seriestype := :scatter
         x := x
         y := y
+        merge!(plotattributes, given)
         fillrange := nothing
         label := ""
         primary := false
@@ -290,6 +298,7 @@ end
 @recipe function f(::Type{Val{:steppost}}, x, y, z)  # COV_EXCL_LINE
     plotattributes[:x] = make_steps(x, :pre, false)
     plotattributes[:y] = make_steps(y, :post, false)
+    given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
     # handle fillrange
@@ -304,6 +313,7 @@ end
         seriestype := :scatter
         x := x
         y := y
+        merge!(plotattributes, given)
         fillrange := nothing
         label := ""
         primary := false
@@ -374,6 +384,7 @@ end
         end
         markershape := :none
     end
+    _spread_per_point!(plotattributes, n, repeat(1:n, inner = 3))
     ()
 end
 @deps sticks path scatter
