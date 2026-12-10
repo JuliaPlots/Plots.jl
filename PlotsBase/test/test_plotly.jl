@@ -146,6 +146,10 @@ Sys.isunix() && with(:plotly) do
         @test marker[:showscale]
         @test marker[:colorbar][:title][:text] == "z"
         @test marker[:colorbar][:x] == last(PlotsBase.Plotly.plotly_domain(pl[1])[1])
+        # and so does a bar, drawn as shapes
+        pl = bar(1:3; marker_z = 1:3, colorbar_title = "z")
+        PlotsBase.prepare_output(pl)
+        @test last(PlotsBase.plotly_series(pl))[:marker][:colorbar][:title][:text] == "z"
 
         cb = cbar(heatmap(rand(10, 10); colorbar_ticks = ([0.2, 0.8], ["lo", "hi"])))
         @test cb[:tickmode] == "array"
@@ -282,6 +286,11 @@ Sys.isunix() && with(:plotly) do
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
     end
 
+    @testset "Wireframe line width" begin
+        s = only(PlotsBase.plotly_series(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linewidth = 3)))
+        @test s[:contours][:x][:width] == 3
+    end
+
     @testset "3D subplots keep their axes" begin
         t = 1:3
         pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
@@ -395,6 +404,14 @@ Sys.isunix() && with(:plotly) do
         trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
         @test trace[:z][1][1] == (51, 51, 51, 1.0)
         @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
+    end
+
+    @testset "3d annotations are placed in the scene (#362)" begin
+        pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        ann = only(lay[:scene][:annotations])
+        @test (ann[:x], ann[:y], ann[:z], ann[:text]) == (1, 2, 3, "Hej")
     end
 
     @testset "Requirejs" begin
