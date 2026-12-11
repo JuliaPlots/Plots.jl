@@ -1102,6 +1102,60 @@ end
 end
 
 # ---------------------------------------------------------------------------
+# shape 3d: each polygon is filled as a mesh of triangles and outlined
+
+RecipesPipeline.is3d(::Type{Val{:shape3d}}) = true
+RecipesPipeline.needs_3d_axes(::Type{Val{:shape3d}}) = true
+
+# ear clipping, in the plane of the polygon seen along the axis its normal is closest to
+function polygon_triangles(x, y, z)
+    n = length(x)
+    n > 1 && (x[1], y[1], z[1]) == (x[n], y[n], z[n]) && (n -= 1)
+    normal = (0.0, 0.0, 0.0)
+    for i in 1:n
+        j = mod1(i + 1, n)
+        normal = normal .+ ((y[i] - y[j]) * (z[i] + z[j]), (z[i] - z[j]) * (x[i] + x[j]), (x[i] - x[j]) * (y[i] + y[j]))
+    end
+    u, v = deleteat!(Any[x, y, z], argmax(abs.(normal)))
+    cross(a, b, c) = (u[b] - u[a]) * (v[c] - v[a]) - (v[b] - v[a]) * (u[c] - u[a])
+    s = sign(sum(i -> cross(1, i, i + 1), 2:(n - 1); init = 0.0))
+    idx, tris = collect(1:n), NTuple{3, Int}[]
+    while length(idx) > 3
+        m = length(idx)
+        ear = findfirst(1:m) do k
+            a, b, c = idx[mod1(k - 1, m)], idx[k], idx[mod1(k + 1, m)]
+            s * cross(a, b, c) > 0 && !any(idx) do p
+                p ∉ (a, b, c) && s * cross(a, b, p) ≥ 0 && s * cross(b, c, p) ≥ 0 && s * cross(c, a, p) ≥ 0
+            end
+        end
+        ear ≡ nothing && break
+        push!(tris, (idx[mod1(ear - 1, m)], idx[ear], idx[mod1(ear + 1, m)]))
+        deleteat!(idx, ear)
+    end
+    length(idx) == 3 && push!(tris, Tuple(idx))
+    return tris
+end
+
+@recipe function f(::Type{Val{:shape3d}}, x, y, z)  # COV_EXCL_LINE
+    tris = (map(t -> t .+ (first(r) - 1), polygon_triangles(x[r], y[r], z[r])) for r in DataSeries.iter_segments(x, y, z))
+    connections = reduce(vcat, tris; init = NTuple{3, Int}[])
+    if isempty(connections)
+        seriestype := :path3d
+        x, y, z
+    else
+        @series begin
+            seriestype := :path3d
+            primary := false
+            x, y, z
+        end
+        seriestype := :mesh3d
+        connections := connections
+        linewidth := 0
+        ()
+    end
+end
+
+# ---------------------------------------------------------------------------
 # scatter 3d
 
 @recipe function f(::Type{Val{:scatter3d}}, x, y, z)  # COV_EXCL_LINE
