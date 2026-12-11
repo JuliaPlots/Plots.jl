@@ -323,6 +323,30 @@ end
 @deps steppost path scatter
 
 # ---------------------------------------------------------------------------
+# contour3d
+
+# the contour lines at the height of their level, for a backend without 3d contours
+@recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
+    xs, ys, zs = Float64[], Float64[], Float64[]
+    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+        for line in Contour.lines(cl)
+            lx, ly = Contour.coordinates(line)
+            isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
+            append!(xs, lx)
+            append!(ys, ly)
+            append!(zs, fill(Contour.level(cl), length(lx)))
+        end
+    end
+    x := xs
+    y := ys
+    z := zs
+    line_z := zs
+    seriestype := :path3d
+    ()
+end
+@deps contour3d path3d
+
+# ---------------------------------------------------------------------------
 # sticks
 
 # create vertical line segments from fill
@@ -498,7 +522,7 @@ _scale(plotattributes, letter) = get(
         # github.com/JuliaPlots/Plots.jl/issues/4502
         # https://github.com/JuliaPlots/Plots.jl/issues/4774
         T = float(eltype(y))
-        min_y = NaNMath.minimum(y)
+        min_y = NaNMath.minimum(_positive_else_nan.(T, y))
         base = _log_scale_bases[yscale]
         baseline = floor_base(min_y, base)
         if min_y == baseline
@@ -780,8 +804,8 @@ function _auto_binning_nbins(
 
     # The nd estimator is the key to most automatic binning methods, and is modified for twodimensional histograms to include correlation
     nd = n_samples^(1 / (2 + N))
-    nd = if N == 2
-        min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
+    nd = if N == 2  # a constant variable has no correlation, but `NaN`
+        NaNMath.min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
     else # the >2-dimensional case does not have a nice solution to correlations
         nd
     end
@@ -1330,6 +1354,35 @@ end
 # ---------------------------------------------------------------------------
 # quiver
 
+# the vector of an arrow at a point, given as a tuple, a number or a function of the point
+_quiver_vector(v::Tuple, pt...) = v
+_quiver_vector(v::Real, pt...) = map(_ -> v, pt)
+_quiver_vector(f::Function, pt...) = f(pt...)
+
+# `(u, v) = f(x, y)` on the grid of `x` and `y`, as arrows from the grid points
+function quiver_field!(plotattributes::AKW)
+    (z = plotattributes[:z]) isa Surface || return nothing
+    x, y, uv = plotattributes[:x], plotattributes[:y], vec(z.surf)
+    # the longest arrow spans the smallest grid step
+    gap(v) = minimum(diff(sort(unique(v))); init = Inf)
+    scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
+    isfinite(scale) || (scale = 1)
+    plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
+    plotattributes[:z] = nothing
+    plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
+    is_explicit(plotattributes, :aspect_ratio) || (plotattributes[:aspect_ratio] = :equal)
+    return nothing
+end
+
+# the arrows of a quiver as one vector per coordinate, for the backends that draw it themselves
+function quiver_components(plotattributes::AKW)
+    (q = plotattributes[:quiver]) isa Tuple{Vararg{AbstractVector}} && return q
+    letters = plotattributes[:z] ≡ nothing ? (:x, :y) : (:x, :y, :z)
+    pts = zip((plotattributes[l] for l in letters)...)
+    vs = [_quiver_vector(_cycle(error_zipit(q), i), pt...) for (i, pt) in enumerate(pts)]
+    return ntuple(k -> getindex.(vs, k), length(letters))
+end
+
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_arrows(plotattributes::AKW)
     is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
@@ -1350,33 +1403,11 @@ function quiver_using_arrows(plotattributes::AKW)
         xi = _cycle(xorig, i)
         yi = _cycle(yorig, i)
         zi = is_3d ? _cycle(zorig, i) : 0
-        # get the velocity
-        vi = _cycle(velocity, i)
-        if is_3d
-            vx, vy, vz = if istuple(vi)
-                vi[1], vi[2], vi[3]
-            elseif isscalar(vi)
-                vi, vi, vi
-            elseif isa(vi, Function)
-                vi(xi, yi, zi)
-            else
-                error("unexpected vi type $(typeof(vi)) for quiver: $vi")
-            end
-        else # 2D quiver
-            vx, vy = if istuple(vi)
-                first(vi), last(vi)
-            elseif isscalar(vi)
-                vi, vi
-            elseif isa(vi, Function)
-                vi(xi, yi)
-            else
-                error("unexpected vi type $(typeof(vi)) for quiver: $vi")
-            end
-        end
+        v = _quiver_vector(_cycle(velocity, i), (is_3d ? (xi, yi, zi) : (xi, yi))...)
         # add the points
-        nanappend!(x, [xi, xi + vx, NaN])
-        nanappend!(y, [yi, yi + vy, NaN])
-        is_3d && nanappend!(z, [zi, zi + vz, NaN])
+        nanappend!(x, [xi, xi + v[1], NaN])
+        nanappend!(y, [yi, yi + v[2], NaN])
+        is_3d && nanappend!(z, [zi, zi + v[3], NaN])
         lz ≡ nothing || nanappend!(lz, [_cycle(line_z, i), _cycle(line_z, i), NaN])
     end
     plotattributes[:x], plotattributes[:y] = x, y
@@ -1402,18 +1433,7 @@ function quiver_using_hack(plotattributes::AKW)
         yi = _cycle(yorig, i)
         p = P2((xi, yi))
 
-        # get the velocity
-        vi = _cycle(velocity, i)
-        vx, vy = if istuple(vi)
-            first(vi), last(vi)
-        elseif isscalar(vi)
-            vi, vi
-        elseif isa(vi, Function)
-            vi(xi, yi)
-        else
-            error("unexpected vi type $(typeof(vi)) for quiver: $vi")
-        end
-        v = P2((vx, vy))
+        v = P2(_quiver_vector(_cycle(velocity, i), xi, yi))
 
         dist = norm(v)
         arrow_h = 0.1dist          # height of arrowhead
@@ -1433,17 +1453,7 @@ end
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 @recipe function f(::Type{Val{:quiver}}, x, y, z)  # COV_EXCL_LINE
     @nospecialize
-    if z isa Surface  # `(u, v) = f(x, y)` on the grid of `x` and `y`
-        uv = vec(z.surf)
-        # the longest arrow spans the smallest grid step
-        gap(v) = minimum(diff(sort(unique(v))); init = Inf)
-        scale = min(gap(x), gap(y)) / maximum(v -> hypot(first(v), last(v)), uv; init = 0.0)
-        isfinite(scale) || (scale = 1)
-        plotattributes[:x], plotattributes[:y] = vec([xi for _ in y, xi in x]), vec([yi for yi in y, _ in x])
-        plotattributes[:z] = nothing
-        plotattributes[:quiver] = (scale .* first.(uv), scale .* last.(uv))
-        aspect_ratio --> :equal
-    end
+    quiver_field!(plotattributes)
     if :arrow in supported_attrs()
         quiver_using_arrows(plotattributes)
     else
@@ -1604,7 +1614,7 @@ function get_xy(o::OHLC, x, xdiff)
 end
 
 # get the joined vector
-function get_xy(v::AVec{OHLC}, x = eachindex(v))
+function get_xy(v::AVec{<:OHLC}, x = eachindex(v))
     xdiff = 0.3ignorenan_mean(abs.(diff(x)))
     x_out, y_out = zeros(0), zeros(0)
     for (i, ohlc) in enumerate(v)
@@ -1627,10 +1637,10 @@ end
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
-get_xy(v::AVec{OHLC}, x::Formatted) =
+get_xy(v::AVec{<:OHLC}, x::Formatted) =
     ((xs, ys) = get_xy(v, x.data); (Formatted(xs, x.formatter, x.inverse), ys))
 
-@recipe function f(x::AVec, v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(x::AVec, v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     # the bar width needs the dates as numbers, which the type recipe gives
     x isa AVec{<:Dates.TimeType} &&
@@ -1638,7 +1648,7 @@ get_xy(v::AVec{OHLC}, x::Formatted) =
     get_xy(v, x)
 end
 
-@recipe function f(v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     get_xy(v)
 end

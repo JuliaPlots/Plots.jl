@@ -171,6 +171,23 @@ with(:pgfplotsx) do
         @test (axis["point meta min"], axis["point meta max"]) == (0, 1)
     end
 
+    @testset "Heatmap of cell edges" begin
+        # an image too, drawn as a heatmap of its cell edges
+        for pl in (heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10), plot(rand(PlotsBase.RGB, 2, 3)))
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test (opts["mesh/rows"], opts["mesh/cols"]) == (3, 2)
+        end
+        table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10))).contents)).data
+        @test unique(table.content.data[:, 1]) == [0.5, 1.5, 2.5]
+        @test unique(table.content.data[:, 2]) ≈ [sqrt(10), sqrt(1000)]
+    end
+
+    @testset "mesh3d of polygons" begin
+        pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)])
+        table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["patch table"]
+        @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)
@@ -197,6 +214,14 @@ with(:pgfplotsx) do
     @testset "Quiver limits reach the arrow tips" begin
         pl = quiver([1, 2, 3], [1, 2, 1]; quiver = ([1, 0.5, -1], [0.5, 1, 1]))
         @test PlotsBase.axis_limits(pl[1], :x)[2] ≥ 3 && PlotsBase.axis_limits(pl[1], :y)[2] ≥ 3
+        # every form of `quiver` the recipe takes
+        for (q, u) in (([(1, 0.5), (0.5, 1), (-1, 1)], [1, 0.5, -1]), ((x, y) -> (x / 2, y / 2), [0.5, 1, 1.5]), (0.5, [0.5, 0.5, 0.5]))
+            plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(quiver([1, 2, 3], [1, 2, 1]; quiver = q))).contents)
+            @test only(plots).data.content.data[:, 3] == u
+        end
+        pl = quiver(-1:1, -1:1, (x, y) -> (-y, x))
+        @test size(only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).data.content.data, 1) == 9
+        @test pl[1][:aspect_ratio] ≡ :equal
     end
 
     @testset "Heatmap with a reversed x keeps the y axis on the left" begin
@@ -498,6 +523,12 @@ with(:pgfplotsx) do
             end
             @test true
         end
+
+        # no ticks of pgfplots' own, and an axis with nothing around it fills its size
+        opts = first(get_pgf_axes(plot(1:3; ticks = nothing))).options
+        @test opts["xtick"] == opts["ytick"] == "\\empty"
+        @test haskey(opts.dict, "scale only axis")
+        @test !haskey(first(get_pgf_axes(plot(1:3; ticks = nothing, title = "t"))).options.dict, "scale only axis")
     end
 
     @testset "draw_arrow keeps the axis styles (#5166)" begin
@@ -520,6 +551,10 @@ with(:pgfplotsx) do
         # the head is tikz's own scaled by the arrow, not one point long, github.com/JuliaPlots/Plots.jl/issues/4909
         tex = sprint(PGFPlotsX.print_tex, first(get_pgf_axes(plot([1, 2], [2, 2]; arrow = arrow(:closed, :head, 2, 1.5)))))
         @test occursin("Stealth[scale length = 2.0, scale width = 1.5]", tex)
+        # a 3d path keeps its z, and its arrow head points in 3d
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(plot3d(1:3, 1:3, 1:3; arrow = true))).contents)
+        @test haskey(first(plots)["quiver"].dict, "w")
+        @test size(last(plots).data.content.data, 2) == 3
         # TODO: could adjust limits to fit arrows if too long, but how ?
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
@@ -601,12 +636,21 @@ with(:pgfplotsx) do
         pl = plot(collect(1:10), fill(1, 10), ribbon = (conf[:, 1], conf[:, 2]))
         axis_contents = first(get_pgf_axes(pl)).contents
         plots = filter(x -> x isa PGFPlotsX.Plot, axis_contents)
-        @test length(plots) == 3
+        @test length(plots) == 2
         @test haskey(plots[1].options.dict, "fill")
-        @test haskey(plots[2].options.dict, "fill")
-        @test !haskey(plots[3].options.dict, "fill")
+        @test !haskey(plots[2].options.dict, "fill")
         @test pl.o ≢ nothing
         @test pl.o.the_plot ≢ nothing
+
+        pl = plot(1:3, [2, 3, 2]; fillrange = (0, [1, 1.5, 1]))
+        plots = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        @test length(plots) == 2
+        @test [c.data[2] for c in plots[1].data.data] == [0, 0, 0, 1, 1.5, 1, 0]
+
+        # a gradient without values to look up fills with one color
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(bar(1:3; fillcolor = :viridis))).contents)
+        fills = [p["fill"] for p in plots if haskey(p.options.dict, "fill")]
+        @test !isempty(fills) && all(c -> c isa PlotsBase.Colorant, fills)
     end
 
     @testset "Fill styles" begin
