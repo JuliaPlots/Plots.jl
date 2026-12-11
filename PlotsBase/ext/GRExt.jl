@@ -2551,7 +2551,7 @@ function gr_draw_surface(series, x, y, z, clims)
             x, y, z = gr_gridit(x, y, z, nx, ny)
         end
         d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
-        if (!isnothing(fillalpha) && fillalpha < 1) || alpha(first(fillcolor)) < 1
+        if (!isnothing(fillalpha) && fillalpha < 1) || alpha(single_color(fillcolor, 0.0)) < 1
             gr_set_transparency(fillcolor, fillalpha)
             GR.surface(x, y, z, d_opt)
         else
