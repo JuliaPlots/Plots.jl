@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- GR's subplot `extra_kwargs` can set physical distances for the x and y axis titles on any side
+  of a 2D Cartesian plot and for the colorbar title (#1988)
 - `quiver([x, y,] f)` draws the vector field `f(x, y) = (u, v)` as arrows on a grid, the longest one grid step
   long (#4890)
 - A keyword that is neither an attribute nor used by the backend warns that it is ignored, so a typo no longer

@@ -191,6 +191,75 @@ end
     end
 end
 
+@testset "GR guide and colorbar title distances" begin
+    with(:gr) do
+        mm = PlotsBase.mm
+        @test ismissing(default(:guide_distance))
+        @test PlotsBase.is_extra_kwarg_supported(backend(), :guide_distance)
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        extras(kw...) = Dict(:subplot => Dict(kw))
+        width(s) = parse(Float64, match(r"viewBox=\"0 0 ([\d.]+)", s)[1])
+        unit(s) = 600PlotsBase.px / mm / width(s)
+
+        function gaps(topright, mirror; kw...)
+            # A marker at the labeled corner gives the plot-area edge in SVG coordinates.
+            corner = topright ? 1 : 0
+            pl = scatter(
+                [corner], [corner]; lims = (0, 1), mirror,
+                xguide_position = topright ? :top : :bottom, yguide_position = topright ? :right : :left,
+                xlabel = "X", ylabel = "Y", xguide_font_color = :red, yguide_font_color = :blue,
+                size = (600, 400), legend = false, kw...
+            )
+            s = svg(pl)
+            x, y = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", s).captures)
+            gy = parse(Float64, match(r"<path[^>]* d=\"M[\d.]+ ([\d.]+)[^>]* fill=\"#ff0000\"", s)[1])
+            gx = parse(Float64, match(r"<path[^>]* d=\"M([\d.]+) [\d.]+[^>]* fill=\"#0000ff\"", s)[1])
+            return (topright ? -unit(s) : unit(s)) .* [gy - y, x - gx]
+        end
+        shared = extras(:guide_distance => 12mm)
+        custom = extras(:guide_distance => 12mm, :xguide_distance => 18mm, :yguide_distance => 9mm)
+        for topright in (false, true)
+            # The guides may be on the opposite side from the tick labels.
+            base = gaps(topright, topright; extra_kwargs = shared)
+            for mirror in (false, true)
+                moved = gaps(topright, mirror; extra_kwargs = custom)
+                @test isapprox(moved - base, [6, -3]; atol = 0.15)
+            end
+        end
+        @test gaps(false, false; extra_kwargs = :subplot, guide_distance = 12mm) ==
+            gaps(false, false; extra_kwargs = shared)
+        @test gaps(false, false; extra_kwargs = extras(:guide_distance => :auto)) == gaps(false, false)
+
+        function colorbar_gap(distance, bar_width = 0.06)
+            s = svg(
+                scatter(
+                    1:3; marker_z = 1:3, legend = false, colorbar = true, size = (600, 400),
+                    colorbar_width = bar_width, colorbar_border_color = :cyan, colorbar_border_width = 1,
+                    colorbar_title = "I", colorbar_title_font_color = :magenta,
+                    extra_kwargs = extras(:colorbar_title_distance => distance),
+                )
+            )
+            border = match(r"<polyline[^>]*stroke:#00ffff[^>]* points=\"([^\"]+)", s)[1]
+            edge = maximum(parse(Float64, first(split(pt, ','))) for pt in split(border))
+            glyph = match(r"<path[^>]* d=\"([^\"]+)\"[^>]* fill=\"#ff00ff\"", s)[1]
+            xs = [parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*([-\d.]+)", glyph)]
+            @test all(x -> 0 ≤ x ≤ width(s), xs)
+            return (minimum(xs) - edge) * unit(s)
+        end
+        near = colorbar_gap(0mm)
+        @test abs(near) < 2  # the glyph can have a small bearing from its anchor
+        @test isapprox(colorbar_gap(30mm, 0.12) - near, 30; atol = 0.15)
+        @test colorbar_gap(:auto) > 0
+        for (key, value) in (
+                (:guide_distance, -1mm), (:xguide_distance, Inf * mm),
+                (:yguide_distance, 1), (:colorbar_title_distance, :bad),
+            )
+            pl = scatter(1:3; marker_z = 1:3, xlabel = "x", ylabel = "y", colorbar_title = "I", extra_kwargs = extras(key => value))
+            @test_throws ArgumentError svg(pl)
+        end
+    end
+end
+
 @testset "GR arrows on flipped and log axes (#5744)" begin
     with(:gr) do
         function points(x; kw...)
