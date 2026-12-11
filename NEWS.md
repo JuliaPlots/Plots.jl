@@ -341,6 +341,9 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- GR backend: a LaTeX string in one of the standard fonts, such as `"times"`, is drawn sharp and at its size, where
+  GR drew it as a small raster image (#5208), and a pdf shows the minus of their negative tick labels, where it had
+  `?` (#3004, #4929)
 - A function returning `missing` leaves a gap: `plot(f)` and `plot(f, a, b)` threw and `plot(x, f)` drew the missing
   values as categories (#1706)
 - Plotly backend: annotations and `series_annotations` on a log axis are placed at their value, they landed far off (#2604)
