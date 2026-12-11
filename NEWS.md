@@ -407,6 +407,7 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX backend: `legend = :outerbottom` no longer overlaps the x tick labels and the x label (#4189)
 - PGFPlotsX backend: data that is nearly constant, such as `[1000, 1000, 999.999]`, no longer fails to compile with
   `Dimension too large`, as the axis limits are widened to a span pgfplots can handle (#685)
 - PGFPlotsX backend: the `:dash`, `:dashdot` and `:dashdotdot` line styles use longer dashes, which grow with the line

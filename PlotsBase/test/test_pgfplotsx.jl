@@ -831,6 +831,17 @@ with(:pgfplotsx) do
         @test sprint(show, MIME("application/x-tex"), pl) isa String
     end
 
+    @testset "Outer bottom legend clears the labels" begin
+        tex(pos; kw...) = String(repr("application/x-tex", plot(1:3; legend = pos, kw...)))
+        t = tex(:outerbottom; xlabel = "x")
+        @test occursin("name={sp1 xlabel}", t)
+        @test occursin("at={({axis description cs:0.5,0} |- {sp1 xlabel.south})}", t)
+        @test occursin("at={(xticklabel cs:0.5)}", tex(:outerbottom))
+        @test !occursin("sp1 xlabel", tex(:outertop; xlabel = "x"))
+        # the labels of a mirrored axis are at the top, so the legend stays below the axis
+        @test occursin("at={(0.5, -0.02)}", tex(:outerbottom; xlabel = "x", xmirror = true))
+    end
+
     @testset "Nearly constant data" begin
         # pgfplots scales 1000 to 10000, and the unit of the axis, its length over the scaled span, must stay below
         # 16384pt, so a longer axis takes a wider span
