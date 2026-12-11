@@ -616,7 +616,7 @@ with(:pgfplotsx) do
         plots = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
         @test length(plots) == 2
         @test [c.data[2] for c in plots[1].data.data] == [0, 0, 0, 1, 1.5, 1, 0]
-  
+
         # a gradient without values to look up fills with one color
         plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(bar(1:3; fillcolor = :viridis))).contents)
         fills = [p["fill"] for p in plots if haskey(p.options.dict, "fill")]
