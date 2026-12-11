@@ -84,10 +84,11 @@ animate(
 
 # -----------------------------------------------
 
-"Wraps the location of an animated gif so that it can be displayed"
-struct AnimatedGif
+"Wraps the location of an animation file, of any format, so that it can be displayed"
+struct AnimationFile
     filename::String
 end
+Base.@deprecate_binding AnimatedGif AnimationFile false
 
 file_extension(fn) = Base.Filesystem.splitext(fn)[2][2:end]
 
@@ -175,11 +176,11 @@ function build_animation(
     end
 
     show_msg && @info "Saved animation to $fn"
-    return AnimatedGif(fn)
+    return AnimationFile(fn)
 end
 
 # write out html to view the gif
-function Base.show(io::IO, ::MIME"text/html", agif::AnimatedGif)
+function Base.show(io::IO, ::MIME"text/html", agif::AnimationFile)
     html = if (ext = file_extension(agif.filename)) == "gif"
         "<img src=\"data:image/gif;base64,$(Base64.base64encode(read(agif.filename)))\" />"
     elseif ext == "apng"
@@ -195,16 +196,16 @@ function Base.show(io::IO, ::MIME"text/html", agif::AnimatedGif)
 end
 
 # Only gifs can be shown via image/gif
-Base.showable(::MIME"image/gif", agif::AnimatedGif) = file_extension(agif.filename) == "gif"
-Base.showable(::MIME"image/png", agif::AnimatedGif) =
+Base.showable(::MIME"image/gif", agif::AnimationFile) = file_extension(agif.filename) == "gif"
+Base.showable(::MIME"image/png", agif::AnimationFile) =
 let ext = file_extension(agif.filename)
     ext == "apng" || ext == "png"
 end
 
-Base.show(io::IO, ::MIME"image/gif", agif::AnimatedGif) =
+Base.show(io::IO, ::MIME"image/gif", agif::AnimationFile) =
     open(fio -> write(io, fio), agif.filename)
 
-Base.show(io::IO, ::MIME"image/png", agif::AnimatedGif) =
+Base.show(io::IO, ::MIME"image/png", agif::AnimationFile) =
     open(fio -> write(io, fio), agif.filename)
 
 # -----------------------------------------------
