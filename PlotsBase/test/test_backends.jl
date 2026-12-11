@@ -328,6 +328,14 @@ end
     end
 end
 
+@testset "GR draws a surface of a single color" begin
+    with(:gr) do
+        for c in (:red, RGBA(0, 0, 1, 0.5))
+            @test sprint(show, MIME("image/png"), surface(rand(3, 4); fillcolor = c)) isa String
+        end
+    end
+end
+
 @testset "GR draws a surface on log axes (#4969)" begin
     with(:gr) do
         png(pl) = sprint(show, MIME("image/png"), pl)
