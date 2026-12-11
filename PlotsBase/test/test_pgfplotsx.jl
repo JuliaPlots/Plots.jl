@@ -821,6 +821,8 @@ with(:pgfplotsx) do
         @test occursin("at={({axis description cs:0.5,0} |- {sp1 xlabel.south})}", t)
         @test occursin("at={(xticklabel cs:0.5)}", tex(:outerbottom))
         @test !occursin("sp1 xlabel", tex(:outertop; xlabel = "x"))
+        # the labels of a mirrored axis are at the top, so the legend stays below the axis
+        @test occursin("at={(0.5, -0.02)}", tex(:outerbottom; xlabel = "x", xmirror = true))
     end
 
     @testset "Unitful interaction" begin

@@ -1156,8 +1156,9 @@ end
 
 # an outer legend below the axes goes below the tick labels, or below the node of the x label
 pgfx_xlabel_name(sp) = "sp$(sp[:subplot_index]) xlabel"
+pgfx_legend_below_labels(sp) = sp[:legend_position] ≡ :outerbottom && !sp[:xaxis][:mirror]
 function pgfx_outer_bottom_pos(sp)
-    sp[:legend_position] ≡ :outerbottom || return ()
+    pgfx_legend_below_labels(sp) || return ()
     at = if isempty(string(sp[:xaxis][:guide]))
         "xticklabel cs:0.5"
     else
@@ -1628,7 +1629,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "rotate" => axis[:guide_font_rotation],
         ),
     )
-    letter ≡ :x && sp[:legend_position] ≡ :outerbottom && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
+    letter ≡ :x && pgfx_legend_below_labels(sp) && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
 
     # flip/reverse?
     axis[:flip] && push!(opt, "$letter dir" => "reverse")
