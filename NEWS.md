@@ -458,6 +458,8 @@
 - GR backend: the stroke of a `Shape` marker is scaled once by `thickness_scaling`, where it was scaled twice
 - GR backend: `markerstrokewidth` no longer scales with the plot size, so a marker stroke is as wide as a line of the same
   width, where it was thinner at the default size and thicker in larger plots (#5765)
+- GR backend: `aspect_ratio` in 3D sizes the axes box by the axis spans, for equal units as in PythonPlot and Plotly,
+  where the box was always a cube (#5044)
 
 ## Breaking changes
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
