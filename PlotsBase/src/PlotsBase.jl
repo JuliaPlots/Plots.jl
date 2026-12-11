@@ -28,6 +28,7 @@ import Base64
 import Printf
 import Dates
 import Unzip
+import Contour
 import JLFzf
 import JSON
 import Pkg

@@ -49,10 +49,39 @@
 - A formatter given as a function labels an axis of dates and times too, called with the values as they were
   given, `Date`s, `DateTime`s, `Time`s or periods, where the formatter of their type replaced it (#4817). The
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
+- `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
 - `abline!` is exported, as its docstring has it (#4831)
+- PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
+  value, gets a span for pgfplots, where the LaTeX run failed
+- `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
+  `InexactError`
+- `ohlc` takes a vector of a concrete `OHLC` type, such as `OHLC.(o, h, l, c)` makes, where only `OHLC[...]` worked
+- Gaston backend: a legend placed by `(x, y)` or by an angle, a scale gnuplot has no log for, `formatter = :none`
+  and a surface of matrix `x` and `y` are drawn, and `mesh3d` without `connections` says they are needed, where
+  they threw errors
+- An `OffsetArray` keeps its indices as x and y and its values go to the backend 1-based, so `plot`, `surface` and
+  `contour` of an `OffsetMatrix` are drawn, where they threw an error on some backends
+- PGFPlotsX backend: images, and heatmaps given the edges of their cells, are drawn, where the LaTeX run failed on
+  a mesh one row and column too large
+- PGFPlotsX backend: `mesh3d` splits polygons other than triangles given in `connections` into triangles, as
+  Plotly, UnicodePlots and Gaston do, where it threw an error
+- `bar` with a negative value on a log axis draws the other bars from below the smallest positive one, where it
+  threw a `DomainError`
+- PGFPlotsX backend: a tuple `fillrange` fills between its two bounds, as on the other backends, where it threw
+  an `UndefVarError` unless it came from a `ribbon`
+- PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
+  backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
+- PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as
+  a range, which threw an error
+- UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
+  threw an error
+- UnicodePlots backend: html output falls back to the text of the plot when png cannot be made without FreeType
+  and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
+  text in `<pre>`
+- PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
@@ -362,6 +391,18 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX backend: a 3d path with an `arrow` draws, with its head in 3d, where the LaTeX run failed on a table without z
+- GraphRecipes: the `:tree` and `:buchheim` layouts of a graph with a cycle draw, where an edge looping back against the
+  tree threw a `DimensionMismatch`, depending on the random layout
+- PythonPlot backend: a number as the `aspect_ratio` of a 3d plot makes a y unit that many times as long as an x unit,
+  as in 2d, where it threw a `ValueError`
+- PGFPlotsX and PythonPlot backends: a gradient as the fill or marker color of a series without `fill_z` or `marker_z`
+  (`bar(x; fillcolor = :viridis)`) draws in its middle color, where it threw
+- PGFPlotsX backend: an axis with `ticks = nothing` or `false` has no ticks and grid lines, where pgfplots drew its own, and
+  one with no ticks, guide or title fills its size, so the small axes of `marginalhist`, `marginalkde`, `marginalscatter`
+  and `cornerplot` compile, where pgfplots refused to leave room for labels in them
+- UnicodePlots backend: a contour with a vector of `levels` (as `marginalkde` has) draws as many levels, evenly spread, with a
+  warning, where it threw a `TypeError`
 - PGFPlotsX backend: a series annotation at a point that is not drawn (a `NaN`, or the gaps of `hline`) is left out,
   where its node failed the LaTeX run
 - UnicodePlots backend: a contour, heatmap, surface or wireframe of a single color draws, where it threw a `MethodError`
