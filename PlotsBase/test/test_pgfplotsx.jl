@@ -821,6 +821,21 @@ with(:pgfplotsx) do
         @test sprint(show, MIME("application/x-tex"), pl) isa String
     end
 
+    @testset "Distinct line styles" begin
+        styles = (:dash, :dashdot, :dashdotdot, :dot)
+        patterns = map(Base.get_extension(PlotsBase, :PGFPlotsXExt).pgfx_get_linestyle, styles)
+        @test allunique(patterns)
+        @test count(contains("dash pattern"), patterns) == 3
+        tex = sprint(show, MIME("application/x-tex"), plot(rand(5, 4), ls = reshape(collect(styles), 1, :)))
+        @test all(p -> occursin(p, tex), patterns)
+        # a pattern given in `extra_kwargs` comes after the default one, so it wins
+        tex = sprint(
+            show, MIME("application/x-tex"),
+            plot(1:3; ls = :dash, extra_kwargs = Dict(:series => Dict("dash pattern" => "on 1pt off 8pt")))
+        )
+        @test occursin(r"dash pattern=on 6\\pgflinewidth.*dash pattern=\{on 1pt off 8pt\}", tex)
+    end
+
     @testset "Unitful interaction" begin
         yreg = r"ylabel=\{((?:[^{}]*\{[^{}]*\})*[^{}]*?)\}"
         pl1 = plot([1u"s", 2u"s"], [1u"m", 2u"m"], xlabel = "t", ylabel = "diameter")
