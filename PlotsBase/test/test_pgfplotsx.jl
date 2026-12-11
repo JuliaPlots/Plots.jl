@@ -193,6 +193,16 @@ with(:pgfplotsx) do
         @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
     end
 
+    @testset "Surface of matrix x and y" begin
+        u, v = range(0, 2π, 6), range(0, π, 4)
+        X, Y, Z = [cos(a) * sin(b) for b in v, a in u], [sin(a) * sin(b) for b in v, a in u], [cos(b) for b in v, a in u]
+        for st in (:surface, :wireframe)
+            plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(plot(X, Y, Z; seriestype = st))).contents)
+            @test only(plots)["mesh/rows"] == 6
+            @test only(plots).data.content.data == [vec(X) vec(Y) vec(Z)]
+        end
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)
@@ -564,6 +574,13 @@ with(:pgfplotsx) do
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
         # end
+
+        # pgfplots has no quiver on a log axis, the arrows are paths with tips there
+        plots(pl) = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        tips(p) = !haskey(p.options.dict, "quiver") && any(k -> occursin("Stealth", k), keys(p.options.dict))
+        pl = plot(1:3, 1:3; quiver = ([1, 1, 1], [1, 1, 1]), seriestype = :quiver, xscale = :log10)
+        @test length(plots(pl)) == 3 && all(tips, plots(pl))
+        @test tips(only(plots(plot([1, 10, 100], [1, 3, 2]; arrow = true, yscale = :log10))))
     end
 
     @testset "Annotations" begin
@@ -812,6 +829,42 @@ with(:pgfplotsx) do
     @testset "Empty series" begin
         pl = plot([], [], label = "hello")
         @test sprint(show, MIME("application/x-tex"), pl) isa String
+    end
+
+    @testset "Outer bottom legend clears the labels" begin
+        tex(pos; kw...) = String(repr("application/x-tex", plot(1:3; legend = pos, kw...)))
+        t = tex(:outerbottom; xlabel = "x")
+        @test occursin("name={sp1 xlabel}", t)
+        @test occursin("at={({axis description cs:0.5,0} |- {sp1 xlabel.south})}", t)
+        @test occursin("at={(xticklabel cs:0.5)}", tex(:outerbottom))
+        @test !occursin("sp1 xlabel", tex(:outertop; xlabel = "x"))
+        # the labels of a mirrored axis are at the top, so the legend stays below the axis
+        @test occursin("at={(0.5, -0.02)}", tex(:outerbottom; xlabel = "x", xmirror = true))
+    end
+
+    @testset "Nearly constant data" begin
+        # pgfplots scales 1000 to 10000, and the unit of the axis, its length over the scaled span, must stay below
+        # 16384pt, so a longer axis takes a wider span
+        for h in (400, 1600)
+            tex = String(repr("application/x-tex", plot(1:4, [1000, 1000, 1000, 999.999]; size = (600, h))))
+            lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])
+            @test 10(lim("max") - lim("min")) ≈ max(600, h) * PlotsBase.px / PlotsBase.pt / 16384
+        end
+    end
+
+    @testset "Distinct line styles" begin
+        styles = (:dash, :dashdot, :dashdotdot, :dot)
+        patterns = map(Base.get_extension(PlotsBase, :PGFPlotsXExt).pgfx_get_linestyle, styles)
+        @test allunique(patterns)
+        @test count(contains("dash pattern"), patterns) == 3
+        tex = sprint(show, MIME("application/x-tex"), plot(rand(5, 4), ls = reshape(collect(styles), 1, :)))
+        @test all(p -> occursin(p, tex), patterns)
+        # a pattern given in `extra_kwargs` comes after the default one, so it wins
+        tex = sprint(
+            show, MIME("application/x-tex"),
+            plot(1:3; ls = :dash, extra_kwargs = Dict(:series => Dict("dash pattern" => "on 1pt off 8pt")))
+        )
+        @test occursin(r"dash pattern=on 6\\pgflinewidth.*dash pattern=\{on 1pt off 8pt\}", tex)
     end
 
     @testset "Unitful interaction" begin

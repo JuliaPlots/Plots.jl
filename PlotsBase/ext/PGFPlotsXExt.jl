@@ -290,6 +290,7 @@ function surface_to_vecs(x::AVec, y::AVec, s::Union{AMat, Surface})
     return xn, yn, zn
 end
 surface_to_vecs(x::AVec, y::AVec, z::AVec) = x, y, z
+surface_to_vecs(x, y, z) = vec(Array(x)), vec(Array(y)), vec(Array(z))  # matrix x and y, the size of z
 
 Base.push!(pgfx_plot::PGFPlotsXPlot, item) = push!(pgfx_plot.the_plot, item)
 
@@ -756,7 +757,10 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
             end
         end
         # handle arrows
-        coordinates = if (arrow = opt[:arrow]) isa Arrow
+        arrow = opt[:arrow]
+        log_arrow = arrow isa Arrow && !pgfx_quiver_axes(series[:subplot])
+        log_arrow && push!(segment_opt, pgfx_arrow_tips(arrow) => nothing)
+        coordinates = if arrow isa Arrow && !log_arrow
             arrow_opt = merge(
                 segment_opt,
                 Options(
@@ -827,8 +831,9 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
     push!(
         series_opt,
         "surf" => nothing,
-        "mesh/rows" => length(unique(opt[:x])), # unique if its all vectors
-        "mesh/cols" => length(unique(opt[:y])),
+        # unique if its all vectors
+        "mesh/rows" => opt[:z] isa AVec ? length(unique(opt[:x])) : size(opt[:z], 2),
+        "mesh/cols" => opt[:z] isa AVec ? length(unique(opt[:y])) : size(opt[:z], 1),
         "z buffer" => "sort",
         "opacity" => something(get_fillalpha(series), 1.0),
         "unbounded coords" => "jump",  # a NaN dropped from the mesh breaks it
@@ -853,7 +858,7 @@ function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_fu
     push!(
         series_opt,
         "mesh" => nothing,
-        "mesh/rows" => length(opt[:x]),
+        "mesh/rows" => opt[:x] isa AVec ? length(opt[:x]) : size(opt[:z], 2),
         "mesh/color input" => "explicit mathparse",
         "point meta" => "{symbolic={$(red(c)),$(green(c)),$(blue(c))}}",
     )
@@ -962,15 +967,27 @@ end
 
 function pgfx_add_series!(::Val{:quiver}, axis, series_opt, series, series_func, opt)
     if (quiver = opt[:quiver]) ≢ nothing
+        x, y, z = opt[:x], opt[:y], opt[:z]
+        # as drawn by the quiver recipe on other backends
+        arw = opt[:arrow] isa Arrow ? opt[:arrow] : arrow()
+        if !pgfx_quiver_axes(series[:subplot])
+            z ≡ nothing || pgfx_axis!(axis.options, series[:subplot], :z)
+            push!(series_opt, pgfx_arrow_tips(arw) => nothing)
+            for i in eachindex(x)
+                ends = map((p, d) -> [p[i], p[i] + d[i]], z ≡ nothing ? (x, y) : (x, y, z), quiver)
+                push!(axis, series_func(merge(series_opt, Options("forget plot" => nothing)), PGFPlotsX.Coordinates(ends...)))
+            end
+            isempty(x) || delete!(axis.contents[end].options, "forget plot")
+            return pgfx_add_legend!(axis, series, opt)
+        end
         push!(
             series_opt,
             "quiver" => Options(
                 "u" => "\\thisrow{u}",
                 "v" => "\\thisrow{v}",
-                pgfx_arrow(opt[:arrow]) => nothing,
+                pgfx_arrow(arw) => nothing,
             ),
         )
-        x, y, z = opt[:x], opt[:y], opt[:z]
         table = if z ≢ nothing
             push!(series_opt["quiver"], "w" => "\\thisrow{w}")
             pgfx_axis!(axis.options, series[:subplot], :z)
@@ -1055,10 +1072,10 @@ pgfx_get_linestyle(k::AbstractString) = pgfx_get_linestyle(Symbol(k))
 pgfx_get_linestyle(k::Symbol) = get(
     (
         solid = "solid",
-        dash = "dashed",
+        dash = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth",
         dot = "dotted",
-        dashdot = "dashdotted",
-        dashdotdot = "dashdotdotted",
+        dashdot = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth",
+        dashdotdot = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth",
     ),
     k,
     "solid",
@@ -1154,6 +1171,19 @@ function pgfx_get_legend_pos(v::Tuple{<:Real, Symbol})
         "anchor" => anchor
 end
 
+# an outer legend below the axes goes below the tick labels, or below the node of the x label
+pgfx_xlabel_name(sp) = "sp$(sp[:subplot_index]) xlabel"
+pgfx_legend_below_labels(sp) = sp[:legend_position] ≡ :outerbottom && !sp[:xaxis][:mirror]
+function pgfx_outer_bottom_pos(sp)
+    pgfx_legend_below_labels(sp) || return ()
+    at = if isempty(string(sp[:xaxis][:guide]))
+        "xticklabel cs:0.5"
+    else
+        "{axis description cs:0.5,0} |- {$(pgfx_xlabel_name(sp)).south}"
+    end
+    return ("at" => "($at)", "anchor" => "north")
+end
+
 function pgfx_get_legend_style(sp)
     cstr = plot_color(sp[:legend_background_color])
     return merge(
@@ -1177,6 +1207,7 @@ function pgfx_get_legend_style(sp)
                 ),
             ),
             pgfx_get_legend_pos(sp[:legend_position])...,
+            pgfx_outer_bottom_pos(sp)...,
         ),
     )
 end
@@ -1248,8 +1279,13 @@ function pgfx_get_colorbar_title_style(sp)
 end
 
 ## --------------------------------------------------------------------------------------
-pgfx_arrow(::Nothing) = "every arrow/.append style={-}"
-function pgfx_arrow(arr::Arrow, side = arr.side)
+pgfx_arrow(arr, args...) = "every arrow/.append style={$(pgfx_arrow_tips(arr, args...))}"
+
+# pgfplots draws no `quiver` on a log axis, so arrows there are drawn as paths with arrow tips
+pgfx_quiver_axes(sp) = all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y, :z))
+
+pgfx_arrow_tips(::Nothing, args...) = "-"
+function pgfx_arrow_tips(arr::Arrow, side = arr.side)
     components = ""
     arrow_head = "{Stealth[scale length = $(arr.headlength), scale width = $(arr.headwidth)"
     arr.style ≡ :open && (arrow_head *= ", open")
@@ -1257,7 +1293,7 @@ function pgfx_arrow(arr::Arrow, side = arr.side)
     (side ≡ :both || side ≡ :tail) && (components *= arrow_head)
     components *= "-"
     (side ≡ :both || side ≡ :head) && (components *= arrow_head)
-    return "every arrow/.append style={$components}"
+    return components
 end
 
 function pgfx_filllegend!(series_opt, opt)
@@ -1615,6 +1651,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "rotate" => axis[:guide_font_rotation],
         ),
     )
+    letter ≡ :x && pgfx_legend_below_labels(sp) && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
 
     # flip/reverse?
     axis[:flip] && push!(opt, "$letter dir" => "reverse")
@@ -1641,6 +1678,16 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         rad2deg.(axis_limits(sp, :x))
     else
         axis_limits(sp, letter)
+    end
+    if !is_log_scale && !ispolar(sp)
+        # pgfplots scales the values by the power of 10 that takes the larger limit to at least 1500, and the unit of
+        # the axis, its length over the scaled span, must stay below TeX's largest dimension of 16384pt
+        len = max(width(bbox(sp)), height(bbox(sp))) / pt
+        datascale = exp10(ceil(log10(1500 / max(abs(lims[1]), abs(lims[2])))))
+        if (minspan = len / 16384 / datascale) > lims[2] - lims[1]
+            mid = (lims[1] + lims[2]) / 2
+            lims = (mid - minspan / 2, mid + minspan / 2)
+        end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
 

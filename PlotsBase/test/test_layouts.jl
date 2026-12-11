@@ -102,6 +102,13 @@ end
     @test minpad((600, 600)) == minpad((600, 200)) == minpad((200, 600))
 end
 
+@testset "Subplots stay on the canvas when their padding takes up all of it" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4246
+    pl = plot(map(_ -> plot(1:3), 1:10)..., layout = (10, 1))
+    PlotsBase.prepare_output(pl)
+    @test PlotsBase.Commons.bottom(PlotsBase.bbox(pl[end])).value ≈ (pl[:size][2] * PlotsBase.px).value
+end
+
 @testset "Margins" begin
     # the margin is the whole border, github.com/JuliaPlots/Plots.jl/pull/3942
     function minpad(margin)
