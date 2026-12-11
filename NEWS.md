@@ -53,6 +53,7 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
 - `abline!` is exported, as its docstring has it (#4831)
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
   value, gets a span for pgfplots, where the LaTeX run failed
