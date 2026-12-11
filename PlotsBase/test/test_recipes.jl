@@ -447,6 +447,9 @@ end
             @test all(iszero, filter(isfinite, pl[1][1][:y]))
         end
         @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+        # one point, or a constant variable, has no correlation to bin by
+        @test length(histogram2d([1.0], [2.0])[1].series_list) == 1
+        @test length(histogram2d(1:10, fill(2.0, 10))[1].series_list) == 1
     end
 end
 
