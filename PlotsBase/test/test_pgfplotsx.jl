@@ -173,6 +173,12 @@ with(:pgfplotsx) do
         @test unique(table.content.data[:, 2]) ≈ [sqrt(10), sqrt(1000)]
     end
 
+    @testset "mesh3d of polygons" begin
+        pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)])
+        table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["patch table"]
+        @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)
