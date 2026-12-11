@@ -462,6 +462,8 @@
   where the box was always a cube (#5044)
 
 ## Breaking changes
+- StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
+  and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
   so `gif(anim, "x.mp4")` points to `mp4`, where it gave an mp4 many players could not show, and `"x.png"` to `apng`,
   where ffmpeg failed (#3764, #3982)
