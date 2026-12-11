@@ -773,16 +773,38 @@ function gr_viewport_from_bbox(sp::Subplot{GRBackend}, bb::BoundingBox, w, h, vp
         vp_canvas.ymax * (1 - bottom(bb) / h),
         vp_canvas.ymax * (1 - top(bb) / h),
     )
-    twins = PlotsBase.twins(sp)
-    if (i = findfirst(hascolorbar, twins)) ≢ nothing
-        viewport.xmax -= gr_cbar_reserved_width(twins[i], width(viewport)) + gr_right_axes_width(sp)
-    end
     return viewport
 end
 
-# the y axes on the right of the plot area come before the colorbar
-gr_right_axes_width(sp) =
-    maximum(s -> s[:yaxis][:mirror] ? 12px / gr_unit(s) + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
+# the side of the plot area the colorbar is on, `:right` for `:best` and the other positions
+gr_cbar_side(sp) = (side = sp[:colorbar]) in (:left, :top, :bottom) ? side : :right
+gr_cbar_horizontal(sp) = gr_cbar_side(sp) in (:top, :bottom)
+
+function gr_update_viewport_cbar!(vp, sp)
+    twins = PlotsBase.twins(sp)
+    (i = findfirst(hascolorbar, twins)) ≡ nothing && return vp
+    side = gr_cbar_side(twins[i])
+    # on the left, top and bottom the axes before the colorbar have room in the padding already
+    if side ≡ :right
+        vp.xmax -= gr_cbar_reserved_width(twins[i], width(vp)) + gr_right_axes_width(sp)
+    elseif side ≡ :left
+        vp.xmin += gr_cbar_reserved_width(twins[i], width(vp))
+    elseif side ≡ :top
+        vp.ymax -= gr_cbar_reserved_width(twins[i], height(vp))
+    else
+        vp.ymin += gr_cbar_reserved_width(twins[i], height(vp))
+    end
+    return vp
+end
+
+# the axes on the side of the plot area the colorbar is on come before it
+gr_side_axes_width(sp, side) =
+    maximum(PlotsBase.twins(sp)) do s
+    ax = s[side in (:left, :right) ? :yaxis : :xaxis]
+    xor(ax[:mirror], side in (:left, :bottom)) || return 0.0
+    return 12px / gr_unit(s) + (side in (:left, :right) ? gr_axis_width : gr_axis_height)(s, ax)
+end
+gr_right_axes_width(sp) = gr_side_axes_width(sp, :right)
 
 # change so we're focused on the viewport area
 
@@ -794,15 +816,16 @@ const gr_cbar_offsets = Ref((0.02, 0.07))
 const gr_cbar_label_space = Ref(0.05)
 
 # thickness of the colorbar, in normalized device coordinates: `colorbar_width` is given
-# as a fraction of the plot area width
+# as a fraction of the plot area width, `colorbar_height` for a horizontal colorbar
+gr_cbar_thickness_attr(sp::Subplot) = gr_cbar_horizontal(sp) ? :colorbar_height : :colorbar_width
 gr_cbar_thickness(sp::Subplot, plotarea_width) =
-    (w = sp[:colorbar_width]) ≡ :auto ? gr_cbar_width[] : w * plotarea_width
+    (w = sp[gr_cbar_thickness_attr(sp)]) ≡ :auto ? gr_cbar_width[] : w * plotarea_width
 
-# horizontal space taken away from the subplot to make room for the colorbar,
+# space taken away from the subplot, across the colorbar, to make room for it,
 # its tick labels and its title
 function gr_cbar_reserved_width(sp::Subplot, subplot_width)
     reserved = 0.1(1 + 0.5gr_is3d(sp))
-    sp[:colorbar_width] ≡ :auto && return reserved
+    sp[gr_cbar_thickness_attr(sp)] ≡ :auto && return reserved
     offset = gr_cbar_offsets[][gr_is3d(sp) ? 2 : 1]
     # `subplot_width` overestimates the plot area width (which is only known once the
     # colorbar has been accounted for), hence the reserved space is never too small
@@ -814,14 +837,28 @@ end
 
 function gr_set_viewport_cmap(sp::Subplot, vp::GRViewport)
     offset = gr_cbar_offsets[][gr_is3d(sp) ? 2 : 1]
-    y_min, y_max = if (h = sp[:colorbar_height]) ≡ :auto
-        vp.ymin, vp.ymax
-    else  # `colorbar_height` is a fraction of the plot area height, centered on it
-        half = 0.5h * height(vp)
-        ycenter(vp) - half, ycenter(vp) + half
+    side, horizontal = gr_cbar_side(sp), gr_cbar_horizontal(sp)
+    lo, hi, center, len = horizontal ? (vp.xmin, vp.xmax, xcenter(vp), width(vp)) : (vp.ymin, vp.ymax, ycenter(vp), height(vp))
+    # the length is a fraction of the plot area along the colorbar, centered on it
+    if (f = sp[horizontal ? :colorbar_width : :colorbar_height]) ≢ :auto
+        half = 0.5f * len
+        lo, hi = center - half, center + half
     end
-    x_min = vp.xmax + offset + gr_right_axes_width(sp)
-    args = x_min, x_min + gr_cbar_thickness(sp, width(vp)), y_min, y_max
+    thickness = gr_cbar_thickness(sp, horizontal ? height(vp) : width(vp))
+    axes = gr_side_axes_width(sp, side)
+    args = if side ≡ :right
+        x_min = vp.xmax + offset + axes
+        x_min, x_min + thickness, lo, hi
+    elseif side ≡ :left
+        x_max = vp.xmin - offset - axes
+        x_max - thickness, x_max, lo, hi
+    elseif side ≡ :top
+        y_min = vp.ymax + offset + axes
+        lo, hi, y_min, y_min + thickness
+    else
+        y_max = vp.ymin - offset - axes
+        lo, hi, y_max - thickness, y_max
+    end
     GR.setviewport(args...)
     return GRViewport(args...)
 end
@@ -895,7 +932,7 @@ function gr_colorbar_title(sp::Subplot)
     else
         text(ttl, colorbartitlefont(sp))
     end
-    title.font.rotation += 90  # default rotated by 90° (vertical)
+    gr_cbar_horizontal(sp) || (title.font.rotation += 90)  # along a vertical colorbar
     return title
 end
 
@@ -904,20 +941,33 @@ function gr_colorbar_info(sp::Subplot)
     return maximum(first.(gr_text_size.(clims))), clims
 end
 
+# from the plot area to the colorbar title, shifted by the extra thickness requested
+# through `colorbar_width` or `colorbar_height`
+gr_cbar_title_dist(sp, vp) =
+    0.1 + gr_cbar_thickness(sp, gr_cbar_horizontal(sp) ? height(vp) : width(vp)) - gr_cbar_width[] +
+    gr_side_axes_width(sp, gr_cbar_side(sp))
+
 # add the colorbar
 function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     GR.savestate()
-    x_min, x_max = gr_x_axislims(sp)
+    side, horizontal = gr_cbar_side(sp), gr_cbar_horizontal(sp)
+    # across the colorbar the window spans the axis limits of the plot, and the ticks go on its outer edge
+    x_min, x_max = horizontal ? gr_y_axislims(sp) : gr_x_axislims(sp)
+    x_out = side in (:right, :top) ? x_max : x_min
     tick_max_width, clims = gr_colorbar_info(sp)
     z_min, z_max = clims
     vp_cmap = gr_set_viewport_cmap(sp, vp)
     GR.setscale(0)
-    GR.setwindow(x_min, x_max, z_min, z_max)
+    horizontal ? GR.setwindow(z_min, z_max, x_min, x_max) : GR.setwindow(x_min, x_max, z_min, z_max)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
         gr_set_transparency(_cbar_unique(get_fillalpha.(series), "fill alpha"))
-        GR.cellarray(x_min, x_max, z_max, z_min, 1, 256, 1_000:1_255)
+        if horizontal
+            GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
+        else
+            GR.cellarray(x_min, x_max, z_max, z_min, 1, 256, 1_000:1_255)
+        end
     end
 
     if !isempty(cbar.fills)
@@ -939,7 +989,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         colors = gr_colorbar_colors(last(series), clims)
         for (from, to, color) in zip(levels[1:(end - 1)], levels[2:end], colors)
             GR.setfillcolorind(color)
-            GR.fillrect(x_min, x_max, from, to)
+            horizontal ? GR.fillrect(from, to, x_min, x_max) : GR.fillrect(x_min, x_max, from, to)
         end
     end
 
@@ -957,7 +1007,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         colors = gr_colorbar_colors(last(series), clims)
         for (line, color) in zip(levels, colors)
             GR.setlinecolorind(color)
-            GR.polyline([x_min, x_max], [line, line])
+            horizontal ? GR.polyline([line, line], [x_min, x_max]) : GR.polyline([x_min, x_max], [line, line])
         end
     end
 
@@ -968,7 +1018,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             plot_color(sp[:colorbar_tick_color]),
             sp,
         )
-        (yscale = sp[:colorbar_scale]) ∈ _log_scales && GR.setscale(gr_y_log_scales[yscale])
+        (zscale = sp[:colorbar_scale]) ∈ _log_scales &&
+            GR.setscale((horizontal ? gr_x_log_scales : gr_y_log_scales)[zscale])
 
         if sp[:colorbar_ticks] ≡ :native ||
                 (sp[:colorbar_ticks] isa Union{Symbol, Bool} && sp[:colorbar_formatter] ≡ :auto)
@@ -976,12 +1027,14 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
             z_tick = 0.5GR.tick(z_min, z_max)
             # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
-            GR.axes(0, z_tick, x_max, z_min, 0, 1, gr_colorbar_tick_size[])
+            if horizontal
+                GR.axes(z_tick, 0, z_min, x_out, 1, 0, gr_colorbar_tick_size[])
+            else
+                GR.axes(0, z_tick, x_out, z_min, 0, 1, gr_colorbar_tick_size[])
+            end
         else
             ticks_vals, ticks_labels = get_colorbar_ticks(sp)
             if !isempty(ticks_vals)
-                cb_pos = sp[:colorbar]
-                is_horizontal = cb_pos in (:top, :bottom)
                 ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
                 tick_labels =
                     isempty(ticks_labels) ? nothing :
@@ -989,13 +1042,13 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
 
                 GR.savestate()
                 gr_set_font(colorbartickfont(sp), sp)
-                axis = if is_horizontal
+                axis = if horizontal
                     GR.axis(
                         "X";
-                        min = x_min,
-                        max = x_max,
-                        org = x_min,
-                        position = z_min,
+                        min = z_min,
+                        max = z_max,
+                        org = z_min,
+                        position = x_out,
                         ticks = ticks,
                         tick_size = gr_colorbar_tick_size[],
                         tick_labels = tick_labels,
@@ -1007,7 +1060,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
                         min = z_min,
                         max = z_max,
                         org = z_min,
-                        position = x_max,
+                        position = x_out,
                         ticks = ticks,
                         tick_size = gr_colorbar_tick_size[],
                         tick_labels = tick_labels,
@@ -1027,10 +1080,17 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     end
 
     title = gr_colorbar_title(sp)
-    gr_set_font(title.font, sp; halign = :center, valign = :top)
-    # shift the title by the extra thickness requested through `colorbar_width`
-    extra_width = gr_cbar_thickness(sp, width(vp)) - gr_cbar_width[]
-    gr_text(vp.xmax + 0.1 + extra_width + gr_right_axes_width(sp), ycenter(vp), title.str)
+    gr_set_font(title.font, sp; halign = :center, valign = side in (:right, :bottom) ? :top : :bottom)
+    dist = gr_cbar_title_dist(sp, vp)
+    if side ≡ :right
+        gr_text(vp.xmax + dist, ycenter(vp), title.str)
+    elseif side ≡ :left
+        gr_text(vp.xmin - dist, ycenter(vp), title.str)
+    elseif side ≡ :top
+        gr_text(xcenter(vp), vp.ymax + dist, title.str)
+    else
+        gr_text(xcenter(vp), vp.ymin - dist, title.str)
+    end
 
     GR.restorestate()
     return nothing
@@ -1325,8 +1385,9 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
             end
         end
     end
+    cbar_padding = padding[gr_cbar_side(sp)]
     if (title = gr_colorbar_title(sp)).str |> !isempty
-        padding.right[] += @static if false
+        cbar_padding[] += @static if false
             sz = gr_text_size(title)
             l = is_horizontal(title) ? first(sz) : last(sz)
             l * unit
@@ -1336,8 +1397,8 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
     end
     if hascolorbar(sp) && _has_ticks(sp[:colorbar_ticks])
         gr_set_font(colorbartickfont(sp), sp)
-        l = first(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
-        padding.right[] += max(0, 0.01 + l - gr_cbar_label_space[]) * unit
+        l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
+        cbar_padding[] += max(0, 0.01 + l - gr_cbar_label_space[]) * unit
     end
 
     return sp.minpad = (padding.left[], padding.top[], padding.right[], padding.bottom[])
@@ -1382,7 +1443,7 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
         vp = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
         return vp, gr_get_legend_geometry(vp, sp)
     end
-    vp = gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas)
+    vp = gr_update_viewport_cbar!(gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas), sp)
     leg = gr_get_legend_geometry(vp, sp)
     gr_update_viewport_legend!(vp, sp, leg)
     gr_update_viewport_ratio!(vp, sp)
@@ -2254,6 +2315,12 @@ if (title = sp[:title]) |> !isempty
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
     # an outer top legend sits between the plot area and the title
     sp[:legend_position] ≡ :outertop && (title_gap_ndc += leg.yoffset + leg.h + leg.dy)
+    # and so does a top colorbar, with its title
+    if hascolorbar(sp) && gr_cbar_side(sp) ≡ :top
+        cbar_title = gr_colorbar_title(sp)
+        gr_set_font(cbar_title.font, sp)
+        title_gap_ndc += gr_cbar_title_dist(sp, vp_plt) + last(gr_text_size(cbar_title.str))
+    end
     # anchor above a top x-axis (own mirror, or a twin overlaid on this subplot) to avoid overlapping its ticks,
     # and where the plot area leaves no room above it, as for the subplot of `plot_title`
     top_axis =
