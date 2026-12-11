@@ -328,6 +328,14 @@ end
     end
 end
 
+@testset "GR draws a surface of a single color" begin
+    with(:gr) do
+        for c in (:red, RGBA(0, 0, 1, 0.5))
+            @test sprint(show, MIME("image/png"), surface(rand(3, 4); fillcolor = c)) isa String
+        end
+    end
+end
+
 @testset "GR draws a surface on log axes (#4969)" begin
     with(:gr) do
         png(pl) = sprint(show, MIME("image/png"), pl)
@@ -769,6 +777,20 @@ end
         PlotsBase.prepare_output(pl)
         fc = PythonPlot.pyconvert(Array, pl[1][1][:serieshandle][end].get_facecolor())
         @test size(unique(eachrow(fc))) == (3,)
+    end
+end
+
+@testset "Gaston legend positions, scales, tick labels and mesh3d" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        @test occursin("set key at graph 0.5, 0.5 left bottom", settings(plot(1:3; label = "a", legend = (0.5, 0.5))))
+        @test occursin("set key outside bottom left", settings(plot(1:3; label = "a", legend = (200, :outer))))
+        @test occursin("set nologscale x", settings(plot(1:3; xscale = :sqrt)))
+        @test occursin("set xtics  ('' 1.0", settings(plot(1:3; formatter = :none)))
+        @test_throws ArgumentError PlotsBase.prepare_output(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]))
+        pl = surface([1 2; 1 2], [1 1; 2 2], [1 2; 3 4])  # matrix x and y
+        PlotsBase.prepare_output(pl)
+        @test only(first(pl.o.axes).plots) isa Gaston.Plot
     end
 end
 
