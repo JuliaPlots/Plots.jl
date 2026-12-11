@@ -193,6 +193,18 @@ with(:pgfplotsx) do
         @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
     end
 
+    @testset "mesh3d colored face by face (#3480)" begin
+        pl = mesh3d(
+            [0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5);
+            connections = [(1, 2, 3, 4), (2, 5, 3)], fill_z = [1, 2], fillcolor = cgrad([:red, :blue]),
+        )
+        opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test split(opt["patch table with point meta"], r"\\\\\s*"; keepempty = false) ==
+            ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
+        @test opt["point meta"] == "explicit symbolic"
+        @test !haskey(opt, "fill")
+    end
+
     @testset "Surface of matrix x and y" begin
         u, v = range(0, 2π, 6), range(0, π, 4)
         X, Y, Z = [cos(a) * sin(b) for b in v, a in u], [sin(a) * sin(b) for b in v, a in u], [cos(b) for b in v, a in u]
