@@ -376,6 +376,7 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX backend: a 3d path with an `arrow` draws, with its head in 3d, where the LaTeX run failed on a table without z
 - GraphRecipes: the `:tree` and `:buchheim` layouts of a graph with a cycle draw, where an edge looping back against the
   tree threw a `DimensionMismatch`, depending on the random layout
 - PythonPlot backend: a number as the `aspect_ratio` of a 3d plot makes a y unit that many times as long as an x unit,

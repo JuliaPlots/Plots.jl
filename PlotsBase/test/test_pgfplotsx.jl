@@ -525,6 +525,10 @@ with(:pgfplotsx) do
         # the head is tikz's own scaled by the arrow, not one point long, github.com/JuliaPlots/Plots.jl/issues/4909
         tex = sprint(PGFPlotsX.print_tex, first(get_pgf_axes(plot([1, 2], [2, 2]; arrow = arrow(:closed, :head, 2, 1.5)))))
         @test occursin("Stealth[scale length = 2.0, scale width = 1.5]", tex)
+        # a 3d path keeps its z, and its arrow head points in 3d
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(plot3d(1:3, 1:3, 1:3; arrow = true))).contents)
+        @test haskey(first(plots)["quiver"].dict, "w")
+        @test size(last(plots).data.content.data, 2) == 3
         # TODO: could adjust limits to fit arrows if too long, but how ?
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
