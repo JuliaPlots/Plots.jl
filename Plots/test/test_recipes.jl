@@ -44,6 +44,10 @@ end
     @test length(pl[1].series_list) == 2
     @test pl[1][2][:x] == [2, 3] && pl[1][2][:y] == [2, 3]
     @test pl[1][:xaxis][:guide] == "Re(x)"
+    # real x and complex y give the real and imaginary parts of y against x in 3d
+    pl = plot(1:2, [1 + 2im, 3 + 4im])
+    @test pl[1][1][:y] == [1, 3] && pl[1][1][:z] == [2, 4]
+    @test pl[1][:zaxis][:guide] == "Im(y)"
 end
 
 @testset "lens!" begin
