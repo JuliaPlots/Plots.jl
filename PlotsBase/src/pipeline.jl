@@ -186,6 +186,12 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         kw[:y_extrema] = ye
         kw[:z_extrema] = ze
 
+        # values given point by point pair with the data, which is 1-based by now
+        for (k, v) in kw
+            w = v isa Tuple ? map(RecipesPipeline._one_based, v) : RecipesPipeline._one_based(v)
+            w ≡ v || (kw[k] = w)
+        end
+
         rib = get(kw, :ribbon, default(:ribbon))
         fr = get(kw, :fillrange, default(:fillrange))
         if fr isa Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}
@@ -367,6 +373,10 @@ RecipesPipeline.series_defaults(::Plot) = _series_defaults # in args.jl
 RecipesPipeline.is_seriestype_supported(::Plot, st) = is_seriestype_supported(st)
 
 function RecipesPipeline.add_series!(plt::Plot, plotattributes)
+    if plotattributes[:seriestype] ≡ :quiver  # drawn by the backend
+        quiver_field!(plotattributes)
+        plotattributes[:quiver] = quiver_components(plotattributes)
+    end
     sp = _prepare_subplot(plt, plotattributes)
     if (perm = plotattributes[:permute]) ≢ :none
         letter1, letter2 = perm
