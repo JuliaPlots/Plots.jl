@@ -401,6 +401,8 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
+- PGFPlotsX backend: arrows and quivers on a log axis are drawn as paths with arrow tips, where pgfplots' `quiver`
+  failed to compile there, and a quiver has arrow heads as on the other backends
 - `line_z`, `marker_z` and `fill_z` use the color gradient of `seriescolor` when `linecolor`, `markercolor` or
   `fillcolor` is a single color, where the default gradient was used (#4674)
 - A `shape` given `z` is filled in 3d, as a mesh of the triangles of each polygon, where only its outline was drawn
