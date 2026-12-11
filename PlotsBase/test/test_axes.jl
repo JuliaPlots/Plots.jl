@@ -277,11 +277,23 @@ end
     @testset "#1949 - `aspect_ratio = :equal` in 3D" begin
         x, y = range(0, 10, length = 10), range(0, 1, length = 10)
         pl = surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = :equal)
-        # GR's 3D box stays a cube, but the 2D correction no longer shrinks it
+        # the 2D correction does not shrink a 3D subplot on GR
         GRExt = Base.get_extension(PlotsBase, :GRExt)
         vp = GRExt.GRViewport(0.1, 0.9, 0.1, 0.9)
         GRExt.gr_update_viewport_ratio!(vp, pl[1])
         @test (vp.xmin, vp.xmax, vp.ymin, vp.ymax) == (0.1, 0.9, 0.1, 0.9)
+        # GR sizes the box by the axis spans through its scale factors (#5044), and keeps a cube without a ratio
+        with(:gr) do
+            spans = collect(PlotsBase.Axes.axis_spans(pl[1]))
+            for (ar, box) in ((:none, [1, 1, 1]), (:equal, spans), (2, spans .* [1, 2, 1]))
+                show(devnull, MIME("image/png"), surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = ar))
+                sx, sy, sz = Ref(0.0), Ref(0.0), Ref(0.0)
+                inq = Libc.Libdl.dlsym(GRExt.GR.libGR_handle[], :gr_inqscalefactors3d)
+                ccall(inq, Nothing, (Ref{Float64}, Ref{Float64}, Ref{Float64}), sx, sy, sz)
+                drawn = [sx[], sy[], sz[]] .* spans
+                @test drawn ./ maximum(drawn) ≈ box ./ maximum(box)
+            end
+        end
         # PythonPlot sizes the box by the axis spans, for equal units as in plotly
         haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
             pl = surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = :equal)
