@@ -161,7 +161,20 @@ function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
     return nothing
 end
 
+# the data of a series pair up point by point, but for bars, whose `x` can be their edges
+function _check_data_lengths(kw)
+    x, y, z = map(k -> get(kw, k, nothing), (:x, :y, :z))
+    # a matrix `z` has `x` and `y` along its sides
+    x isa AbstractVector && y isa AbstractVector && z isa Union{Nothing, AbstractVector} || return
+    n = length(y)
+    length(x) == n || length(x) == n + 1 && get(kw, :seriestype, :path) in (:bar, :barbins, :stepbins, :scatterbins) ||
+        throw(ArgumentError("`x` has $(length(x)) values and `y` has $n"))
+    z ≡ nothing || length(z) == n || throw(ArgumentError("`z` has $(length(z)) values and `y` has $n"))
+    return
+end
+
 function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
+    foreach(_check_data_lengths, kw_list)
     # determine global extrema
     xe = ye = ze = NaN, NaN
     for kw in kw_list
