@@ -218,7 +218,8 @@ make_steps(x, st, even) = x
 function make_steps(x::AbstractArray, st, even)
     n = length(x)
     n == 0 && return zeros(0)
-    newx = zeros(2n - (even ? 0 : 1))
+    # categories step too, as strings
+    newx = Vector{eltype(x) <: Number ? float(eltype(x)) : eltype(x)}(undef, 2n - (even ? 0 : 1))
     xstartindex = firstindex(x)
     newx[1] = x[xstartindex]
     for i in 2:n
@@ -352,6 +353,8 @@ end
 # create vertical line segments from fill
 @recipe function f(::Type{Val{:sticks}}, x, y, z)  # COV_EXCL_LINE
     n = length(x)
+    # categories become their positions on the axis, as for bar
+    eltype(x) <: Number || (x = map(xi -> discrete_value!(plotattributes, :x, xi)[1], x))
     if (fr = plotattributes[:fillrange]) ≡ nothing
         sp = plotattributes[:subplot]
         fr = if sp[:yaxis][:scale] ≡ :identity
@@ -804,8 +807,8 @@ function _auto_binning_nbins(
 
     # The nd estimator is the key to most automatic binning methods, and is modified for twodimensional histograms to include correlation
     nd = n_samples^(1 / (2 + N))
-    nd = if N == 2
-        min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
+    nd = if N == 2  # a constant variable has no correlation, but `NaN`
+        NaNMath.min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
     else # the >2-dimensional case does not have a nice solution to correlations
         nd
     end
@@ -1096,6 +1099,60 @@ end
             throw
     end
     ()
+end
+
+# ---------------------------------------------------------------------------
+# shape 3d: each polygon is filled as a mesh of triangles and outlined
+
+RecipesPipeline.is3d(::Type{Val{:shape3d}}) = true
+RecipesPipeline.needs_3d_axes(::Type{Val{:shape3d}}) = true
+
+# ear clipping, in the plane of the polygon seen along the axis its normal is closest to
+function polygon_triangles(x, y, z)
+    n = length(x)
+    n > 1 && (x[1], y[1], z[1]) == (x[n], y[n], z[n]) && (n -= 1)
+    normal = (0.0, 0.0, 0.0)
+    for i in 1:n
+        j = mod1(i + 1, n)
+        normal = normal .+ ((y[i] - y[j]) * (z[i] + z[j]), (z[i] - z[j]) * (x[i] + x[j]), (x[i] - x[j]) * (y[i] + y[j]))
+    end
+    u, v = deleteat!(Any[x, y, z], argmax(abs.(normal)))
+    cross(a, b, c) = (u[b] - u[a]) * (v[c] - v[a]) - (v[b] - v[a]) * (u[c] - u[a])
+    s = sign(sum(i -> cross(1, i, i + 1), 2:(n - 1); init = 0.0))
+    idx, tris = collect(1:n), NTuple{3, Int}[]
+    while length(idx) > 3
+        m = length(idx)
+        ear = findfirst(1:m) do k
+            a, b, c = idx[mod1(k - 1, m)], idx[k], idx[mod1(k + 1, m)]
+            s * cross(a, b, c) > 0 && !any(idx) do p
+                p ∉ (a, b, c) && s * cross(a, b, p) ≥ 0 && s * cross(b, c, p) ≥ 0 && s * cross(c, a, p) ≥ 0
+            end
+        end
+        ear ≡ nothing && break
+        push!(tris, (idx[mod1(ear - 1, m)], idx[ear], idx[mod1(ear + 1, m)]))
+        deleteat!(idx, ear)
+    end
+    length(idx) == 3 && push!(tris, Tuple(idx))
+    return tris
+end
+
+@recipe function f(::Type{Val{:shape3d}}, x, y, z)  # COV_EXCL_LINE
+    tris = (map(t -> t .+ (first(r) - 1), polygon_triangles(x[r], y[r], z[r])) for r in DataSeries.iter_segments(x, y, z))
+    connections = reduce(vcat, tris; init = NTuple{3, Int}[])
+    if isempty(connections)
+        seriestype := :path3d
+        x, y, z
+    else
+        @series begin
+            seriestype := :path3d
+            primary := false
+            x, y, z
+        end
+        seriestype := :mesh3d
+        connections := connections
+        linewidth := 0
+        ()
+    end
 end
 
 # ---------------------------------------------------------------------------
@@ -1614,7 +1671,7 @@ function get_xy(o::OHLC, x, xdiff)
 end
 
 # get the joined vector
-function get_xy(v::AVec{OHLC}, x = eachindex(v))
+function get_xy(v::AVec{<:OHLC}, x = eachindex(v))
     xdiff = 0.3ignorenan_mean(abs.(diff(x)))
     x_out, y_out = zeros(0), zeros(0)
     for (i, ohlc) in enumerate(v)
@@ -1637,10 +1694,10 @@ end
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
-get_xy(v::AVec{OHLC}, x::Formatted) =
+get_xy(v::AVec{<:OHLC}, x::Formatted) =
     ((xs, ys) = get_xy(v, x.data); (Formatted(xs, x.formatter, x.inverse), ys))
 
-@recipe function f(x::AVec, v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(x::AVec, v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     # the bar width needs the dates as numbers, which the type recipe gives
     x isa AVec{<:Dates.TimeType} &&
@@ -1648,7 +1705,7 @@ get_xy(v::AVec{OHLC}, x::Formatted) =
     get_xy(v, x)
 end
 
-@recipe function f(v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     get_xy(v)
 end

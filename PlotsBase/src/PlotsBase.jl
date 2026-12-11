@@ -85,6 +85,7 @@ export
 
     title!,
     annotate!,
+    abline!,
 
     xlims,
     ylims,
