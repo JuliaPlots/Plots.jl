@@ -234,6 +234,11 @@
   as with the other backends, and `colorbar_scale` now maps the colors, not just the tick labels
 - Adding a series no longer finds the color limits of every series in its subplot again, which made plots of many
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
+- GR backend: a shape reaching far out of the plot area, as when zoomed in, is filled and outlined where it is, where it
+  filled the whole plot area in png and its outline moved in svg (#5209)
+- GR backend: a marker with a transparent fill (`markeralpha = 0`) keeps its stroke when `markerstrokealpha` is set, as in
+  the other backends, instead of vanishing (#1469)
+- Plotly backends: `dpi` scales a png, as with GR, where it was left out (#3199)
 - StatsPlots: `marginalscatter(x, y; density = true)` draws the densities of `x` and `y` on the margins, where it drew
   that of the constant marker positions (#5397)
 - A `@userplot` such as `areaplot!` can be added to a subplot, as in `areaplot!(plt[1], x, y)` (#4898)
@@ -398,6 +403,8 @@
   automatic ones
 - PGFPlotsX backend: arrows and quivers on a log axis are drawn as paths with arrow tips, where pgfplots' `quiver`
   failed to compile there, and a quiver has arrow heads as on the other backends
+- `line_z`, `marker_z` and `fill_z` use the color gradient of `seriescolor` when `linecolor`, `markercolor` or
+  `fillcolor` is a single color, where the default gradient was used (#4674)
 - A `shape` given `z` is filled in 3d, as a mesh of the triangles of each polygon, where only its outline was drawn
   (#2845)
 - `steppre` and `steppost` take categorical (string) values, where they threw a conversion error
@@ -442,6 +449,9 @@
   width, where it was thinner at the default size and thicker in larger plots (#5765)
 
 ## Breaking changes
+- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
+  so `gif(anim, "x.mp4")` points to `mp4`, where it gave an mp4 many players could not show, and `"x.png"` to `apng`,
+  where ffmpeg failed (#3764, #3982)
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
   above and below of their own (#3942). The default is 3mm, which is what GR drew, so plots without a margin
   look the same there, and the backends agree on what a margin is
