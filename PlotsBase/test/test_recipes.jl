@@ -191,6 +191,14 @@ end
     tri = OffsetVector(vcat(1:5, 4:-1:1), 11:19)
     sticks = plot(tri, seriestype = :sticks)
     @test length(sticks) == 1
+    # a matrix keeps its indices as x and y
+    pl = with(() -> surface(OffsetMatrix(rand(3, 4), 0:2, -1:2)), :gr)
+    @test pl[1][1][:x] == -1:2 && pl[1][1][:y] == 0:2
+    @test !Base.has_offset_axes(pl[1][1][:z].surf)
+    @test sprint(show, MIME("image/png"), pl) isa String
+    # values given per point pair with the data in order
+    ov = OffsetVector([1.0, 2, 3], -1:1)
+    @test first(plot(ov; ribbon = ov)[1][1][:fillrange]) == zeros(3)
 end
 
 @testset "offset images" begin
@@ -202,10 +210,9 @@ end
     @test length(plt) == 1
 
     data = OffsetMatrix(rand(11, 11), -5:5, -5:5)
-    @test_broken begin
-        plt = plot(data)
-        length(plt) == 1
-    end
+    plt = plot(data)
+    @test length(plt.series_list) == 11
+    @test plt[1][1][:x] == -5:5
 end
 
 @testset "image axes" begin
