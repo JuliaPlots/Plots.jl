@@ -564,6 +564,13 @@ with(:pgfplotsx) do
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
         # end
+
+        # pgfplots has no quiver on a log axis, the arrows are paths with tips there
+        plots(pl) = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        tips(p) = !haskey(p.options.dict, "quiver") && any(k -> occursin("Stealth", k), keys(p.options.dict))
+        pl = plot(1:3, 1:3; quiver = ([1, 1, 1], [1, 1, 1]), seriestype = :quiver, xscale = :log10)
+        @test length(plots(pl)) == 3 && all(tips, plots(pl))
+        @test tips(only(plots(plot([1, 10, 100], [1, 3, 2]; arrow = true, yscale = :log10))))
     end
 
     @testset "Annotations" begin
@@ -822,6 +829,21 @@ with(:pgfplotsx) do
             lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])
             @test 10(lim("max") - lim("min")) ≈ max(600, h) * PlotsBase.px / PlotsBase.pt / 16384
         end
+    end
+
+    @testset "Distinct line styles" begin
+        styles = (:dash, :dashdot, :dashdotdot, :dot)
+        patterns = map(Base.get_extension(PlotsBase, :PGFPlotsXExt).pgfx_get_linestyle, styles)
+        @test allunique(patterns)
+        @test count(contains("dash pattern"), patterns) == 3
+        tex = sprint(show, MIME("application/x-tex"), plot(rand(5, 4), ls = reshape(collect(styles), 1, :)))
+        @test all(p -> occursin(p, tex), patterns)
+        # a pattern given in `extra_kwargs` comes after the default one, so it wins
+        tex = sprint(
+            show, MIME("application/x-tex"),
+            plot(1:3; ls = :dash, extra_kwargs = Dict(:series => Dict("dash pattern" => "on 1pt off 8pt")))
+        )
+        @test occursin(r"dash pattern=on 6\\pgflinewidth.*dash pattern=\{on 1pt off 8pt\}", tex)
     end
 
     @testset "Unitful interaction" begin
