@@ -236,6 +236,7 @@
   large series slow: 100 heatmaps of 512×512 take 0.2 s, where they took 4.8 s (#4520)
 - GR backend: a marker with a transparent fill (`markeralpha = 0`) keeps its stroke when `markerstrokealpha` is set, as in
   the other backends, instead of vanishing (#1469)
+- Plotly backends: `dpi` scales a png, as with GR, where it was left out (#3199)
 - StatsPlots: `marginalscatter(x, y; density = true)` draws the densities of `x` and `y` on the margins, where it drew
   that of the constant marker positions (#5397)
 - A `@userplot` such as `areaplot!` can be added to a subplot, as in `areaplot!(plt[1], x, y)` (#4898)
