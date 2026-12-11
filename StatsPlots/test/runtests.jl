@@ -294,6 +294,9 @@ end
     y = randn(rng, 1024)
     pl = marginalkde(x, x + y)
     @test show(devnull, pl) isa Nothing
+    k = StatsPlots.KernelDensity.kde((x, x + y))
+    ps = [pdf(k, a, b) for (a, b) in zip(x, x + y)]
+    @test pl[2][1][:levels] ≈ quantile(ps, range(0.1, 0.9, length = 9))
 
     # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
     @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
