@@ -1666,8 +1666,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         # pgfplots scales the values by the power of 10 that takes the larger limit to at least 1500, and the unit of
         # the axis, its length over the scaled span, must stay below TeX's largest dimension of 16384pt
         len = max(width(bbox(sp)), height(bbox(sp))) / pt
-        scale = exp10(ceil(log10(1500 / max(abs(lims[1]), abs(lims[2])))))
-        if (minspan = len / 16384 / scale) > lims[2] - lims[1]
+        datascale = exp10(ceil(log10(1500 / max(abs(lims[1]), abs(lims[2])))))
+        if (minspan = len / 16384 / datascale) > lims[2] - lims[1]
             mid = (lims[1] + lims[2]) / 2
             lims = (mid - minspan / 2, mid + minspan / 2)
         end
