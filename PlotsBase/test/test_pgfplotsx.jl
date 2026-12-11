@@ -815,9 +815,13 @@ with(:pgfplotsx) do
     end
 
     @testset "Nearly constant data" begin
-        tex = String(repr("application/x-tex", plot(1:4, [1000, 1000, 1000, 999.999])))
-        lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])
-        @test lim("max") - lim("min") ≥ 5.0e-6 * 1000
+        # pgfplots scales 1000 to 10000, and the unit of the axis, its length over the scaled span, must stay below
+        # 16384pt, so a longer axis takes a wider span
+        for h in (400, 1600)
+            tex = String(repr("application/x-tex", plot(1:4, [1000, 1000, 1000, 999.999]; size = (600, h))))
+            lim(k) = parse(Float64, match(Regex("y$(k)=\\{([^}]*)\\}"), tex)[1])
+            @test 10(lim("max") - lim("min")) ≈ max(600, h) * PlotsBase.px / PlotsBase.pt / 16384
+        end
     end
 
     @testset "Unitful interaction" begin
