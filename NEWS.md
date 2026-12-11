@@ -55,6 +55,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- PGFPlotsX backend: `mesh3d` with `fill_z` colors each face by its value, as GR, PythonPlot and Plotly do, where the
+  LaTeX output failed on the gradient (part of #3480)
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
