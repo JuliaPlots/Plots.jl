@@ -162,6 +162,37 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "west"
     end
 
+    @testset "Surface with NaN" begin
+        opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
+        @test opts["unbounded coords"] == "jump"
+    end
+
+    @testset "Colorbar of a single value" begin
+        for pl in (heatmap(fill(2.0, 2, 2)), scatter([1], [1]; marker_z = [2]))
+            axis = first(get_pgf_axes(pl))
+            @test (axis["point meta min"], axis["point meta max"]) == (1.5, 2.5)
+        end
+        axis = first(get_pgf_axes(scatter(1:2; marker_z = [NaN, NaN])))
+        @test (axis["point meta min"], axis["point meta max"]) == (0, 1)
+    end
+
+    @testset "Heatmap of cell edges" begin
+        # an image too, drawn as a heatmap of its cell edges
+        for pl in (heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10), plot(rand(PlotsBase.RGB, 2, 3)))
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test (opts["mesh/rows"], opts["mesh/cols"]) == (3, 2)
+        end
+        table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10))).contents)).data
+        @test unique(table.content.data[:, 1]) == [0.5, 1.5, 2.5]
+        @test unique(table.content.data[:, 2]) ≈ [sqrt(10), sqrt(1000)]
+    end
+
+    @testset "mesh3d of polygons" begin
+        pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)])
+        table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["patch table"]
+        @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)
@@ -525,6 +556,10 @@ with(:pgfplotsx) do
         # the head is tikz's own scaled by the arrow, not one point long, github.com/JuliaPlots/Plots.jl/issues/4909
         tex = sprint(PGFPlotsX.print_tex, first(get_pgf_axes(plot([1, 2], [2, 2]; arrow = arrow(:closed, :head, 2, 1.5)))))
         @test occursin("Stealth[scale length = 2.0, scale width = 1.5]", tex)
+        # a 3d path keeps its z, and its arrow head points in 3d
+        plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(plot3d(1:3, 1:3, 1:3; arrow = true))).contents)
+        @test haskey(first(plots)["quiver"].dict, "w")
+        @test size(last(plots).data.content.data, 2) == 3
         # TODO: could adjust limits to fit arrows if too long, but how ?
         # mktempdir() do path
         #    @test_nowarn savefig(pl, path*"arrow.pdf")
@@ -616,7 +651,7 @@ with(:pgfplotsx) do
         plots = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
         @test length(plots) == 2
         @test [c.data[2] for c in plots[1].data.data] == [0, 0, 0, 1, 1.5, 1, 0]
-  
+
         # a gradient without values to look up fills with one color
         plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(bar(1:3; fillcolor = :viridis))).contents)
         fills = [p["fill"] for p in plots if haskey(p.options.dict, "fill")]
@@ -740,6 +775,7 @@ with(:pgfplotsx) do
         @test PlotsBase.pgfx_sanitize_string("plot 1 & 2 & 3").s == raw"plot 1 \& 2 \& 3"
         @test PlotsBase.pgfx_sanitize_string("GDP in \$").s == raw"GDP in \$"
         @test PlotsBase.pgfx_sanitize_string("curly { test }").s == raw"curly \{ test \}"
+        @test PlotsBase.pgfx_sanitize_string("area in m^2").s == raw"area in m\^{}2"
 
         @test PlotsBase.pgfx_sanitize_string(L"this is #5").s == raw"$this is \#5$"
         @test PlotsBase.pgfx_sanitize_string(L"10% increase").s == raw"$10\% increase$"
