@@ -243,6 +243,9 @@ See below where I go through a series recipe for creating boxplots.  Many of the
 
 # Case studies
 
+StatsPlots and GraphRecipes, in the [Plots.jl repository](https://github.com/JuliaPlots/Plots.jl/tree/v2), are full of
+recipes of every kind to learn from.
+
 ### Marginal Histograms
 
 Here we show a user recipe version of the `marginalhist` plot recipe for [StatsPlots](https://github.com/JuliaPlots/Plots.jl/tree/v2/StatsPlots). This is a nice example because, although easy to understand, it utilizes some great Plots features.
@@ -418,6 +421,49 @@ end
     end
 end
 ```
+---
+
+### Recipes calling other recipes
+
+A user recipe can build on other user recipes: a `@series` block returns the object of another `@userplot`, here
+`APlot` and `BPlot`, which then goes through its own recipe. The keyword arguments of those recipes can be set from the
+outer one with `-->`.
+
+```@example recipes
+@userplot APlot
+@recipe function f(a::APlot; asize = 10)
+    x, y = a.args
+    @series begin
+        linewidth --> asize
+        x, y
+    end
+end
+
+@userplot BPlot
+@recipe function f(b::BPlot; bcolor = :purple)
+    x, y = b.args
+    @series begin
+        seriescolor --> bcolor
+        x, y
+    end
+end
+
+@userplot ABPlot
+@recipe function f(ab::ABPlot)
+    ax, ay, bx, by = ab.args
+    @series begin
+        asize --> 20
+        APlot((ax, ay))
+    end
+    @series begin
+        bcolor --> :red
+        BPlot((bx, by))
+    end
+end
+
+abplot(1:3, rand(3), 1:3, rand(3))
+```
+
 ---
 
 ### Documenting plot functions
