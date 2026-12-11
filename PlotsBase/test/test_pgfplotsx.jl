@@ -815,9 +815,12 @@ with(:pgfplotsx) do
     end
 
     @testset "Outer bottom legend clears the labels" begin
-        tex(pos) = String(repr("application/x-tex", plot(1:3; legend = pos, xlabel = "x")))
-        @test occursin(r"yshift=\{-[\d.]+pt", tex(:outerbottom))
-        @test !occursin(r"yshift=\{-[\d.]+pt", tex(:outertop))
+        tex(pos; kw...) = String(repr("application/x-tex", plot(1:3; legend = pos, kw...)))
+        t = tex(:outerbottom; xlabel = "x")
+        @test occursin("name={sp1 xlabel}", t)
+        @test occursin("at={({axis description cs:0.5,0} |- {sp1 xlabel.south})}", t)
+        @test occursin("at={(xticklabel cs:0.5)}", tex(:outerbottom))
+        @test !occursin("sp1 xlabel", tex(:outertop; xlabel = "x"))
     end
 
     @testset "Unitful interaction" begin

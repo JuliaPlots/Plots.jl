@@ -1154,13 +1154,16 @@ function pgfx_get_legend_pos(v::Tuple{<:Real, Symbol})
         "anchor" => anchor
 end
 
-# an outer legend below the axes is lowered past the tick labels and the label
-function pgfx_outer_bottom_shift(sp)
+# an outer legend below the axes goes below the tick labels, or below the node of the x label
+pgfx_xlabel_name(sp) = "sp$(sp[:subplot_index]) xlabel"
+function pgfx_outer_bottom_pos(sp)
     sp[:legend_position] ≡ :outerbottom || return ()
-    axis = sp[:xaxis]
-    shift = 6 + 1.3axis[:tick_font_size]
-    isempty(string(axis[:guide])) || (shift += 6 + 1.3axis[:guide_font_size])
-    return ("yshift" => "$(-shift * pgfx_thickness_scaling(sp))pt",)
+    at = if isempty(string(sp[:xaxis][:guide]))
+        "xticklabel cs:0.5"
+    else
+        "{axis description cs:0.5,0} |- {$(pgfx_xlabel_name(sp)).south}"
+    end
+    return ("at" => "($at)", "anchor" => "north")
 end
 
 function pgfx_get_legend_style(sp)
@@ -1186,7 +1189,7 @@ function pgfx_get_legend_style(sp)
                 ),
             ),
             pgfx_get_legend_pos(sp[:legend_position])...,
-            pgfx_outer_bottom_shift(sp)...,
+            pgfx_outer_bottom_pos(sp)...,
         ),
     )
 end
@@ -1625,6 +1628,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "rotate" => axis[:guide_font_rotation],
         ),
     )
+    letter ≡ :x && sp[:legend_position] ≡ :outerbottom && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
 
     # flip/reverse?
     axis[:flip] && push!(opt, "$letter dir" => "reverse")
