@@ -31,6 +31,21 @@ using OffsetArrays
     end
 end
 
+@testset "Shapes in 3d (#2845)" begin
+    # a concave L, filled as triangles that cover it
+    x, y = [0, 2, 2, 1, 1, 0], [0, 0, 1, 1, 2, 2]
+    tris = PlotsBase.polygon_triangles(x, y, 0.5x)
+    area(a, b, c) = abs((x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a])) / 2
+    @test length(tris) == 4 && sum(t -> area(t...), tris) ≈ 3
+    pl = plot([0, 1, 1, NaN, 2, 3, 3], [0, 0, 1, NaN, 0, 0, 1], zeros(7); seriestype = :shape)
+    sts = [s[:seriestype] for s in pl[1].series_list]
+    @test :mesh3d in sts && :path3d in sts
+    @test length(only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:connections]) == 2
+    # with no polygon to fill, only the outline is drawn
+    pl = plot([0, 1], [0, 1], [0, 1]; seriestype = :shape)
+    @test [s[:seriestype] for s in pl[1].series_list] == [:path3d]
+end
+
 @testset "Keywords of a type recipe for every argument (#4430)" begin
     struct KwVector
         x::Vector{Float64}
@@ -187,10 +202,29 @@ end
     @test_nowarn plot(data, linetype = :steppost)
 end
 
+@testset "steps on categories" begin
+    @test plot(["a", "b", "c"], [1, 3, 2]; seriestype = :steppre)[1][1][:x] == [0.5, 0.5, 1.5, 1.5, 2.5]
+    @test plot([1, 3, 2], ["a", "b", "c"]; seriestype = :steppost)[1][1][:y] == [0.5, 0.5, 1.5, 1.5, 2.5]
+end
+
+@testset "sticks of categories" begin
+    pl = sticks(["a", "b", "c"], [1, 3, 2])
+    @test filter(!isnan, pl[1][1][:x]) == [0.5, 0.5, 1.5, 1.5, 2.5, 2.5]
+    @test pl[1][:xaxis][:discrete_values] == ["a", "b", "c"]
+end
+
 @testset "offset axes" begin
     tri = OffsetVector(vcat(1:5, 4:-1:1), 11:19)
     sticks = plot(tri, seriestype = :sticks)
     @test length(sticks) == 1
+    # a matrix keeps its indices as x and y
+    pl = with(() -> surface(OffsetMatrix(rand(3, 4), 0:2, -1:2)), :gr)
+    @test pl[1][1][:x] == -1:2 && pl[1][1][:y] == 0:2
+    @test !Base.has_offset_axes(pl[1][1][:z].surf)
+    @test sprint(show, MIME("image/png"), pl) isa String
+    # values given per point pair with the data in order
+    ov = OffsetVector([1.0, 2, 3], -1:1)
+    @test first(plot(ov; ribbon = ov)[1][1][:fillrange]) == zeros(3)
 end
 
 @testset "offset images" begin
@@ -202,10 +236,9 @@ end
     @test length(plt) == 1
 
     data = OffsetMatrix(rand(11, 11), -5:5, -5:5)
-    @test_broken begin
-        plt = plot(data)
-        length(plt) == 1
-    end
+    plt = plot(data)
+    @test length(plt.series_list) == 11
+    @test plt[1][1][:x] == -5:5
 end
 
 @testset "image axes" begin
@@ -440,6 +473,9 @@ end
             @test all(iszero, filter(isfinite, pl[1][1][:y]))
         end
         @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+        # one point, or a constant variable, has no correlation to bin by
+        @test length(histogram2d([1.0], [2.0])[1].series_list) == 1
+        @test length(histogram2d(1:10, fill(2.0, 10))[1].series_list) == 1
     end
 end
 
