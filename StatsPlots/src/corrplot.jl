@@ -138,6 +138,7 @@ end
             colorbar := cbar
             colorbar_ticks --> -1:0.5:1
             framestyle := :none
+            ticks := nothing
             [NaN], [NaN]
         end
     end
