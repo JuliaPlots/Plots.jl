@@ -221,3 +221,10 @@ end
     @test length(pl[1].series_list) == 1
     @test isempty(pl[2].series_list)
 end
+
+@testset "`line_z` colors with the `seriescolor` gradient when `linecolor` is not one" begin
+    pl = plot(0:10; line_z = 0:10, c = :blues, lc = :blue)
+    @test pl[1][1][:linecolor] == cgrad(:blues)
+    pl = plot(0:10; marker_z = 0:10, c = :blues, mc = :blue, seriestype = :scatter)
+    @test pl[1][1][:markercolor] == cgrad(:blues)
+end

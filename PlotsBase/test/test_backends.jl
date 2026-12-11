@@ -86,6 +86,9 @@ end
         pl = histogram(randn(100))
         @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
 
+        pl = surface([1 2; 1 2], [1 1; 2 2], [1 2; 3 4])
+        @test show(io, pl) isa Nothing
+
         pl = plot(1:3; xscale = :sqrt, yscale = :asinh)
         @test show(io, pl) isa Nothing
 
@@ -535,6 +538,26 @@ end
     return cb.args[1]
 end
 
+@testset "GR cuts a shape reaching far out of the plot area (#5209)" begin
+    with(:gr) do
+        pl = plot([1000.1, -1000.1, 1000.1], [1000.1, 1000.1, -1000.1]; seriestype = :shape, lims = (-0.1, 0.1))
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        d = join(m[1] for m in eachmatch(r"<path[^>]* d=\"([^\"]*)\"[^>]*fill=\"#009af9\"", svg))
+        @test maximum(abs, parse(Float64, m.match) for m in eachmatch(r"-?[\d.]+(e[-+]?\d+)?", d)) < 1.0e4
+        # a shape within reach is drawn as it is
+        x, y = [0, 1, 0], [0, 0, 1]
+        @test Base.get_extension(PlotsBase, :GRExt).gr_clip_polygon(x, y, plot(1:2)[1]) == (x, y)
+    end
+end
+
+@testset "GR keeps a visible marker stroke around a transparent fill (#1469)" begin
+    with(:gr) do
+        svg(; kw...) = sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, msa = 1, kw...))
+        @test occursin(r"<polyline[^>]*style=\"stroke:#ff0000;[^>]*stroke-opacity:1;", svg(; ma = 0))
+        @test occursin(r"<circle[^>]* stroke=\"#ff0000\"", svg(; ma = 1))
+    end
+end
+
 @testset "GR leaves out a transparent marker stroke (#2494)" begin
     with(:gr) do
         svg(; kw...) = sprint(show, MIME("image/svg+xml"), scatter(1:1; msc = :red, msw = 6, kw...))
@@ -589,6 +612,17 @@ end
         svg = sprint(show, MIME("image/svg+xml"), pl)
         d = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#d3d3d3\"", svg)[1]
         @test count('L', d) > 4  # a circle, not the rectangle of the plot area
+    end
+end
+
+@testset "GR keeps the tick label offsets in wide plots (#5036)" begin
+    with(:gr) do
+        function pad(w)
+            pl = plot(1:3; ylabel = "y", size = (w, 400))
+            PlotsBase.prepare_output(pl)
+            return pl[1].minpad[1].value
+        end
+        @test pad(3000) ≈ pad(600)
     end
 end
 

@@ -676,6 +676,17 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
+    # native markers have one transparency, so differing fill and stroke alphas are drawn as shapes
+    ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
+    if zi ≡ nothing && ma != msa && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
+        k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
+        s = Shape(shape)
+        if shape in (:rect, :utriangle, :dtriangle)  # GR fills a square with these, the shapes fit in a circle
+            (x0, x1), (y0, y1) = extrema(s.x), extrema(s.y)
+            s = Shape(@.(2(s.x - x0) / (x1 - x0) - 1), @.(2(s.y - y0) / (y1 - y0) - 1))
+        end
+        return gr_draw_marker(series, xi, yi, zi, clims, i, k * msize, strokewidth, s)
+    end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
@@ -771,7 +782,7 @@ end
 
 # the y axes on the right of the plot area come before the colorbar
 gr_right_axes_width(sp) =
-    maximum(s -> s[:yaxis][:mirror] ? 0.02 + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
+    maximum(s -> s[:yaxis][:mirror] ? 12px / gr_unit(s) + gr_axis_width(s, s[:yaxis]) : 0.0, PlotsBase.twins(sp))
 
 # change so we're focused on the viewport area
 
@@ -1296,7 +1307,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 isy = ax[:letter] ≡ :y
                 gr_set_tickfont(sp, ax)
                 ts = gr_get_ticks_size(tc, ax[:rotation])
-                l = 0.01 + (isy ? first(ts) : last(ts))
+                l = 6px / unit + (isy ? first(ts) : last(ts))
                 padding[ax[:mirror] ? a : b][] += 1mm + l * unit
             end
             if (guide = PlotsBase.get_guide(ax)) |> !isempty
@@ -2034,11 +2045,11 @@ function gr_label_ticks(sp, letter, ticks)
     _, (oamin, oamax) = map(l -> axis_limits(sp, l), letters)
 
     gr_set_tickfont(sp, letter)
-    out_factor = ifelse(ax[:tick_direction] ≡ :out, 1.5, 1)
+    out_factor = ifelse(ax[:tick_direction] ≡ :out, 1.5, 1) * px / gr_unit(sp)
 
     isy = letter ≡ :y
-    x_offset = isy ? -0.015out_factor : 0
-    y_offset = isy ? 0 : -0.008out_factor
+    x_offset = isy ? -9out_factor : 0
+    y_offset = isy ? 0 : -4.8out_factor
 
     rot = ax[:rotation] % 360
     ov = sp[:framestyle] ≡ :origin ? clamp(0, oamin, oamax) : xor(oax[:flip], ax[:mirror]) ? oamax : oamin
@@ -2143,23 +2154,24 @@ function gr_label_axis(sp, letter, vp)
         GR.savestate()
         guide_position = ax[:guide_position]
         rotation = float(ax[:guide_font_rotation])  # github.com/JuliaPlots/Plots.jl/issues/3089
+        k = px / gr_unit(sp)
         if letter ≡ :x
             # default rotation = 0. should yield GR.setcharup(0, 1) i.e. 90°
             xpos = xposition(vp, position(ax[:guide_font_halign]))
             halign = alignment(ax[:guide_font_halign])
             ypos, valign = if guide_position ≡ :top || (guide_position ≡ :auto && mirror)
-                vp.ymax + 0.015 + (mirror ? gr_axis_height(sp, ax) : 0.015), :top
+                vp.ymax + 9k + (mirror ? gr_axis_height(sp, ax) : 9k), :top
             else
-                vp.ymin - 0.015 - (mirror ? 0.015 : gr_axis_height(sp, ax)), :bottom
+                vp.ymin - 9k - (mirror ? 9k : gr_axis_height(sp, ax)), :bottom
             end
         else
             rotation += 90  # default rotation = 0. should yield GR.setcharup(-1, 0) i.e. 180°
             ypos = yposition(vp, position(ax[:guide_font_valign]))
             halign = alignment(ax[:guide_font_valign])
             xpos, valign = if guide_position ≡ :right || (guide_position ≡ :auto && mirror)
-                vp.xmax + 0.03 + mirror * gr_axis_width(sp, ax), :bottom
+                vp.xmax + 18k + mirror * gr_axis_width(sp, ax), :bottom
             else
-                vp.xmin - 0.03 - !mirror * gr_axis_width(sp, ax), :top
+                vp.xmin - 18k - !mirror * gr_axis_width(sp, ax), :top
             end
         end
         gr_set_font(guidefont(ax), sp; rotation, halign, valign)
@@ -2438,6 +2450,30 @@ function gr_draw_markers(
     return
 end
 
+# GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
+# span, where the edges added are out of sight
+function gr_clip_polygon(x, y, sp)
+    all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y)) || return x, y
+    (xlo, xhi), (ylo, yhi) = map(l -> (a = axis_limits(sp, l); a .+ (-1, 1) .* (a[2] - a[1])), (:x, :y))
+    all(xi -> xlo ≤ xi ≤ xhi, x) && all(yi -> ylo ≤ yi ≤ yhi, y) && return x, y
+    pts = collect(zip(float.(x), float.(y)))
+    for (k, lim, keep) in ((1, xlo, ≥), (1, xhi, ≤), (2, ylo, ≥), (2, yhi, ≤))
+        clipped = empty(pts)
+        for (i, p) in enumerate(pts)
+            q = pts[mod1(i - 1, length(pts))]
+            if keep(p[k], lim) ≠ keep(q[k], lim)
+                t = (lim - q[k]) / (p[k] - q[k])
+                push!(clipped, q .+ t .* (p .- q))
+            end
+            keep(p[k], lim) && push!(clipped, p)
+        end
+        isempty(clipped) && return eltype(x)[], eltype(y)[]
+        pts = clipped
+    end
+    push!(pts, first(pts))
+    return first.(pts), last.(pts)
+end
+
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
@@ -2450,7 +2486,8 @@ function gr_draw_shapes(series, clims)
             rng = vcat(rng, rng[1])
 
             # get the segments
-            xseg, yseg = x[rng], y[rng]
+            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot])
+            length(xseg) > 2 || continue
 
             # draw the interior
             fc = get_fillcolor(series, clims, i, gr_colorbar_scale(series))

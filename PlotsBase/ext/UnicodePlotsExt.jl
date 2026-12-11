@@ -322,6 +322,7 @@ function addUnicodeSeries!(
             lines,
         )
         z = Array(series[:z])
+        x isa AbstractVector || ((x, y) = (transpose(Array(x)), transpose(Array(y))))
         return UnicodePlots.surfaceplot(x, y, z isa AMat ? transpose(z) : z; kw...)
     elseif st ≡ :mesh3d
         PlotsBase.mesh3d_check_connections(series[:connections])
