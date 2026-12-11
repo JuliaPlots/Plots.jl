@@ -162,6 +162,15 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "west"
     end
 
+    @testset "Colorbar of a single value" begin
+        for pl in (heatmap(fill(2.0, 2, 2)), scatter([1], [1]; marker_z = [2]))
+            axis = first(get_pgf_axes(pl))
+            @test (axis["point meta min"], axis["point meta max"]) == (1.5, 2.5)
+        end
+        axis = first(get_pgf_axes(scatter(1:2; marker_z = [NaN, NaN])))
+        @test (axis["point meta min"], axis["point meta max"]) == (0, 1)
+    end
+
     @testset "Heatmap of cell edges" begin
         # an image too, drawn as a heatmap of its cell edges
         for pl in (heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10), plot(rand(PlotsBase.RGB, 2, 3)))
