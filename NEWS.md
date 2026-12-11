@@ -53,6 +53,7 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw
 - `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
 - `abline!` is exported, as its docstring has it (#4831)
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
