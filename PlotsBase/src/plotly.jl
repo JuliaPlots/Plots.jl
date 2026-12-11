@@ -234,17 +234,6 @@ plotly_font(font::Font, color = font.color) = KW(
 plotly_annotation_dict(x, y, val; xref = "paper", yref = "paper") =
     KW(:text => val, :xref => xref, :x => x, :yref => yref, :y => y, :showarrow => false)
 
-plotly_annotation_dict(x, y, z, val; xref = "paper", yref = "paper", zref = "paper") = KW(
-    :text => val,
-    :xref => xref,
-    :x => x,
-    :yref => yref,
-    :y => y,
-    :zref => zref,
-    :z => z,
-    :showarrow => false,
-)
-
 plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = merge(
     plotly_annotation_dict(x, y, ptxt.str; xref = xref, yref = yref),
     KW(
@@ -255,22 +244,17 @@ plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = m
     ),
 )
 
-plotly_annotation_dict(
-    x,
-    y,
-    z,
-    ptxt::PlotText;
-    xref = "paper",
-    yref = "paper",
-    zref = "paper",
-) = merge(
-    plotly_annotation_dict(x, y, z, ptxt.str; xref = xref, yref = yref, zref = zref),
-    KW(
-        :font => plotly_font(ptxt.font),
-        :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
-        :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
-        :textangle => -ptxt.font.rotation,
-    ),
+# an annotation of a 3d scene is placed in data coordinates
+plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
+    :text => ptxt.str,
+    :x => x,
+    :y => y,
+    :z => z,
+    :showarrow => false,
+    :font => plotly_font(ptxt.font),
+    :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
+    :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
+    :textangle => -ptxt.font.rotation,
 )
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
@@ -573,6 +557,14 @@ function plotly_layout(plt::Plot)
 
         # annotations
         for ann in sp[:annotations]
+            if RecipesPipeline.is3d(sp)
+                scene = plotattributes_out[plotly_scene(sp)]
+                push!(
+                    get!(scene, :annotations, KW[]),
+                    plotly_scene_annotation_dict(locate_annotation(sp, ann...)...),
+                )
+                continue
+            end
             append!(
                 plotattributes_out[:annotations],
                 KW[
@@ -719,15 +711,15 @@ function plotly_legend_pos(v::Tuple{S, Symbol}) where {S <: Real}
 
     if v[2] ≡ :inner
         rect = 0.07, 0.5, 1.0, 0.07, 0.52, 1.0
-        xanchor = xanchors[legend_anchor_index(c)]
-        yanchor = yanchors[legend_anchor_index(s)]
+        xanchor = xanchors[PlotsBase.legend_anchor_index(c)]
+        yanchor = yanchors[PlotsBase.legend_anchor_index(s)]
     else
         rect = -0.15, 0.5, 1.05, -0.15, 0.52, 1.1
-        xanchor = xanchors[4 - legend_anchor_index(c)]
-        yanchor = yanchors[4 - legend_anchor_index(s)]
+        xanchor = xanchors[4 - PlotsBase.legend_anchor_index(c)]
+        yanchor = yanchors[4 - PlotsBase.legend_anchor_index(s)]
     end
     return (
-        coords = legend_pos_from_angle(v[1], rect...),
+        coords = PlotsBase.legend_pos_from_angle(v[1], rect...),
         xanchor = xanchor,
         yanchor = yanchor,
     )
@@ -788,6 +780,7 @@ get_plotly_marker(k, def) = get(
     k,
     def,
 )
+get_plotly_marker(::PlotsBase.Shapes.Shape, def) = "circle"  # plotly has no custom markers, the series warns about it
 
 # find indices of axes to which the subplot links to
 function plotly_link_indices(plt::Plot, sp::Subplot)
@@ -995,6 +988,7 @@ function plotly_series(plt::Plot, series::Series)
                 :color =>
                     rgba_string(plot_color(series[:linecolor], series[:linealpha])),
                 :highlightwidth => series[:linewidth],
+                :width => clamp(series[:linewidth], 1, 16),  # the range plotly.js takes
             )
             plotattributes_out[:contours] =
                 KW(:x => wirelines, :y => wirelines, :z => wirelines)
@@ -1169,6 +1163,7 @@ function plotly_series_shapes(plt::Plot, series::Series, clims)
         :yaxis => "y$(y_idx)",
         :name => series[:label],
         :legendgroup => series[:label],
+        :colorbar => plotly_colorbar(series[:subplot]),
     )
 
     x, y = (
@@ -1393,7 +1388,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 # if fillrange is a tuple with upper and lower limit, plotattributes_out_fillrange
                 # is the series that will do the filling
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
-                    PlotsBase.concatenate_fillrange(x[rng], series[:fillrange])
+                    PlotsBase.concatenate_fillrange(x[rng], plotattributes_out[:fillrange])
                 plotattributes_out_fillrange[:fill] = "toself"
                 plotattributes_out_fillrange[:line][:width] = 0
                 plotattributes_out_fillrange[:mode] = "lines"
