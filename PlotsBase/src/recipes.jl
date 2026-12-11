@@ -1614,7 +1614,7 @@ function get_xy(o::OHLC, x, xdiff)
 end
 
 # get the joined vector
-function get_xy(v::AVec{OHLC}, x = eachindex(v))
+function get_xy(v::AVec{<:OHLC}, x = eachindex(v))
     xdiff = 0.3ignorenan_mean(abs.(diff(x)))
     x_out, y_out = zeros(0), zeros(0)
     for (i, ohlc) in enumerate(v)
@@ -1637,10 +1637,10 @@ end
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
-get_xy(v::AVec{OHLC}, x::Formatted) =
+get_xy(v::AVec{<:OHLC}, x::Formatted) =
     ((xs, ys) = get_xy(v, x.data); (Formatted(xs, x.formatter, x.inverse), ys))
 
-@recipe function f(x::AVec, v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(x::AVec, v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     # the bar width needs the dates as numbers, which the type recipe gives
     x isa AVec{<:Dates.TimeType} &&
@@ -1648,7 +1648,7 @@ get_xy(v::AVec{OHLC}, x::Formatted) =
     get_xy(v, x)
 end
 
-@recipe function f(v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     get_xy(v)
 end
