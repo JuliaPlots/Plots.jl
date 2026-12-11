@@ -55,6 +55,8 @@
 ### Fixed
 - An `OffsetArray` keeps its indices as x and y and its values go to the backend 1-based, so `plot`, `surface` and
   `contour` of an `OffsetMatrix` are drawn, where they threw an error on some backends
+- PGFPlotsX backend: images, and heatmaps given the edges of their cells, are drawn, where the LaTeX run failed on
+  a mesh one row and column too large
 - PGFPlotsX backend: `mesh3d` splits polygons other than triangles given in `connections` into triangles, as
   Plotly, UnicodePlots and Gaston do, where it threw an error
 - `bar` with a negative value on a log axis draws the other bars from below the smallest positive one, where it
