@@ -8,28 +8,44 @@
         z;
         trim = false,
         bandwidth = KernelDensity.default_bandwidth(y),
+        bivariate = false,
     )
-    newy, newx =
-        violin_coords(y, trim = trim, wts = plotattributes[:weights], bandwidth = bandwidth)
-    x := newx
-    y := newy
-    seriestype := :path
+    wts = plotattributes[:weights]
+    if !bivariate
+        newy, newx = violin_coords(y; trim, wts, bandwidth)
+        x := newx
+        y := newy
+        seriestype := :path
+    else  # the contours of the 2D density of `x` and `y`
+        kw = bandwidth isa Tuple ? (; bandwidth) : (;)
+        wts ≡ nothing || (kw = (; kw..., weights = weights(wts)))
+        k = KernelDensity.kde((x, y); kw...)
+        x := k.x
+        y := k.y
+        z := Surface(permutedims(k.density))
+        seriestype := :contour
+    end
     ()
 end
-PlotsBase.@deps density path
+PlotsBase.@deps density path contour
 
 """
     density(x)
     density!(x)
+    density(x, y)
+    density!(x, y)
 
 Make a line plot of a kernel density estimate of x. The smoothness of the density plot is defined from `bandwidth` (real positive number).
+Given samples of two variables `x` and `y`, draw the contours of their 2D kernel density estimate.
 
 # Arguments
 - `x`: AbstractVector of samples for probability density estimation
+- `y`: AbstractVector of samples of a second variable, paired with `x`
 
 # Keyword arguments
 - `trim`::Bool: enables cutting off the distribution tails.
 - `bandwidth`::Number: a low bandwidth induces under-smoothing, whilst a high bandwidth induces over-smoothing.
+  A tuple `(bx, by)` for the 2D density.
 
 # Examples
 ```julia-repl
@@ -47,6 +63,14 @@ julia> density(randn(100_000))
 ```
 """
 @shorthands density
+
+# samples of two variables give their 2D density, where `seriestype = :density` reads the samples from `y`
+density(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+    plot(x, y; kw..., seriestype = :density, bivariate = true)
+density!(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+    plot!(x, y; kw..., seriestype = :density, bivariate = true)
+density!(plt::PlotsBase.AbstractPlot, x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+    plot!(plt, x, y; kw..., seriestype = :density, bivariate = true)
 
 # ---------------------------------------------------------------------------
 # cumulative density

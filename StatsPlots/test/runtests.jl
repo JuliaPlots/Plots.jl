@@ -353,6 +353,16 @@ end
         end
     end
 
+    # samples of two variables give the contours of their 2D density (#5501), one variable keeps its 1D density
+    with(:gr) do
+        a, b = randn(StableRNG(1), 500), randn(StableRNG(2), 500)
+        s, k = density(a, b)[1][1], StatsPlots.KernelDensity.kde((a, b))
+        @test s[:seriestype] ≡ :contour
+        @test s[:x] == k.x && s[:y] == k.y
+        @test all(s[:seriestype] ≡ :path for s in density(b; group = repeat(1:2, 250)).series_list)
+        @test plot(a, b; seriestype = :density)[1][1][:seriestype] ≡ :path
+    end
+
     # the axis of the samples takes the formatter or unit of their type (#5637)
     days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
     for f in (density, cdensity, ecdfplot, ea_histogram)
