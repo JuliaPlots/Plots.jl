@@ -192,10 +192,24 @@ end
     @test plot([1, 3, 2], ["a", "b", "c"]; seriestype = :steppost)[1][1][:y] == [0.5, 0.5, 1.5, 1.5, 2.5]
 end
 
+@testset "sticks of categories" begin
+    pl = sticks(["a", "b", "c"], [1, 3, 2])
+    @test filter(!isnan, pl[1][1][:x]) == [0.5, 0.5, 1.5, 1.5, 2.5, 2.5]
+    @test pl[1][:xaxis][:discrete_values] == ["a", "b", "c"]
+end
+
 @testset "offset axes" begin
     tri = OffsetVector(vcat(1:5, 4:-1:1), 11:19)
     sticks = plot(tri, seriestype = :sticks)
     @test length(sticks) == 1
+    # a matrix keeps its indices as x and y
+    pl = with(() -> surface(OffsetMatrix(rand(3, 4), 0:2, -1:2)), :gr)
+    @test pl[1][1][:x] == -1:2 && pl[1][1][:y] == 0:2
+    @test !Base.has_offset_axes(pl[1][1][:z].surf)
+    @test sprint(show, MIME("image/png"), pl) isa String
+    # values given per point pair with the data in order
+    ov = OffsetVector([1.0, 2, 3], -1:1)
+    @test first(plot(ov; ribbon = ov)[1][1][:fillrange]) == zeros(3)
 end
 
 @testset "offset images" begin
@@ -207,10 +221,9 @@ end
     @test length(plt) == 1
 
     data = OffsetMatrix(rand(11, 11), -5:5, -5:5)
-    @test_broken begin
-        plt = plot(data)
-        length(plt) == 1
-    end
+    plt = plot(data)
+    @test length(plt.series_list) == 11
+    @test plt[1][1][:x] == -5:5
 end
 
 @testset "image axes" begin
@@ -445,6 +458,9 @@ end
             @test all(iszero, filter(isfinite, pl[1][1][:y]))
         end
         @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+        # one point, or a constant variable, has no correlation to bin by
+        @test length(histogram2d([1.0], [2.0])[1].series_list) == 1
+        @test length(histogram2d(1:10, fill(2.0, 10))[1].series_list) == 1
     end
 end
 

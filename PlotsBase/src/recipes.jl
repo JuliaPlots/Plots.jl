@@ -353,6 +353,8 @@ end
 # create vertical line segments from fill
 @recipe function f(::Type{Val{:sticks}}, x, y, z)  # COV_EXCL_LINE
     n = length(x)
+    # categories become their positions on the axis, as for bar
+    eltype(x) <: Number || (x = map(xi -> discrete_value!(plotattributes, :x, xi)[1], x))
     if (fr = plotattributes[:fillrange]) ≡ nothing
         sp = plotattributes[:subplot]
         fr = if sp[:yaxis][:scale] ≡ :identity
@@ -805,8 +807,8 @@ function _auto_binning_nbins(
 
     # The nd estimator is the key to most automatic binning methods, and is modified for twodimensional histograms to include correlation
     nd = n_samples^(1 / (2 + N))
-    nd = if N == 2
-        min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
+    nd = if N == 2  # a constant variable has no correlation, but `NaN`
+        NaNMath.min(n_samples^(1 / (2 + N)), nd / (1 - cor(first(vs), last(vs))^2)^(3 // 8))
     else # the >2-dimensional case does not have a nice solution to correlations
         nd
     end
@@ -1615,7 +1617,7 @@ function get_xy(o::OHLC, x, xdiff)
 end
 
 # get the joined vector
-function get_xy(v::AVec{OHLC}, x = eachindex(v))
+function get_xy(v::AVec{<:OHLC}, x = eachindex(v))
     xdiff = 0.3ignorenan_mean(abs.(diff(x)))
     x_out, y_out = zeros(0), zeros(0)
     for (i, ohlc) in enumerate(v)
@@ -1638,10 +1640,10 @@ end
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
-get_xy(v::AVec{OHLC}, x::Formatted) =
+get_xy(v::AVec{<:OHLC}, x::Formatted) =
     ((xs, ys) = get_xy(v, x.data); (Formatted(xs, x.formatter, x.inverse), ys))
 
-@recipe function f(x::AVec, v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(x::AVec, v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     # the bar width needs the dates as numbers, which the type recipe gives
     x isa AVec{<:Dates.TimeType} &&
@@ -1649,7 +1651,7 @@ get_xy(v::AVec{OHLC}, x::Formatted) =
     get_xy(v, x)
 end
 
-@recipe function f(v::AVec{OHLC})  # COV_EXCL_LINE
+@recipe function f(v::AVec{<:OHLC})  # COV_EXCL_LINE
     seriestype := :path
     get_xy(v)
 end
