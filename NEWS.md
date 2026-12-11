@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was
+  always on the right, as does a `legend` on one of these sides with the default `colorbar = :legend` (#4636). A
+  horizontal colorbar takes its length from `colorbar_width` and its thickness from `colorbar_height`
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
   subplot of its own (#5470)
 - `quiver([x, y,] f)` draws the vector field `f(x, y) = (u, v)` as arrows on a grid, the longest one grid step

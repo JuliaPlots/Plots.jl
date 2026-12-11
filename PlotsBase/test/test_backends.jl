@@ -732,6 +732,56 @@ end
     end
 end
 
+@testset "GR puts the colorbar on the side of the plot area given by `colorbar` (#4636)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        function viewports(; kw...)
+            pl = heatmap(rand(5, 5); colorbar_title = "z", xlabel = "x", ylabel = "y", kw...)
+            PlotsBase.prepare_output(pl)
+            vp = first(GRExt.gr_plotarea_viewport(pl[1], 600PlotsBase.px, 400PlotsBase.px, canvas))
+            return vp, GRExt.gr_set_viewport_cmap(pl[1], vp), pl[1].minpad, pl[1]
+        end
+        vp0, _, pad0 = viewports(colorbar = :none)
+        vp, cb = viewports(colorbar = :right)
+        @test vp.xmax < cb.xmin < cb.xmax < vp0.xmax
+        @test (cb.ymin, cb.ymax) == (vp.ymin, vp.ymax)
+        vp, cb, pad = viewports(colorbar = :left)
+        @test cb.xmin < cb.xmax < vp.xmin && vp0.xmin < vp.xmin
+        @test (cb.ymin, cb.ymax) == (vp.ymin, vp.ymax)
+        @test pad[1] > pad0[1] && pad[3] < pad0[3]
+        vp, cb, pad = viewports(colorbar = :top)
+        @test vp.ymax < cb.ymin < cb.ymax < vp0.ymax
+        @test (cb.xmin, cb.xmax) == (vp.xmin, vp.xmax)
+        @test pad[2] > pad0[2] && pad[3] < pad0[3]
+        # below the x axis, its tick labels and its guide
+        vp, cb, pad, sp = viewports(colorbar = :bottom)
+        @test cb.ymin < cb.ymax < vp.ymin - GRExt.gr_axis_height(sp, sp[:xaxis])
+        @test (cb.xmin, cb.xmax) == (vp.xmin, vp.xmax)
+        @test pad[4] > pad0[4] && pad[3] < pad0[3]
+        # `colorbar_width` is the length of a horizontal colorbar and `colorbar_height` its thickness
+        vp, cb = viewports(colorbar = :top, colorbar_width = 0.5, colorbar_height = 0.1)
+        @test GRExt.width(cb) ≈ 0.5GRExt.width(vp) && GRExt.height(cb) ≈ 0.1GRExt.height(vp)
+        @test GRExt.xcenter(cb) ≈ GRExt.xcenter(vp)
+        # `colorbar = :legend` follows the legend
+        @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :bottom)[1]) ≡ :bottom
+        @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :best)[1]) ≡ :right
+
+        io = IOContext(IOBuffer(), :color => true)
+        z = exp.(10rand(10, 10))
+        kws = (
+            (; title = "title"),
+            (; colorbar_scale = :log10),
+            (; colorbar_ticks = [1, 100]),
+            (; seriestype = :contourf),
+            (; seriestype = :contour),
+        )
+        for colorbar in (:left, :top, :bottom), kw in kws
+            @test show(io, heatmap(z; colorbar, colorbar_title = "z", kw...)) isa Nothing
+        end
+    end
+end
+
 @testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for ticks in (false, :none)
