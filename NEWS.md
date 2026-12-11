@@ -53,6 +53,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- PGFPlotsX backend: images, and heatmaps given the edges of their cells, are drawn, where the LaTeX run failed on
+  a mesh one row and column too large
 - PGFPlotsX backend: `mesh3d` splits polygons other than triangles given in `connections` into triangles, as
   Plotly, UnicodePlots and Gaston do, where it threw an error
 - `bar` with a negative value on a log axis draws the other bars from below the smallest positive one, where it

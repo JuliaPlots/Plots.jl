@@ -162,6 +162,17 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "west"
     end
 
+    @testset "Heatmap of cell edges" begin
+        # an image too, drawn as a heatmap of its cell edges
+        for pl in (heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10), plot(rand(PlotsBase.RGB, 2, 3)))
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test (opts["mesh/rows"], opts["mesh/cols"]) == (3, 2)
+        end
+        table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap(0:3, [1, 10, 100], rand(2, 3); yscale = :log10))).contents)).data
+        @test unique(table.content.data[:, 1]) == [0.5, 1.5, 2.5]
+        @test unique(table.content.data[:, 2]) ≈ [sqrt(10), sqrt(1000)]
+    end
+
     @testset "mesh3d of polygons" begin
         pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)])
         table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["patch table"]
