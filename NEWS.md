@@ -445,6 +445,9 @@
   width, where it was thinner at the default size and thicker in larger plots (#5765)
 
 ## Breaking changes
+- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
+  so `gif(anim, "x.mp4")` points to `mp4`, where it gave an mp4 many players could not show, and `"x.png"` to `apng`,
+  where ffmpeg failed (#3764, #3982)
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
   above and below of their own (#3942). The default is 3mm, which is what GR drew, so plots without a margin
   look the same there, and the backends agree on what a margin is
