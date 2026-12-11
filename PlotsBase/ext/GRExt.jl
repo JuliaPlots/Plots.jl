@@ -1882,7 +1882,31 @@ function gr_set_space3d(sp, log = false)
     fov = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? NaN : 30
     cam = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? 0 : NaN
     GR.setspace3d(-90 + azimuth, 90 - elevation, fov, cam)
+    gr_set_aspect3d(sp, -90 + azimuth, 90 - elevation, fov, cam, ((x_min, x_max), (y_min, y_max), (z_min, z_max)))
     return gr_set_projectiontype(sp)
+end
+
+# `GR.setspace3d` fits the axes box to a cube, so an aspect ratio sizes the box by the axis spans, as
+# PythonPlot and Plotly do, through the scale factors and the camera that `GR.setspace3d` derives from them
+function gr_set_aspect3d(sp, ϕ, θ, fov, cam, lims)
+    (ratio = get_aspect_ratio(sp)) ∈ (:none, :auto) && return
+    box = axis_spans(sp) .* (1, ratio ≡ :equal ? 1 : ratio, 1)
+    s = map((b, (lo, hi)) -> 2b / maximum(box) / (hi - lo), box, lims)
+    f = map(((lo, hi), sᵢ) -> (lo + hi) / 2 * sᵢ, lims, s)
+    d = if !(isnan(cam) || iszero(cam))
+        cam
+    elseif isnan(fov) || iszero(fov)
+        √3
+    else
+        abs(√3 / sind(fov / 2))
+    end
+    GR.settransformationparameters(
+        f[1] + d * sind(θ) * cosd(ϕ), f[2] + d * sind(θ) * sind(ϕ), f[3] + d * cosd(θ),
+        -cosd(ϕ) * cosd(θ), -sind(ϕ) * cosd(θ), sind(θ),
+        f...,
+    )
+    setscalefactors3d = Libc.Libdl.dlsym(GR.libGR_handle[], :gr_setscalefactors3d)  # not wrapped by GR.jl
+    return ccall(setscalefactors3d, Nothing, (Float64, Float64, Float64), s[1], s[2], s[3])
 end
 
 function gr_draw_axes(sp, vp)
