@@ -756,7 +756,10 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
             end
         end
         # handle arrows
-        coordinates = if (arrow = opt[:arrow]) isa Arrow
+        arrow = opt[:arrow]
+        log_arrow = arrow isa Arrow && !pgfx_quiver_axes(series[:subplot])
+        log_arrow && push!(segment_opt, pgfx_arrow_tips(arrow) => nothing)
+        coordinates = if arrow isa Arrow && !log_arrow
             arrow_opt = merge(
                 segment_opt,
                 Options(
@@ -962,15 +965,27 @@ end
 
 function pgfx_add_series!(::Val{:quiver}, axis, series_opt, series, series_func, opt)
     if (quiver = opt[:quiver]) ≢ nothing
+        x, y, z = opt[:x], opt[:y], opt[:z]
+        # as drawn by the quiver recipe on other backends
+        arw = opt[:arrow] isa Arrow ? opt[:arrow] : arrow()
+        if !pgfx_quiver_axes(series[:subplot])
+            z ≡ nothing || pgfx_axis!(axis.options, series[:subplot], :z)
+            push!(series_opt, pgfx_arrow_tips(arw) => nothing)
+            for i in eachindex(x)
+                ends = map((p, d) -> [p[i], p[i] + d[i]], z ≡ nothing ? (x, y) : (x, y, z), quiver)
+                push!(axis, series_func(merge(series_opt, Options("forget plot" => nothing)), PGFPlotsX.Coordinates(ends...)))
+            end
+            isempty(x) || delete!(axis.contents[end].options, "forget plot")
+            return pgfx_add_legend!(axis, series, opt)
+        end
         push!(
             series_opt,
             "quiver" => Options(
                 "u" => "\\thisrow{u}",
                 "v" => "\\thisrow{v}",
-                pgfx_arrow(opt[:arrow]) => nothing,
+                pgfx_arrow(arw) => nothing,
             ),
         )
-        x, y, z = opt[:x], opt[:y], opt[:z]
         table = if z ≢ nothing
             push!(series_opt["quiver"], "w" => "\\thisrow{w}")
             pgfx_axis!(axis.options, series[:subplot], :z)
@@ -1055,10 +1070,10 @@ pgfx_get_linestyle(k::AbstractString) = pgfx_get_linestyle(Symbol(k))
 pgfx_get_linestyle(k::Symbol) = get(
     (
         solid = "solid",
-        dash = "dashed",
+        dash = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth",
         dot = "dotted",
-        dashdot = "dashdotted",
-        dashdotdot = "dashdotdotted",
+        dashdot = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth",
+        dashdotdot = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth",
     ),
     k,
     "solid",
@@ -1248,8 +1263,13 @@ function pgfx_get_colorbar_title_style(sp)
 end
 
 ## --------------------------------------------------------------------------------------
-pgfx_arrow(::Nothing) = "every arrow/.append style={-}"
-function pgfx_arrow(arr::Arrow, side = arr.side)
+pgfx_arrow(arr, args...) = "every arrow/.append style={$(pgfx_arrow_tips(arr, args...))}"
+
+# pgfplots draws no `quiver` on a log axis, so arrows there are drawn as paths with arrow tips
+pgfx_quiver_axes(sp) = all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y, :z))
+
+pgfx_arrow_tips(::Nothing, args...) = "-"
+function pgfx_arrow_tips(arr::Arrow, side = arr.side)
     components = ""
     arrow_head = "{Stealth[scale length = $(arr.headlength), scale width = $(arr.headwidth)"
     arr.style ≡ :open && (arrow_head *= ", open")
@@ -1257,7 +1277,7 @@ function pgfx_arrow(arr::Arrow, side = arr.side)
     (side ≡ :both || side ≡ :tail) && (components *= arrow_head)
     components *= "-"
     (side ≡ :both || side ≡ :head) && (components *= arrow_head)
-    return "every arrow/.append style={$components}"
+    return components
 end
 
 function pgfx_filllegend!(series_opt, opt)

@@ -676,6 +676,17 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
+    # native markers have one transparency, so differing fill and stroke alphas are drawn as shapes
+    ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
+    if zi ≡ nothing && ma != msa && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
+        k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
+        s = Shape(shape)
+        if shape in (:rect, :utriangle, :dtriangle)  # GR fills a square with these, the shapes fit in a circle
+            (x0, x1), (y0, y1) = extrema(s.x), extrema(s.y)
+            s = Shape(@.(2(s.x - x0) / (x1 - x0) - 1), @.(2(s.y - y0) / (y1 - y0) - 1))
+        end
+        return gr_draw_marker(series, xi, yi, zi, clims, i, k * msize, strokewidth, s)
+    end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
@@ -2438,6 +2449,30 @@ function gr_draw_markers(
     return
 end
 
+# GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
+# span, where the edges added are out of sight
+function gr_clip_polygon(x, y, sp)
+    all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y)) || return x, y
+    (xlo, xhi), (ylo, yhi) = map(l -> (a = axis_limits(sp, l); a .+ (-1, 1) .* (a[2] - a[1])), (:x, :y))
+    all(xi -> xlo ≤ xi ≤ xhi, x) && all(yi -> ylo ≤ yi ≤ yhi, y) && return x, y
+    pts = collect(zip(float.(x), float.(y)))
+    for (k, lim, keep) in ((1, xlo, ≥), (1, xhi, ≤), (2, ylo, ≥), (2, yhi, ≤))
+        clipped = empty(pts)
+        for (i, p) in enumerate(pts)
+            q = pts[mod1(i - 1, length(pts))]
+            if keep(p[k], lim) ≠ keep(q[k], lim)
+                t = (lim - q[k]) / (p[k] - q[k])
+                push!(clipped, q .+ t .* (p .- q))
+            end
+            keep(p[k], lim) && push!(clipped, p)
+        end
+        isempty(clipped) && return eltype(x)[], eltype(y)[]
+        pts = clipped
+    end
+    push!(pts, first(pts))
+    return first.(pts), last.(pts)
+end
+
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
@@ -2450,7 +2485,8 @@ function gr_draw_shapes(series, clims)
             rng = vcat(rng, rng[1])
 
             # get the segments
-            xseg, yseg = x[rng], y[rng]
+            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot])
+            length(xseg) > 2 || continue
 
             # draw the interior
             fc = get_fillcolor(series, clims, i, gr_colorbar_scale(series))
