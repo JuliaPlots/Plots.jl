@@ -464,6 +464,9 @@
   where the box was always a cube (#5044)
 
 ## Breaking changes
+- `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
+  bars, whose `x` can be their edges, one longer: other lengths throw an `ArgumentError`, where GR drew a scatter with
+  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,

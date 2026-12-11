@@ -297,7 +297,7 @@ with(:gr) do
         @test plot([1, 2, 5], seriestype = :scatterpath) isa PlotsBase.Plot
         @test plot(1:2, 1:2, 1:2, seriestype = :scatter3d) isa PlotsBase.Plot
 
-        let pl = plot(1:2, -1:1, limits_modifiers = :none)
+        let pl = plot([1, 1.5, 2], -1:1, limits_modifiers = :none)
             abline!([0, 3], [5, -5])
             @test xlims(pl) == (+1, +2)
             @test ylims(pl) == (-1, +1)
@@ -444,13 +444,11 @@ with(:gr) do
         end
     end
 
-    @testset "cycling" begin
-        # see github.com/JuliaPlots/Plots.jl/issues/4561
-        # and github.com/JuliaPlots/Plots.jl/issues/2980
-        # cycling arguments is a weird Plots feature - maybe remove in `2.0` ?
-        x = 0.0:0.1:1
-        y = rand(3)
-        show(devnull, scatter(x, y))
-        # show(devnull, plot(x, y))  # currently unsupported
+    @testset "data of different lengths (#2980, #4561)" begin
+        @test_throws "`x` has 11 values and `y` has 3" scatter(0:0.1:1, rand(3))
+        @test_throws "`x` has 3 values and `y` has 11" plot(1:3, 0:0.1:1)
+        @test_throws "`z` has 2 values and `y` has 3" scatter(1:3, 1:3, 1:2)
+        @test bar(0:3, [1, 2, 3]) isa PlotsBase.Plot  # the edges of the bars
+        @test heatmap(1:3, 1:2, rand(2, 3))[1][1][:x] == 1:3
     end
 end
