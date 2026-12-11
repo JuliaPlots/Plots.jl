@@ -408,6 +408,13 @@ end
     @test length(pl.subplots) == 4
     @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
 
+    # `colorbar` gives one bar, for the correlations, next to the panels, github.com/JuliaPlots/Plots.jl/issues/5470
+    pl = corrplot(M; colorbar = true)
+    @test length(pl.subplots) == 17
+    @test PlotsBase.Commons.get_clims(pl[17]) == (-1, 1)
+    @test pl[17][:colorbar] ≢ :none && all(sp -> sp[:colorbar] ≡ :none, pl.subplots[1:16])
+    @test all(sp -> sp[:colorbar] ≡ :none, corrplot(M).subplots)
+
     pl = cornerplot(M)
     @test show(devnull, pl) isa Nothing
     # the histograms in the right column lie along y, github.com/JuliaPlots/Plots.jl/issues/5007

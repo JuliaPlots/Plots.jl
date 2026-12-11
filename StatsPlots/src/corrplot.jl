@@ -16,7 +16,7 @@ The marker color in scatter plots reveals the degree of correlation.
 Pass the desired colorgradient to `markercolor`.
 
 With the default gradient positive correlations are blue, neutral are yellow
-and negative are red. In the 2d-histograms, the color gradient shows the frequency
+and negative are red. `colorbar = true` shows this scale next to the panels. In the 2d-histograms, the color gradient shows the frequency
 of points in that bin (as usual, controlled by `seriescolor`).
 """
 @userplot CorrPlot
@@ -47,7 +47,15 @@ end
     labs = pop!(plotattributes, :label, [""])
 
     link := :x  # need custom linking for y
-    layout := (n, n)
+    # a colorbar asked for goes on a subplot of its own, for the correlations that color the scatters
+    if (cbar = get(plotattributes, :colorbar, false)) ∈ (false, :none)
+        layout := (n, n)
+    else
+        l = PlotsBase.grid(1, 2, widths = [0.9, 0.1])
+        l[1, 1] = PlotsBase.grid(n, n)
+        layout := l
+    end
+    colorbar := :none
     legend := false
     foreground_color_border := nothing
     margin := 1mm
@@ -115,6 +123,21 @@ end
                     vj, vi
                 end
             end
+        end
+    end
+
+    if cbar ∉ (false, :none)
+        @series begin
+            subplot := n^2 + 1
+            seriestype := :scatter
+            marker_z := [0.0]
+            markercolor := grad
+            markeralpha := 1
+            clims := (-1, 1)
+            colorbar := cbar
+            colorbar_ticks --> -1:0.5:1
+            framestyle := :none
+            [NaN], [NaN]
         end
     end
 end
