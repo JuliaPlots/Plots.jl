@@ -355,18 +355,21 @@ end
 # color limits mapped through the colorbar scale, falling back to the extrema of the scaled data
 # whenever a limit is out of the domain of the scale (non-positive data on a log scale)
 function pgfx_colorbar_limits(sp)
-    (sf = pgfx_colorbar_scale_func(sp)) ≡ identity && return get_clims(sp)
+    sf = pgfx_colorbar_scale_func(sp)
     cmin, cmax = map(sf, get_clims(sp))
-    (isnan(cmin) || isnan(cmax)) || return cmin, cmax
-    zmin, zmax = Inf, -Inf
-    for series in series_list(sp)
-        (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
-        for v in Iterators.map(sf, handle_surface(z))
-            isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+    if isnan(cmin) || isnan(cmax)
+        zmin, zmax = Inf, -Inf
+        for series in series_list(sp)
+            (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
+            for v in Iterators.map(sf, handle_surface(z))
+                isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+            end
         end
+        isfinite(zmin) && isfinite(zmax) || return 0.0, 1.0  # nothing left to scale
+        cmin, cmax = isnan(cmin) ? zmin : cmin, isnan(cmax) ? zmax : cmax
     end
-    isfinite(zmin) && isfinite(zmax) || return 0.0, 1.0  # nothing left to scale
-    return isnan(cmin) ? zmin : cmin, isnan(cmax) ? zmax : cmax
+    # pgfplots needs a span, a single value gets the middle of the colormap
+    return cmin == cmax ? (cmin - 0.5, cmax + 0.5) : (cmin, cmax)
 end
 
 PlotsBase.labelfunc(scale::Symbol, backend::PGFPlotsXBackend) =
@@ -454,6 +457,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             )
             sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
             sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
+            pgfx_bare_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -495,11 +500,10 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 cbar_ticks, cbar_labels = get_colorbar_ticks(sp; formatter = formatter)
                 # the colorbar axis carries the scaled meta values, hence its ticks have to be
                 # scaled as well, keeping the unscaled values as labels
-                if (cbar_sf = pgfx_colorbar_scale_func(sp)) ≢ identity
-                    keep = findall(t -> isfinite(cbar_sf(t)), cbar_ticks)
-                    isempty(cbar_labels) || (cbar_labels = cbar_labels[keep])
-                    cbar_ticks = map(cbar_sf, cbar_ticks[keep])
-                end
+                cbar_sf = pgfx_colorbar_scale_func(sp)
+                keep = findall(t -> isfinite(cbar_sf(t)), cbar_ticks)
+                isempty(cbar_labels) || (cbar_labels = cbar_labels[keep])
+                cbar_ticks = map(cbar_sf, cbar_ticks[keep])
                 cticks = curly(join(cbar_ticks, ','))
                 letter = sp[:colorbar] ≡ :top ? :x : :y
 
@@ -740,17 +744,8 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         if (sf = opt[:fillrange]) ≢ nothing && !isfilledcontour(series)
             if sf isa Number || sf isa AVec
                 pgfx_fillrange_series!(axis, series, series_func, i, _cycle(sf, rng), rng)
-            elseif sf isa Tuple && series[:ribbon] ≢ nothing
-                for sfi in sf
-                    pgfx_fillrange_series!(
-                        axis,
-                        series,
-                        series_func,
-                        i,
-                        _cycle(sfi, rng),
-                        rng,
-                    )
-                end
+            elseif sf isa Tuple
+                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> _cycle(f, rng), sf), rng)
             end
             if (
                     i == 1 &&
@@ -773,46 +768,32 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
                 ),
             )
             isempty(opt[:label]) && push!(arrow_opt, "forget plot" => nothing)
-            rx, ry = opt[:x][rng], opt[:y][rng]
-            nx, ny = length(rx), length(ry)
-            x_arrow, y_arrow, x_path, y_path = if arrow.side ≡ :head
-                rx[(nx - 1):nx], ry[(ny - 1):ny], rx[1:(nx - 1)], ry[1:(ny - 1)]
+            letters = RecipesPipeline.is3d(series) ? (:x, :y, :z) : (:x, :y)
+            length(letters) == 3 && push!(arrow_opt["quiver"], "w" => "\\thisrow{w}")
+            cols = map(letter -> opt[letter][rng], letters)
+            n = length(rng)
+            # the start and tip of each arrow, and the path left between them
+            ia, ip = if arrow.side ≡ :head
+                [n - 1, n], 1:(n - 1)
             elseif arrow.side ≡ :tail
-                rx[2:-1:1], ry[2:-1:1], rx[2:nx], ry[2:ny]
+                [2, 1], 2:n
             elseif arrow.side ≡ :both
-                rx[[2, 1, nx - 1, nx]], ry[[2, 1, ny - 1, ny]], rx[2:(nx - 1)], ry[2:(ny - 1)]
+                [2, 1, n - 1, n], 2:(n - 1)
             end
             coords = Table(
                 [
-                    :x => x_arrow[1:2:(end - 1)],
-                    :y => y_arrow[1:2:(end - 1)],
-                    :u => [x_arrow[i] - x_arrow[i - 1] for i in 2:2:lastindex(x_arrow)],
-                    :v => [y_arrow[i] - y_arrow[i - 1] for i in 2:2:lastindex(y_arrow)],
+                    (letter => c[ia[1:2:end]] for (letter, c) in zip(letters, cols))...,
+                    (d => c[ia[2:2:end]] .- c[ia[1:2:end]] for (d, c) in zip((:u, :v, :w), cols))...,
                 ]
             )
             arrow_plot = series_func(merge(series_opt, arrow_opt), coords)
             push!(series_opt, "forget plot" => nothing)
             push!(axis, arrow_plot)
-            Table(x_path, y_path)
+            Table(map(c -> c[ip], cols)...)
         else
             Table(pgfx_series_arguments(series, opt, rng)...)
         end
         push!(axis, series_func(merge(series_opt, segment_opt), coordinates))
-        # fill between functions
-        if sf isa Tuple && series[:ribbon] ≡ nothing
-            sf1, sf2 = sf
-            @assert sf1 == series_index "First index of the tuple has to match the current series index."
-            push!(
-                axis,
-                series_func(
-                    merge(
-                        pgfx_fillstyle(opt, series_index),
-                        Options("forget plot" => nothing),
-                    ),
-                    "fill between [of=$series_id and $(_pgfplotsx_series_ids[Symbol(string(sf2))])]",
-                ),
-            )
-        end
         pgfx_add_legend!(axis, series, opt, k)
     end  # for segments
 
@@ -881,15 +862,21 @@ end
 
 function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func, opt)
     push!(axis.options, "view" => "{0}{90}")
+    # `matrix plot*` puts a cell around each point, so the edges of the cells, as an image gives, become their centers
+    x, y = map((:x, :y), reverse(size(opt[:z]))) do letter, n
+        (v = opt[letter]) isa AVec && length(v) == n + 1 || return v
+        f, invf, _ = scale_inverse_scale_func(series[:subplot][get_attr_symbol(letter, :axis)][:scale])
+        invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2)
+    end
     push!(
         series_opt,
         "matrix plot*" => nothing,
-        "mesh/rows" => length(opt[:x]),
-        "mesh/cols" => length(opt[:y]),
+        "mesh/rows" => length(x),
+        "mesh/cols" => length(y),
         "point meta" => "\\thisrow{meta}",
         "opacity" => something(get_fillalpha(series), 1.0),
     )
-    args = pgfx_series_arguments(series, opt)
+    args = surface_to_vecs(x, y, opt[:z])
     sf = pgfx_colorbar_scale_func(series[:subplot])
     meta = map(r -> any(!isfinite, r) ? NaN : sf(r[3]), zip(args...))
     for arg in args
@@ -911,12 +898,12 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
     PlotsBase.mesh3d_check_connections(opt[:connections])
     ptable = if (cns = opt[:connections]) isa Tuple{Array, Array, Array}  # 0-based indexing
         map((i, j, k) -> "$i $j $k\\\\", cns...)
-    elseif typeof(cns) <: AVec{NTuple{3, Int}}  # 1-based indexing
-        map(c -> "$(c[1] - 1) $(c[2] - 1) $(c[3] - 1)\\\\", cns)
+    elseif cns isa AVec{<:Tuple{Vararg{Integer}}}  # 1-based indexing, other polygons split into triangles
+        ["$(c[1] - 1) $(c[n] - 1) $(c[n + 1] - 1)\\\\" for c in cns for n in 2:(length(c) - 1)]
     else
         """
         Argument connections has to be either a tuple of three arrays (0-based indexing)
-        or an AbstractVector{NTuple{3,Int}} (1-based indexing).
+        or an AbstractVector of NTuples (1-based indexing).
         """ |>
             ArgumentError |>
             throw
@@ -1309,6 +1296,11 @@ else
     default_style
 end
 
+pgfx_bare_axis(sp) = isempty(sp[:title]) && all((:x, :y)) do letter
+    axis = sp[get_attr_symbol(letter, :axis)]
+    axis[:ticks] in (nothing, false, :none) && isempty(PlotsBase.get_guide(axis))
+end
+
 pgfx_thickness_scaling(plt::Plot) = plt[:thickness_scaling]
 pgfx_thickness_scaling(sp::Subplot) = pgfx_thickness_scaling(sp.plt)
 pgfx_thickness_scaling(series) = pgfx_thickness_scaling(series[:subplot])
@@ -1323,10 +1315,9 @@ const pgfx_patterns = (
 )
 
 function pgfx_fillstyle(plotattributes, i = 1)
-    fc = get_fillcolor(plotattributes, i)
-    if (a = get_fillalpha(plotattributes, i)) ≡ nothing
-        a = alpha(single_color(fc))
-    end
+    # a gradient without values to look up takes its middle color
+    fc = single_color(get_fillcolor(plotattributes, i))
+    (a = get_fillalpha(plotattributes, i)) ≡ nothing && (a = alpha(fc))
     # a hatch is drawn in the fill color, without a solid background
     (fs = get_fillstyle(plotattributes, i)) ≡ nothing && return Options("fill" => fc, "fill opacity" => a)
     return Options("pattern" => get(pgfx_patterns, fs, "north east lines"), "pattern color" => fc, "fill opacity" => a)
@@ -1383,8 +1374,10 @@ pgfx_shape_mark(plotattributes, i) =
 
 function pgfx_marker(plotattributes, i = 1)
     shape = _cycle(plotattributes[:markershape], i)
-    cstr =
-        plot_color(get_markercolor(plotattributes, i), get_markeralpha(plotattributes, i))
+    cstr = plot_color(
+        single_color(get_markercolor(plotattributes, i)),
+        get_markeralpha(plotattributes, i),
+    )
     cstr_stroke = plot_color(
         get_markerstrokecolor(plotattributes, i),
         get_markerstrokealpha(plotattributes, i),
@@ -1490,16 +1483,20 @@ end
 function pgfx_fillrange_attrs(fillrange, x, y, z)
     n = length(x)
     x_fill = [x; x[n:-1:1]; x[1]]
-    y_fill = [y; y[n:-1:1]; x[1]]
+    y_fill = [y; y[n:-1:1]; y[1]]
     z_fill = [z; _cycle(fillrange, n:-1:1); z[1]]
     return PGFPlotsX.Coordinates(x_fill, y_fill, z_fill)
 end
+
+# a tuple fills between its lower and upper bounds
+pgfx_fillrange_attrs((lo, hi)::Tuple, x, y) = pgfx_fillrange_attrs(hi, x, lo)
+pgfx_fillrange_attrs((lo, hi)::Tuple, x, y, z) = pgfx_fillrange_attrs(hi, x, y, lo)
 
 pgfx_sanitize_string(p::PlotText) = PlotText(pgfx_sanitize_string(p.str), p.font)
 pgfx_sanitize_string(s::LaTeXString) = LaTeXString(replace(s, r"\\?([#%])" => s"\\\1"))
 function pgfx_sanitize_string(s::AbstractString)
     # regular latex text with the following special characters won't compile if not sanitized (escaped)
-    sanitized = replace(s, r"\\?([#%_&\{\}\$])" => s"\\\1")
+    sanitized = replace(s, r"\\?([#%_&\{\}\$])" => s"\\\1", r"(?<!\\)\^" => s"\\^{}")
     return map(collect(sanitized)) do c
         if isascii(c)
             c
@@ -1723,6 +1720,9 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 ),
             )
         end
+    elseif axis[:ticks] ≢ :native
+        # else pgfplots places ticks, grid lines and room for labels of its own
+        push!(opt, "$(letter)tick" => "\\empty")
     end
 
     # framestyle
