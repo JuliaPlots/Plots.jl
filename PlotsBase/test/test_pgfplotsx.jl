@@ -193,6 +193,16 @@ with(:pgfplotsx) do
         @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
     end
 
+    @testset "Surface of matrix x and y" begin
+        u, v = range(0, 2π, 6), range(0, π, 4)
+        X, Y, Z = [cos(a) * sin(b) for b in v, a in u], [sin(a) * sin(b) for b in v, a in u], [cos(b) for b in v, a in u]
+        for st in (:surface, :wireframe)
+            plots = filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(plot(X, Y, Z; seriestype = st))).contents)
+            @test only(plots)["mesh/rows"] == 6
+            @test only(plots).data.content.data == [vec(X) vec(Y) vec(Z)]
+        end
+    end
+
     @testset "3D docs example" begin
         n = 100
         ts = range(0, stop = 8π, length = n)

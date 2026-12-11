@@ -86,6 +86,9 @@ end
         pl = histogram(randn(100))
         @test !occursin("\e[38;5;0m", sprint(show, MIME("text/plain"), pl; context = :color => true))
 
+        pl = surface([1 2; 1 2], [1 1; 2 2], [1 2; 3 4])
+        @test show(io, pl) isa Nothing
+
         pl = plot(1:3; xscale = :sqrt, yscale = :asinh)
         @test show(io, pl) isa Nothing
 
