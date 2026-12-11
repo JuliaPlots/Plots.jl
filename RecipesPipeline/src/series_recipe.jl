@@ -36,9 +36,10 @@ function _process_seriesrecipe(plt, plotattributes)
     st = Symbol(plotattributes[:seriestype])
     st = plotattributes[:seriestype] = type_alias(plt, st)
 
-    # shapes shouldn't have fillrange set
+    # shapes shouldn't have fillrange set, and in 3d are drawn by the `shape3d` recipe
     if plotattributes[:seriestype] ≡ :shape
         plotattributes[:fillrange] = nothing
+        plotattributes[:z] ≢ nothing && (st = plotattributes[:seriestype] = :shape3d)
     end
 
     # if it's natively supported, finalize processing and pass along to the backend,
