@@ -53,6 +53,9 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- Gaston backend: a legend placed by `(x, y)` or by an angle, a scale gnuplot has no log for, `formatter = :none`
+  and a surface of matrix `x` and `y` are drawn, and `mesh3d` without `connections` says they are needed, where
+  they threw errors
 - An `OffsetArray` keeps its indices as x and y and its values go to the backend 1-based, so `plot`, `surface` and
   `contour` of an `OffsetMatrix` are drawn, where they threw an error on some backends
 - PGFPlotsX backend: images, and heatmaps given the edges of their cells, are drawn, where the LaTeX run failed on
