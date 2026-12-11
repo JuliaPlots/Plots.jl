@@ -16,8 +16,9 @@ The marker color in scatter plots reveals the degree of correlation.
 Pass the desired colorgradient to `markercolor`.
 
 With the default gradient positive correlations are blue, neutral are yellow
-and negative are red. `colorbar = true` shows this scale next to the panels. In the 2d-histograms, the color gradient shows the frequency
+and negative are red. In the 2d-histograms, the color gradient shows the frequency
 of points in that bin (as usual, controlled by `seriescolor`).
+`colorbar = true` shows the scale of the correlations next to the panels.
 """
 @userplot CorrPlot
 
