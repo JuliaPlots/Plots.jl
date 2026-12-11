@@ -831,6 +831,7 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         "mesh/cols" => length(unique(opt[:y])),
         "z buffer" => "sort",
         "opacity" => something(get_fillalpha(series), 1.0),
+        "unbounded coords" => "jump",  # a NaN dropped from the mesh breaks it
     )
     if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
         # `surf` colors by the z coordinate, which has to be replaced by scaled meta data

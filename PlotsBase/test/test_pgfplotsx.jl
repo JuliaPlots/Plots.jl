@@ -162,6 +162,11 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "west"
     end
 
+    @testset "Surface with NaN" begin
+        opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
+        @test opts["unbounded coords"] == "jump"
+    end
+
     @testset "Colorbar of a single value" begin
         for pl in (heatmap(fill(2.0, 2, 2)), scatter([1], [1]; marker_z = [2]))
             axis = first(get_pgf_axes(pl))
