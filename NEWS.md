@@ -55,6 +55,9 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
+  renamed to its attribute before the recipe ran and the keyword kept its default. It also takes a value given
+  under the attribute's own name, as `bins` (#4427)
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
