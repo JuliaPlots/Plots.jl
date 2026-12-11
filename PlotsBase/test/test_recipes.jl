@@ -31,6 +31,25 @@ using OffsetArrays
     end
 end
 
+@testset "Recipe keywords named like an alias (#4427)" begin
+    struct AliasKwPlot end
+    @recipe function f(::AliasKwPlot; kwarg = 10, nbins = 10)
+        label := "$kwarg $nbins"
+        1:3
+    end
+    struct BinsKwPlot end
+    @recipe function f(::BinsKwPlot; bins = 10)
+        label := "$bins"
+        1:3
+    end
+    label(pl) = pl[1][1][:label]
+    @test label(plot(AliasKwPlot(); kwarg = 5, nbins = 5)) == "5 5"
+    @test label(plot(AliasKwPlot(); bins = 7)) == "10 7"
+    @test label(plot(AliasKwPlot())) == "10 10"
+    @test label(plot(BinsKwPlot(); nbins = 5)) == "5"
+    @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
+end
+
 @testset "Shapes in 3d (#2845)" begin
     # a concave L, filled as triangles that cover it
     x, y = [0, 2, 2, 1, 1, 0], [0, 0, 1, 1, 2, 2]
