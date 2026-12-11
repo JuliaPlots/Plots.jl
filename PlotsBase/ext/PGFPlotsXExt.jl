@@ -1055,10 +1055,10 @@ pgfx_get_linestyle(k::AbstractString) = pgfx_get_linestyle(Symbol(k))
 pgfx_get_linestyle(k::Symbol) = get(
     (
         solid = "solid",
-        dash = "dash pattern=on 6pt off 3pt",
+        dash = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth",
         dot = "dotted",
-        dashdot = "dash pattern=on 6pt off 3pt on \\pgflinewidth off 3pt",
-        dashdotdot = "dash pattern=on 6pt off 3pt on \\pgflinewidth off 3pt on \\pgflinewidth off 3pt",
+        dashdot = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth",
+        dashdotdot = "dash pattern=on 6\\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth on \\pgflinewidth off 3\\pgflinewidth",
     ),
     k,
     "solid",

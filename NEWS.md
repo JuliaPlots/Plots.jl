@@ -396,7 +396,8 @@
   spanned about -1 to 1
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
-- PGFPlotsX backend: the `:dash`, `:dashdot` and `:dashdotdot` line styles use longer dashes, so they tell apart from each other and from `:dot` in the lines and the legend (#4044)
+- PGFPlotsX backend: the `:dash`, `:dashdot` and `:dashdotdot` line styles use longer dashes, which grow with the line
+  width, so they tell apart from each other and from `:dot` in the lines and the legend (#4044)
 - A `shape` given `z` is filled in 3d, as a mesh of the triangles of each polygon, where only its outline was drawn
   (#2845)
 - `steppre` and `steppost` take categorical (string) values, where they threw a conversion error
