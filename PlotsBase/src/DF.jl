@@ -47,6 +47,7 @@ function df_helper(d, x)
         syms = Any[]
         vars = Symbol[]
         plot_call = parse_table_call!(d, x, syms, vars)
+        isdotted(plot_call.args[1]) && (plot_call.args[1] = broadcast_function(plot_call.args[1]))
         names = gensym()
         compute_vars = Expr(
             :(=),
@@ -90,6 +91,7 @@ function parse_table_call!(d, x::Expr, syms, vars)
         isa(x.args[2], QuoteNode) && return x
     elseif x.head ≡ :call
         x.args[1] ≡ :^ && length(x.args) == 2 && return x.args[2]
+        is_symbol_call(x) && return parse_table_call!(d, QuoteNode(Symbol(x.args[2])), syms, vars)
         if x.args[1] ≡ :cols
             if length(x.args) == 1
                 push!(x.args, :($(@__MODULE__).column_names($d)))
@@ -124,6 +126,12 @@ function parse_table_call!(d, x::Expr, syms, vars)
     return Expr(x.head, (parse_table_call!(d, arg, syms, vars) for arg in x.args)...)
 end
 
+is_symbol_call(x) = x.head ≡ :call && length(x.args) == 2 && x.args[1] ≡ :Symbol && x.args[2] isa String
+
+isdotted(f) = f isa Symbol && (s = string(f); length(s) > 1 && s[1] == '.' && Base.isoperator(Symbol(s[2:end])))
+
+broadcast_function(f) = Expr(:call, GlobalRef(Base, :BroadcastFunction), Symbol(string(f)[2:end]))
+
 function column_names(t)
     s = Tables.schema(t)
     return s ≡ nothing ? propertynames(first(Tables.rows(t))) : s.names
@@ -153,6 +161,7 @@ else
 end
 
 stringify(x) = filter(t -> t != ':', string(x))
+stringify(x::Expr) = is_symbol_call(x) ? x.args[2] : filter(t -> t != ':', string(x))
 
 compute_name(names, i::Int) = names[i]
 compute_name(names, i::Symbol) = i

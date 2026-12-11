@@ -363,6 +363,8 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- `@df` accepts a column name written as `Symbol("a b")` (#5444), and a dotted operator such as `.|>` at the top
+  of the expression (#5297)
 - Subplots whose padding takes up the whole plot share what is left of it, where the last ones were pushed off the
   bottom or right edge (#4246)
 - A log axis leaves values ≤ 0 out of its limits, which came out as `(0, NaN)`, so GR drew an empty axis and PythonPlot
