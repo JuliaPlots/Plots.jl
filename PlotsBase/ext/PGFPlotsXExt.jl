@@ -1664,6 +1664,16 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     else
         axis_limits(sp, letter)
     end
+    if !is_log_scale && !ispolar(sp)
+        # pgfplots scales the values by the power of 10 that takes the larger limit to at least 1500, and the unit of
+        # the axis, its length over the scaled span, must stay below TeX's largest dimension of 16384pt
+        len = max(width(bbox(sp)), height(bbox(sp))) / pt
+        datascale = exp10(ceil(log10(1500 / max(abs(lims[1]), abs(lims[2])))))
+        if (minspan = len / 16384 / datascale) > lims[2] - lims[1]
+            mid = (lims[1] + lims[2]) / 2
+            lims = (mid - minspan / 2, mid + minspan / 2)
+        end
+    end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
 
     if axis[:ticks] ∉ (nothing, false, :none, :native) && framestyle ≢ :none
