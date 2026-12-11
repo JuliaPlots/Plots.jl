@@ -150,9 +150,7 @@ _argnames(names, x::Expr) =
 
 _arg2string(names, x) = stringify(x)
 _arg2string(names, x::Expr) =
-if is_symbol_call(x)
-    x.args[2]
-elseif x.head ≡ :call && x.args[1] ≡ :cols
+if x.head ≡ :call && x.args[1] ≡ :cols
     :($(@__MODULE__).compute_name($names, $(x.args[2])))
 elseif x.head ≡ :call && x.args[1] ≡ :hcat
     hcat(stringify.(x.args[2:end])...)
@@ -163,6 +161,7 @@ else
 end
 
 stringify(x) = filter(t -> t != ':', string(x))
+stringify(x::Expr) = is_symbol_call(x) ? x.args[2] : filter(t -> t != ':', string(x))
 
 compute_name(names, i::Int) = names[i]
 compute_name(names, i::Symbol) = i
