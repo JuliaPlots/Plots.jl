@@ -149,6 +149,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :plot_titlelocation,
         :plot_titlevspan,
         :polar,
+        :theta_offset,
         :aspect_ratio,
         :normalize,
         :weights,
@@ -540,7 +541,7 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     yaxis = sp[:yaxis]
 
     α = 0:45:315
-    a = α .+ 90
+    a = α .+ 90 .- rad2deg(sp[:theta_offset])
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
@@ -2297,6 +2298,7 @@ function gr_add_series(sp, series)
     # recompute data
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
+        x = x .+ sp[:theta_offset]
         if is_2tuple(frng)
             (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
             frng, fillx = (fy1, fy2), (fx1, fx2)
@@ -2501,7 +2503,7 @@ end
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
-        x, y = PlotsBase.convert_to_polar(x, y, gr_y_axislims(series[:subplot]))
+        x, y = PlotsBase.convert_to_polar(x .+ series[:subplot][:theta_offset], y, gr_y_axislims(series[:subplot]))
     end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
@@ -2568,7 +2570,7 @@ function gr_draw_contour(series, x, y, z, clims)
     filled = series[:fillrange] ≢ nothing
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
-        x, y, z = gr_polar_contour_grid(x, y, z, gr_y_axislims(series[:subplot]))
+        x, y, z = gr_polar_contour_grid(x .+ series[:subplot][:theta_offset], y, z, gr_y_axislims(series[:subplot]))
     end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
@@ -2723,7 +2725,7 @@ function gr_draw_heatmap(series, x, y, z, clims)
             rad_max = gr_y_axislims(sp)[2]
             GR.setwindow(-rad_max, rad_max, -rad_max, rad_max)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
-            GR.nonuniformpolarcellarray(rad2deg.(x), y, w, h, rgba)
+            GR.nonuniformpolarcellarray(rad2deg.(x .+ sp[:theta_offset]), y, w, h, rgba)
         elseif x isa AbstractMatrix  # a curvilinear grid, with the corners of each cell
             GR.setfillintstyle(GR.INTSTYLE_SOLID)
             GR.setlinetype(GR.LINETYPE_SOLID)

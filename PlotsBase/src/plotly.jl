@@ -137,6 +137,7 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :orientation,
         # :overwrite_figure,
         :polar,
+        :theta_offset,
         :plot_title,
         :plot_title_font_color,
         :plot_title_font_family,
@@ -504,8 +505,10 @@ function plotly_layout(plt::Plot)
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
             x_domain, y_domain = plotly_domain(sp)
-            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] =
-                KW(:domain => KW(:x => x_domain, :y => y_domain))
+            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
+                :domain => KW(:x => x_domain, :y => y_domain),
+                :angularaxis => KW(:rotation => rad2deg(sp[:theta_offset])),
+            )
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
