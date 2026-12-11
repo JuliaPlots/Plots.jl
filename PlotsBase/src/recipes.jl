@@ -218,7 +218,8 @@ make_steps(x, st, even) = x
 function make_steps(x::AbstractArray, st, even)
     n = length(x)
     n == 0 && return zeros(0)
-    newx = zeros(2n - (even ? 0 : 1))
+    # categories step too, as strings
+    newx = Vector{eltype(x) <: Number ? float(eltype(x)) : eltype(x)}(undef, 2n - (even ? 0 : 1))
     xstartindex = firstindex(x)
     newx[1] = x[xstartindex]
     for i in 2:n
