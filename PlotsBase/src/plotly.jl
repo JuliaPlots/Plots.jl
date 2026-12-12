@@ -507,7 +507,10 @@ function plotly_layout(plt::Plot)
             x_domain, y_domain = plotly_domain(sp)
             plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
                 :domain => KW(:x => x_domain, :y => y_domain),
-                :angularaxis => KW(:rotation => rad2deg(sp[:theta_offset])),
+                :angularaxis => KW(
+                    :rotation => rad2deg(sp[:theta_offset]),
+                    :direction => sp[:xaxis][:flip] ? "clockwise" : "counterclockwise",
+                ),
             )
         else
             x_domain, y_domain = plotly_domain(sp)
@@ -623,8 +626,6 @@ function plotly_layout(plt::Plot)
                 end
             end
         end
-
-        ispolar(sp) && (plotattributes_out[:direction] = "counterclockwise")
 
         plotattributes_out
     end

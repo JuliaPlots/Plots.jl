@@ -381,10 +381,12 @@ Sys.isunix() && with(:plotly) do
         @test all(endswith.(PlotsBase.plotly_series(pl)[1][:x], ["0$i:00:00" for i in 1:3]))
     end
 
-    @testset "Polar plot turned by `theta_offset` (#4223)" begin
-        pl = plot(1:5; proj = :polar, theta_offset = π / 2)
+    @testset "Polar plot turned by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
+        pl = plot(1:5; proj = :polar, theta_offset = π / 2, xflip = true)
         PlotsBase.prepare_output(pl)
-        @test PlotsBase.plotly_layout(pl)[:polar][:angularaxis][:rotation] ≈ 90
+        angularaxis = PlotsBase.plotly_layout(pl)[:polar][:angularaxis]
+        @test angularaxis[:rotation] ≈ 90
+        @test angularaxis[:direction] == "clockwise"
     end
 
     @testset "Polar subplot domain (#2963)" begin

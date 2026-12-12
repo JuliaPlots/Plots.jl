@@ -535,13 +535,16 @@ end
 # a polar heatmap fills the circle, so its grid and ticks are drawn after it
 gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, series_list(sp))
 
+# the angle at which a polar subplot draws `θ`, counterclockwise from the right
+gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
+
 function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     GR.savestate()
     xaxis = sp[:xaxis]
     yaxis = sp[:yaxis]
 
     α = 0:45:315
-    a = α .+ 90 .- rad2deg(sp[:theta_offset])
+    a = 90 .- rad2deg(sp[:theta_offset]) .+ (xaxis[:flip] ? -α : α)
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
@@ -2298,7 +2301,7 @@ function gr_add_series(sp, series)
     # recompute data
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
-        x = x .+ sp[:theta_offset]
+        x = gr_polar_theta(sp, x)
         if is_2tuple(frng)
             (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
             frng, fillx = (fy1, fy2), (fx1, fx2)
@@ -2503,7 +2506,7 @@ end
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
-        x, y = PlotsBase.convert_to_polar(x .+ series[:subplot][:theta_offset], y, gr_y_axislims(series[:subplot]))
+        x, y = PlotsBase.convert_to_polar(gr_polar_theta(series[:subplot], x), y, gr_y_axislims(series[:subplot]))
     end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
@@ -2546,6 +2549,7 @@ end
 
 # resample (θ, r) data onto a cartesian grid over the unit disk
 function gr_polar_contour_grid(θ, r, z, (rmin, rmax), n = 300)
+    first(θ) > last(θ) && ((θ, z) = (reverse(θ), reverse(z; dims = 1)))
     xs = range(-1, 1, n)
     zs = fill(NaN, n, n)
     for j in 1:n, i in 1:n
@@ -2570,7 +2574,7 @@ function gr_draw_contour(series, x, y, z, clims)
     filled = series[:fillrange] ≢ nothing
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
-        x, y, z = gr_polar_contour_grid(x .+ series[:subplot][:theta_offset], y, z, gr_y_axislims(series[:subplot]))
+        x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_y_axislims(series[:subplot]))
     end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
@@ -2725,7 +2729,7 @@ function gr_draw_heatmap(series, x, y, z, clims)
             rad_max = gr_y_axislims(sp)[2]
             GR.setwindow(-rad_max, rad_max, -rad_max, rad_max)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
-            GR.nonuniformpolarcellarray(rad2deg.(x .+ sp[:theta_offset]), y, w, h, rgba)
+            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), y, w, h, rgba)
         elseif x isa AbstractMatrix  # a curvilinear grid, with the corners of each cell
             GR.setfillintstyle(GR.INTSTYLE_SOLID)
             GR.setlinetype(GR.LINETYPE_SOLID)

@@ -150,7 +150,7 @@ const _arg_desc = KW(
     :annotation_font_color => (ColorType, "Annotations color."),
     :projection => (Union{AStr, Symbol}, "`3d` or `polar`."),
     :projection_type => (Symbol, "3d plots projection type: :auto (backend dependent), :persp(ective), :ortho(graphic)."),
-    :theta_offset => (Real, "Angle in radians at which a polar plot puts its zero angle, counterclockwise from the right: `π/2` puts it at the top."),
+    :theta_offset => (Real, "Angle in radians at which a polar plot puts its zero angle, counterclockwise from the right: `π/2` puts it at the top. `xflip = true` runs the angles clockwise."),
     :aspect_ratio => (Union{Symbol, Real}, "Plot area is resized so that 1 y-unit is the same size as `aspect_ratio` x-units. With `:none`, images inherit aspect ratio of the plot area. Use `:equal` for unit aspect ratio."),
     :margin => (Union{Tuple, Real}, "A length such as `(5, :mm)` or `5 * PlotsBase.mm` (`px`, `cm`, `inch` and `pt` likewise). Base for individual margins... not directly used. Specifies the padding around subplots, outside their ticks, guides and title, so `0mm` leaves no border."),
     :left_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding to the left of the subplot (`:match` matches `:margin`)."),
