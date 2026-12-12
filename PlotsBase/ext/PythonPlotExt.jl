@@ -188,6 +188,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :orientation,
         :overwrite_figure,
         :polar,
+        :theta_offset,
         :normalize,
         :weights,
         :contours,
@@ -1328,6 +1329,10 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             _py_set_scale(ax, sp, axis)
             _py_set_lims(ax, sp, axis)
             (ispolar(sp) && letter ≡ :y) && ax.set_rlabel_position(90)
+            if ispolar(sp) && letter ≡ :x
+                ax.set_theta_offset(sp[:theta_offset])
+                ax.set_theta_direction(axis[:flip] ? -1 : 1)
+            end
             ticks = framestyle ≡ :none ? nothing : get_ticks(sp, axis)
 
             has_major_ticks = ticks ≢ :none && ticks ≢ nothing && ticks ≢ false
