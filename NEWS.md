@@ -57,6 +57,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- PlotThemes: the axis guides of the `:gruvbox_dark` theme are as light as the rest of its text, where they were
+  dark on its dark background and hard to read
 - RecipesPipeline: a `DefaultsDict` iterates without collecting its keys first, so it allocates nothing, where
   iterating over 200 attributes allocated 48 kB, and is about 70 times faster (#4437)
 - StatsPlots: `marginalkde` builds the interpolation of the 2D density once, where it built it for each point to
