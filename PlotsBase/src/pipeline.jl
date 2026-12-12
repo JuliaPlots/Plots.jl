@@ -139,6 +139,7 @@ function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
                     :x => sx,
                     :y => sy,
                     :fillrange => nothing,
+                    :marker_z => nothing,
                     :label => "",
                     :primary => false,
                 ),
@@ -190,6 +191,11 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         for (k, v) in kw
             w = v isa Tuple ? map(RecipesPipeline._one_based, v) : RecipesPipeline._one_based(v)
             w ≡ v || (kw[k] = w)
+        end
+
+        mz, y = get(kw, :marker_z, nothing), get(kw, :y, nothing)
+        if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y)
+            throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
         end
 
         rib = get(kw, :ribbon, default(:ribbon))

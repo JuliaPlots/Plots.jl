@@ -26,6 +26,23 @@ import RecipesBase: @recipe
 
     delete!(dd, :qux)
     @test !haskey(dd, :qux)
+
+    # github.com/JuliaPlots/Plots.jl/issues/4437
+    dd = DefaultsDict(Dict{Symbol, Any}(:a => 1, :b => 2), Dict{Symbol, Any}(Symbol(:k, i) => i for i in 1:100))
+    dd[:k3] = -3
+    @test length(dd) == length(collect(dd)) == 102
+    @test collect(keys(dd))[1:3] == collect(explicitkeys(dd))
+    @test Dict(dd) == merge(dd.defaults, dd.explicit)
+    function count_pairs(d)
+        n = 0
+        for _ in d
+            n += 1
+        end
+        return n
+    end
+    count_pairs(dd)
+    @test @allocated(count_pairs(dd)) == 0
+    @test isempty(DefaultsDict(Dict{Symbol, Any}(), Dict{Symbol, Any}()))
 end
 
 @testset "coverage" begin
