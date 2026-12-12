@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
+  [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
 - `gif`, `mp4` and the other animation savers return an `AnimationFile`, named for any format, and `AnimatedGif` is a
   deprecated alias of it (#3862)
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
