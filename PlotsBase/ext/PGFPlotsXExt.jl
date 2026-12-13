@@ -901,10 +901,11 @@ end
 
 function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func, opt)
     PlotsBase.mesh3d_check_connections(opt[:connections])
-    ptable = if (cns = opt[:connections]) isa Tuple{Array, Array, Array}  # 0-based indexing
-        map((i, j, k) -> "$i $j $k\\\\", cns...)
+    ptable, face = if (cns = opt[:connections]) isa Tuple{Array, Array, Array}  # 0-based indexing
+        map((i, j, k) -> "$i $j $k", cns...), eachindex(cns[1])
     elseif cns isa AVec{<:Tuple{Vararg{Integer}}}  # 1-based indexing, other polygons split into triangles
-        ["$(c[1] - 1) $(c[n] - 1) $(c[n + 1] - 1)\\\\" for c in cns for n in 2:(length(c) - 1)]
+        ["$(c[1] - 1) $(c[n] - 1) $(c[n + 1] - 1)" for c in cns for n in 2:(length(c) - 1)],
+            [m for (m, c) in enumerate(cns) for _ in 3:length(c)]
     else
         """
         Argument connections has to be either a tuple of three arrays (0-based indexing)
@@ -913,12 +914,25 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
             ArgumentError |>
             throw
     end
+    fill = if opt[:fill_z] ≡ nothing
+        ("patch table" => join(ptable .* "\\\\", "\n        "), "fill" => opt[:fillcolor])
+    else
+        # a color for each face, after a header, as pgfplots takes a first row that isn't numeric for one
+        rows = map(ptable, face) do t, m
+            c = single_color(get_fillcolor(series, m))
+            "$t rgb=$(red(c)),$(green(c)),$(blue(c))"
+        end
+        (
+            "patch table with point meta" => join(["i j k c"; rows] .* "\\\\", "\n        "),
+            "point meta" => "explicit symbolic",
+            "mesh/color input" => "explicit",
+        )
+    end
     push!(
         series_opt,
         "patch" => nothing,
         "table/row sep" => "\\\\",
-        "patch table" => join(ptable, "\n        "),
-        "fill" => opt[:fillcolor],
+        fill...,
         "faceted color" => opt[:linecolor],
         "opacity" => something(get_fillalpha(series), 1.0),
         "draw opacity" => something(get_linealpha(series), 1.0),
