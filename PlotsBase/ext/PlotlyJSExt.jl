@@ -50,7 +50,11 @@ for (mime, fmt) in (
         "image/eps" => "eps",
     )
     @eval PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{PlotlyJSBackend}) =
-        PlotlyJS.savefig(io, plotlyjs_syncplot(plt), format = $fmt, width = plt[:size][1], height = plt[:size][2])
+        PlotlyJS.savefig(
+        io, plotlyjs_syncplot(plt);
+        format = $fmt, width = plt[:size][1], height = plt[:size][2],
+        scale = $fmt == "png" ? plt[:dpi] / PlotsBase.DPI : 1,
+    )
 end
 
 # Use the Plotly implementation for json and html:

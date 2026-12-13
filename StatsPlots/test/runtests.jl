@@ -294,6 +294,9 @@ end
     y = randn(rng, 1024)
     pl = marginalkde(x, x + y)
     @test show(devnull, pl) isa Nothing
+    k = StatsPlots.KernelDensity.kde((x, x + y))
+    ps = [pdf(k, a, b) for (a, b) in zip(x, x + y)]
+    @test pl[2][1][:levels] ≈ quantile(ps, range(0.1, 0.9, length = 9))
 
     # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
     @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
@@ -353,6 +356,16 @@ end
         end
     end
 
+    # samples of two variables give the contours of their 2D density (#5501), one variable keeps its 1D density
+    with(:gr) do
+        a, b = randn(StableRNG(1), 500), randn(StableRNG(2), 500)
+        s, k = density(a, b)[1][1], StatsPlots.KernelDensity.kde((a, b))
+        @test s[:seriestype] ≡ :contour
+        @test s[:x] == k.x && s[:y] == k.y
+        @test all(s[:seriestype] ≡ :path for s in density(b; group = repeat(1:2, 250)).series_list)
+        @test plot(a, b; seriestype = :density)[1][1][:seriestype] ≡ :path
+    end
+
     # the axis of the samples takes the formatter or unit of their type (#5637)
     days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
     for f in (density, cdensity, ecdfplot, ea_histogram)
@@ -407,6 +420,13 @@ end
     pl = corrplot([M[:, 1], M[:, 2]])
     @test length(pl.subplots) == 4
     @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
+
+    # `colorbar` gives one bar, for the correlations, next to the panels, github.com/JuliaPlots/Plots.jl/issues/5470
+    pl = corrplot(M; colorbar = true)
+    @test length(pl.subplots) == 17
+    @test PlotsBase.Commons.get_clims(pl[17]) == (-1, 1)
+    @test pl[17][:colorbar] ≢ :none && all(sp -> sp[:colorbar] ≡ :none, pl.subplots[1:16])
+    @test all(sp -> sp[:colorbar] ≡ :none, corrplot(M).subplots)
 
     pl = cornerplot(M)
     @test show(devnull, pl) isa Nothing
@@ -748,4 +768,11 @@ end
         @test show(devnull, boxplot(x, y)) isa Nothing
         @test show(devnull, violin(x, y)) isa Nothing
     end
+end
+
+@testset "@df expressions" begin
+    t = (t0 = 1:3, var"a b" = [1.0, 2, 3], a = [1.0, 2, 3], b = [4.0, 5, 6])
+    pl = @df t plot(:t0, Symbol("a b"))
+    @test pl[1][1][:y] == t.a
+    @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end
