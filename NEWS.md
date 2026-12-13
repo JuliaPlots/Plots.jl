@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
+  `Normal` by default (#5418)
 - `stem` and `stem!` draw a stem plot, the same as `sticks`, after the `:stem` alias of its series type (#4754)
 - PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
   [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
