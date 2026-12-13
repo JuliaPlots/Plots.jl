@@ -60,7 +60,6 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
-        :markerstrokestyle,
         :fill,
         :fillrange,
         :fillcolor,

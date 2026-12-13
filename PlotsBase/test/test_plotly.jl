@@ -426,6 +426,11 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "markerstrokestyle is not supported (#4877)" begin
+        delete!(get!(Set{Symbol}, PlotsBase._already_warned, :plotly), :markerstrokestyle)
+        @test_logs (:warn, r"markerstrokestyle not supported") scatter(1:2; markerstrokestyle = :dash)
+    end
+
     @testset "3d annotations are placed in the scene (#362)" begin
         pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
         lay = PlotsBase.plotly_layout(pl)
