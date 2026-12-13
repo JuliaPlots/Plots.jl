@@ -4,6 +4,14 @@
 ## Unreleased
 
 ### Features
+- PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
+  [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
+- GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was
+  always on the right, as does a `legend` on one of these sides with the default `colorbar = :legend` (#4636). A
+  horizontal colorbar takes its length from `colorbar_width` and its thickness from `colorbar_height`
+- `theta_offset` turns a polar plot: it is the angle, in radians counterclockwise from the right, at which the zero
+  angle lies, so `theta_offset = π / 2` puts it at the top (#4223), and `xflip = true` runs the angles clockwise
+  (#3396). Supported by the `gr`, `pythonplot` and `plotly`/`plotlyjs` backends
 - `gif`, `mp4` and the other animation savers return an `AnimationFile`, named for any format, and `AnimatedGif` is a
   deprecated alias of it (#3862)
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
@@ -59,6 +67,13 @@
 ### Fixed
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
+- PlotThemes: the axis guides of the `:gruvbox_dark` theme are as light as the rest of its text, where they were
+  dark on its dark background and hard to read
+- A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
+  renamed to its attribute before the recipe ran and the keyword kept its default. It also takes a value given
+  under the attribute's own name, as `bins` (#4427)
+- PGFPlotsX backend: `mesh3d` with `fill_z` colors each face by its value, as GR, PythonPlot and Plotly do, where the
+  LaTeX output failed on the gradient (part of #3480)
 - RecipesPipeline: a `DefaultsDict` iterates without collecting its keys first, so it allocates nothing, where
   iterating over 200 attributes allocated 48 kB, and is about 70 times faster (#4437)
 - StatsPlots: `marginalkde` builds the interpolation of the 2D density once, where it built it for each point to
@@ -474,6 +489,9 @@
   where the box was always a cube (#5044)
 
 ## Breaking changes
+- `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
+  bars, whose `x` can be their edges, one longer: other lengths throw an `ArgumentError`, where GR drew a scatter with
+  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980)
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
   cut and a shorter one threw a `BoundsError` when drawing (#4077)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored

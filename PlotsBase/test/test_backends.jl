@@ -269,6 +269,41 @@ end
     end
 end
 
+@testset "GR turns a polar plot by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
+    with(:gr) do
+        for flip in (false, true)
+            pl = plot([0, π / 2], [1, 1]; projection = :polar, theta_offset = π / 2, xflip = flip)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+            x0, y0, x1, y1 = parse.(Float64, pts.captures)
+            # θ = 0 lies above the center, θ = π / 2 left of it, or right of it clockwise
+            @test (x0 > x1) == !flip && y0 < y1
+        end
+        # a heatmap turns with it, also past 2π
+        z = zeros(2, 12)
+        z[2, 1] = 1
+        for (off, above) in ((π / 2, true), (3π / 2, false))
+            fn = tempname() * ".png"
+            png(heatmap(range(0, 2π, 13), 0:2, z; projection = :polar, theta_offset = off, colorbar = false), fn)
+            img = FileIO.load(fn)
+            hot = findall(c -> red(c) > 0.9 && green(c) > 0.9 && blue(c) < 0.8, img)
+            rows = first.(Tuple.(hot))
+            @test (sum(rows) / length(rows) < size(img, 1) / 2) == above
+        end
+        cols = map((false, true)) do flip
+            fn = tempname() * ".png"
+            pl = contourf(
+                range(0, 2π, 25), 0:1, (t, r) -> float(t < π / 6); levels = [0, 0.5, 1], color = cgrad([:white, :red]),
+                projection = :polar, theta_offset = π / 2, xflip = flip, colorbar = false,
+            )
+            png(pl, fn)
+            hot = findall(c -> red(c) > 0.9 && green(c) < 0.3, FileIO.load(fn))
+            sum(last.(Tuple.(hot))) / length(hot)
+        end
+        @test cols[1] < cols[2]
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -732,6 +767,56 @@ end
     end
 end
 
+@testset "GR puts the colorbar on the side of the plot area given by `colorbar` (#4636)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        function viewports(; kw...)
+            pl = heatmap(rand(5, 5); colorbar_title = "z", xlabel = "x", ylabel = "y", kw...)
+            PlotsBase.prepare_output(pl)
+            vp = first(GRExt.gr_plotarea_viewport(pl[1], 600PlotsBase.px, 400PlotsBase.px, canvas))
+            return vp, GRExt.gr_set_viewport_cmap(pl[1], vp), pl[1].minpad, pl[1]
+        end
+        vp0, _, pad0 = viewports(colorbar = :none)
+        vp, cb = viewports(colorbar = :right)
+        @test vp.xmax < cb.xmin < cb.xmax < vp0.xmax
+        @test (cb.ymin, cb.ymax) == (vp.ymin, vp.ymax)
+        vp, cb, pad = viewports(colorbar = :left)
+        @test cb.xmin < cb.xmax < vp.xmin && vp0.xmin < vp.xmin
+        @test (cb.ymin, cb.ymax) == (vp.ymin, vp.ymax)
+        @test pad[1] > pad0[1] && pad[3] < pad0[3]
+        vp, cb, pad = viewports(colorbar = :top)
+        @test vp.ymax < cb.ymin < cb.ymax < vp0.ymax
+        @test (cb.xmin, cb.xmax) == (vp.xmin, vp.xmax)
+        @test pad[2] > pad0[2] && pad[3] < pad0[3]
+        # below the x axis, its tick labels and its guide
+        vp, cb, pad, sp = viewports(colorbar = :bottom)
+        @test cb.ymin < cb.ymax < vp.ymin - GRExt.gr_axis_height(sp, sp[:xaxis])
+        @test (cb.xmin, cb.xmax) == (vp.xmin, vp.xmax)
+        @test pad[4] > pad0[4] && pad[3] < pad0[3]
+        # `colorbar_width` is the length of a horizontal colorbar and `colorbar_height` its thickness
+        vp, cb = viewports(colorbar = :top, colorbar_width = 0.5, colorbar_height = 0.1)
+        @test GRExt.width(cb) ≈ 0.5GRExt.width(vp) && GRExt.height(cb) ≈ 0.1GRExt.height(vp)
+        @test GRExt.xcenter(cb) ≈ GRExt.xcenter(vp)
+        # `colorbar = :legend` follows the legend
+        @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :bottom)[1]) ≡ :bottom
+        @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :best)[1]) ≡ :right
+
+        io = IOContext(IOBuffer(), :color => true)
+        z = exp.(10rand(10, 10))
+        kws = (
+            (; title = "title"),
+            (; colorbar_scale = :log10),
+            (; colorbar_ticks = [1, 100]),
+            (; seriestype = :contourf),
+            (; seriestype = :contour),
+        )
+        for colorbar in (:left, :top, :bottom), kw in kws
+            @test show(io, heatmap(z; colorbar, colorbar_title = "z", kw...)) isa Nothing
+        end
+    end
+end
+
 @testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for ticks in (false, :none)
@@ -825,6 +910,15 @@ end
         line = pl[1][1][:serieshandle][1][0]
         @test PythonPlot.pyconvert(Vector{Float64}, line.get_ydata()) == [1, 1, 2]
         @test PythonPlot.pyconvert(Vector{Float64}, line.get_xdata()) ≈ [0, -π / 2, π]
+    end
+end
+
+@testset "PythonPlot turns a polar plot by `theta_offset` (#4223)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; projection = :polar, theta_offset = π / 2, xflip = true)
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Float64, pl[1].o.get_theta_offset()) ≈ π / 2
+        @test PythonPlot.pyconvert(Int, pl[1].o.get_theta_direction()) == -1
     end
 end
 

@@ -462,6 +462,7 @@ const _subplot_defaults = KW(
     :annotation_font_color => :match,
     :projection => :none,             # can also be :polar or :3d
     :projection_type => :auto,        # can also be :ortho(graphic) or :persp(ective)
+    :theta_offset => 0,
     :aspect_ratio => :auto,           # choose from :none or :equal
     :margin => 3mm,
     :left_margin => :match,
