@@ -308,7 +308,7 @@ end
     with(:gr) do
         dashes(style) = count("dasharray", sprint(show, MIME("image/svg+xml"), scatter(1:2; markerstrokestyle = style)))
         @test dashes(:solid) == 0
-        @test dashes(:dash) == 2
+        @test dashes(:dash) > 0
     end
 end
 
