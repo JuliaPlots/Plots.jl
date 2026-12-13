@@ -58,6 +58,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
+        :markerstrokestyle,
         :fillrange,
         :fillcolor,
         :fillalpha,

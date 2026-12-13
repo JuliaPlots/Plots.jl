@@ -304,6 +304,14 @@ end
     end
 end
 
+@testset "GR draws `markerstrokestyle` (#4877)" begin
+    with(:gr) do
+        dashes(style) = count("dasharray", sprint(show, MIME("image/svg+xml"), scatter(1:2; markerstrokestyle = style)))
+        @test dashes(:solid) == 0
+        @test dashes(:dash) > 0
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -782,6 +790,15 @@ end
     end
 end
 
+@testset "Gaston takes colorbar_ticks (#4658)" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        z = reshape(range(0, 1; length = 9), 3, 3)
+        @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
+        @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+    end
+end
+
 @testset "GR puts the colorbar on the side of the plot area given by `colorbar` (#4636)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -934,6 +951,18 @@ end
         PlotsBase.prepare_output(pl)
         @test PythonPlot.pyconvert(Float64, pl[1].o.get_theta_offset()) ≈ π / 2
         @test PythonPlot.pyconvert(Int, pl[1].o.get_theta_direction()) == -1
+    end
+end
+
+@testset "PythonPlot draws `markerstrokestyle` (#4877)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function dashes(style)
+            pl = scatter(1:2; markerstrokestyle = style)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Any, pl[1].o.collections[0].get_linestyle()[0][1])
+        end
+        @test dashes(:solid) ≡ nothing
+        @test dashes(:dash) isa AbstractVector
     end
 end
 

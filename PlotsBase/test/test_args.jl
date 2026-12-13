@@ -149,9 +149,9 @@ end
 
 @testset "warn_on_unsupported" begin
     # given to a plot, it holds for its series too
-    delete!(get!(Set{Symbol}, PlotsBase._already_warned, :gr), :markerstrokestyle)
-    @test_logs plot(1:2, markerstrokestyle = :dash, warn_on_unsupported = false)
-    @test_logs (:warn, r"markerstrokestyle not supported") plot(1:2, markerstrokestyle = :dash)
+    delete!(get!(Set{Symbol}, PlotsBase._already_warned, :gr), :hover)
+    @test_logs plot(1:2, hover = ["a", "b"], warn_on_unsupported = false)
+    @test_logs (:warn, r"hover not supported") plot(1:2, hover = ["a", "b"])
 end
 
 @testset "unknown keyword starting with an axis letter" begin

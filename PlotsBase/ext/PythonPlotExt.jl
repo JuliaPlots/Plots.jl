@@ -108,6 +108,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
+        :markerstrokestyle,
         :fillrange,
         :fillcolor,
         :fillalpha,
@@ -687,6 +688,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     get_markerstrokealpha(series, i),
                 ),
                 linewidths = _py_thickness_scale(plt, get_markerstrokewidth(series, i)),
+                linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
                 label,
                 extrakw...,
             ) |> push_h
