@@ -65,6 +65,9 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
+  and except in the legend on PythonPlot. PGFPlotsX no longer warns that it is not supported, and Plotly, which
+  cannot dash a marker, does (#4877)
 - PlotThemes: the axis guides of the `:gruvbox_dark` theme are as light as the rest of its text, where they were
   dark on its dark background and hard to read
 - A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
