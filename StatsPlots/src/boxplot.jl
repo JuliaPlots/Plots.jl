@@ -220,7 +220,8 @@ Make a box and whisker plot.
            and above the third quartile. Values outside this range are shown as outliers (1.5)
 - `outliers`: Bool. Show outliers? (true)
 - `whisker_width`: Real or Symbol. Length of whiskers; the options are `:match` to match the box width, `:half`, or a number to indicate the total length. (:half)
-- `weights`: weights of the observations, for the quartiles and the median. (nothing)
+- `weights`: weights of the observations, for the quartiles and the median, which are StatsBase's weighted `quantile`s,
+  where the weight of the smallest value does not count. (nothing)
 
 # Example
 ```julia-repl
