@@ -53,6 +53,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
+        :markerstrokestyle,
         :fillrange,
         :fillcolor,
         :fillalpha,
@@ -669,7 +670,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
     # `strokewidth` comes scaled by `thickness_scaling` already
-    gr_set_line(strokewidth / get_thickness_scaling(series), :solid, msc, series)
+    gr_set_line(strokewidth / get_thickness_scaling(series), _cycle(series[:markerstrokestyle], i), msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
@@ -680,9 +681,11 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
-    # native markers have one transparency, so differing fill and stroke alphas are drawn as shapes
+    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, or
+    # another stroke style, are drawn as shapes
     ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
-    if zi ≡ nothing && ma != msa && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
+    styled = _cycle(series[:markerstrokestyle], i) ≢ :solid
+    if zi ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
         s = Shape(shape)
         if shape in (:rect, :utriangle, :dtriangle)  # GR fills a square with these, the shapes fit in a circle

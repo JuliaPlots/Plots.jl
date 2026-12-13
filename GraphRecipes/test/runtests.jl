@@ -162,6 +162,12 @@ end
         @test graphplot(path_graph(3); x, y = x, z = x, dim = 3) isa PlotsBase.Plot
     end
 
+    @testset "5242" begin
+        x = [0.0, 1.0, 2.0]
+        @test PlotsBase.RecipesPipeline.is3d(graphplot(path_graph(3); x, y = x, z = x)[1])
+        @test !PlotsBase.RecipesPipeline.is3d(graphplot(path_graph(3); x, y = x)[1])
+    end
+
     @testset "5244 5245 5252 5279 5265 5239" begin
         g = [0 1 1; 1 0 1; 1 1 0]
         # nodes without a name keep their size

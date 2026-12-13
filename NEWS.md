@@ -6,6 +6,7 @@
 ### Features
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
   `Normal` by default (#5418)
+- `stem` and `stem!` draw a stem plot, the same as `sticks`, after the `:stem` alias of its series type (#4754)
 - PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
   [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
 - GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was
@@ -67,6 +68,9 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
+  and except in the legend on PythonPlot. PGFPlotsX no longer warns that it is not supported, and Plotly, which
+  cannot dash a marker, does (#4877)
 - PlotThemes: the axis guides of the `:gruvbox_dark` theme are as light as the rest of its text, where they were
   dark on its dark background and hard to read
 - A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
@@ -114,6 +118,8 @@
 - PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
+- GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
+- Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
