@@ -65,6 +65,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- PlotThemes: the axis guides of the `:gruvbox_dark` theme are as light as the rest of its text, where they were
+  dark on its dark background and hard to read
 - A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
   renamed to its attribute before the recipe ran and the keyword kept its default. It also takes a value given
   under the attribute's own name, as `bins` (#4427)
