@@ -23,6 +23,7 @@ for (mime, fmt) in (
         Dict(:data => PlotsBase.plotly_series(plt), :layout => PlotsBase.plotly_layout(plt)),
         height = plt[:size][2],
         width = plt[:size][1],
+        scale = $fmt == "png" ? plt[:dpi] / PlotsBase.DPI : 1,
         format = $fmt,
     )
 end

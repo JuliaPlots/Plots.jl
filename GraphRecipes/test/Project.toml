@@ -1,7 +1,6 @@
 [deps]
 AbstractTrees = "1520ce14-60c1-5f80-bbc7-55ef81b5835c"
 GR = "28b8d3ca-fb5f-59d9-8090-bfdbd6d07a71"
-Ghostscript_jll = "61579ee1-b43e-5ca0-a5da-69d92c66a64b"
 GraphRecipes = "bd48cda9-67a9-57be-86fa-5b3c104eda73"
 Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
 Gtk = "4c0ca9eb-093a-5379-98c5-f87ac0bbbf44"
@@ -17,7 +16,6 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 VisualRegressionTests = "34922c18-7c2a-561c-bac1-01e79b2c4c92"
 
 [compat]
-Ghostscript_jll = "9"  # ImageMagick_jll 7.1.2001 needs libgs 9 but allows Ghostscript_jll 10
 Plots = "2"
 
 [sources]

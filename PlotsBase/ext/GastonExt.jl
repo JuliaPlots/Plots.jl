@@ -335,6 +335,7 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
     else
         if z isa Surface
             z = z.surf
+            x isa Surface && ((x, y) = (x.surf, y.surf))  # matrix x and y
             if st ≡ :image
                 z = reverse(Float32.(Gray.(z)), dims = 1)  # flip y axis
                 nr, nc = size(z)
@@ -349,6 +350,7 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
             length(y) == size(z, 1) + 1 && (y = (y[1:(end - 1)] + y[2:end]) / 2)
         end
         if st ≡ :mesh3d
+            PlotsBase.mesh3d_check_connections(series[:connections])
             x, y, z = PlotsBase.mesh3d_triangles(x, y, z, series[:connections])
         elseif st ≡ :surface
             if ndims(x) == ndims(y) == ndims(z) == 1
@@ -536,14 +538,14 @@ function gaston_parse_axes_attrs(
             "set $(letter)$(I)label '$(PlotsBase.get_guide(axis))' $(gaston_font(guide_font))",
         )
 
-        logscale, base = if (scale = axis[:scale]) ≡ :identity
-            "nologscale", ""
-        elseif scale ≡ :log10
+        logscale, base = if (scale = axis[:scale]) ≡ :log10
             "logscale", "10"
         elseif scale ≡ :log2
             "logscale", "2"
         elseif scale ≡ :ln
             "logscale", "e"
+        else  # a scale gnuplot has no log for is drawn linear
+            "nologscale", ""
         end
         push!(settings, "set $logscale $letter $base")
 
@@ -712,7 +714,7 @@ function gaston_set_ticks!(settings, ticks, letter, I, maj_min, add)
     elseif ttype ≡ :ticks_and_labels
         tics = gaston_fix_ticks_overflow(first(ticks))
         labs = last(ticks)
-        map(i -> "'$(gaston_enclose_tick_string(labs[i]))' $(tics[i])", eachindex(tics))
+        map(i -> "'$(gaston_enclose_tick_string(get(labs, i, "")))' $(tics[i])", eachindex(tics))
     else
         @error "Gaston: invalid input for $(maj_min)$(letter)ticks: $ticks ($ttype)"
         nothing
@@ -725,22 +727,26 @@ end
 
 function gaston_set_legend!(settings, sp, any_label)
     if (lp = sp[:legend_position]) ∉ (:none, :inline) && any_label
-        leg_str = string(PlotsBase._guess_best_legend_position(lp, sp))
+        if lp isa Tuple
+            pos = gaston_legend_at(lp)
+        else
+            leg_str = string(PlotsBase._guess_best_legend_position(lp, sp))
 
-        pos = occursin("outer", leg_str) ? "outside " : "inside "
-        pos *= if occursin("top", leg_str)
-            "top "
-        elseif occursin("bottom", leg_str)
-            "bottom "
-        else
-            "center "
-        end
-        pos *= if occursin("left", leg_str)
-            "left "
-        elseif occursin("right", leg_str)
-            "right "
-        else
-            "center "
+            pos = occursin("outer", leg_str) ? "outside " : "inside "
+            pos *= if occursin("top", leg_str)
+                "top "
+            elseif occursin("bottom", leg_str)
+                "bottom "
+            else
+                "center "
+            end
+            pos *= if occursin("left", leg_str)
+                "left "
+            elseif occursin("right", leg_str)
+                "right "
+            else
+                "center "
+            end
         end
         pos *= sp[:legend_column] == 1 ? "vertical" : "horizontal"
         push!(settings, "set key $pos box lw 1 opaque noautotitle")
@@ -753,6 +759,17 @@ function gaston_set_legend!(settings, sp, any_label)
         push!(settings, "set key off")
     end
     return nothing
+end
+
+# the bottom left corner of the legend at `(x, y)` of the axes, or the legend at an angle
+gaston_legend_at((x, y)::Tuple{<:Real, <:Real}) = "at graph $x, $y left bottom "
+function gaston_legend_at((θ, inout)::Tuple{<:Real, Symbol})
+    s, c = sincosd(θ)
+    v = ("bottom", "center", "top")[PlotsBase.legend_anchor_index(s)]
+    h = ("left", "center", "right")[PlotsBase.legend_anchor_index(c)]
+    inout ≡ :inner || return "outside $v $h "  # gnuplot makes room for it
+    x, y = PlotsBase.legend_pos_from_angle(θ, 0.03, 0.5, 0.97, 0.03, 0.5, 0.97)
+    return "at graph $x, $y $h $v "
 end
 
 # --------------------------------------------
