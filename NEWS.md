@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was
+  always on the right, as does a `legend` on one of these sides with the default `colorbar = :legend` (#4636). A
+  horizontal colorbar takes its length from `colorbar_width` and its thickness from `colorbar_height`
 - `theta_offset` turns a polar plot: it is the angle, in radians counterclockwise from the right, at which the zero
   angle lies, so `theta_offset = π / 2` puts it at the top (#4223), and `xflip = true` runs the angles clockwise
   (#3396). Supported by the `gr`, `pythonplot` and `plotly`/`plotlyjs` backends
