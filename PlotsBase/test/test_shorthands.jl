@@ -202,3 +202,11 @@ end
     @test length(pl.series_list) == 1
     @test all(==(3.0), filter(isfinite, xy(pl)[1]))
 end
+
+@testset "stem draws sticks (#4754)" begin
+    series(pl) = [(s[:seriestype], s[:x], s[:y]) for s in pl.series_list]
+    @test isequal(series(stem(1:3; marker = :circle)), series(sticks(1:3; marker = :circle)))
+    pl = plot(1:3)
+    stem!(pl, 1:3)
+    @test isequal(series(pl)[2:end], series(sticks(1:3)))
+end
