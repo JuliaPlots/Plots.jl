@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
+  PythonPlot drew it (#3031)
 - PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
   [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
 - GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was

@@ -498,6 +498,20 @@ end
     end
 end
 
+@testset "hexbin (#3031)" begin
+    with(:gr) do
+        x, y = [0.0, 0.1, 1.0, 2.0], [0.0, 0.1, 1.0, 1.0]
+        s = hexbin(x, y; bins = 2)[1][1]
+        @test s[:seriestype] ≡ :shape
+        @test sort(s[:fill_z]) == [1, 1, 2]
+        @test count(isnan, s[:x]) == 3
+        @test sort(hexbin(x, y; bins = 2, weights = [1, 2, 3, 4])[1][1][:fill_z]) == [3, 3, 4]
+        @test length(hexbin(x, y; bins = 2, show_empty_bins = true)[1][1][:fill_z]) == 3 * 2 + 2 * 1
+        @test length(hexbin(x, y; bins = (2, 3), show_empty_bins = true)[1][1][:fill_z]) == 3 * 4 + 2 * 3
+        @test isempty(hexbin(Float64[], Float64[])[1][1][:fill_z])
+    end
+end
+
 @testset "quiver of a function" begin
     # the longest arrow spans the smallest grid step
     s = quiver(-1:1, 0:2:4, (x, y) -> (x, y))[1][1]
