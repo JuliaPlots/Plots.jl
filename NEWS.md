@@ -7,6 +7,11 @@
 - GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was
   always on the right, as does a `legend` on one of these sides with the default `colorbar = :legend` (#4636). A
   horizontal colorbar takes its length from `colorbar_width` and its thickness from `colorbar_height`
+- `theta_offset` turns a polar plot: it is the angle, in radians counterclockwise from the right, at which the zero
+  angle lies, so `theta_offset = π / 2` puts it at the top (#4223), and `xflip = true` runs the angles clockwise
+  (#3396). Supported by the `gr`, `pythonplot` and `plotly`/`plotlyjs` backends
+- `gif`, `mp4` and the other animation savers return an `AnimationFile`, named for any format, and `AnimatedGif` is a
+  deprecated alias of it (#3862)
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
   subplot of its own (#5470)
 - `quiver([x, y,] f)` draws the vector field `f(x, y) = (u, v)` as arrows on a grid, the longest one grid step
@@ -58,6 +63,10 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- RecipesPipeline: a `DefaultsDict` iterates without collecting its keys first, so it allocates nothing, where
+  iterating over 200 attributes allocated 48 kB, and is about 70 times faster (#4437)
+- StatsPlots: `marginalkde` builds the interpolation of the 2D density once, where it built it for each point to
+  set the contour levels: 20000 points take 0.02 s, where they took 19 s (#5383)
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
@@ -366,6 +375,8 @@
 - PythonPlot backend: the panes of a 3d plot take `background_color_inside`, and `framestyle = :box` draws their edges in the axis color (#1930)
 - `quiver` keeps a label that is given, and `line_z` with one value per arrow colors the arrows, where it threw a
   `BoundsError` (#1589, #2925)
+- `@df` accepts a column name written as `Symbol("a b")` (#5444), and a dotted operator such as `.|>` at the top
+  of the expression (#5297)
 - Subplots whose padding takes up the whole plot share what is left of it, where the last ones were pushed off the
   bottom or right edge (#4246)
 - A log axis leaves values ≤ 0 out of its limits, which came out as `(0, NaN)`, so GR drew an empty axis and PythonPlot
@@ -467,6 +478,11 @@
   where the box was always a cube (#5044)
 
 ## Breaking changes
+- `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
+  bars, whose `x` can be their edges, one longer: other lengths throw an `ArgumentError`, where GR drew a scatter with
+  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980)
+- `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
+  cut and a shorter one threw a `BoundsError` when drawing (#4077)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,

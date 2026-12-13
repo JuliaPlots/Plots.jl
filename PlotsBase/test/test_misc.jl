@@ -297,7 +297,7 @@ with(:gr) do
         @test plot([1, 2, 5], seriestype = :scatterpath) isa PlotsBase.Plot
         @test plot(1:2, 1:2, 1:2, seriestype = :scatter3d) isa PlotsBase.Plot
 
-        let pl = plot(1:2, -1:1, limits_modifiers = :none)
+        let pl = plot([1, 1.5, 2], -1:1, limits_modifiers = :none)
             abline!([0, 3], [5, -5])
             @test xlims(pl) == (+1, +2)
             @test ylims(pl) == (-1, +1)
@@ -444,13 +444,51 @@ with(:gr) do
         end
     end
 
-    @testset "cycling" begin
-        # see github.com/JuliaPlots/Plots.jl/issues/4561
-        # and github.com/JuliaPlots/Plots.jl/issues/2980
-        # cycling arguments is a weird Plots feature - maybe remove in `2.0` ?
-        x = 0.0:0.1:1
-        y = rand(3)
-        show(devnull, scatter(x, y))
-        # show(devnull, plot(x, y))  # currently unsupported
+    @testset "data of different lengths (#2980, #4561)" begin
+        @test_throws "`x` has 11 values and `y` has 3" scatter(0:0.1:1, rand(3))
+        @test_throws "`x` has 3 values and `y` has 11" plot(1:3, 0:0.1:1)
+        @test_throws "`z` has 2 values and `y` has 3" scatter(1:3, 1:3, 1:2)
+        @test bar(0:3, [1, 2, 3]) isa PlotsBase.Plot  # the edges of the bars
+        @test heatmap(1:3, 1:2, rand(2, 3))[1][1][:x] == 1:3
     end
+end
+
+@testset "@df" begin
+    t = (a = [1.0, 2, 3], b = [4.0, 5, 6], var"a b" = [7.0, 8, 9])
+    labels(pl) = [s[:label] for s in pl.series_list]
+    pl = PlotsBase.@df t plot(:a, :b)
+    @test pl[1][1][:x] == t.a
+    @test pl[1][1][:y] == t.b
+    @test (PlotsBase.@df plot(:a, :b))(t)[1][1][:y] == t.b  # curried
+    pl = PlotsBase.@df t begin
+        plot(:a, :b)
+        plot!(:a, Symbol("a b"))
+    end
+    @test pl[1][2][:y] == t.var"a b"
+    # `^` keeps a symbol, and symbols that are no column stay symbols
+    @test (PlotsBase.@df t plot(:a, :b; seriestype = ^(:scatter), color = :red))[1][1][:seriestype] ≡ :scatter
+    @test (PlotsBase.@df t plot(:a, :b .* Base.pi))[1][1][:y] ≈ t.b .* π
+    # `cols` by index, by name, by range and all of them
+    @test (PlotsBase.@df t plot(:a, cols(2)))[1][1][:y] == t.b
+    @test labels(PlotsBase.@df t plot(:a, cols([:b, 3]))) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(cols(1:3))) == ["a", "b", "a b"]
+    @test length((PlotsBase.@df t plot(cols())).series_list) == 3
+    # matrices of columns are labeled column by column
+    @test labels(PlotsBase.@df t plot(:a, [:b Symbol("a b")])) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(:a, hcat(:b, :a))) == ["b", "a"]
+    # curly braces build a named tuple of columns, expressions and variables
+    c = 1
+    @test (PlotsBase.@df t identity({:a, s = :b, c})) == (a = t.a, s = t.b, c = 1)
+    @test only(PlotsBase.@df t identity({2 .* :a})) == 2 .* t.a
+    # dotted operators and functions without keyword arguments
+    @test (PlotsBase.@df t :a .+ :b) == t.a .+ t.b
+    @test (PlotsBase.@df t sum(:a)) == 6
+    f(x) = x
+    @test (PlotsBase.@df t f(cols([1]))) == reshape(t.a, :, 1)  # the label is dropped for a function without keywords
+    @test_throws MethodError PlotsBase.@df t f(:a; k = 1)
+    g(x; kw...) = throw(ArgumentError("g"))
+    @test_throws ArgumentError PlotsBase.@df t g(:a)
+    @test_throws ErrorException("Only tables are supported") PlotsBase.@df 1 plot(:a)
+    @test_throws ErrorException PlotsBase.DF.df_helper(:x, :y)
+    @test PlotsBase.DF.column_names(Any[(a = 1,)]) == (:a,)
 end
