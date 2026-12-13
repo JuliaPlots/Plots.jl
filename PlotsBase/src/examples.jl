@@ -1338,17 +1338,13 @@ _backend_skips = Dict(
     :gr => Int[],
     :plotlyjs => [
         21,
-        24,
         49,
         50,
-        51,
         55,
         56,
         62,
-        63,  # twin axes unsupported
         64,  # legend pos unsupported
         65,  # legend pos unsupported
-        66,  # bar: vector-valued `color` unsupported
     ],
     :pgfplotsx => [
         06,  # images
