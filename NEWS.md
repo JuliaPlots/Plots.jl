@@ -63,6 +63,9 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
+  renamed to its attribute before the recipe ran and the keyword kept its default. It also takes a value given
+  under the attribute's own name, as `bins` (#4427)
 - PGFPlotsX backend: `mesh3d` with `fill_z` colors each face by its value, as GR, PythonPlot and Plotly do, where the
   LaTeX output failed on the gradient (part of #3480)
 - RecipesPipeline: a `DefaultsDict` iterates without collecting its keys first, so it allocates nothing, where
