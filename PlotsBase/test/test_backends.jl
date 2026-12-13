@@ -304,6 +304,14 @@ end
     end
 end
 
+@testset "GR draws `markerstrokestyle` (#4877)" begin
+    with(:gr) do
+        dashes(style) = count("dasharray", sprint(show, MIME("image/svg+xml"), scatter(1:2; markerstrokestyle = style)))
+        @test dashes(:solid) == 0
+        @test dashes(:dash) == 2
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -919,6 +927,18 @@ end
         PlotsBase.prepare_output(pl)
         @test PythonPlot.pyconvert(Float64, pl[1].o.get_theta_offset()) ≈ π / 2
         @test PythonPlot.pyconvert(Int, pl[1].o.get_theta_direction()) == -1
+    end
+end
+
+@testset "PythonPlot draws `markerstrokestyle` (#4877)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function dashes(style)
+            pl = scatter(1:2; markerstrokestyle = style)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Any, pl[1].o.collections[0].get_linestyle()[0][1])
+        end
+        @test dashes(:solid) ≡ nothing
+        @test dashes(:dash) isa AbstractVector
     end
 end
 
