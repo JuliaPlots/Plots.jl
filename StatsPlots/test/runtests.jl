@@ -447,6 +447,14 @@ end
     with(:gr) do
         @test all(==(1), dotplot(x)[1][1][:x])
     end
+
+    # weighted quartiles and median (#5514)
+    with(:gr) do
+        y, w = 1.0:10, [ones(9); 10]
+        ys = filter(isfinite, boxplot(y; weights = w)[1][1][:y])
+        @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
+        @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
+    end
 end
 
 @testset "ea_histogram" begin
