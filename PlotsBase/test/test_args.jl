@@ -228,3 +228,11 @@ end
     pl = plot(0:10; marker_z = 0:10, c = :blues, mc = :blue, seriestype = :scatter)
     @test pl[1][1][:markercolor] == cgrad(:blues)
 end
+
+@testset "`marker_z` gives one value per point (#4077)" begin
+    @test_throws "`marker_z` has 4 values for 3 points" scatter(1:3, 4:6; marker_z = 1:4)
+    @test_throws "`marker_z` has 2 values for 3 points" scatter(1:3, 4:6; marker_z = 1:2)
+    @test scatter(1:3, 4:6; marker_z = 1:3)[1][1][:marker_z] == 1:3
+    pl = scatter(1:3, [4, 6, 5]; marker_z = 1:3, smooth = true)
+    @test pl[1][2][:marker_z] ≡ nothing
+end

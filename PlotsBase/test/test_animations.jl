@@ -107,7 +107,7 @@ end
 
 @testset "animate" begin
     anim = animate([1:2, 2:3]; show_msg = false, fps = 1 // 10)
-    @test anim isa PlotsBase.AnimatedGif
+    @test anim isa PlotsBase.AnimationFile
     @test showable(MIME("image/gif"), anim)
 
     fn = tempname() * ".apng"
@@ -125,6 +125,7 @@ end
 
 @testset "coverage" begin
     @test animate([1:2, 2:3]; variable_palette = true, show_msg = false) isa
-        PlotsBase.AnimatedGif
+        PlotsBase.AnimationFile
+    @test PlotsBase.AnimatedGif ≡ PlotsBase.AnimationFile
     @test PlotsBase.FrameIterator([1:2, 2:3]).every == 1
 end
