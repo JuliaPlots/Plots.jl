@@ -116,6 +116,7 @@
 - PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
+- GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
