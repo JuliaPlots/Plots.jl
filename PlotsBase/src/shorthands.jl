@@ -168,7 +168,7 @@ julia> hexbin(randn(10_000), randn(10_000))
     sticks(x,y)
     sticks!(x,y)
 
-Draw a stick plot of `y` vs `x`.
+Draw a stick plot of `y` vs `x`. `seriestype = :stem` and `:stems` are aliases of `:sticks`.
 
 # Arguments
 - $(_document_argument(:fillrange))
