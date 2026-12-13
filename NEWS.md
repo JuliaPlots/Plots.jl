@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `stem` and `stem!` draw a stem plot, the same as `sticks`, after the `:stem` alias of its series type (#4754)
 - PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
   [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
 - GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was

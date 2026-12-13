@@ -182,6 +182,14 @@ julia> sticks(1:10)
 @shorthands sticks
 
 """
+    stem(x,y)
+    stem!(x,y)
+
+Draw a stem plot of `y` vs `x`, the same as [`sticks`](@ref).
+"""
+@shorthands stem
+
+"""
     hline(y)
     hline!(y)
 
