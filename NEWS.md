@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
   `Normal` by default (#5418)
 - `stem` and `stem!` draw a stem plot, the same as `sticks`, after the `:stem` alias of its series type (#4754)
