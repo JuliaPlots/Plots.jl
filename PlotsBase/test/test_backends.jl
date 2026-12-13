@@ -269,6 +269,41 @@ end
     end
 end
 
+@testset "GR turns a polar plot by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
+    with(:gr) do
+        for flip in (false, true)
+            pl = plot([0, π / 2], [1, 1]; projection = :polar, theta_offset = π / 2, xflip = flip)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+            x0, y0, x1, y1 = parse.(Float64, pts.captures)
+            # θ = 0 lies above the center, θ = π / 2 left of it, or right of it clockwise
+            @test (x0 > x1) == !flip && y0 < y1
+        end
+        # a heatmap turns with it, also past 2π
+        z = zeros(2, 12)
+        z[2, 1] = 1
+        for (off, above) in ((π / 2, true), (3π / 2, false))
+            fn = tempname() * ".png"
+            png(heatmap(range(0, 2π, 13), 0:2, z; projection = :polar, theta_offset = off, colorbar = false), fn)
+            img = FileIO.load(fn)
+            hot = findall(c -> red(c) > 0.9 && green(c) > 0.9 && blue(c) < 0.8, img)
+            rows = first.(Tuple.(hot))
+            @test (sum(rows) / length(rows) < size(img, 1) / 2) == above
+        end
+        cols = map((false, true)) do flip
+            fn = tempname() * ".png"
+            pl = contourf(
+                range(0, 2π, 25), 0:1, (t, r) -> float(t < π / 6); levels = [0, 0.5, 1], color = cgrad([:white, :red]),
+                projection = :polar, theta_offset = π / 2, xflip = flip, colorbar = false,
+            )
+            png(pl, fn)
+            hot = findall(c -> red(c) > 0.9 && green(c) < 0.3, FileIO.load(fn))
+            sum(last.(Tuple.(hot))) / length(hot)
+        end
+        @test cols[1] < cols[2]
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -825,6 +860,15 @@ end
         line = pl[1][1][:serieshandle][1][0]
         @test PythonPlot.pyconvert(Vector{Float64}, line.get_ydata()) == [1, 1, 2]
         @test PythonPlot.pyconvert(Vector{Float64}, line.get_xdata()) ≈ [0, -π / 2, π]
+    end
+end
+
+@testset "PythonPlot turns a polar plot by `theta_offset` (#4223)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; projection = :polar, theta_offset = π / 2, xflip = true)
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Float64, pl[1].o.get_theta_offset()) ≈ π / 2
+        @test PythonPlot.pyconvert(Int, pl[1].o.get_theta_direction()) == -1
     end
 end
 

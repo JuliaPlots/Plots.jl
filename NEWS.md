@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `theta_offset` turns a polar plot: it is the angle, in radians counterclockwise from the right, at which the zero
+  angle lies, so `theta_offset = π / 2` puts it at the top (#4223), and `xflip = true` runs the angles clockwise
+  (#3396). Supported by the `gr`, `pythonplot` and `plotly`/`plotlyjs` backends
 - `gif`, `mp4` and the other animation savers return an `AnimationFile`, named for any format, and `AnimatedGif` is a
   deprecated alias of it (#3862)
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
