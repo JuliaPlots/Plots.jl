@@ -366,6 +366,15 @@ end
         @test plot(a, b; seriestype = :density)[1][1][:seriestype] ≡ :path
     end
 
+    # the kernel of the estimate (#5418)
+    with(:gr) do
+        y = randn(StableRNG(3), 200)
+        for kernel in (Uniform, SymTriangularDist)
+            @test density(y; kernel)[1][1][:y] ≈ StatsPlots.KernelDensity.kde(y; kernel, npoints = 200).density
+        end
+        @test violin(y; kernel = Uniform)[1][1][:x] != violin(y)[1][1][:x]
+    end
+
     # the axis of the samples takes the formatter or unit of their type (#5637)
     days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
     for f in (density, cdensity, ecdfplot, ea_histogram)

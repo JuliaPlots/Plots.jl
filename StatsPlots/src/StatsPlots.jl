@@ -30,6 +30,7 @@ Plot the cumulative distribution of `y`, computed by integrating a kernel densit
 # Keyword arguments
 - `trim = false`: restrict the curve to the range of the data
 - `bandwidth`: kernel bandwidth (default `KernelDensity.default_bandwidth(y)`)
+- `kernel = Normal`: the kernel, a distribution type such as `Uniform` or `SymTriangularDist`
 - `weights`: optional observation weights
 
 # Example
