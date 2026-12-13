@@ -767,6 +767,15 @@ end
     end
 end
 
+@testset "Gaston takes colorbar_ticks (#4658)" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        z = reshape(range(0, 1; length = 9), 3, 3)
+        @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
+        @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+    end
+end
+
 @testset "GR puts the colorbar on the side of the plot area given by `colorbar` (#4636)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

@@ -652,6 +652,9 @@ function gaston_parse_axes_attrs(
             "set colorbox",
             "set cbtics border offset 1 $(gaston_font(colorbartitlefont(sp)))",
         )
+        cticks = sp[:colorbar_ticks]
+        cticks ≡ :native ||
+            gaston_set_ticks!(settings, cticks ∈ (:auto, :none, nothing, false) ? cticks : get_colorbar_ticks(sp), :cb, "", "", "")
     else
         push!(settings, "unset colorbox")
     end
