@@ -294,6 +294,9 @@ end
     y = randn(rng, 1024)
     pl = marginalkde(x, x + y)
     @test show(devnull, pl) isa Nothing
+    k = StatsPlots.KernelDensity.kde((x, x + y))
+    ps = [pdf(k, a, b) for (a, b) in zip(x, x + y)]
+    @test pl[2][1][:levels] ≈ quantile(ps, range(0.1, 0.9, length = 9))
 
     # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
     @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
@@ -765,4 +768,11 @@ end
         @test show(devnull, boxplot(x, y)) isa Nothing
         @test show(devnull, violin(x, y)) isa Nothing
     end
+end
+
+@testset "@df expressions" begin
+    t = (t0 = 1:3, var"a b" = [1.0, 2, 3], a = [1.0, 2, 3], b = [4.0, 5, 6])
+    pl = @df t plot(:t0, Symbol("a b"))
+    @test pl[1][1][:y] == t.a
+    @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end
