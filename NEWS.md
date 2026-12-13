@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
+  [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
 - GR backend: `colorbar = :left`, `:top` and `:bottom` put the colorbar on that side of the plot area, where it was
   always on the right, as does a `legend` on one of these sides with the default `colorbar = :legend` (#4636). A
   horizontal colorbar takes its length from `colorbar_width` and its thickness from `colorbar_height`
