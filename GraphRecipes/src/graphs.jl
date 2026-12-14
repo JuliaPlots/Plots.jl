@@ -261,7 +261,7 @@ Visualize the graph `g`, where `g` represents a graph via a matrix or a
 `Graphs.graph`.
 ## Keyword arguments
 ```
-dim = 2
+dim = 2  # 3 when z is given
 free_dims = nothing
 T = Float64
 curves = true
@@ -307,7 +307,7 @@ more details.
 
 @recipe function f(
         g::GraphPlot;
-        dim = 2,
+        dim = nothing,
         free_dims = nothing,
         T = Float64,
         curves = true,
@@ -410,6 +410,7 @@ more details.
         plotattributes[:markershape] = :circle
     end
 
+    dim = something(dim, isnothing(z) ? 2 : 3)
     @assert dim in (2, 3)
     is3d = dim == 3
     adj_mat = get_adjacency_matrix(g.args...)
@@ -644,6 +645,7 @@ more details.
     end
 
     edges_list = (T[], T[], T[], T[])
+    edge_npoints = Int[]
     # TODO do a proper job of calculating nsegments.
     nsegments = if curves && (method in (:tree, :buchheim))
         4
@@ -952,6 +954,7 @@ more details.
         end
         append!(edges_list[1], xseg[.!isnan.(xseg)])
         append!(edges_list[2], yseg[.!isnan.(yseg)])
+        (npoints = count(!isnan, xseg)) > 0 && push!(edge_npoints, npoints)
         is3d && append!(edges_list[3], zseg[.!isnan.(zseg)])
         append!(edges_list[4], l_wg[.!isnan.(l_wg)])
     end
@@ -964,22 +967,9 @@ more details.
             reshape(edges_list[3], npts, length(edges_list[3]) ÷ npts),
         )
     else
-        edges_list = (
-            reshape(
-                edges_list[1],
-                nsegments,
-                round(Int, length(edges_list[1]) / nsegments),
-            ),
-            reshape(
-                edges_list[2],
-                nsegments,
-                round(Int, length(edges_list[2]) / nsegments),
-            ),
-        )
-        edges_list = (
-            [edges_list[1][:, j] for j in 1:size(edges_list[1], 2)],
-            [edges_list[2][:, j] for j in 1:size(edges_list[2], 2)],
-        )
+        # an edge has the points of its curve, which are more for one looping back in a tree
+        stops = cumsum(edge_npoints)
+        edges_list = map(v -> [v[(stop - len + 1):stop] for (stop, len) in zip(stops, edge_npoints)], edges_list[1:2])
     end
 
     @series begin

@@ -149,9 +149,9 @@ end
 
 @testset "warn_on_unsupported" begin
     # given to a plot, it holds for its series too
-    delete!(get!(Set{Symbol}, PlotsBase._already_warned, :gr), :markerstrokestyle)
-    @test_logs plot(1:2, markerstrokestyle = :dash, warn_on_unsupported = false)
-    @test_logs (:warn, r"markerstrokestyle not supported") plot(1:2, markerstrokestyle = :dash)
+    delete!(get!(Set{Symbol}, PlotsBase._already_warned, :gr), :hover)
+    @test_logs plot(1:2, hover = ["a", "b"], warn_on_unsupported = false)
+    @test_logs (:warn, r"hover not supported") plot(1:2, hover = ["a", "b"])
 end
 
 @testset "unknown keyword starting with an axis letter" begin
@@ -220,4 +220,19 @@ end
     matrixheatmap!(pl[1], reshape(1:12, 3, 4))
     @test length(pl[1].series_list) == 1
     @test isempty(pl[2].series_list)
+end
+
+@testset "`line_z` colors with the `seriescolor` gradient when `linecolor` is not one" begin
+    pl = plot(0:10; line_z = 0:10, c = :blues, lc = :blue)
+    @test pl[1][1][:linecolor] == cgrad(:blues)
+    pl = plot(0:10; marker_z = 0:10, c = :blues, mc = :blue, seriestype = :scatter)
+    @test pl[1][1][:markercolor] == cgrad(:blues)
+end
+
+@testset "`marker_z` gives one value per point (#4077)" begin
+    @test_throws "`marker_z` has 4 values for 3 points" scatter(1:3, 4:6; marker_z = 1:4)
+    @test_throws "`marker_z` has 2 values for 3 points" scatter(1:3, 4:6; marker_z = 1:2)
+    @test scatter(1:3, 4:6; marker_z = 1:3)[1][1][:marker_z] == 1:3
+    pl = scatter(1:3, [4, 6, 5]; marker_z = 1:3, smooth = true)
+    @test pl[1][2][:marker_z] ≡ nothing
 end

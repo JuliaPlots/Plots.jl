@@ -8,10 +8,11 @@ function violin_coords(
         wts = nothing,
         trim::Bool = false,
         bandwidth = KernelDensity.default_bandwidth(y),
+        kernel = Normal,
     )
     kd =
-        wts ≡ nothing ? KernelDensity.kde(y, npoints = 200, bandwidth = bandwidth) :
-        KernelDensity.kde(y, weights = weights(wts), npoints = 200, bandwidth = bandwidth)
+        wts ≡ nothing ? KernelDensity.kde(y; npoints = 200, bandwidth, kernel) :
+        KernelDensity.kde(y; weights = weights(wts), npoints = 200, bandwidth, kernel)
     if trim
         xmin, xmax = PlotsBase.ignorenan_extrema(y)
         inside = Bool[xmin ≤ x ≤ xmax for x in kd.x]
@@ -36,6 +37,7 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
         show_median = false,
         quantiles = Float64[],
         bandwidth = KernelDensity.default_bandwidth(filter(isfinite, y)),
+        kernel = Normal,
     )
     # if only y is provided, then x will be UnitRange 1:size(y,2)
     if typeof(x) <: AbstractRange
@@ -62,6 +64,7 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
             trim = trim,
             wts = wts ≡ nothing ? nothing : wts[inds],
             bandwidth = bandwidth,
+            kernel = kernel,
         )
         isempty(widths) && continue
 
