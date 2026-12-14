@@ -698,6 +698,8 @@ end
     gr_labels = with(() -> labels(pl), :gr)
     @test any(contains("^{"), gr_labels)
     @test with(() -> labels(pl), :plotly) == gr_labels
+    latex(be) = with(() -> labels(plot([1, 1.0e-4]; yscale = :log10, formatter = :latex)), be)
+    @test latex(:plotly) == latex(:gr) == ["\$10^{$e}\$" for e in -4:0]
     ply = with(() -> plot(1.0e-5 .* [1, -2, 3]; ylims = (-3.0e-5, 3.0e-5)), :plotly)
     @test with(() -> labels(ply), :gr) == with(() -> labels(ply), :plotly)
     hm = with(() -> heatmap(1.0e-5 .* [1 2; 3 4]), :gr)

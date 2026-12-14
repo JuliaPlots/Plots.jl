@@ -127,6 +127,8 @@
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
 - Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
   (#3959)
+- `formatter = :latex` puts the exponent of a log tick in braces, as `$10^{-4}$`, the same on every backend, where most
+  wrote `$10^-4$`
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
