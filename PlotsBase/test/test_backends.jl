@@ -1127,6 +1127,13 @@ end
     end
 end
 
+@testset "PythonPlot shows the exponent of a log tick as a superscript" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(10 .^ (0:2); yscale = :log10)
+        @test PlotsBase.get_ticks(pl[1], :y)[2] == ["\$10^{$e}\$" for e in 0:2]
+    end
+end
+
 @testset "PythonPlot draws a natural log axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:10; xscale = :ln)

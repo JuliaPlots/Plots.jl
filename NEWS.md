@@ -116,6 +116,8 @@
   Plotly, UnicodePlots and Gaston do, where it threw an error
 - `bar` with a negative value on a log axis draws the other bars from below the smallest positive one, where it
   threw a `DomainError`
+- PythonPlot backend: tick labels of a log axis show the exponent as a superscript, where they read `10^2`, as on
+  Plotly with #6120
 - PGFPlotsX backend: a tuple `fillrange` fills between its two bounds, as on the other backends, where it threw
   an `UndefVarError` unless it came from a `ribbon`
 - PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
