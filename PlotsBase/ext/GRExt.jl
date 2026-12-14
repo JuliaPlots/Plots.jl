@@ -3,6 +3,7 @@ module GRExt
 import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
+import Contour
 import GR
 
 using PlotsBase.Annotations
@@ -2662,6 +2663,16 @@ function gr_draw_contour(series, x, y, z, clims)
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
         x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_y_axislims(series[:subplot]))
+    end
+    # GR contours a rectangular grid only, so the lines of another one come from Contour
+    if ndims(x) == ndims(y) == 2 && length(unique(x)) * length(unique(y)) ≠ length(z)
+        filled && @maxlog_warn "GR fills contours on a rectangular grid only, so it draws their lines."
+        grad = _as_gradient(series[:linecolor])
+        for cl in Contour.levels(Contour.contours(x, y, z, gr_contour_levels(series, clims)))
+            gr_set_line(get_linewidth(series), get_linestyle(series), grad[(Contour.level(cl) - clims[1]) / (clims[2] - clims[1])], series)
+            foreach(l -> gr_polyline(Contour.coordinates(l)...), Contour.lines(cl))
+        end
+        return nothing
     end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
