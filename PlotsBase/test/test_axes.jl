@@ -692,6 +692,22 @@ end
     @test all(≤(3.0e-16) ∘ abs, ticks)
 end
 
+@testset "tick labels follow the backend of their plot (#6119)" begin
+    labels(pl) = PlotsBase.get_ticks(pl[1], :y)[2]
+    pl = with(() -> plot(1.0e-5 .* [1, -2, 3]; ylims = (-3.0e-5, 3.0e-5)), :gr)
+    gr_labels = with(() -> labels(pl), :gr)
+    @test any(contains("^{"), gr_labels)
+    @test with(() -> labels(pl), :plotly) == gr_labels
+    hm = with(() -> heatmap(1.0e-5 .* [1 2; 3 4]), :gr)
+    cbar_labels(pl) = PlotsBase.get_colorbar_ticks(pl[1])[2]
+    @test with(() -> cbar_labels(hm), :plotly) == with(() -> cbar_labels(hm), :gr)
+    if haskey(TEST_BACKENDS, :PGFPlotsX)
+        guide(pl) = PlotsBase.get_guide(pl[1][:yaxis])
+        pl = with(() -> plot([1, 2]u"m/s"; ylabel = "v"), :pgfplotsx)
+        @test with(() -> guide(pl), :gr) == with(() -> guide(pl), :pgfplotsx)
+    end
+end
+
 @testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; xrotation = 90, yrotation = 45)
