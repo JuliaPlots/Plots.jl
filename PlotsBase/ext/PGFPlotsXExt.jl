@@ -1705,6 +1705,14 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
+    # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
+    if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
+        lo, hi = lims .+ (-10, 10) .* (lims[2] - lims[1])
+        outside(v) = v isa Real && isfinite(v) && !(lo ≤ v ≤ hi)
+        if any(s -> (v = s[letter]) isa AbstractArray && any(outside, v), series_list(sp))
+            push!(opt, "restrict $letter to domain" => "$lo:$hi", "unbounded coords" => "jump")
+        end
+    end
 
     if axis[:ticks] ∉ (nothing, false, :none, :native) && framestyle ≢ :none
         vals, labs =

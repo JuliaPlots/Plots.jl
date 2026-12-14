@@ -140,6 +140,8 @@
   (#3959)
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
+- PGFPlotsX backend: points more than 10 axis spans outside the limits are left out, where pgfplots failed with
+  "Dimension too large", as for `plot(sin, 0, 1000; xlims = (0, 5))` (#685)
 - A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
   plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
 - PythonPlot backend: a 3d inset of the whole figure draws its colorbar, where it threw a `KeyError`

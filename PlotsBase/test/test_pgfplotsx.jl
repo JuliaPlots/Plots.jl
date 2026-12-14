@@ -838,6 +838,13 @@ with(:pgfplotsx) do
         @test guide_at(:x; xguide_font_halign = :right) == "1"
     end
 
+    @testset "Points far outside the limits (#685)" begin
+        axis = first(get_pgf_axes(plot(1:100; ylims = (0, 1))))
+        @test axis["restrict y to domain"] == "-10:11" && axis["unbounded coords"] == "jump"
+        @test !haskey(axis.options.dict, "restrict x to domain")
+        @test !haskey(first(get_pgf_axes(plot(1:100))).options.dict, "restrict y to domain")
+    end
+
     @testset "Empty series" begin
         pl = plot([], [], label = "hello")
         @test sprint(show, MIME("application/x-tex"), pl) isa String
