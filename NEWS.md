@@ -98,6 +98,8 @@
   value, gets a span for pgfplots, where the LaTeX run failed
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
   `InexactError`
+- Gaston backend: a png is drawn by gnuplot's `pngcairo` terminal, which draws dashed lines, the transparency of
+  lines and `:pentagon` markers, where its `png` terminal drew them solid, opaque and as crosses
 - Gaston backend: a heatmap draws a cell around each value, where it filled the space between the values, one cell
   less in each direction
 - `ohlc` takes a vector of a concrete `OHLC` type, such as `OHLC.(o, h, l, c)` makes, where only `OHLC[...]` worked
