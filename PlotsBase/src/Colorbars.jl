@@ -159,8 +159,9 @@ function get_colorbar_ticks(sp::Subplot; update = true, formatter = sp[:colorbar
         dvals = sp[:colorbar_discrete_values]
         clims = Commons.get_clims(sp)
         scale = sp[:colorbar_scale]
-        sp.attr[:colorbar_optimized_ticks] =
-            Commons.get_ticks(ticks, cvals, dvals, clims, scale, formatter)
+        sp.attr[:colorbar_optimized_ticks] = Base.ScopedValues.@with PlotsBase.TICK_LABEL_BACKEND => sp.plt.backend Commons.get_ticks(
+            ticks, cvals, dvals, clims, scale, formatter,
+        )
     end
     return sp.attr[:colorbar_optimized_ticks]
 end
