@@ -92,6 +92,8 @@
 - `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
 - `plots_heatmap` draws a matrix, with or without `x` and `y`, where it threw an error
 - `abline!` is exported, as its docstring has it (#4831)
+- PGFPlotsX backend: a scatter with a marker shape for each point draws the last one in its shape, where it drew the
+  first shape over it
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
   value, gets a span for pgfplots, where the LaTeX run failed
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
