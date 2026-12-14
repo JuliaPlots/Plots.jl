@@ -303,6 +303,12 @@ with(:pgfplotsx) do
         @test marker.options["mark options"]["line width"] == 0.75 # 1px is 0.75pt
     end
 
+    @testset "Marks drawn as lines take the marker color" begin
+        pl = scatter(1:2, [1 2; 2 1]; m = [:x :circle], c = [:red :blue], msc = :black)
+        plots = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        @test [p["mark options"]["color"] for p in plots] == [RGBA(1, 0, 0, 1), RGBA(0, 0, 0, 1)]
+    end
+
     @testset "Plot in pieces" begin
         pl = plot(rand(100) / 3, reg = true, fill = (0, :green), label = :auto)
         scatter!(pl, rand(100), markersize = 6, c = :orange, label = :auto)
