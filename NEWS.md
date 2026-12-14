@@ -119,6 +119,8 @@
   and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
   text in `<pre>`
 - PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
+- GR backend: GR 0.73.30, which keeps the transparency of the lines drawn first in a pdf, as the x grid lines of a
+  transparent plot, where they came out opaque (#4992)
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
