@@ -470,7 +470,7 @@ get_guide(axis::Axis) = if isnothing(axis[:guide])
 elseif isnothing(axis[:unit]) || axis[:unitformat] ≡ :nounit
     axis[:guide]
 else
-    unit = PlotsBase.backend_name() ≡ :pgfplotsx ? latexify(axis[:unit]) : string(axis[:unit])
+    unit = PlotsBase.backend_name(first(axis.sps).plt.backend) ≡ :pgfplotsx ? latexify(axis[:unit]) : string(axis[:unit])
     isempty(string(axis[:guide])) && return unit
     format_unit_label(axis[:guide], axis[:unitformat] isa Function ? axis[:unit] : unit, axis[:unitformat])
 end
@@ -604,7 +604,9 @@ function Commons.get_ticks(
             # NOTE: unexpanded, see `expand_limits_to_ticks`
             alims = axis_limits(sp, axis[:letter]; expand_int_ticks = false)
             formatter = PlotsBase.typed_formatter(formatter, axis[:formatted])
-            Commons.get_ticks(ticks, cvals, dvals, alims, axis[:scale], formatter)
+            Base.ScopedValues.@with PlotsBase.TICK_LABEL_BACKEND => sp.plt.backend Commons.get_ticks(
+                ticks, cvals, dvals, alims, axis[:scale], formatter,
+            )
         end
     end
     return axis.plotattributes[:optimized_ticks]
