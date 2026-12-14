@@ -1251,9 +1251,11 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
     isscatter = st in (:scatter, :scatter3d, :scattergl)
     hasmarker = isscatter || series[:markershape] ≢ :none
     hasline = st in (:path, :path3d, :straightline)
+    fr = series[:fillrange]
+    tozero = fr ≡ true || fr == 0
     hasfillrange =
         st in (:path, :scatter, :scattergl, :straightline) &&
-        (isa(series[:fillrange], AbstractVector) || isa(series[:fillrange], Tuple))
+        (fr isa Union{AbstractVector, Tuple} || fr isa Real && !tozero)
 
     segments = collect(series_segments(series, st))
     plotattributes_outs = fill(KW(), (hasfillrange ? 2 : 1) * length(segments))
@@ -1275,9 +1277,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             else
                 hasline ? "lines" : "none"
             end
-            if series[:fillrange] == true ||
-                    series[:fillrange] == 0 ||
-                    isa(series[:fillrange], Tuple)
+            if tozero || fr isa Tuple
                 plotattributes_out[:fill] = "tozeroy"
                 plotattributes_out[:fillcolor] = rgba_string(
                     plot_color(get_fillcolor(series, clims, i), get_fillalpha(series, i)),
@@ -1371,31 +1371,23 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             # series, one for series being filled to) instead of one
             plotattributes_out_fillrange = deepcopy(plotattributes_out)
             plotattributes_out_fillrange[:showlegend] = false
-            # if fillrange is provided as real or tuple of real, expand to array
-            if typeof(series[:fillrange]) <: Real
-                plotattributes_out[:fillrange] = fill(series[:fillrange], length(rng))
-            elseif typeof(series[:fillrange]) <: Tuple
-                f1 =
-                    (fr1 = series[:fillrange][1]) |> typeof <: Real ?
-                    fill(fr1, length(rng)) : fr1[rng]
-                f2 =
-                    (fr2 = series[:fillrange][2]) |> typeof <: Real ?
-                    fill(fr2, length(rng)) : fr2[rng]
-                plotattributes_out[:fillrange] = (f1, f2)
-            end
-            if isa(series[:fillrange], AbstractVector)
-                plotattributes_out_fillrange[:y] = series[:fillrange][rng]
+            get!(plotattributes_out_fillrange, :line, KW())[:width] = 0
+            plotattributes_out_fillrange[:mode] = "lines"
+            delete!(plotattributes_out_fillrange, :marker)
+            # an infinite fillrange goes to the edge of the plot area
+            ymin, ymax = axis_limits(sp, :y)
+            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
+            if !isa(fr, Tuple)
+                plotattributes_out_fillrange[:y] = edge.(_cycle(fr, rng))
+                plotattributes_out_fillrange[:hoverinfo] = "skip"
                 delete!(plotattributes_out_fillrange, :fill)
                 delete!(plotattributes_out_fillrange, :fillcolor)
             else
                 # if fillrange is a tuple with upper and lower limit, plotattributes_out_fillrange
                 # is the series that will do the filling
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
-                    PlotsBase.concatenate_fillrange(x[rng], plotattributes_out[:fillrange])
+                    PlotsBase.concatenate_fillrange(x[rng], map(f -> edge.(_cycle(f, rng)), fr))
                 plotattributes_out_fillrange[:fill] = "toself"
-                plotattributes_out_fillrange[:line][:width] = 0
-                plotattributes_out_fillrange[:mode] = "lines"
-                delete!(plotattributes_out_fillrange, :marker)
                 delete!(plotattributes_out, :fill)
                 delete!(plotattributes_out, :fillcolor)
             end
@@ -1405,7 +1397,8 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         else
             plotattributes_outs[k] = plotattributes_out
         end
-        plotattributes_outs[k] = merge(plotattributes_outs[k], series[:extra_kwargs])
+        j = hasfillrange ? 2k : k
+        plotattributes_outs[j] = merge(plotattributes_outs[j], series[:extra_kwargs])
     end
     isscatter && !hasfillrange && length(segments) > 1 &&
         (plotattributes_outs = plotly_merge_points(plotattributes_outs))
