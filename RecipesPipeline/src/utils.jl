@@ -35,15 +35,19 @@ function Base.delete!(dd::DefaultsDict, k)
     haskey(dd.defaults, k) && delete!(dd.defaults, k)
     return dd
 end
-Base.length(dd::DefaultsDict) = length(union(keys(dd.explicit), keys(dd.defaults)))
-function Base.iterate(dd::DefaultsDict)
-    key_list = union!(collect(keys(dd.explicit)), keys(dd.defaults))
-    return iterate(dd, (key_list, 1))
-end
-function Base.iterate(dd::DefaultsDict, (key_list, i))
-    i > length(key_list) && return nothing
-    k = key_list[i]
-    return (k => dd[k], (key_list, i + 1))
+Base.length(dd::DefaultsDict) = length(dd.explicit) + count(k -> !haskey(dd.explicit, k), keys(dd.defaults))
+@inline Base.iterate(dd::DefaultsDict) = _iterate(dd, true, iterate(dd.explicit))
+@inline Base.iterate(dd::DefaultsDict, (explicit, i)) =
+    _iterate(dd, explicit, iterate(explicit ? dd.explicit : dd.defaults, i))
+@inline function _iterate(dd::DefaultsDict, explicit::Bool, it)
+    if explicit
+        it ≡ nothing || return (it[1], (true, it[2]))
+        it = iterate(dd.defaults)
+    end
+    while it ≢ nothing && haskey(dd.explicit, it[1].first)
+        it = iterate(dd.defaults, it[2])
+    end
+    return it ≡ nothing ? nothing : (it[1], (false, it[2]))
 end
 
 Base.copy(dd::DefaultsDict) = DefaultsDict(copy(dd.explicit), dd.defaults)

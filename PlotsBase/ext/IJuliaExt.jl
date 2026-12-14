@@ -17,11 +17,7 @@ function _init_ijulia_plotting()
 end
 
 function _ijulia_display_dict(plt::Plot)
-    output_type = Symbol(plt.attr[:html_output_format])
-    if output_type ≡ :auto
-        output_type =
-            get(PlotsBase._best_html_output_type, PlotsBase.backend_name(plt.backend), :svg)
-    end
+    output_type = PlotsBase.html_output_type(plt)
     out = Dict()
     if output_type ≡ :txt
         mime = "text/plain"

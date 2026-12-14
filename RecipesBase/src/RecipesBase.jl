@@ -40,6 +40,13 @@ function is_key_supported end
 # packages add their own definition of RecipesBase.canonical_key(k::Symbol)
 canonical_key(key) = key
 
+# aliases are renamed before a recipe runs, so a keyword named like one, as `nbins`,
+# reads the attribute it was renamed to
+function _kw_key(plotattributes, key)
+    k = canonical_key(key)
+    return k ≢ key && !haskey(plotattributes, key) && is_explicit(plotattributes, k) ? k : key
+end
+
 function grid end
 
 # a placeholder to establish the name so that other packages (Plots.jl for example)
@@ -129,10 +136,11 @@ function create_kw_body(func_signature::Expr)
                 """
             end
             key = QuoteNode(k)
+            src = :($RecipesBase._kw_key(plotattributes, $key))
             value = if required
-                :(get(() -> throw(UndefKeywordError($key)), plotattributes, $key))
+                :(get(() -> throw(UndefKeywordError($key)), plotattributes, $src))
             else
-                :(get!(plotattributes, $key, $v))
+                :(get!(plotattributes, $src, $v))
             end
             push!(kw_body.args, :($k = $value))
             push!(
