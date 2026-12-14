@@ -332,6 +332,6 @@ end
 function _scaled_adapted_grid(f, xscale, yscale, xmin, xmax)
     (xf, xinv), (yf, yinv) =
         map(s -> (scale_func(s), inverse_scale_func(s)), (xscale, yscale))
-    xs, ys = PlotUtils.adapted_grid(yf ∘ f ∘ xinv, xf.((xmin, xmax)))
+    xs, ys = PlotUtils.adapted_grid(yf ∘ _nan_missing ∘ f ∘ xinv, xf.((xmin, xmax)))
     return xinv.(xs), yinv.(ys)
 end
