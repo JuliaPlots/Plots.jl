@@ -1823,7 +1823,8 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
         end
 
         if haskey(sp.attr, :cbar_ax) && RecipesPipeline.is3d(sp)  # 2D plots are completely handled by axis dividers
-            bb = sp.attr[:cbar_bbox]
+            # an inset of the whole figure gets no padding pass that would store it
+            bb = haskey(sp.attr, :cbar_bbox) ? sp.attr[:cbar_bbox] : _py_bbox(sp.attr[:cbar_handle].ax)
             # this is the bounding box of just the colors of the colorbar (not labels)
             pad = 2mm
             # `colorbar_width` / `colorbar_height` are fractions of the plot area

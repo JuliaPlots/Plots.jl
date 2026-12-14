@@ -151,6 +151,14 @@ end
     end
 end
 
+@testset "PythonPlot draws a 3d inset with a colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
+        surface!(pl, rand(3, 3); subplot = 2)
+        @test sprint(show, MIME("image/png"), pl) isa String
+    end
+end
+
 @testset "PythonPlot draws a colorbar of a single value or of NaN" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for pl in (contour(ones(3, 3)), heatmap(fill(NaN, 3, 3)), scatter(1:3; marker_z = fill(NaN, 3)))
