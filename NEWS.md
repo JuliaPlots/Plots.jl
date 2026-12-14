@@ -88,11 +88,11 @@
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
+- GR backend: a `fillrange` of `Inf` fills up to the top of the plot area, as `-Inf` fills down to its bottom,
+  where it drew nothing (#4075)
 - Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw
 - `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
 - `abline!` is exported, as its docstring has it (#4831)
-- GR backend: a `fillrange` of `Inf` fills up to the top of the plot area, as `-Inf` fills down to its bottom,
-  where it drew nothing (#4075)
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
   value, gets a span for pgfplots, where the LaTeX run failed
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an

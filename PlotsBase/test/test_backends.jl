@@ -151,6 +151,17 @@ end
     end
 end
 
+@testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
+    with(:gr) do
+        function fill(fr)
+            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2), fillcolor = :red, legend = false)
+            return match(r"<path[^>]*d=\"([^\"]*)\"[^>]*fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl))[1]
+        end
+        @test fill(Inf) == fill(2)
+        @test fill(-Inf) == fill(0)
+    end
+end
+
 @testset "GR fills a ribbon with a gap in two parts (#2923)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
@@ -678,17 +689,6 @@ end
                 @test reverse(size(load(fn))) == sz .* dpi .÷ 100
             end
         end
-    end
-end
-
-@testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
-    with(:gr) do
-        function fill(fr)
-            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2), fillcolor = :red, legend = false)
-            return match(r"<path[^>]*d=\"([^\"]*)\"[^>]*fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl))[1]
-        end
-        @test fill(Inf) == fill(2)
-        @test fill(-Inf) == fill(0)
     end
 end
 
