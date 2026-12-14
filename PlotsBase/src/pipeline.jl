@@ -211,6 +211,12 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
             throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
         end
 
+        # a missing bound leaves a gap in the fill, as a missing point does in the line
+        nan_missing(v) = v isa AbstractArray && Missing <: eltype(v) ? map(x -> ismissing(x) ? NaN : float(x), v) : v
+        for k in (:ribbon, :fillrange)
+            (v = get(kw, k, nothing)) ≡ nothing && continue
+            kw[k] = v isa Union{Tuple, AVec{<:AVec}} ? map(nan_missing, v) : nan_missing(v)
+        end
         rib = get(kw, :ribbon, default(:ribbon))
         fr = get(kw, :fillrange, default(:fillrange))
         if fr isa Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}

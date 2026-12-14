@@ -259,6 +259,15 @@ Sys.isunix() && with(:plotly) do
         @test haskey(traces[2], :marker)
     end
 
+    @testset "Fill to a number or to the edge of the plot area (#4075)" begin
+        bound(fr) = first(PlotsBase.plotly_series(plot([1, 2], [0.5, 0.5]; fillrange = fr, ylims = (0, 2), markershape = :circle)))
+        @test bound(Inf)[:y] == [2, 2] && bound(-Inf)[:y] == [0, 0]
+        @test bound(1)[:y] == [1, 1] && !haskey(bound(1), :marker)
+        @test bound((0.5, Inf))[:y] == [0.5, 0.5, 2, 2]
+        @test length(PlotsBase.plotly_series(scatter(1:3; ribbon = 0.5))) == 2
+        @test last(PlotsBase.plotly_series(plot(1:3; ribbon = 0.5, test = "me")))[:test] == "me"
+    end
+
     @testset "Extra kwargs" begin
         pl = plot(1:5, test = "me")
         @test PlotsBase.plotly_series(pl)[1][:test] == "me"
