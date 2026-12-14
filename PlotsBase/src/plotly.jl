@@ -583,8 +583,13 @@ function plotly_layout(plt::Plot)
         end
         # series_annotations
         for series in series_list(sp)
-            anns = series[:series_annotations]
-            for (xi, yi, str, fnt) in EachAnn(anns, series[:x], series[:y])
+            anns, z = series[:series_annotations], series[:z]
+            for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
+                if RecipesPipeline.is3d(sp) && z isa AVec
+                    scene = plotattributes_out[plotly_scene(sp)]
+                    push!(get!(scene, :annotations, KW[]), plotly_scene_annotation_dict(xi, yi, _cycle(z, i), PlotText(str, fnt)))
+                    continue
+                end
                 push!(
                     plotattributes_out[:annotations],
                     plotly_annotation_dict(
