@@ -60,3 +60,9 @@ end
     @test xs[[1, 2, 4, 5]] == Dates.value.(x[[1, 2, 4, 5]])
     @test PlotsBase.xlims(pl)[2] ≥ Dates.value(DateTime(2017, 1, 15))
 end
+
+@testset "missing dates are gaps" begin
+    x = [Date(2017, 1, 1), missing, Date(2017, 1, 10)]
+    xs = plot(x, 1:3)[1][1][:x]
+    @test isnan(xs[2]) && xs[[1, 3]] == Dates.value.(x[[1, 3]])
+end

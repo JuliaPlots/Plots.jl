@@ -64,9 +64,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         filter(s -> is_style_supported(pkg, s), Commons._all_styles),
         plotIndex,
     )
+    # Step paths keep their marker only in the legend. Resolve :auto with the same index as the scatter.
     Commons.aliases_and_autopick(
         plotattributes,
-        :markershape,
+        haskey(plotattributes, :legend_markershape) ? :legend_markershape : :markershape,
         Commons._marker_aliases,
         filter(m -> is_marker_supported(pkg, m), Commons._all_markers),
         plotIndex,
@@ -117,6 +118,12 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
             plotIndex,
             stype,
         )
+    end
+
+    # a `missing` value gets no color, as `NaN`
+    for k in (:marker_z, :line_z, :fill_z)
+        v = plotattributes[k]
+        v isa AbstractArray && Missing <: eltype(v) && (plotattributes[k] = map(z -> ismissing(z) ? NaN : float(z), v))
     end
 
     # if marker_z, fill_z or line_z are set, ensure we have a gradient

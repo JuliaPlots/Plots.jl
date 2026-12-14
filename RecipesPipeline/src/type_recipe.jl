@@ -24,12 +24,12 @@ function _apply_type_recipe(plotattributes, v, letter)
     return rdvec[1].args[1]
 end
 
-# a `NaN` marking a break between segments is no element of the type, so it stays as it is
-_isnan(x) = x isa AbstractFloat && isnan(x)
+# `missing` or a `NaN` marking a break between segments is no element of the type, so it is a gap
+_isgap(x) = ismissing(x) || x isa AbstractFloat && isnan(x)
 function _numeric(numfunc, v)
-    any(_isnan, v) || return map(numfunc, v)
+    any(_isgap, v) || return map(numfunc, v)
     return map(v) do x
-        _isnan(x) && return NaN
+        _isgap(x) && return NaN
         n = numfunc(x)
         return n isa Real ? float(n) : n
     end

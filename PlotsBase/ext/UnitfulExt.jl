@@ -64,6 +64,10 @@ function fixaxis!(attr, x, axisletter)
         ustripattribute!(attr, :ribbon, u)
         ustripattribute!(attr, :fillrange, u)
     end
+    i = findfirst(==(axisletter), (:x, :y, :z))
+    if (q = get(attr, :quiver, nothing)) isa Tuple && i ≤ length(q) && eltype(q[i]) <: Quantity
+        attr[:quiver] = Base.setindex(q, _ustrip.(u, q[i]), i)
+    end
     fixaspectratio!(attr, u, axisletter)
     fixseriescolor!(attr, :marker_z)
     fixseriescolor!(attr, :line_z)
