@@ -1647,7 +1647,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
             end
 
-            if (msh = series[:markershape]) ≢ :none
+            if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
                 msz = max(first(series[:markersize]), 0)
                 msh = gr_get_markershape.(msh)
                 msw = max(first(series[:markerstrokewidth]), 0)

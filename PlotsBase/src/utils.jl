@@ -64,9 +64,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         filter(s -> is_style_supported(pkg, s), Commons._all_styles),
         plotIndex,
     )
+    # Step paths keep their marker only in the legend. Resolve :auto with the same index as the scatter.
     Commons.aliases_and_autopick(
         plotattributes,
-        :markershape,
+        haskey(plotattributes, :legend_markershape) ? :legend_markershape : :markershape,
         Commons._marker_aliases,
         filter(m -> is_marker_supported(pkg, m), Commons._all_markers),
         plotIndex,

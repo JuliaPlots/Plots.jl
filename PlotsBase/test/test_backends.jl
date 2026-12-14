@@ -253,6 +253,18 @@ end
     end
 end
 
+@testset "GR shows step markers in the legend (#4928)" begin
+    with(:gr) do
+        for st in (:steppre, :stepmid, :steppost)
+            pl = plot(1:3, [1 3; 2 2; 3 1]; seriestype = st, marker = :auto, markercolor = :red, label = ["A" "B"])
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            # Each series has three observations and one legend marker, with no markers at the bends.
+            @test count(r"<circle[^>]* fill=\"#ff0000\"", svg) == 4
+            @test count(r"<path[^>]* fill=\"#ff0000\"", svg) == 4
+        end
+    end
+end
+
 @testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
     with(:gr) do
         pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)

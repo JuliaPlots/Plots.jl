@@ -252,6 +252,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
     # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             ()
         end
@@ -280,6 +281,7 @@ end
     # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             ()
         end
@@ -308,6 +310,7 @@ end
     # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             ()
         end
