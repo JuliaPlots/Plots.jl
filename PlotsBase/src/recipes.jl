@@ -256,6 +256,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
     # it also takes the series annotations, which belong to the given points
     if plotattributes[:markershape] ≢ :none || plotattributes[:series_annotations] ≢ nothing
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             series_annotations := nothing
             ()
@@ -287,6 +288,7 @@ end
     # it also takes the series annotations, which belong to the given points
     if plotattributes[:markershape] ≢ :none || plotattributes[:series_annotations] ≢ nothing
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             series_annotations := nothing
             ()
@@ -318,6 +320,7 @@ end
     # it also takes the series annotations, which belong to the given points
     if plotattributes[:markershape] ≢ :none || plotattributes[:series_annotations] ≢ nothing
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             series_annotations := nothing
             ()

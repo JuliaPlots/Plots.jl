@@ -125,6 +125,8 @@
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- GraphRecipes: `method = :tree` puts the root on the side given by `root`, where `:bottom`, `:left` and `:right` were
+  turned twice and came out on another side (part of #5248)
 - `mp4`, `mov` and `webm` take frames of an odd width or height, cropped by a pixel, where ffmpeg failed
 - PythonPlot backend: a plot keeps its layout at any `dpi`, where the margins and the gap of an outer legend shrank as
   the dpi grew, making the plot area up to 6% of the figure larger at `dpi = 300` (part of #733)
@@ -138,6 +140,8 @@
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - Series annotations of `sticks` and the step series types label the given points, where they went around the points
   of the drawn path, and twice with markers. The GR backend draws no marker of size 0
+- Plots with units that threw: an axis without guide when `unitformat` is a function, `quiver` vectors with units,
+  and a heatmap, contour or surface with units on UnicodePlots
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
