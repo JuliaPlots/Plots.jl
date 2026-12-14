@@ -114,13 +114,16 @@ else
     cvals[rng], discrete_labels(dvals[rng], formatter)
 end
 
+# the backend whose labels the ticks get, that of their plot rather than the current one
+const TICK_LABEL_BACKEND = ScopedValue{Union{Nothing, AbstractBackend}}(nothing)
+
 get_labels(formatter::Symbol, scaled_ticks, scale) =
 if formatter in (:auto, :plain, :scientific, :engineering)
-    map(labelfunc(scale, backend()), Showoff.showoff(scaled_ticks, formatter))
+    map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, formatter))
 elseif formatter ≡ :latex
     map(
-        l -> string("\$", replace(convert_sci_unicode(l), '×' => "\\times"), "\$"),
-        get_labels(:auto, scaled_ticks, scale),
+        l -> string("\$", replace(l, '×' => "\\times"), "\$"),
+        map(labelfunc_tex(scale), Showoff.showoff(scaled_ticks, :auto)),
     )
 elseif formatter ≡ :none
     String[]

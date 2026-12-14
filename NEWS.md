@@ -122,7 +122,20 @@
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
+- GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
+  2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- `mp4`, `mov` and `webm` take frames of an odd width or height, cropped by a pixel, where ffmpeg failed
+- PythonPlot backend: a plot keeps its layout at any `dpi`, where the margins and the gap of an outer legend shrank as
+  the dpi grew, making the plot area up to 6% of the figure larger at `dpi = 300` (part of #733)
+- GR backend: `contour` of matrices `x` and `y` that are not a rectangular grid draws the lines, where it threw an
+  error, and `contourf` draws their lines too, with a warning that GR can't fill them (#4405)
+- Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
+  switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
+- Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
+  (#3959)
+- `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
+  PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
   plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
