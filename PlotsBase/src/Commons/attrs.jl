@@ -650,7 +650,7 @@ function _register_attr!(level::Symbol, key::Symbol)
     initial = if level ≡ :axis
         _initial_axis_defaults
     else
-        _initial_defaults[findfirst(≡(defaults), _all_defaults)]
+        _initial_defaults[findfirst(d -> d ≡ defaults, _all_defaults)]
     end
     initial[key] = deepcopy(defaults[key])
     return nothing
