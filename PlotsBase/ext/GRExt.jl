@@ -1620,7 +1620,8 @@ function gr_add_legend(sp, leg, viewport_area)
             gr_set_line(clamped_lw, ls, lc, sp)  # see github.com/JuliaPlots/Plots.jl/issues/3003
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
 
-            if ((st ≡ :shape || series[:fillrange] ≢ nothing) && series[:ribbon] ≡ nothing)
+            # a ribbon gets the line alone, unless the line can't be seen
+            if (st ≡ :shape || series[:fillrange] ≢ nothing) && (series[:ribbon] ≡ nothing || la == 0 || lw == 0)
                 (fc = get_fillcolor(series, clims, 1, gr_colorbar_scale(series))) |> gr_set_fill
                 gr_set_fillstyle(get_fillstyle(series, 0))
                 l, r = xpos + lft, xpos + rgt
@@ -2454,9 +2455,20 @@ function gr_add_series(sp, series)
     end
 
     # this is all we need to add the series_annotations text
-    for (xi, yi, str, fnt) in EachAnn(series[:series_annotations], x, y)
+    for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
         gr_set_font(fnt, sp)
-        gr_text(GR.wctondc(xi, yi)..., str)
+        xy = if RecipesPipeline.is3d(sp) && z isa AVec
+            # a 3d point is projected onto the window of the canvas, as for the markers
+            GR.savestate()
+            GR.setwindow(-1, 1, -1, 1)
+            GR.setscale(0)
+            p = gr_w3tondc(sp, xi, yi, _cycle(z, i))
+            GR.restorestate()
+            p
+        else
+            GR.wctondc(xi, yi)
+        end
+        gr_text(xy..., str)
     end
 
     if sp[:legend_position] ≡ :inline && should_add_to_legend(series)
@@ -2496,7 +2508,10 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
             gr_set_transparency(fc, get_fillalpha(series, i))
             # one polygon for each run where the fill is finite, else the gaps get joined across
             xlo, xhi = fillx ≡ nothing ? (_cycle(x, rng), _cycle(x, rng)) : (_cycle(fillx[1], rng), _cycle(fillx[2], rng))
-            lo, hi = _cycle(fr_from, rng), _cycle(fr_to, rng)
+            # an infinite fill goes to the edge of the plot area, where GR leaves out an infinite top
+            ymin, ymax = gr_y_axislims(series[:subplot])
+            edge(v) = isinf(v) && !ispolar(series) ? (v > 0 ? ymax : ymin) : v
+            lo, hi = edge.(_cycle(fr_from, rng)), edge.(_cycle(fr_to, rng))
             for r in DataSeries.iter_segments(xlo, xhi, lo, hi)
                 GR.fillarea(vcat(xlo[r], reverse(xhi[r])), vcat(lo[r], reverse(hi[r])))
             end

@@ -679,12 +679,13 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 end
                 # add series annotations
                 anns = series[:series_annotations]
-                for (xi, yi, str, fnt) in EachAnn(anns, series[:x], series[:y])
+                for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
+                    pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
                     # a node at a NaN coordinate fails the LaTeX run
-                    isfinite(xi) && isfinite(yi) || continue
+                    all(isfinite, pos) || continue
                     pgfx_add_annotation!(
                         axis,
-                        (xi, yi),
+                        pos,
                         PlotText(str, fnt),
                         pgfx_thickness_scaling(series),
                     )
@@ -744,10 +745,13 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         end
         # add fillrange
         if (sf = opt[:fillrange]) ≢ nothing && !isfilledcontour(series)
+            # an infinite fillrange goes to the edge of the plot area, where pgfplots leaves its points out
+            lo, hi = axis_limits(series[:subplot], RecipesPipeline.is3d(series) ? :z : :y)
+            edge(v) = isinf(v) && !ispolar(series) ? (v > 0 ? hi : lo) : v
             if sf isa Number || sf isa AVec
-                pgfx_fillrange_series!(axis, series, series_func, i, _cycle(sf, rng), rng)
+                pgfx_fillrange_series!(axis, series, series_func, i, edge.(_cycle(sf, rng)), rng)
             elseif sf isa Tuple
-                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> _cycle(f, rng), sf), rng)
+                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> edge.(_cycle(f, rng)), sf), rng)
             end
             if (
                     i == 1 &&
