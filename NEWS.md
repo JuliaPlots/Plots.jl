@@ -96,6 +96,8 @@
   first shape over it
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
   value, gets a span for pgfplots, where the LaTeX run failed
+- PGFPlotsX backend: a marker drawn as lines only, as `:x`, `:+`, `:vline` or `:hline`, takes the marker color as on
+  the other backends, where it was drawn in the stroke color, black by default
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
   `InexactError`
 - Gaston backend: a heatmap draws a cell around each value, where it filled the space between the values, one cell

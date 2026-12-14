@@ -1429,10 +1429,11 @@ function pgfx_marker(plotattributes, i = 1)
         single_color(get_markercolor(plotattributes, i)),
         get_markeralpha(plotattributes, i),
     )
-    cstr_stroke = plot_color(
-        get_markerstrokecolor(plotattributes, i),
-        get_markerstrokealpha(plotattributes, i),
-    )
+    # pgfplots draws these marks as lines only, which take the marker color as on the other backends
+    cstr_stroke = shape in (:cross, :xcross, :+, :x, :hline, :vline) ? cstr : plot_color(
+            get_markerstrokecolor(plotattributes, i),
+            get_markerstrokealpha(plotattributes, i),
+        )
     mark_size =
         pgfx_thickness_scaling(plotattributes) *
         0.75 *
