@@ -1147,7 +1147,7 @@ end
     θ = 0
     colors = plotattributes[:seriescolor]
     for i in eachindex(y)
-        θ_new = θ + 2π * y[i] / s
+        θ_new = iszero(s) ? θ : θ + 2π * y[i] / s
         coords = [(0.0, 0.0); partialcircle(θ, θ_new, 50)]
         @series begin
             seriescolor := _cycle(colors, i)

@@ -151,6 +151,14 @@ end
     end
 end
 
+@testset "PythonPlot draws a colorbar of a single value or of NaN" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for pl in (contour(ones(3, 3)), heatmap(fill(NaN, 3, 3)), scatter(1:3; marker_z = fill(NaN, 3)))
+            @test sprint(show, MIME("image/png"), pl) isa String
+        end
+    end
+end
+
 @testset "GR fills a ribbon with a gap in two parts (#2923)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))

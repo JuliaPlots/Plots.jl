@@ -138,6 +138,9 @@
   (#3959)
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
+- Plots of degenerate data that threw: a PythonPlot colorbar of a single value or of NaN only, `pie` of zeros,
+  dates or times with `missing`, which are now gaps, and `missing` in `marker_z`, `line_z` or `fill_z`, which gets no
+  color
 - Series annotations of `sticks` and the step series types label the given points, where they went around the points
   of the drawn path, and twice with markers. The GR backend draws no marker of size 0
 - Plots with units that threw: an axis without guide when `unitformat` is a function, `quiver` vectors with units,

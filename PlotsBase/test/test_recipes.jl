@@ -172,6 +172,14 @@ end
     @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
 end
 
+@testset "pie and colors of zeros, NaN or missing" begin
+    with(:gr) do
+        @test all(s -> all(isfinite, s[:x]), pie(["a", "b"], [0, 0])[1].series_list)
+    end
+    @test PlotsBase.get_colorbar_ticks(heatmap(fill(NaN, 2, 2))[1]) == (Float64[], String[])
+    @test isequal(scatter(1:3; marker_z = [1, missing, 3])[1][1][:marker_z], [1.0, NaN, 3.0])
+end
+
 @testset "series annotations of sticks and steps stay at the given points" begin
     with(:gr) do
         x, y, a = 1:3, [2, 3, 1], ["a", "b", "c"]
