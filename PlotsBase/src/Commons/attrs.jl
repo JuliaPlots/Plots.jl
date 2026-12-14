@@ -640,11 +640,19 @@ const _all_plot_attrs = _plot_attrs
 const _all_attrs =
     union(_lettered_all_axis_attrs, _all_subplot_attrs, _all_series_attrs, _all_plot_attrs)
 
-# `@add_attributes` adds its attributes after the sets above are built, so it registers them too
+# `@add_attributes` adds its attributes after the sets above are built, so it registers them too,
+# and after `_initial_defaults` is copied, so it adds their defaults there for `reset_defaults`
 function _register_attr!(level::Symbol, key::Symbol)
     push!(getfield(@__MODULE__, Symbol(:_, level, :_attrs)), key)
     push!(getfield(@__MODULE__, Symbol(:_all_, level, :_attrs)), key)
     push!(_all_attrs, key)
+    defaults = getfield(@__MODULE__, Symbol(:_, level, :_defaults))
+    initial = if level ≡ :axis
+        _initial_axis_defaults
+    else
+        _initial_defaults[findfirst(d -> d ≡ defaults, _all_defaults)]
+    end
+    initial[key] = deepcopy(defaults[key])
     return nothing
 end
 

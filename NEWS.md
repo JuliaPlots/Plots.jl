@@ -71,6 +71,8 @@
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 
 ### Fixed
+- `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
+  `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
   and except in the legend on PythonPlot. PGFPlotsX no longer warns that it is not supported, and Plotly, which
   cannot dash a marker, does (#4877)
