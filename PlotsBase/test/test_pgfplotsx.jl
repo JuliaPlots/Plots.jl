@@ -710,6 +710,11 @@ with(:pgfplotsx) do
         @test length(plots) == 9
     end
 
+    @testset "series annotations of a 3d plot" begin
+        pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ["A", "B", "C"])
+        @test occursin("(axis cs:0.0,1.0,2.0) {C}", sprint(show, MIME("application/x-tex"), pl))
+    end
+
     @testset "Groups and Subplots" begin
         group = rand(map(i -> "group $i", 1:4), 100)
         pl = plot(

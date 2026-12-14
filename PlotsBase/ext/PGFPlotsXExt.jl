@@ -679,12 +679,13 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 end
                 # add series annotations
                 anns = series[:series_annotations]
-                for (xi, yi, str, fnt) in EachAnn(anns, series[:x], series[:y])
+                for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
+                    pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
                     # a node at a NaN coordinate fails the LaTeX run
-                    isfinite(xi) && isfinite(yi) || continue
+                    all(isfinite, pos) || continue
                     pgfx_add_annotation!(
                         axis,
-                        (xi, yi),
+                        pos,
                         PlotText(str, fnt),
                         pgfx_thickness_scaling(series),
                     )

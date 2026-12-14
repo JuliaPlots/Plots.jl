@@ -2454,9 +2454,20 @@ function gr_add_series(sp, series)
     end
 
     # this is all we need to add the series_annotations text
-    for (xi, yi, str, fnt) in EachAnn(series[:series_annotations], x, y)
+    for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
         gr_set_font(fnt, sp)
-        gr_text(GR.wctondc(xi, yi)..., str)
+        xy = if RecipesPipeline.is3d(sp) && z isa AVec
+            # a 3d point is projected onto the window of the canvas, as for the markers
+            GR.savestate()
+            GR.setwindow(-1, 1, -1, 1)
+            GR.setscale(0)
+            p = gr_w3tondc(sp, xi, yi, _cycle(z, i))
+            GR.restorestate()
+            p
+        else
+            GR.wctondc(xi, yi)
+        end
+        gr_text(xy..., str)
     end
 
     if sp[:legend_position] ≡ :inline && should_add_to_legend(series)
