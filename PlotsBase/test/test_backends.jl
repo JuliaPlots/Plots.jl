@@ -1080,6 +1080,20 @@ end
     end
 end
 
+@testset "PythonPlot fills an infinite fillrange to the edge of the plot area (#4075)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function heights(fr)
+            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2), legend = false)
+            PlotsBase.prepare_output(pl)
+            fills = pl[1].o.collections
+            PythonPlot.pyconvert(Int, PythonPlot.pybuiltins.len(fills)) == 0 && return nothing
+            return extrema(PythonPlot.pyconvert(Matrix{Float64}, fills[0].get_paths()[0].vertices)[:, 2])
+        end
+        @test heights(Inf) == heights(2) == (1, 2)
+        @test heights(-Inf) == heights(0) == (0, 1)
+    end
+end
+
 @testset "PythonPlot draws a natural log axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:10; xscale = :ln)

@@ -116,6 +116,8 @@
   an `UndefVarError` unless it came from a `ribbon`
 - PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
   backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
+- PythonPlot backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
+  where it drew nothing (#4075)
 - PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as
   a range, which threw an error
 - UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
