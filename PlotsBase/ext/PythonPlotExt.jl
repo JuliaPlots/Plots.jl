@@ -943,10 +943,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
             n = length(dim1)
+            # an infinite fill goes to the edge of the plot area, where matplotlib leaves it out
+            ymin, ymax = axis_limits(sp, :y)
+            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
             args = if typeof(fillrange) <: Union{Real, AVec}
-                dim1, _cycle(fillrange, rng), dim2
+                dim1, edge.(_cycle(fillrange, rng)), dim2
             elseif is_2tuple(fillrange)
-                dim1, _cycle(fillrange[1], rng), _cycle(fillrange[2], rng)
+                dim1, edge.(_cycle(fillrange[1], rng)), edge.(_cycle(fillrange[2], rng))
             end
 
             la = get_linealpha(series, i)
