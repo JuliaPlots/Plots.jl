@@ -698,6 +698,8 @@ end
     gr_labels = with(() -> labels(pl), :gr)
     @test any(contains("^{"), gr_labels)
     @test with(() -> labels(pl), :plotly) == gr_labels
+    ply = with(() -> plot(1.0e-5 .* [1, -2, 3]; ylims = (-3.0e-5, 3.0e-5)), :plotly)
+    @test with(() -> labels(ply), :gr) == with(() -> labels(ply), :plotly)
     hm = with(() -> heatmap(1.0e-5 .* [1 2; 3 4]), :gr)
     cbar_labels(pl) = PlotsBase.get_colorbar_ticks(pl[1])[2]
     @test with(() -> cbar_labels(hm), :plotly) == with(() -> cbar_labels(hm), :gr)
