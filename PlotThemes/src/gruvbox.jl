@@ -66,7 +66,7 @@ const _gruvbox_dark = [
     :bginside => _gruvbox_colors[:dark0],
     :fg => _gruvbox_colors[:light3],
     :fgtext => _gruvbox_colors[:light3],
-    :fgguide => _gruvbox_colors[:dark1],
+    :fgguide => _gruvbox_colors[:light3],
     :fglegend => _gruvbox_colors[:light3],
     :palette => expand_palette(
         _gruvbox_colors[:dark3],

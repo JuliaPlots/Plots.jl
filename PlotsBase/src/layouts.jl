@@ -111,9 +111,16 @@ function update_child_bboxes!(layout::GridLayout, minimum_perimeter = [0mm, 0mm,
     pad_right[end] = max(pad_right[end], rightpad(minimum_perimeter))
     pad_bottom[end] = max(pad_bottom[end], bottompad(minimum_perimeter))
 
-    # scale this up to the total padding in each direction, and limit padding to 95%
-    total_pad_horizontal = min(0.95width(layout), sum(pad_left + pad_right))
-    total_pad_vertical = min(0.95height(layout), sum(pad_top + pad_bottom))
+    # limit the padding in each direction to 95% of the layout, shrinking every pad alike
+    if (total_pad_horizontal = sum(pad_left + pad_right)) > (max_pad_horizontal = 0.95width(layout))
+        s = max_pad_horizontal / total_pad_horizontal
+        pad_left, pad_right, total_pad_horizontal = s * pad_left, s * pad_right, max_pad_horizontal
+    end
+
+    if (total_pad_vertical = sum(pad_top + pad_bottom)) > (max_pad_vertical = 0.95height(layout))
+        s = max_pad_vertical / total_pad_vertical
+        pad_top, pad_bottom, total_pad_vertical = s * pad_top, s * pad_bottom, max_pad_vertical
+    end
 
     # now we can compute the total plot area in each direction
     total_plotarea_horizontal = width(layout) - total_pad_horizontal

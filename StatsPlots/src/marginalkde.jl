@@ -42,7 +42,7 @@ marginalkde(randn(1000), randn(1000))
     kx = KernelDensity.kde(x)
     ky = KernelDensity.kde(y)
 
-    ps = pdf.(Ref(k), x, y)
+    ps = pdf.(Ref(KernelDensity.InterpKDE(k)), x, y)
 
     ls = []
     for p in range(1.0 / levels, stop = 1 - 1.0 / levels, length = levels - 1)
