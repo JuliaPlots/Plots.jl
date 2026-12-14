@@ -138,6 +138,7 @@ end
                 unitformat = (l, u) -> string(u, " is the unit of ", l),
             ),
         ) == "s is the unit of hello"
+        @test yguide(plot(args...; unitformat = (l, u) -> string(u, " is the unit of ", l))) == "s"
         @test yguide(plot(args...; kwargs..., unitformat = ", dear ")) == "hello, dear s"
         @test yguide(plot(args...; kwargs..., unitformat = (", dear ", " esq."))) ==
             "hello, dear s esq."
@@ -419,6 +420,20 @@ end
     @test pl isa PlotsBase.Plot
     @test xguide(pl) == "mm"
     @test yguide(pl) == "s"
+end
+
+@testset "Quiver" begin
+    with(:gr) do
+        pl = quiver((1:3) * u"m", (1:3) * u"s"; quiver = (fill(50u"cm", 3), fill(1u"s", 3)))
+        @test maximum(filter(isfinite, xseries(pl))) == 3.5
+    end
+end
+
+@testset "UnicodePlots colorbar unit" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        x = (1:3)m
+        @test sprint(show, MIME("text/plain"), heatmap(x, x, x * x')) isa String
+    end
 end
 
 @testset "Aspect ratio" begin
