@@ -802,8 +802,8 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         pgfx_add_legend!(axis, series, opt, k)
     end  # for segments
 
-    # get that last marker
-    if !isnothing(opt[:y]) && !any(isnan, opt[:y]) && opt[:markershape] isa AVec
+    # get that last marker, which the segments of a line stop short of
+    if !isnothing(opt[:y]) && !any(isnan, opt[:y]) && opt[:markershape] isa AVec && length(segments) < length(opt[:y])
         push!(
             axis,
             PGFPlotsX.PlotInc(  # additional plot
