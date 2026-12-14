@@ -346,8 +346,15 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
                     x = collect(range(x[1], x[2], length = nc))
                 end
             end
-            length(x) == size(z, 2) + 1 && (x = (x[1:(end - 1)] + x[2:end]) / 2)
-            length(y) == size(z, 1) + 1 && (y = (y[1:(end - 1)] + y[2:end]) / 2)
+            if st ≡ :heatmap && x isa AVec
+                # pm3d fills the quads between points, so it gets the edges of the cells, each quad taking the
+                # value of its first corner
+                x, y = PlotsBase.heatmap_edges(x, sp[:xaxis][:scale], y, sp[:yaxis][:scale], size(z))
+                z = z[[1:end; end], [1:end; end]]
+            else
+                length(x) == size(z, 2) + 1 && (x = (x[1:(end - 1)] + x[2:end]) / 2)
+                length(y) == size(z, 1) + 1 && (y = (y[1:(end - 1)] + y[2:end]) / 2)
+            end
         end
         if st ≡ :mesh3d
             PlotsBase.mesh3d_check_connections(series[:connections])
@@ -460,7 +467,7 @@ function gaston_seriesconf!(
     elseif st ∈ (:surface, :heatmap)
         curveconf *= "w pm3d"
         gsp.settings *= gaston_palette_conf(series)
-        st ≡ :heatmap && (gsp.settings *= "; set view map")
+        st ≡ :heatmap && (gsp.settings *= "; set view map; set pm3d corners2color c1")
     elseif st ∈ (:wireframe, :mesh3d)
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
         curveconf *= "w lines lc $lc dt $dt lw $lw"

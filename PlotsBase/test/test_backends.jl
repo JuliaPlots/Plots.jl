@@ -825,6 +825,17 @@ end
     end
 end
 
+@testset "Gaston draws a cell of a heatmap for each value" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = heatmap([1 2 3; 4 5 6; 7 8 9])
+        PlotsBase.prepare_output(pl)
+        ax = first(pl.o.axes)
+        xs = unique(parse(Float64, first(split(l))) for l in readlines(first(ax.plots).datafile) if !isempty(l))
+        @test xs == [0.5, 1.5, 2.5, 3.5]
+        @test occursin("corners2color c1", ax.settings)
+    end
+end
+
 @testset "GR puts the colorbar on the side of the plot area given by `colorbar` (#4636)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
