@@ -126,6 +126,8 @@
   and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
   text in `<pre>`
 - PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
+- PythonPlot backend: the legend key of a marker without fill, as `:x`, `:+`, `:vline` or `:hline`, is drawn in the
+  marker color as on the plot, where it took the stroke color, black by default
 - GR backend: GR is no longer pinned to 0.73.27, so 0.73.30 keeps the transparency of the lines drawn first in a pdf,
   as the x grid lines of a transparent plot, where they came out opaque (#4992)
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,

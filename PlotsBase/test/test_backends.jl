@@ -971,6 +971,15 @@ end
     end
 end
 
+@testset "PythonPlot draws the legend key of a marker without fill in the marker color" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter(1:2, [1 2 3; 2 1 3]; m = [:x :vline :circle], c = [:red :blue :green], label = ["a" "b" "c"], legend = true)
+        PlotsBase.prepare_output(pl)
+        edges = [PythonPlot.pyconvert(Vector{Float64}, h.get_markeredgecolor()) for h in pl[1].o.get_legend().legend_handles]
+        @test edges == [[1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 0, 1]]
+    end
+end
+
 @testset "PythonPlot keeps the minor ticks of the x axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:4; minorgrid = true, xminorticks = 1, yminorticks = 3)

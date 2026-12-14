@@ -1719,6 +1719,13 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             push_h(patch)
         elseif series[:seriestype] ∈ _py_legend_series
             has_line = get_linewidth(series) > 0
+            marker = _py_marker(_cycle(series[:markershape], 1))
+            mc = _py_color(
+                single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
+                get_markeralpha(series),
+            )
+            # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
+            filled = PythonPlot.pyconvert(Bool, mpl.markers.MarkerStyle(marker).is_filled())
             PythonPlot.pyplot.Line2D(
                 (0, 1),
                 (0, 0),
@@ -1735,16 +1742,13 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 solid_joinstyle = "miter",
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
-                marker = _py_marker(_cycle(series[:markershape], 1)),
+                marker = marker,
                 markersize = _py_thickness_scale(plt, 0.8sp[:legend_font_size]),
-                markeredgecolor = _py_color(
-                    single_color(get_markerstrokecolor(series)),
-                    get_markerstrokealpha(series),
-                ),
-                markerfacecolor = _py_color(
-                    single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
-                    get_markeralpha(series),
-                ),
+                markeredgecolor = filled ? _py_color(
+                        single_color(get_markerstrokecolor(series)),
+                        get_markerstrokealpha(series),
+                    ) : mc,
+                markerfacecolor = mc,
                 markeredgewidth = _py_thickness_scale(
                     plt,
                     0.8get_markerstrokewidth(series) * sp[:legend_font_size] /
