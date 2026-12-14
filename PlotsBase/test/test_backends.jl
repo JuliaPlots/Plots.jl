@@ -151,6 +151,17 @@ end
     end
 end
 
+@testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
+    with(:gr) do
+        function fill(fr)
+            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2), fillcolor = :red, legend = false)
+            return match(r"<path[^>]*d=\"([^\"]*)\"[^>]*fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl))[1]
+        end
+        @test fill(Inf) == fill(2)
+        @test fill(-Inf) == fill(0)
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -289,6 +300,13 @@ end
         # 10 lies halfway between 1 and 100 on a log scale
         c = PlotsBase.get_colorgradient(pl[1][1])[0.5]
         @test all(f -> abs(f(fills[2]) - f(c)) < 0.01, (red, green, blue))
+    end
+end
+
+@testset "GR shows the fill of a ribbon in the legend when its line can't be seen (#3162)" begin
+    with(:gr) do
+        fills(la) = count(r"<path[^>]*fill=\"#808080\"", sprint(show, MIME("image/svg+xml"), plot(1:3; ribbon = 1, color = :gray, linealpha = la, label = "r")))
+        @test fills(0) == fills(1) + 1
     end
 end
 
@@ -545,6 +563,21 @@ end
         plain = png(path3d(t, t, t; axkw(lin, :x, :y, :z)...))
         @test png(path3d(t, t, 10 .^ t; axkw(lin, :x, :y)..., axkw(lg, :z)...)) == plain
         @test png(path3d(10 .^ t, 10 .^ t, t; axkw(lg, :x, :y)..., axkw(lin, :z)...)) == plain
+    end
+end
+
+@testset "GR puts the series annotations of a 3d plot at their points" begin
+    with(:gr) do
+        function svg(ann)
+            pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ann, legend = false, framestyle = :none, grid = false)
+            return replace(sprint(show, MIME("image/svg+xml"), pl), r"clip-path=\"url\(#clip\d+\)\" " => "")
+        end
+        starts(s) = [parse.(Float64, (m[1], m[2])) for m in eachmatch(r"<path d=\"M(-?[\d.]+) (-?[\d.]+)", s)]
+        a = svg(["A", "B", "C"])
+        labels = setdiff(starts(a), starts(svg(nothing)))
+        markers = [parse.(Float64, (m[1], m[2])) for m in eachmatch(r"<circle cx=\"([\d.]+)\" cy=\"([\d.]+)\"", a)]
+        @test length(labels) == 3
+        @test all(l -> minimum(c -> hypot((l .- c)...), markers) < 100, labels)
     end
 end
 
@@ -1064,6 +1097,14 @@ end
     end
 end
 
+@testset "PythonPlot puts the series annotations of a 3d plot at their points" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter3d([0, 1, 2], [0, 1, 2], [0, 5, 10]; series_annotations = ["A", "B", "C"])
+        PlotsBase.prepare_output(pl)
+        @test [PythonPlot.pyconvert(Float64, t._z) for t in pl[1].o.texts] == [0, 5, 10]
+    end
+end
+
 @testset "PythonPlot draws `markerstrokestyle` (#4877)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         function dashes(style)
@@ -1100,6 +1141,13 @@ end
         end
         @test heights(Inf) == heights(2) == (1, 2)
         @test heights(-Inf) == heights(0) == (0, 1)
+    end
+end
+
+@testset "PythonPlot shows the exponent of a log tick as a superscript" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(10 .^ (0:2); yscale = :log10)
+        @test PlotsBase.get_ticks(pl[1], :y)[2] == ["\$10^{$e}\$" for e in 0:2]
     end
 end
 

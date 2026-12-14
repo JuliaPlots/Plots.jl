@@ -698,6 +698,16 @@ with(:pgfplotsx) do
         @test first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["pattern"] == "north east lines"
     end
 
+    @testset "Infinite fillrange (#4075)" begin
+        function fill_y(fr)
+            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2))
+            return [c.data[2] for c in first(filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).data.data]
+        end
+        @test fill_y(Inf) == [1, 1, 2, 2, 1]
+        @test fill_y(-Inf) == [1, 1, 0, 0, 1]
+        @test fill_y((0.5, Inf)) == [0.5, 0.5, 2, 2, 0.5]
+    end
+
     @testset "Markers and Paths" begin
         pl = plot(
             5 .- ones(9),
@@ -708,6 +718,11 @@ with(:pgfplotsx) do
         axis_contents = first(get_pgf_axes(pl)).contents
         plots = filter(x -> x isa PGFPlotsX.Plot, axis_contents)
         @test length(plots) == 9
+    end
+
+    @testset "series annotations of a 3d plot" begin
+        pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ["A", "B", "C"])
+        @test occursin("(axis cs:0.0,1.0,2.0) {C}", sprint(show, MIME("application/x-tex"), pl))
     end
 
     @testset "a marker for each point" begin
