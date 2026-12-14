@@ -191,6 +191,12 @@ Sys.isunix() && with(:plotly) do
         @test [t[:x] for t in fills] == [[1, 2, 2, 1], [4, 5, 5, 4]]
     end
 
+    @testset "Ribbon without a line shows its fill in the legend (#3162)" begin
+        legend(; kw...) = [t[:showlegend] for t in PlotsBase.plotly_series(plot(1:3; ribbon = 0.5, label = "a", kw...))]
+        @test legend(linealpha = 0) == legend(linewidth = 0) == [true, false]
+        @test legend() == [false, true]
+    end
+
     @testset "Scatter with markers per point (#3778)" begin
         colors = [:red, :blue, :green]
         traces = PlotsBase.plotly_series(scatter(1:3, 1:3; markercolor = colors, hover = ["a", "b", "c"]))
