@@ -160,7 +160,8 @@ function Commons.axis_limits(
         amax = amin + 1.0
     end
     if !isfinite(amin) && !isfinite(amax)
-        amin, amax = zero(amin), one(amax)
+        # with no data, a range a log axis can show too
+        amin, amax = axis[:scale] ≡ :identity ? (zero(amin), one(amax)) : (one(amin), 10one(amax))
     end
     chain = limits_modifiers(axis, modifiers)
     if ispolar(axis.sps[1])

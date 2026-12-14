@@ -9,7 +9,7 @@ const KW = Dict{Symbol, Any}
 
 RB.is_key_supported(k::Symbol) = true
 
-for t in map(i -> Symbol(:T, i), 1:9)
+for t in map(i -> Symbol(:T, i), 1:10)
     @eval struct $t end
 end
 
@@ -230,6 +230,20 @@ end  # @testset "@recipe"
         @test plotattributes[:zrotation] == 5      # `$xrotation` was read, then written through
         @test plotattributes[:yrotation] ≡ :red    # `$mycolor` resolved to `markercolor`
         @test plotattributes[:markershape] ≡ :auto # `war <-- :markershape`
+
+        # a keyword named like an alias reads its attribute (#4427)
+        RB.@recipe function plot(t::T10; mycolor = :blue)
+            :yrotation --> mycolor
+            rand(StableRNG(1), 3)
+        end
+        for (kw, c) in (
+                (KW(:markercolor => :red), :red),
+                (KW(:mycolor => :green, :markercolor => :red), :green),
+                (KW(), :blue),
+            )
+            RB.apply_recipe(kw, T10())
+            @test kw[:yrotation] ≡ c
+        end
     end
 
     @testset "`\$` inside quoted code is left alone" begin

@@ -162,6 +162,12 @@ end
         @test graphplot(path_graph(3); x, y = x, z = x, dim = 3) isa PlotsBase.Plot
     end
 
+    @testset "5242" begin
+        x = [0.0, 1.0, 2.0]
+        @test PlotsBase.RecipesPipeline.is3d(graphplot(path_graph(3); x, y = x, z = x)[1])
+        @test !PlotsBase.RecipesPipeline.is3d(graphplot(path_graph(3); x, y = x)[1])
+    end
+
     @testset "5244 5245 5252 5279 5265 5239" begin
         g = [0 1 1; 1 0 1; 1 1 0]
         # nodes without a name keep their size
@@ -184,6 +190,14 @@ end
         struct Leaf5239 end
         AbstractTrees.children(::Leaf5239) = ()
         @test plot(TreePlot(Leaf5239())) isa PlotsBase.Plot
+    end
+
+    @testset "tree layout of a graph with a cycle" begin
+        # the edges against the tree loop around, with more points than the others
+        g = [0 1 1 0; 0 0 1 1; 0 0 0 1; 1 0 0 0]
+        for seed in 1:4
+            @test graphplot(g; method = :tree, root = :left, rng = StableRNG(seed)) isa PlotsBase.Plot
+        end
     end
 end
 
