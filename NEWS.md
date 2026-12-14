@@ -126,6 +126,16 @@
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - `mp4`, `mov` and `webm` take frames of an odd width or height, cropped by a pixel, where ffmpeg failed
+- PythonPlot backend: a plot keeps its layout at any `dpi`, where the margins and the gap of an outer legend shrank as
+  the dpi grew, making the plot area up to 6% of the figure larger at `dpi = 300` (part of #733)
+- GR backend: `contour` of matrices `x` and `y` that are not a rectangular grid draws the lines, where it threw an
+  error, and `contourf` draws their lines too, with a warning that GR can't fill them (#4405)
+- Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
+  switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
+- Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
+  (#3959)
+- `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
+  PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
@@ -370,6 +380,9 @@
 - GR backend: `volume` draws the volume again, it left an empty box, and a volume of integers or one given with its
   x, y and z extents no longer overflows the stack (#4689)
 - PythonPlot backend: `xrotation`, `yrotation` and `zrotation` rotate the tick labels, which stayed horizontal (#2992, #3185)
+- GR backend: a LaTeX string in one of the standard fonts, such as `"times"`, is drawn sharp and at its size, where
+  GR drew it as a small raster image (#5208), and a pdf shows the minus of their negative tick labels, where it had
+  `?` (#3004, #4929)
 - A function returning `missing` leaves a gap: `plot(f)` and `plot(f, a, b)` threw and `plot(x, f)` drew the missing
   values as categories (#1706)
 - Plotly backend: annotations and `series_annotations` on a log axis are placed at their value, they landed far off (#2604)

@@ -18,6 +18,7 @@ end
 
 PlotsBase.@extension_static PlotlyJSBackend plotlyjs
 PlotsBase.is_extra_kwarg_supported(::PlotlyJSBackend, k) = true
+PlotsBase.labelfunc(scale::Symbol, ::PlotlyJSBackend) = PlotsBase.labelfunc(scale, PlotsBase.PlotlyBackend())
 
 const _plotlyjs_attrs = PlotsBase.Plotly._plotly_attrs
 const _plotlyjs_seriestypes = PlotsBase.Plotly._plotly_seriestypes

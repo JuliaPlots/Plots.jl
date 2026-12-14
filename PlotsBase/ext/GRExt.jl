@@ -3,6 +3,7 @@ module GRExt
 import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
+import Contour
 import GR
 
 using PlotsBase.Annotations
@@ -501,6 +502,22 @@ function gr_polyline3d(x, y, z, func = GR.polyline3d)
     return
 end
 
+const gr_font_prec = Ref((232, 3))
+const gr_printing_pdf = Ref(false)
+
+# in a font of string precision GR draws a formula as a small raster image, and in pdf or ps has no glyph
+# for a character beyond latin-1 such as the minus `−`, so such text takes the outline
+gr_needs_outline(s, prec = last(gr_font_prec[])) =
+    prec ≠ 3 && (occursin(r"\$[^\$]+?\$", s) || (gr_printing_pdf[] && any(>('\u00ff'), s)))
+
+function gr_formula_outline(f, s)
+    id, prec = gr_font_prec[]
+    (switch = gr_needs_outline(s, prec)) && GR.settextfontprec(id, 3)
+    ret = f()
+    switch && GR.settextfontprec(id, prec)
+    return ret
+end
+
 gr_is_textext(s) =
     (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
 
@@ -514,7 +531,7 @@ gr_inqtext(x, y, s::AbstractString) =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
     else
-        GR.inqtext(x, y, s)
+        gr_formula_outline(() -> GR.inqtext(x, y, s), s)
     end
     xs, ys = coords
     if any(v -> !(v isa Real && isfinite(v)), xs) || any(v -> !(v isa Real && isfinite(v)), ys)
@@ -529,7 +546,7 @@ if x isa Real && y isa Real && isfinite(x) && isfinite(y)
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
-        GR.text(x, y, s)
+        gr_formula_outline(() -> GR.text(x, y, s), s)
     end
 end
 
@@ -746,10 +763,11 @@ function gr_set_font(
     if !haskey(gr_font_family, family)
         gr_font_family[family] = GR.loadfont(string(f.family, ".ttf"))
     end
-    haskey(gr_font_family, family) && GR.settextfontprec(
-        gr_font_family[family],
-        gr_font_family[family] ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING,
-    )
+    if haskey(gr_font_family, family)
+        id = gr_font_family[family]
+        gr_font_prec[] = (id, id ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING)
+        GR.settextfontprec(gr_font_prec[]...)
+    end
     gr_set_textcolor(plot_color(color))
     GR.settextalign(gr_haligns[halign], gr_valigns[valign])
     return nothing
@@ -2647,6 +2665,17 @@ function gr_draw_contour(series, x, y, z, clims)
     if ispolar(series) && size(z) == (length(x), length(y))
         x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_y_axislims(series[:subplot]))
     end
+    # GR contours a rectangular grid only, so the lines of another one come from Contour
+    if ndims(x) == ndims(y) == 2 && length(unique(x)) * length(unique(y)) ≠ length(z)
+        filled && @maxlog_warn "GR fills contours on a rectangular grid only, so it draws their lines."
+        grad = _as_gradient(series[:linecolor])
+        for cl in Contour.levels(Contour.contours(x, y, z, gr_contour_levels(series, clims)))
+            gr_set_line(get_linewidth(series), get_linestyle(series), grad[(Contour.level(cl) - clims[1]) / (clims[2] - clims[1])], series)
+            gr_set_transparency(get_linealpha(series))
+            foreach(l -> gr_polyline(Contour.coordinates(l)...), Contour.lines(cl))
+        end
+        return nothing
+    end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
     if filled
@@ -2853,7 +2882,12 @@ for (mime, fmt) in (
             gr_display(plt, dpi_factor, false)
 
             GR.beginprint(filepath)
-            gr_display(plt, dpi_factor)
+            gr_printing_pdf[] = $fmt in ("pdf", "ps")
+            try
+                gr_display(plt, dpi_factor)
+            finally
+                gr_printing_pdf[] = false
+            end
             GR.endprint()
         end
         write(io, read(filepath, String))
