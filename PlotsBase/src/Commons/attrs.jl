@@ -554,6 +554,7 @@ const _suppress_warnings = Set{Symbol}(
         :subplot_index,
         :series_plotindex,
         :series_index,
+        :legend_markershape,
         :link,
         :plot_object,
         :primary,
