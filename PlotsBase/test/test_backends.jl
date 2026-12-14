@@ -1034,6 +1034,14 @@ end
     end
 end
 
+@testset "Gaston resets the settings of the plot before each subplot" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(plot(1:3; annotations = (2, 2, "A")), plot(1:3; grid = false))
+        PlotsBase.prepare_output(pl)
+        @test all(ax -> startswith(ax.settings, "reset; "), pl.o.axes)
+    end
+end
+
 @testset "PythonPlot draws negative polar radii without changing the data" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         r = [1.0, -1, 2]

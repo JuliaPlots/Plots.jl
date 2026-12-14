@@ -451,6 +451,8 @@
 - Plotly backend: the legend shows when any subplot has one, where the last subplot decided it for the whole plot
 - The axis limits of a quiver that the backend draws itself (PGFPlotsX, Gaston) reach the tips of the arrows, which
   were cut off
+- Gaston backend: each subplot has only its own settings, where gnuplot carried the annotations, grid, zero lines,
+  guides and the flat view of a heatmap of a subplot over to the ones drawn after it
 - Plotly backend: `legend = :outerright` puts the legend beside the plot, where it covered the right of it, and the
   outer legend positions use anchors plotly.js knows
 - PythonPlot backend: a log axis shows values below `1e-16` apart, they were squashed into its linear part (#4206)
