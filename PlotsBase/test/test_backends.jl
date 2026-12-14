@@ -666,6 +666,21 @@ end
     end
 end
 
+@testset "png of the given size (#2303)" begin
+    for (pkg, cases) in (
+            :GR => (((500, 500), 100), ((112, 400), 100), ((500, 500), 300)),
+            :PythonPlot => (((502, 502), 100), ((114, 400), 100), ((502, 502), 150)),
+        )
+        haskey(TEST_BACKENDS, pkg) && with(TEST_BACKENDS[pkg]) do
+            for (sz, dpi) in cases
+                fn = tempname() * ".png"
+                png(plot(1:2; size = sz, dpi), fn)
+                @test reverse(size(load(fn))) == sz .* dpi .÷ 100
+            end
+        end
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))

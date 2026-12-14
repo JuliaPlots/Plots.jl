@@ -1179,16 +1179,17 @@ function gr_display(plt::Plot, dpi_factor = 1, display = true)
     # compute the viewport_canvas, normalized to the larger dimension
     vp_canvas = GRViewport(0.0, 1.0, 0.0, 1.0)
     w, h = get_size(plt)
+    # GKS truncates the size to whole pixels, 0.1 keeps rounding error from losing one
     if w > h
         ratio = float(h) / w
-        msize = dsp_width_ratio * w * dpi_factor
+        msize = dsp_width_ratio * (w * dpi_factor + 0.1)
         GR.setwsviewport(0, msize, 0, msize * ratio)
         GR.setwswindow(0, 1, 0, ratio)
         vp_canvas.ymin *= ratio
         vp_canvas.ymax *= ratio
     else
         ratio = float(w) / h
-        msize = dsp_height_ratio * h * dpi_factor
+        msize = dsp_height_ratio * (h * dpi_factor + 0.1)
         GR.setwsviewport(0, msize * ratio, 0, msize)
         GR.setwswindow(0, ratio, 0, 1)
         vp_canvas.xmin *= ratio

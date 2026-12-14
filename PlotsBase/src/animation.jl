@@ -171,7 +171,8 @@ function build_animation(
         `-v $verbose_level -framerate $framerate -i $pattern -plays $loop -f apng  -y $fn` |>
             ffmpeg_exe
     else
-        `-v $verbose_level -framerate $framerate -i $pattern -vf format=yuv420p -loop $loop -y $fn` |>
+        # yuv420p needs an even width and height, so an odd one loses its last pixel
+        `-v $verbose_level -framerate $framerate -i $pattern -vf "crop=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" -loop $loop -y $fn` |>
             ffmpeg_exe
     end
 

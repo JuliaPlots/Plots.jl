@@ -1077,7 +1077,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
     w, h = plt[:size]
     fig = plt.o
     fig.clear()
-    fig.set_size_inches(w / DPI, h / DPI, forward = true)
+    # matplotlib truncates the size to whole pixels, 0.001 keeps rounding error from losing one
+    fig.set_size_inches((w + 0.001) / DPI, (h + 0.001) / DPI, forward = true)
     fig.set_facecolor(_py_color(plt[:background_color_outside]))
     fig.set_dpi(plt[:dpi])
 
