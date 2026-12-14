@@ -198,10 +198,11 @@ PlotsBase._display(plt::Plot{GastonBackend}) = display(plt.o)
 
 function gaston_saveopts(plt::Plot{GastonBackend}, term)
     # only a png is scaled by the dpi, as on GR, and the vector terminals measure in inches, where a pixel of `size` is a point
-    scaling = term == "png" ? plt[:dpi] / DPI : 1
+    raster = startswith(term, "png")
+    scaling = raster ? plt[:dpi] / DPI : 1
     w, h = plt[:size]
     saveopts = [
-        if term == "png"
+        if raster
             "size $(round(Int, scaling * w)),$(round(Int, scaling * h))"
         elseif term in ("pdfcairo", "epscairo", "postscript")
             "size $(w / 72)in,$(h / 72)in"
