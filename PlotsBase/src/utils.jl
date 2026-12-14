@@ -120,6 +120,12 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         )
     end
 
+    # a `missing` value gets no color, as `NaN`
+    for k in (:marker_z, :line_z, :fill_z)
+        v = plotattributes[k]
+        v isa AbstractArray && Missing <: eltype(v) && (plotattributes[k] = map(z -> ismissing(z) ? NaN : float(z), v))
+    end
+
     # if marker_z, fill_z or line_z are set, ensure we have a gradient
     if plotattributes[:marker_z] ≢ nothing
         Commons.ensure_gradient!(plotattributes, :markercolor, :markeralpha)

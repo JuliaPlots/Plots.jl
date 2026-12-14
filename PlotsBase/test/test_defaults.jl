@@ -54,6 +54,17 @@ end
     @test pl[1][:legend_foreground_color] == RGB{Colors.N0f8}(0.0, 0.0, 0.0)
 end
 
+@testset "a plot keeps the axis defaults it was made with" begin
+    sizes(pl) = (pl[1][:title_font_size], pl[1][:xaxis][:guide_font_size], pl[1][:xaxis][:tick_font_size])
+    pl = with(() -> plot(1:3), scalefonts = 2)
+    @test sizes(pl) == (28, 22, 16)
+    default(xguidefontsize = 30)
+    pl = plot(1:3)
+    default()
+    @test sizes(pl) == (14, 30, 8)
+    @test sizes(plot(1:3)) == (14, 11, 8)
+end
+
 @testset "Legend defaults" begin
     pl = plot()
     @test pl[1][:legend_font_family] == "sans-serif"
