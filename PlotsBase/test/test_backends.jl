@@ -1055,6 +1055,14 @@ end
     end
 end
 
+@testset "PythonPlot puts the series annotations of a 3d plot at their points" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter3d([0, 1, 2], [0, 1, 2], [0, 5, 10]; series_annotations = ["A", "B", "C"])
+        PlotsBase.prepare_output(pl)
+        @test [PythonPlot.pyconvert(Float64, t._z) for t in pl[1].o.texts] == [0, 5, 10]
+    end
+end
+
 @testset "PythonPlot draws `markerstrokestyle` (#4877)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         function dashes(style)
