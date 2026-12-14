@@ -88,6 +88,8 @@
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
+- GR backend: a `fillrange` of `Inf` fills up to the top of the plot area, as `-Inf` fills down to its bottom,
+  where it drew nothing (#4075)
 - Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw
 - `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
 - `plots_heatmap` draws a matrix, with or without `x` and `y`, where it threw an error
@@ -101,6 +103,8 @@
 - Gaston backend: a heatmap draws a cell around each value, where it filled the space between the values, one cell
   less in each direction
 - `ohlc` takes a vector of a concrete `OHLC` type, such as `OHLC.(o, h, l, c)` makes, where only `OHLC[...]` worked
+- GR and PGFPlotsX backends: the series annotations of a 3d plot are put at their points, where they were put at
+  their `x` and `y` as in 2d
 - Gaston backend: a legend placed by `(x, y)` or by an angle, a scale gnuplot has no log for, `formatter = :none`
   and a surface of matrix `x` and `y` are drawn, and `mesh3d` without `connections` says they are needed, where
   they threw errors
@@ -112,16 +116,24 @@
   Plotly, UnicodePlots and Gaston do, where it threw an error
 - `bar` with a negative value on a log axis draws the other bars from below the smallest positive one, where it
   threw a `DomainError`
+- PythonPlot backend: tick labels of a log axis show the exponent as a superscript, where they read `10^2`, as on
+  Plotly with #6120
 - PGFPlotsX backend: a tuple `fillrange` fills between its two bounds, as on the other backends, where it threw
   an `UndefVarError` unless it came from a `ribbon`
+- PGFPlotsX backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
+  where it drew nothing (#4075)
 - PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
   backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
 - PythonPlot backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
   where it drew nothing (#4075)
 - PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as
   a range, which threw an error
+- PythonPlot backend: the `series_annotations` of a 3d plot sit at their points, where they were placed by their `x`
+  and `y` alone and most fell outside the axes
 - UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
   threw an error
+- GR backend: a ribbon whose line can't be seen, as with `alpha = 0`, shows its fill in the legend, where its entry
+  was empty (part of #3162)
 - UnicodePlots backend: html output falls back to the text of the plot when png cannot be made without FreeType
   and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
   text in `<pre>`
@@ -159,6 +171,8 @@
 - Plots of degenerate data that threw: a PythonPlot colorbar of a single value or of NaN only, `pie` of zeros,
   dates or times with `missing`, which are now gaps, and `missing` in `marker_z`, `line_z` or `fill_z`, which gets no
   color
+- A `missing` in a `ribbon` or `fillrange` leaves a gap in the fill, as it does in the line, where it threw an error on
+  every backend
 - Series annotations of `sticks` and the step series types label the given points, where they went around the points
   of the drawn path, and twice with markers. The GR backend draws no marker of size 0
 - Plots with units that threw: an axis without guide when `unitformat` is a function, `quiver` vectors with units,
@@ -174,6 +188,9 @@
 - `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
   the type's constructor and return the type when called with one argument (#4428)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
+- Plotly backend: a number as `fillrange` fills up to it, where it filled down to zero or to the series before, and
+  `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area (#4075). The series drawn to fill to no
+  longer shows its line and markers along the `fillrange`, and `scatter` with a `ribbon` no longer throws a `KeyError`
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
 - `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on

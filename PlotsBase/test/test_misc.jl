@@ -174,6 +174,13 @@ end
     @test fr == (y .- lo, y .+ hi)
 end
 
+@testset "A missing fill bound leaves a gap" begin
+    fr(; kw...) = plot(1:3; kw...)[1][1][:fillrange]
+    @test isequal(fr(fillrange = [0, missing, 0]), [0, NaN, 0])
+    @test isequal(fr(fillrange = [Inf, missing, Inf]), [Inf, NaN, Inf])
+    @test isequal(fr(ribbon = [1, missing, 1]), ([0, NaN, 2], [2, NaN, 4]))
+end
+
 @testset "Extract subplot" begin  # github.com/JuliaPlots/Plots.jl/issues/4045
     x1, y1 = -1:5, 4:10
     x2, y2 = rand(10), rand(10)
