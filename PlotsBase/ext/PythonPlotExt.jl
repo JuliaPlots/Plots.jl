@@ -1529,6 +1529,8 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     # TODO: this should initialize to the margin from sp.attr
     # figure out how much the axis components and title "stick out" from the plot area
     padding = [0mm, 0mm, 0mm, 0mm]  # leftpad, toppad, rightpad, bottompad
+    # the extents are in pixels of the dpi, the margins are not
+    margins = [sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin]]
 
     for bb in (_py_bbox_axis(ax, :x), _py_bbox_axis(ax, :y), _py_bbox_title(ax))
         expand_padding!(padding, bb, plotbb)
@@ -1539,7 +1541,8 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     elseif ispos(width(legbb))
         # an outer legend goes beyond the tick labels, guide and title on its side
         i = (left = 1, top = 2, right = 3, bottom = 4)[side]
-        padding[i] += (side in (:left, :right) ? width(legbb) : height(legbb)) + 2mm
+        padding[i] += side in (:left, :right) ? width(legbb) : height(legbb)
+        margins[i] += 2mm
     end
     if haskey(sp.attr, :cbar_pad)
         side = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
@@ -1578,10 +1581,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
         end
     end
 
-    # add ∈ the user-specified margin
-    padding .+= [sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin]]
-
-    return sp.minpad = Tuple((DPI / sp.plt[:dpi]) .* padding)
+    return sp.minpad = Tuple((DPI / sp.plt[:dpi]) .* padding .+ margins)
 end
 
 # -----------------------------------------------------------------

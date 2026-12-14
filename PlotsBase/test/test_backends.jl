@@ -977,6 +977,19 @@ end
     end
 end
 
+@testset "PythonPlot lays out a plot the same at any dpi (#733)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function bounds(dpi; kw...)
+            pl = plot(1:3; dpi, title = "T", xlabel = "x", ylabel = "y", label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return collect(PythonPlot.pyconvert(Any, pl[1].o.get_position().bounds))
+        end
+        for kw in ((;), (; legend = :outerright), (; margin = 5PlotsBase.mm))
+            @test maximum(abs, bounds(300; kw...) .- bounds(100; kw...)) < 0.01
+        end
+    end
+end
+
 @testset "PythonPlot draws a natural log axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:10; xscale = :ln)

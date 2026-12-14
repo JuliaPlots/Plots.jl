@@ -123,6 +123,8 @@
   where it threw an error
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- PythonPlot backend: a plot keeps its layout at any `dpi`, where the margins and the gap of an outer legend shrank as
+  the dpi grew, making the plot area up to 6% of the figure larger at `dpi = 300` (part of #733)
 - GR backend: `contour` of matrices `x` and `y` that are not a rectangular grid draws the lines, where it threw an
   error, and `contourf` draws their lines too, with a warning that GR can't fill them (#4405)
 - Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
