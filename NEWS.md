@@ -172,6 +172,9 @@
 - `@userplot` throws an error for an all-lowercase type name, whose plotting function would become a method of
   the type's constructor and return the type when called with one argument (#4428)
 - Plotly backend: annotations take their `rotation`, which was passed under a name Plotly doesn't know (#3769)
+- Plotly backend: a number as `fillrange` fills up to it, where it filled down to zero or to the series before, and
+  `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area (#4075). The series drawn to fill to no
+  longer shows its line and markers along the `fillrange`, and `scatter` with a `ribbon` no longer throws a `KeyError`
 - `plot(x, y, img)` takes `x` and `y` as the pixel centers, as `plot(img)` does, where the `gr` and `pythonplot`
   backends drew the image from the first to the last of them, half a pixel short on each side (#4158)
 - `limits_modifiers = :round` rounds the limits of a log axis out to powers of its base, where it rounded them as on
