@@ -126,6 +126,8 @@
   where it drew nothing (#4075)
 - PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as
   a range, which threw an error
+- PythonPlot backend: the `series_annotations` of a 3d plot sit at their points, where they were placed by their `x`
+  and `y` alone and most fell outside the axes
 - UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
   threw an error
 - GR backend: a ribbon whose line can't be seen, as with `alpha = 0`, shows its fill in the legend, where its entry

@@ -978,8 +978,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     # this is all we need to add the series_annotations text
-    for (xi, yi, str, fnt) in EachAnn(series[:series_annotations], x, y)
-        _py_add_annotations(sp, xi, yi, PlotText(str, fnt))
+    for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
+        pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
+        _py_add_annotations(sp, pos..., PlotText(str, fnt))
     end
     return
 end
