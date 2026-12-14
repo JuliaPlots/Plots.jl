@@ -2547,6 +2547,7 @@ function gr_draw_markers(
         i = segment.attr_index
         ms = get_thickness_scaling(series) * _cycle(msize, i)
         msw = get_thickness_scaling(series) * _cycle(strokewidth, i)
+        iszero(ms) && continue
         shape = _cycle(shapes, i)
         if !(shape isa Shape)
             shape = gr_get_markershape.(shape)

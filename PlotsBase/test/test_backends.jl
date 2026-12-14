@@ -678,6 +678,14 @@ end
     end
 end
 
+@testset "GR leaves out markers of size 0" begin
+    with(:gr) do
+        circles(ms) = count("<circle", sprint(show, MIME("image/svg+xml"), scatter([1]; markersize = ms, framestyle = :none, legend = false)))
+        @test circles(0) == 0
+        @test circles(3) == 1
+    end
+end
+
 @testset "png of the given size (#2303)" begin
     for (pkg, cases) in (
             :GR => (((500, 500), 100), ((112, 400), 100), ((500, 500), 300)),
