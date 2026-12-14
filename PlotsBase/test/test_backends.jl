@@ -681,6 +681,17 @@ end
     end
 end
 
+@testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
+    with(:gr) do
+        function fill(fr)
+            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2), fillcolor = :red, legend = false)
+            return match(r"<path[^>]*d=\"([^\"]*)\"[^>]*fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl))[1]
+        end
+        @test fill(Inf) == fill(2)
+        @test fill(-Inf) == fill(0)
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
