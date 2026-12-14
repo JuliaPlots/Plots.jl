@@ -122,6 +122,8 @@
   a range, which threw an error
 - UnicodePlots backend: a scale it cannot draw, such as `:sqrt` or `:asinh`, falls back to a linear axis, where it
   threw an error
+- GR backend: a ribbon whose line can't be seen, as with `alpha = 0`, shows its fill in the legend, where its entry
+  was empty (part of #3162)
 - UnicodePlots backend: html output falls back to the text of the plot when png cannot be made without FreeType
   and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
   text in `<pre>`
