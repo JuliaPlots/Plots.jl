@@ -106,6 +106,7 @@ is_pkgeval() || @testset "PlotlyJS" begin
         @test backend() == PlotlyJSExt.PlotlyJSBackend()
         pl = plot(rand(10))
         @test pl isa Plot
+        @test PlotsBase.labelfunc(:log10, backend())(-2) == "10<sup>−2</sup>"
         # electron can take longer to start than `Blink` waits for it, the second time less
         try
             display(pl)
@@ -212,6 +213,18 @@ end
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
     end
 end
+@testset "GR draws a formula in a font of string precision as outlines (#5208)" begin
+    with(:gr) do
+        svg(title) = sprint(show, MIME("image/svg+xml"), plot(1:3; title, title_font = (20, "times"), ticks = false))
+        @test !occursin("<image", svg(L"\alpha"))
+        @test occursin("<text", svg("plain"))  # other text keeps the font
+        # as does a character beyond latin-1 in pdf, such as the minus (#3004)
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        needs(s; pdf = true) = (GRExt.gr_printing_pdf[] = pdf; ret = GRExt.gr_needs_outline(s, 0); GRExt.gr_printing_pdf[] = false; ret)
+        @test needs("−4") && !needs("−4"; pdf = false) && !needs("4")
+        @test !GRExt.gr_needs_outline("−4", 3)
+    end
+end
 @testset "GR arrows on 3d paths (#4953)" begin
     with(:gr) do
         function points(; kw...)
@@ -237,6 +250,18 @@ end
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@testset "GR shows step markers in the legend (#4928)" begin
+    with(:gr) do
+        for st in (:steppre, :stepmid, :steppost)
+            pl = plot(1:3, [1 3; 2 2; 3 1]; seriestype = st, marker = :auto, markercolor = :red, label = ["A" "B"])
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            # Each series has three observations and one legend marker, with no markers at the bends.
+            @test count(r"<circle[^>]* fill=\"#ff0000\"", svg) == 4
+            @test count(r"<path[^>]* fill=\"#ff0000\"", svg) == 4
+        end
     end
 end
 
@@ -304,6 +329,14 @@ end
     end
 end
 
+@testset "GR draws `markerstrokestyle` (#4877)" begin
+    with(:gr) do
+        dashes(style) = count("dasharray", sprint(show, MIME("image/svg+xml"), scatter(1:2; markerstrokestyle = style)))
+        @test dashes(:solid) == 0
+        @test dashes(:dash) > 0
+    end
+end
+
 @testset "GR places an image on flipped axes (#4903)" begin
     with(:gr) do
         img = OffsetArrays.OffsetArray(fill(Gray(0), 3, 3), 100:102, 100:102)
@@ -338,6 +371,19 @@ end
         @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
         @test occursin("<image", svg(rand(1:5, 8, 8, 8)))
         @test occursin("<image", svg(rand(8, 8, 8), 1:8, 1:8, 1:8))
+    end
+end
+
+@testset "GR draws the contour lines of a grid that is not rectangular (#4405)" begin
+    with(:gr) do
+        x = [i / 4 for j in 0:4, i in 0:4]
+        y = [j / 4 * (1 - x / 2) for (j, x) in zip(repeat(0:4, 1, 5), x)]
+        z = x .^ 2 .+ y .^ 2
+        lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
+        svg = sprint(show, MIME("image/svg+xml"), contour(x, y, z; linealpha = 0.2, levels = 4, colorbar = false, framestyle = :none, grid = false))
+        @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
+        @test lines(contour(x, y, z; levels = 4)) > lines(contour(x, y, z; levels = 1))
+        @test lines(contourf(x, y, z; levels = 4)) > lines(contourf(x, y, z; levels = 1))
     end
 end
 
@@ -632,6 +678,21 @@ end
     end
 end
 
+@testset "png of the given size (#2303)" begin
+    for (pkg, cases) in (
+            :GR => (((500, 500), 100), ((112, 400), 100), ((500, 500), 300)),
+            :PythonPlot => (((502, 502), 100), ((114, 400), 100), ((502, 502), 150)),
+        )
+        haskey(TEST_BACKENDS, pkg) && with(TEST_BACKENDS[pkg]) do
+            for (sz, dpi) in cases
+                fn = tempname() * ".png"
+                png(plot(1:2; size = sz, dpi), fn)
+                @test reverse(size(load(fn))) == sz .* dpi .÷ 100
+            end
+        end
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
@@ -764,6 +825,15 @@ end
             @test show(io, scatter(rand(10, 3), rand(10, 3); marker_z = rand(10, 3), kw...)) isa
                 Nothing
         end
+    end
+end
+
+@testset "Gaston takes colorbar_ticks (#4658)" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        z = reshape(range(0, 1; length = 9), 3, 3)
+        @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
+        @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
     end
 end
 
@@ -919,6 +989,31 @@ end
         PlotsBase.prepare_output(pl)
         @test PythonPlot.pyconvert(Float64, pl[1].o.get_theta_offset()) ≈ π / 2
         @test PythonPlot.pyconvert(Int, pl[1].o.get_theta_direction()) == -1
+    end
+end
+
+@testset "PythonPlot draws `markerstrokestyle` (#4877)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function dashes(style)
+            pl = scatter(1:2; markerstrokestyle = style)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Any, pl[1].o.collections[0].get_linestyle()[0][1])
+        end
+        @test dashes(:solid) ≡ nothing
+        @test dashes(:dash) isa AbstractVector
+    end
+end
+
+@testset "PythonPlot lays out a plot the same at any dpi (#733)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function bounds(dpi; kw...)
+            pl = plot(1:3; dpi, title = "T", xlabel = "x", ylabel = "y", label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return collect(PythonPlot.pyconvert(Any, pl[1].o.get_position().bounds))
+        end
+        for kw in ((;), (; legend = :outerright), (; margin = 5PlotsBase.mm))
+            @test maximum(abs, bounds(300; kw...) .- bounds(100; kw...)) < 0.01
+        end
     end
 end
 

@@ -157,6 +157,11 @@ julia> heatmap(randn(10,10))
 Make a hexagonal binning plot (a histogram of the observations `(x[i],y[i])`
 with hexagonal bins).
 
+# Arguments
+- `bins`: the number of hexagons across `x`, `100` by default, or a tuple of the numbers across `x` and `y`
+- $(_document_argument(:weights))
+- $(_document_argument(:show_empty_bins))
+
 # Example
 ```julia-repl
 julia> hexbin(randn(10_000), randn(10_000))
@@ -168,7 +173,7 @@ julia> hexbin(randn(10_000), randn(10_000))
     sticks(x,y)
     sticks!(x,y)
 
-Draw a stick plot of `y` vs `x`.
+Draw a stick plot of `y` vs `x`. `seriestype = :stem` and `:stems` are aliases of `:sticks`.
 
 # Arguments
 - $(_document_argument(:fillrange))
@@ -180,6 +185,14 @@ julia> sticks(1:10)
 ```
 """
 @shorthands sticks
+
+"""
+    stem(x,y)
+    stem!(x,y)
+
+Draw a stem plot of `y` vs `x`, the same as [`sticks`](@ref).
+"""
+@shorthands stem
 
 """
     hline(y)

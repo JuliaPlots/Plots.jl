@@ -3,6 +3,7 @@ module GRExt
 import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
+import Contour
 import GR
 
 using PlotsBase.Annotations
@@ -53,6 +54,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
+        :markerstrokestyle,
         :fillrange,
         :fillcolor,
         :fillalpha,
@@ -500,6 +502,22 @@ function gr_polyline3d(x, y, z, func = GR.polyline3d)
     return
 end
 
+const gr_font_prec = Ref((232, 3))
+const gr_printing_pdf = Ref(false)
+
+# in a font of string precision GR draws a formula as a small raster image, and in pdf or ps has no glyph
+# for a character beyond latin-1 such as the minus `−`, so such text takes the outline
+gr_needs_outline(s, prec = last(gr_font_prec[])) =
+    prec ≠ 3 && (occursin(r"\$[^\$]+?\$", s) || (gr_printing_pdf[] && any(>('\u00ff'), s)))
+
+function gr_formula_outline(f, s)
+    id, prec = gr_font_prec[]
+    (switch = gr_needs_outline(s, prec)) && GR.settextfontprec(id, 3)
+    ret = f()
+    switch && GR.settextfontprec(id, prec)
+    return ret
+end
+
 gr_is_textext(s) =
     (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
 
@@ -513,7 +531,7 @@ gr_inqtext(x, y, s::AbstractString) =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
     else
-        GR.inqtext(x, y, s)
+        gr_formula_outline(() -> GR.inqtext(x, y, s), s)
     end
     xs, ys = coords
     if any(v -> !(v isa Real && isfinite(v)), xs) || any(v -> !(v isa Real && isfinite(v)), ys)
@@ -528,7 +546,7 @@ if x isa Real && y isa Real && isfinite(x) && isfinite(y)
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
-        GR.text(x, y, s)
+        gr_formula_outline(() -> GR.text(x, y, s), s)
     end
 end
 
@@ -669,7 +687,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
     # `strokewidth` comes scaled by `thickness_scaling` already
-    gr_set_line(strokewidth / get_thickness_scaling(series), :solid, msc, series)
+    gr_set_line(strokewidth / get_thickness_scaling(series), _cycle(series[:markerstrokestyle], i), msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
@@ -680,9 +698,11 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
-    # native markers have one transparency, so differing fill and stroke alphas are drawn as shapes
+    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, or
+    # another stroke style, are drawn as shapes
     ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
-    if zi ≡ nothing && ma != msa && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
+    styled = _cycle(series[:markerstrokestyle], i) ≢ :solid
+    if zi ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
         s = Shape(shape)
         if shape in (:rect, :utriangle, :dtriangle)  # GR fills a square with these, the shapes fit in a circle
@@ -743,10 +763,11 @@ function gr_set_font(
     if !haskey(gr_font_family, family)
         gr_font_family[family] = GR.loadfont(string(f.family, ".ttf"))
     end
-    haskey(gr_font_family, family) && GR.settextfontprec(
-        gr_font_family[family],
-        gr_font_family[family] ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING,
-    )
+    if haskey(gr_font_family, family)
+        id = gr_font_family[family]
+        gr_font_prec[] = (id, id ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING)
+        GR.settextfontprec(gr_font_prec[]...)
+    end
     gr_set_textcolor(plot_color(color))
     GR.settextalign(gr_haligns[halign], gr_valigns[valign])
     return nothing
@@ -1158,16 +1179,17 @@ function gr_display(plt::Plot, dpi_factor = 1, display = true)
     # compute the viewport_canvas, normalized to the larger dimension
     vp_canvas = GRViewport(0.0, 1.0, 0.0, 1.0)
     w, h = get_size(plt)
+    # GKS truncates the size to whole pixels, 0.1 keeps rounding error from losing one
     if w > h
         ratio = float(h) / w
-        msize = dsp_width_ratio * w * dpi_factor
+        msize = dsp_width_ratio * (w * dpi_factor + 0.1)
         GR.setwsviewport(0, msize, 0, msize * ratio)
         GR.setwswindow(0, 1, 0, ratio)
         vp_canvas.ymin *= ratio
         vp_canvas.ymax *= ratio
     else
         ratio = float(w) / h
-        msize = dsp_height_ratio * h * dpi_factor
+        msize = dsp_height_ratio * (h * dpi_factor + 0.1)
         GR.setwsviewport(0, msize * ratio, 0, msize)
         GR.setwswindow(0, ratio, 0, 1)
         vp_canvas.xmin *= ratio
@@ -1625,7 +1647,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
             end
 
-            if (msh = series[:markershape]) ≢ :none
+            if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
                 msz = max(first(series[:markersize]), 0)
                 msh = gr_get_markershape.(msh)
                 msw = max(first(series[:markerstrokewidth]), 0)
@@ -2643,6 +2665,17 @@ function gr_draw_contour(series, x, y, z, clims)
     if ispolar(series) && size(z) == (length(x), length(y))
         x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_y_axislims(series[:subplot]))
     end
+    # GR contours a rectangular grid only, so the lines of another one come from Contour
+    if ndims(x) == ndims(y) == 2 && length(unique(x)) * length(unique(y)) ≠ length(z)
+        filled && @maxlog_warn "GR fills contours on a rectangular grid only, so it draws their lines."
+        grad = _as_gradient(series[:linecolor])
+        for cl in Contour.levels(Contour.contours(x, y, z, gr_contour_levels(series, clims)))
+            gr_set_line(get_linewidth(series), get_linestyle(series), grad[(Contour.level(cl) - clims[1]) / (clims[2] - clims[1])], series)
+            gr_set_transparency(get_linealpha(series))
+            foreach(l -> gr_polyline(Contour.coordinates(l)...), Contour.lines(cl))
+        end
+        return nothing
+    end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
     if filled
@@ -2849,7 +2882,12 @@ for (mime, fmt) in (
             gr_display(plt, dpi_factor, false)
 
             GR.beginprint(filepath)
-            gr_display(plt, dpi_factor)
+            gr_printing_pdf[] = $fmt in ("pdf", "ps")
+            try
+                gr_display(plt, dpi_factor)
+            finally
+                gr_printing_pdf[] = false
+            end
             GR.endprint()
         end
         write(io, read(filepath, String))

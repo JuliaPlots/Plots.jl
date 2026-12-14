@@ -297,6 +297,12 @@ Sys.isunix() && with(:plotly) do
         @test s[:contours][:x][:width] == 3
     end
 
+    @testset "Log tick labels as superscripts (#3959)" begin
+        pl = plot([1, 1.0e-4]; yscale = :log10, yticks = [1.0e-4, 1])
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.plotly_layout(pl)[:yaxis][:ticktext] == ["10<sup>−4</sup>", "10<sup>0</sup>"]
+    end
+
     @testset "3D subplots keep their axes" begin
         t = 1:3
         pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
@@ -424,6 +430,11 @@ Sys.isunix() && with(:plotly) do
         for pl in (scatter(1:3; markershape = PlotsBase.Shape(:star5)), scatter3d(1:3, 1:3, 1:3; markershape = PlotsBase.Shape(:star5)))
             @test all(t -> t[:marker][:symbol] == "circle", PlotsBase.plotly_series(pl))
         end
+    end
+
+    @testset "markerstrokestyle is not supported (#4877)" begin
+        delete!(get!(Set{Symbol}, PlotsBase._already_warned, :plotly), :markerstrokestyle)
+        @test_logs (:warn, r"markerstrokestyle not supported") scatter(1:2; markerstrokestyle = :dash)
     end
 
     @testset "3d annotations are placed in the scene (#362)" begin

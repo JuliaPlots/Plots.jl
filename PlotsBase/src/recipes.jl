@@ -252,6 +252,7 @@ make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
     # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             ()
         end
@@ -280,6 +281,7 @@ end
     # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             ()
         end
@@ -308,6 +310,7 @@ end
     # the path comes first, so the secondary series for the markers takes its color
     if plotattributes[:markershape] ≢ :none
         @series begin
+            legend_markershape := plotattributes[:markershape]
             markershape := :none
             ()
         end
@@ -603,6 +606,51 @@ end
     ()
 end
 @deps plots_heatmap shape
+
+# the hexagons of matplotlib's `hexbin`: a lattice of centers and another one shifted by half a bin,
+# each observation going to the nearest center
+@recipe function f(::Type{Val{:hexbin}}, x, y, z)  # COV_EXCL_LINE
+    xscale, yscale = _scale(plotattributes, :x), _scale(plotattributes, :y)
+    (fx, fy), (gx, gy) = RecipesPipeline.scale_func.((xscale, yscale)), RecipesPipeline.inverse_scale_func.((xscale, yscale))
+    bins, wts = plotattributes[:bins], plotattributes[:weights]
+    nx = bins isa Tuple ? first(bins) : bins ≡ :auto ? 100 : bins
+    ny = bins isa Tuple ? last(bins) : floor(Int, nx / √3)
+    inds = filter(i -> isfinite(fx(x[i])) && isfinite(fy(y[i])), eachindex(x, y))
+    u, v = fx.(x[inds]), fy.(y[inds])
+    (x0, x1), (y0, y1) = isempty(u) ? ((0.0, 1.0), (0.0, 1.0)) : (extrema(u), extrema(v))
+    x0 == x1 && ((x0, x1) = (x0 - 0.5, x1 + 0.5))
+    y0 == y1 && ((y0, y1) = (y0 - 0.5, y1 + 0.5))
+    x0, x1 = x0 - 1.0e-9(x1 - x0), x1 + 1.0e-9(x1 - x0)
+    dx, dy = (x1 - x0) / nx, (y1 - y0) / ny
+    c1, c2 = zeros(nx + 1, ny + 1), zeros(nx, ny)
+    for (k, i) in enumerate(inds)
+        p, q = (u[k] - x0) / dx, (v[k] - y0) / dy
+        p1, q1, p2, q2 = round(Int, p), round(Int, q), floor(Int, p), floor(Int, q)
+        w = wts ≡ nothing ? 1 : wts[i]
+        if (p - p1)^2 + 3(q - q1)^2 < (p - p2 - 0.5)^2 + 3(q - q2 - 0.5)^2
+            c1[p1 + 1, q1 + 1] += w
+        else
+            c2[p2 + 1, q2 + 1] += w
+        end
+    end
+    hx, hy = dx * [0.5, 0.5, 0, -0.5, -0.5, 0, 0.5], dy / 3 * [-0.5, 0.5, 1, 0.5, -0.5, -1, -0.5]
+    xs, ys, fz = Float64[], Float64[], Float64[]
+    for (c, o) in ((c1, 0), (c2, 0.5)), I in CartesianIndices(c)
+        iszero(c[I]) && !plotattributes[:show_empty_bins] && continue
+        push!(append!(xs, gx.(x0 + (I[1] - 1 + o) * dx .+ hx)), NaN)
+        push!(append!(ys, gy.(y0 + (I[2] - 1 + o) * dy .+ hy)), NaN)
+        push!(fz, c[I])
+    end
+    fill_z := fz
+    line_z := fz
+    x := xs
+    y := ys
+    z := nothing
+    seriestype := :shape
+    label := ""
+    ()
+end
+@deps hexbin shape
 
 @specialize
 

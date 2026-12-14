@@ -366,6 +366,15 @@ end
         @test plot(a, b; seriestype = :density)[1][1][:seriestype] ≡ :path
     end
 
+    # the kernel of the estimate (#5418)
+    with(:gr) do
+        y = randn(StableRNG(3), 200)
+        for kernel in (Uniform, SymTriangularDist)
+            @test density(y; kernel)[1][1][:y] ≈ StatsPlots.KernelDensity.kde(y; kernel, npoints = 200).density
+        end
+        @test violin(y; kernel = Uniform)[1][1][:x] != violin(y)[1][1][:x]
+    end
+
     # the axis of the samples takes the formatter or unit of their type (#5637)
     days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
     for f in (density, cdensity, ecdfplot, ea_histogram)
@@ -446,6 +455,14 @@ end
     x[2] -= 1.0e-16
     with(:gr) do
         @test all(==(1), dotplot(x)[1][1][:x])
+    end
+
+    # weighted quartiles and median (#5514)
+    with(:gr) do
+        y, w = 1.0:10, [ones(9); 10]
+        ys = filter(isfinite, boxplot(y; weights = w)[1][1][:y])
+        @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
+        @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
     end
 end
 
