@@ -135,7 +135,8 @@
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - Gaston backend: a png takes the `dpi` as on GR, where the text and lines grew on a canvas of the same size, and a
-  pdf, eps or PostScript file is `size` points, as on GR, where it was `size` inches
+  pdf or eps file is `size` points, as on GR, where it was `size` inches, as is the plot on a PostScript page. The
+  `dpi` no longer scales the text and lines of a vector file, as on GR
 - GR backend: a plot that throws while it is drawn no longer leaves GR printing to its file, where the svg, png or pdf
   drawn next came out empty
 - GraphRecipes: `method = :tree` puts the root on the side given by `root`, where `:bottom`, `:left` and `:right` were

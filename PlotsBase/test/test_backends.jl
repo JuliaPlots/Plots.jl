@@ -883,8 +883,9 @@ end
 @testset "Gaston saves a png at the dpi and a vector image at the size of the plot" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3; size = (400, 260), dpi = 200)
-        @test ntoh.(reinterpret(UInt32, codeunits(sprint(show, MIME("image/png"), pl))[17:24])) == [800, 520]
-        @test occursin("%%BoundingBox: 0 0 400 260", sprint(show, MIME("image/eps"), pl))
+        opts(term) = PlotsBase.get_backend_module(:Gaston)[1].gaston_saveopts(pl, term)
+        @test startswith(opts("png"), "size 800,520 ") && occursin("fontscale 2.0 ", opts("png"))
+        @test startswith(opts("pdfcairo"), "size $(400 / 72)in,$(260 / 72)in ") && occursin("fontscale 1 ", opts("pdfcairo"))
     end
 end
 
