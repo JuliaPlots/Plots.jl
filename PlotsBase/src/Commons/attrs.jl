@@ -786,7 +786,8 @@ function default(k::Symbol, v)
     end
     if (axis_k = parse_axis_kw(k)) ≢ nothing
         letter, key = axis_k
-        _axis_defaults_byletter[letter][key] = v
+        # in a new dict, so that the axes made so far keep their defaults
+        (_axis_defaults_byletter[letter] = copy(_axis_defaults_byletter[letter]))[key] = v
         return v
     end
     return k in _suppress_warnings || error("Unknown key: ", k)

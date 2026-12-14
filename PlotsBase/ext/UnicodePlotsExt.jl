@@ -292,7 +292,7 @@ function addUnicodeSeries!(
         colormap = get(se_kw, :colormap, :none)
         kw = (
             kw...,
-            zlabel = sp[:colorbar_title],
+            zlabel = texmath2unicode(string(sp[:colorbar_title])),
             colormap = colormap ≡ :none ? up_cmap(series) : colormap,
             colorbar = hascolorbar(sp),
         )
@@ -314,7 +314,7 @@ function addUnicodeSeries!(
         zscale = get(se_kw, :zscale, :aspect)
         kw = (
             kw...,
-            zlabel = sp[:colorbar_title],
+            zlabel = texmath2unicode(string(sp[:colorbar_title])),
             color = st ≡ :wireframe ? up_color(get_linecolor(series, 1)) : nothing,
             colormap = colormap ≡ :none ? up_cmap(series) : colormap,
             colorbar = hascolorbar(sp),

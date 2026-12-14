@@ -246,6 +246,9 @@ _py_color(c::Colorant, α) = _py_color(plot_color(c, α))
 # a gradient without values to look up takes its middle color
 _py_color(grad::PlotUtils.ColorGradient, α) = _py_color(single_color(grad), α)
 
+# matplotlib draws no colorbar for a single value or none
+_py_clims((lo, hi)) = !(isfinite(lo) && isfinite(hi)) ? (0.0, 1.0) : lo == hi ? (lo - 0.5, hi + 0.5) : (lo, hi)
+
 function _py_colormap(cg::PlotUtils.ColorGradient)
     pyvals = collect(zip(cg.values, _py_color(PlotUtils.color_list(cg))))
     cm = mpl.colors.LinearSegmentedColormap.from_list("tmp", pyvals)
@@ -586,7 +589,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # handle zcolor and get c/cmap
     needs_colorbar = hascolorbar(sp)
-    vmin, vmax = clims = get_clims(sp, series)
+    vmin, vmax = clims = _py_clims(get_clims(sp, series))
 
     # Dict to store extra kwargs
     extrakw = if st ≡ :wireframe || st ≡ :hexbin
@@ -943,10 +946,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
             n = length(dim1)
+            # an infinite fill goes to the edge of the plot area, where matplotlib leaves it out
+            ymin, ymax = axis_limits(sp, :y)
+            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
             args = if typeof(fillrange) <: Union{Real, AVec}
-                dim1, _cycle(fillrange, rng), dim2
+                dim1, edge.(_cycle(fillrange, rng)), dim2
             elseif is_2tuple(fillrange)
-                dim1, _cycle(fillrange[1], rng), _cycle(fillrange[2], rng)
+                dim1, edge.(_cycle(fillrange[1], rng)), edge.(_cycle(fillrange[2], rng))
             end
 
             la = get_linealpha(series, i)
@@ -1141,7 +1147,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             elseif any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
-                cmin, cmax = get_clims(sp)
+                cmin, cmax = _py_clims(get_clims(sp))
                 norm = if cbar_scale ≡ :identity
                     mpl.colors.Normalize(vmin = cmin, vmax = cmax)
                 else
@@ -1820,7 +1826,8 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
         end
 
         if haskey(sp.attr, :cbar_ax) && RecipesPipeline.is3d(sp)  # 2D plots are completely handled by axis dividers
-            bb = sp.attr[:cbar_bbox]
+            # an inset of the whole figure gets no padding pass that would store it
+            bb = haskey(sp.attr, :cbar_bbox) ? sp.attr[:cbar_bbox] : _py_bbox(sp.attr[:cbar_handle].ax)
             # this is the bounding box of just the colors of the colorbar (not labels)
             pad = 2mm
             # `colorbar_width` / `colorbar_height` are fractions of the plot area

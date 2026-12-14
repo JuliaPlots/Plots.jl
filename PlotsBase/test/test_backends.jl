@@ -151,6 +151,22 @@ end
     end
 end
 
+@testset "PythonPlot draws a 3d inset with a colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
+        surface!(pl, rand(3, 3); subplot = 2)
+        @test sprint(show, MIME("image/png"), pl) isa String
+    end
+end
+
+@testset "PythonPlot draws a colorbar of a single value or of NaN" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for pl in (contour(ones(3, 3)), heatmap(fill(NaN, 3, 3)), scatter(1:3; marker_z = fill(NaN, 3)))
+            @test sprint(show, MIME("image/png"), pl) isa String
+        end
+    end
+end
+
 @testset "GR fills a ribbon with a gap in two parts (#2923)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
@@ -384,6 +400,13 @@ end
         @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
         @test lines(contour(x, y, z; levels = 4)) > lines(contour(x, y, z; levels = 1))
         @test lines(contourf(x, y, z; levels = 4)) > lines(contourf(x, y, z; levels = 1))
+    end
+end
+
+@testset "GR draws the next plot after one that threw while drawing" begin
+    with(:gr) do
+        @test_throws ArgumentError sprint(show, MIME("image/svg+xml"), contour(1:3, 1:3, fill(NaN, 3, 3)))
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), plot(1:3)))
     end
 end
 
@@ -678,6 +701,14 @@ end
     end
 end
 
+@testset "GR leaves out markers of size 0" begin
+    with(:gr) do
+        circles(ms) = count("<circle", sprint(show, MIME("image/svg+xml"), scatter([1]; markersize = ms, framestyle = :none, legend = false)))
+        @test circles(0) == 0
+        @test circles(3) == 1
+    end
+end
+
 @testset "png of the given size (#2303)" begin
     for (pkg, cases) in (
             :GR => (((500, 500), 100), ((112, 400), 100), ((500, 500), 300)),
@@ -690,6 +721,27 @@ end
                 @test reverse(size(load(fn))) == sz .* dpi .÷ 100
             end
         end
+    end
+end
+
+@testset "GR keeps the transparency of the first lines of a pdf (#4992)" begin
+    with(:gr) do
+        file = tempname() * ".pdf"
+        savefig(plot(; background = :transparent, grid = (:both, :red, :solid, 5, 0.25)), file)
+        data, content, i = read(file), IOBuffer(), 1
+        # the page content is deflated
+        while (r = findnext(codeunits("\nstream\n"), data, i)) ≢ nothing
+            stop = findnext(codeunits("\nendstream"), data, last(r))
+            src = data[(last(r) + 1):(first(stop) - 1)]
+            buf, n = Vector{UInt8}(undef, 100length(src)), Ref(Culong(100length(src)))
+            ccall((:uncompress, Zlib_jll.libz), Cint, (Ptr{UInt8}, Ref{Culong}, Ptr{UInt8}, Culong), buf, n, src, length(src)) == 0 &&
+                write(content, buf[1:n[]])
+            i = last(stop)
+        end
+        alpha = Dict(m[1] => parse(Float64, m[2]) for m in eachmatch(r"/(GS\d+)\s*<<[^>]*?/CA\s*([\d.]+)", String(copy(data))))
+        alphas = [alpha[m[1]] for m in eachmatch(r"/(GS\d+) gs", String(take!(content)))]
+        # 6 vertical and 6 horizontal grid lines
+        @test count(a -> isapprox(a, 0.25; atol = 0.01), alphas) ≥ 12
     end
 end
 
@@ -834,6 +886,17 @@ end
         z = reshape(range(0, 1; length = 9), 3, 3)
         @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
         @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+    end
+end
+
+@testset "Gaston draws a cell of a heatmap for each value" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = heatmap([1 2 3; 4 5 6; 7 8 9])
+        PlotsBase.prepare_output(pl)
+        ax = first(pl.o.axes)
+        xs = unique(parse(Float64, first(split(l))) for l in readlines(first(ax.plots).datafile) if !isempty(l))
+        @test xs == [0.5, 1.5, 2.5, 3.5]
+        @test occursin("corners2color c1", ax.settings)
     end
 end
 
@@ -1014,6 +1077,20 @@ end
         for kw in ((;), (; legend = :outerright), (; margin = 5PlotsBase.mm))
             @test maximum(abs, bounds(300; kw...) .- bounds(100; kw...)) < 0.01
         end
+    end
+end
+
+@testset "PythonPlot fills an infinite fillrange to the edge of the plot area (#4075)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function heights(fr)
+            pl = plot([1, 2], [1, 1]; fillrange = fr, ylims = (0, 2), legend = false)
+            PlotsBase.prepare_output(pl)
+            fills = pl[1].o.collections
+            PythonPlot.pyconvert(Int, PythonPlot.pybuiltins.len(fills)) == 0 && return nothing
+            return extrema(PythonPlot.pyconvert(Matrix{Float64}, fills[0].get_paths()[0].vertices)[:, 2])
+        end
+        @test heights(Inf) == heights(2) == (1, 2)
+        @test heights(-Inf) == heights(0) == (0, 1)
     end
 end
 
