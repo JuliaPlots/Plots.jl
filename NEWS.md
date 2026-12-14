@@ -117,7 +117,7 @@
 - PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
   backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
 - Gaston backend: `xrotation` and `yrotation` rotate the tick labels, which they left level, and a rotated x tick
-  label hangs from its tick by its end, as on GR
+  label hangs from its tick, as on GR
 - PythonPlot backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
   where it drew nothing (#4075)
 - PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as

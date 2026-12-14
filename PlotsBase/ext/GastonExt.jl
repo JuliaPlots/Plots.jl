@@ -561,9 +561,10 @@ function gaston_parse_axes_attrs(
             if polar
                 push!(settings, "set size square; unset $(letter)tics")
             else
-                # a rotated x tick label hangs from its tick by its end, as on GR
-                rot = axis[:rotation]
-                tf = font(tickfont(axis); rotation = rot, (letter ≡ :x && rot != 0 ? (; halign = :right) : (;))...)
+                # a rotated x tick label hangs from its tick, as on GR, by its end below the axis and by its start above
+                tf = tickfont(axis)
+                rot = axis[:rotation] == 0 ? tf.rotation : axis[:rotation]
+                tf = font(tf; rotation = rot, (letter ≡ :x && rot != 0 ? (; halign = (rot > 0) == isempty(I) ? :right : :left) : (;))...)
                 push!(settings, "set $(letter)$(I)tics $(axis[:tick_direction]) $(gaston_font(tf))")
 
                 # major tick locations
