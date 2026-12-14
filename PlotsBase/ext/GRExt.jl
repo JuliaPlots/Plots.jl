@@ -3,6 +3,7 @@ module GRExt
 import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
+import Contour
 import GR
 
 using PlotsBase.Annotations
@@ -1178,16 +1179,17 @@ function gr_display(plt::Plot, dpi_factor = 1, display = true)
     # compute the viewport_canvas, normalized to the larger dimension
     vp_canvas = GRViewport(0.0, 1.0, 0.0, 1.0)
     w, h = get_size(plt)
+    # GKS truncates the size to whole pixels, 0.1 keeps rounding error from losing one
     if w > h
         ratio = float(h) / w
-        msize = dsp_width_ratio * w * dpi_factor
+        msize = dsp_width_ratio * (w * dpi_factor + 0.1)
         GR.setwsviewport(0, msize, 0, msize * ratio)
         GR.setwswindow(0, 1, 0, ratio)
         vp_canvas.ymin *= ratio
         vp_canvas.ymax *= ratio
     else
         ratio = float(w) / h
-        msize = dsp_height_ratio * h * dpi_factor
+        msize = dsp_height_ratio * (h * dpi_factor + 0.1)
         GR.setwsviewport(0, msize * ratio, 0, msize)
         GR.setwswindow(0, ratio, 0, 1)
         vp_canvas.xmin *= ratio
@@ -2663,6 +2665,17 @@ function gr_draw_contour(series, x, y, z, clims)
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
         x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_y_axislims(series[:subplot]))
+    end
+    # GR contours a rectangular grid only, so the lines of another one come from Contour
+    if ndims(x) == ndims(y) == 2 && length(unique(x)) * length(unique(y)) ≠ length(z)
+        filled && @maxlog_warn "GR fills contours on a rectangular grid only, so it draws their lines."
+        grad = _as_gradient(series[:linecolor])
+        for cl in Contour.levels(Contour.contours(x, y, z, gr_contour_levels(series, clims)))
+            gr_set_line(get_linewidth(series), get_linestyle(series), grad[(Contour.level(cl) - clims[1]) / (clims[2] - clims[1])], series)
+            gr_set_transparency(get_linealpha(series))
+            foreach(l -> gr_polyline(Contour.coordinates(l)...), Contour.lines(cl))
+        end
+        return nothing
     end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
     h = gr_contour_levels(series, clims)
