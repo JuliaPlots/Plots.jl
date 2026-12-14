@@ -362,6 +362,19 @@ end
     end
 end
 
+@testset "GR draws the contour lines of a grid that is not rectangular (#4405)" begin
+    with(:gr) do
+        x = [i / 4 for j in 0:4, i in 0:4]
+        y = [j / 4 * (1 - x / 2) for (j, x) in zip(repeat(0:4, 1, 5), x)]
+        z = x .^ 2 .+ y .^ 2
+        lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
+        svg = sprint(show, MIME("image/svg+xml"), contour(x, y, z; linealpha = 0.2, levels = 4, colorbar = false, framestyle = :none, grid = false))
+        @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
+        @test lines(contour(x, y, z; levels = 4)) > lines(contour(x, y, z; levels = 1))
+        @test lines(contourf(x, y, z; levels = 4)) > lines(contourf(x, y, z; levels = 1))
+    end
+end
+
 @testset "GR draws a polar contour inside the disk (#5760)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
