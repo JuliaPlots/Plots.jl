@@ -125,6 +125,8 @@
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- GR backend: a plot that throws while it is drawn no longer leaves GR printing to its file, where the svg, png or pdf
+  drawn next came out empty
 - GraphRecipes: `method = :tree` puts the root on the side given by `root`, where `:bottom`, `:left` and `:right` were
   turned twice and came out on another side (part of #5248)
 - `mp4`, `mov` and `webm` take frames of an odd width or height, cropped by a pixel, where ffmpeg failed

@@ -403,6 +403,13 @@ end
     end
 end
 
+@testset "GR draws the next plot after one that threw while drawing" begin
+    with(:gr) do
+        @test_throws ArgumentError sprint(show, MIME("image/svg+xml"), contour(1:3, 1:3, fill(NaN, 3, 3)))
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), plot(1:3)))
+    end
+end
+
 @testset "GR draws a polar contour inside the disk (#5760)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
