@@ -363,8 +363,8 @@ end
 get_locator_and_formatter(vals::AVec) =
     mpl.ticker.FixedLocator(eachindex(vals)), mpl.ticker.FixedFormatter(vals)
 
-labelfunc(scale::Symbol, backend::PythonPlotBackend) =
-    PythonPlot.LaTeXStrings.latexstring ∘ labelfunc_tex(scale)
+PlotsBase.labelfunc(scale::Symbol, backend::PythonPlotBackend) =
+    PythonPlot.LaTeXStrings.latexstring ∘ PlotsBase.labelfunc_tex(scale)
 
 _py_mask_nans(z) = PythonPlot.pycall(numpy.ma.masked_invalid, z)
 
