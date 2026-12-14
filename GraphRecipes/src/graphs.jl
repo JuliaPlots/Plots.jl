@@ -261,7 +261,7 @@ Visualize the graph `g`, where `g` represents a graph via a matrix or a
 `Graphs.graph`.
 ## Keyword arguments
 ```
-dim = 2
+dim = 2  # 3 when z is given
 free_dims = nothing
 T = Float64
 curves = true
@@ -307,7 +307,7 @@ more details.
 
 @recipe function f(
         g::GraphPlot;
-        dim = 2,
+        dim = nothing,
         free_dims = nothing,
         T = Float64,
         curves = true,
@@ -410,6 +410,7 @@ more details.
         plotattributes[:markershape] = :circle
     end
 
+    dim = something(dim, isnothing(z) ? 2 : 3)
     @assert dim in (2, 3)
     is3d = dim == 3
     adj_mat = get_adjacency_matrix(g.args...)
