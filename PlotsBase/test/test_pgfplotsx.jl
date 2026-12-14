@@ -715,6 +715,13 @@ with(:pgfplotsx) do
         @test occursin("(axis cs:0.0,1.0,2.0) {C}", sprint(show, MIME("application/x-tex"), pl))
     end
 
+    @testset "a marker for each point" begin
+        marks(pl) = [m[1] for m in eachmatch(r"mark=\{([a-z*0-9]+)\}", sprint(show, MIME("application/x-tex"), pl))]
+        shapes = [:circle, :rect, :utriangle]
+        @test marks(scatter([1, 2, 3], [1, 2, 1]; markershape = shapes)) == ["*", "square*", "triangle*"]
+        @test marks(plot([1, 2, 3], [1, 2, 1]; markershape = shapes)) == ["*", "square*", "triangle*"]
+    end
+
     @testset "Groups and Subplots" begin
         group = rand(map(i -> "group $i", 1:4), 100)
         pl = plot(
@@ -841,6 +848,13 @@ with(:pgfplotsx) do
         @test guide_at(:y; yguide_font_valign = :bottom) == "0"
         @test guide_at(:y) == "0.5"
         @test guide_at(:x; xguide_font_halign = :right) == "1"
+    end
+
+    @testset "Points far outside the limits (#685)" begin
+        axis = first(get_pgf_axes(plot(1:100; ylims = (0, 1))))
+        @test axis["restrict y to domain"] == "-10:11" && axis["unbounded coords"] == "jump"
+        @test !haskey(axis.options.dict, "restrict x to domain")
+        @test !haskey(first(get_pgf_axes(plot(1:100))).options.dict, "restrict y to domain")
     end
 
     @testset "Empty series" begin

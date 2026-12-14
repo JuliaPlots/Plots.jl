@@ -162,6 +162,20 @@ end
         @test graphplot(path_graph(3); x, y = x, z = x, dim = 3) isa PlotsBase.Plot
     end
 
+    @testset "5248" begin
+        A = zeros(Int, 7, 7)
+        for (s, d) in ((1, 2), (1, 3), (2, 4), (2, 5), (3, 6), (3, 7))
+            A[s, d] = 1
+        end
+        # the root of a `:tree` layout is on the side given by `root`, as for `:buchheim`
+        for root in (:top, :bottom, :left, :right)
+            nodes = graphplot(A; method = :tree, root, rng = StableRNG(1))[1].series_list[end]
+            x, y = nodes[:x], nodes[:y]
+            side = (top = y[1] > maximum(y[2:end]), bottom = y[1] < minimum(y[2:end]), left = x[1] < minimum(x[2:end]), right = x[1] > maximum(x[2:end]))
+            @test side[root]
+        end
+    end
+
     @testset "5242" begin
         x = [0.0, 1.0, 2.0]
         @test PlotsBase.RecipesPipeline.is3d(graphplot(path_graph(3); x, y = x, z = x)[1])
