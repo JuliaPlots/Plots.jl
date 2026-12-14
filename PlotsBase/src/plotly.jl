@@ -206,7 +206,7 @@ PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"
 
 # ----------------------------------------------------------------
 
-function labelfunc(scale::Symbol, backend::PlotlyBackend)
+function PlotsBase.labelfunc(scale::Symbol, backend::PlotlyBackend)
     texfunc = PlotsBase.labelfunc_tex(scale)
     return x -> begin
         tex_x = texfunc(x)

@@ -106,6 +106,7 @@ is_pkgeval() || @testset "PlotlyJS" begin
         @test backend() == PlotlyJSExt.PlotlyJSBackend()
         pl = plot(rand(10))
         @test pl isa Plot
+        @test PlotsBase.labelfunc(:log10, backend())(-2) == "10<sup>−2</sup>"
         # electron can take longer to start than `Blink` waits for it, the second time less
         try
             display(pl)

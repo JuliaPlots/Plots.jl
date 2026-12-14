@@ -125,6 +125,12 @@
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - GR backend: `contour` of matrices `x` and `y` that are not a rectangular grid draws the lines, where it threw an
   error, and `contourf` draws their lines too, with a warning that GR can't fill them (#4405)
+- Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
+  switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
+- Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
+  (#3959)
+- `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
+  PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
