@@ -106,6 +106,7 @@ is_pkgeval() || @testset "PlotlyJS" begin
         @test backend() == PlotlyJSExt.PlotlyJSBackend()
         pl = plot(rand(10))
         @test pl isa Plot
+        @test PlotsBase.labelfunc(:log10, backend())(-2) == "10<sup>−2</sup>"
         # electron can take longer to start than `Blink` waits for it, the second time less
         try
             display(pl)
@@ -366,6 +367,19 @@ end
         @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
         @test occursin("<image", svg(rand(1:5, 8, 8, 8)))
         @test occursin("<image", svg(rand(8, 8, 8), 1:8, 1:8, 1:8))
+    end
+end
+
+@testset "GR draws the contour lines of a grid that is not rectangular (#4405)" begin
+    with(:gr) do
+        x = [i / 4 for j in 0:4, i in 0:4]
+        y = [j / 4 * (1 - x / 2) for (j, x) in zip(repeat(0:4, 1, 5), x)]
+        z = x .^ 2 .+ y .^ 2
+        lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
+        svg = sprint(show, MIME("image/svg+xml"), contour(x, y, z; linealpha = 0.2, levels = 4, colorbar = false, framestyle = :none, grid = false))
+        @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
+        @test lines(contour(x, y, z; levels = 4)) > lines(contour(x, y, z; levels = 1))
+        @test lines(contourf(x, y, z; levels = 4)) > lines(contourf(x, y, z; levels = 1))
     end
 end
 
@@ -657,6 +671,21 @@ end
         scatter!(pl, [0.5], [0]; msw = 2, markershape = Shape([(-1, -1), (0, 1), (1, -1)]))
         line, marker = (m[1] for m in eachmatch(r"<polyline[^>]* stroke-width:([\d.]+)", sprint(show, MIME("image/svg+xml"), pl)))
         @test marker == line
+    end
+end
+
+@testset "png of the given size (#2303)" begin
+    for (pkg, cases) in (
+            :GR => (((500, 500), 100), ((112, 400), 100), ((500, 500), 300)),
+            :PythonPlot => (((502, 502), 100), ((114, 400), 100), ((502, 502), 150)),
+        )
+        haskey(TEST_BACKENDS, pkg) && with(TEST_BACKENDS[pkg]) do
+            for (sz, dpi) in cases
+                fn = tempname() * ".png"
+                png(plot(1:2; size = sz, dpi), fn)
+                @test reverse(size(load(fn))) == sz .* dpi .÷ 100
+            end
+        end
     end
 end
 
@@ -968,6 +997,19 @@ end
         end
         @test dashes(:solid) ≡ nothing
         @test dashes(:dash) isa AbstractVector
+    end
+end
+
+@testset "PythonPlot lays out a plot the same at any dpi (#733)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function bounds(dpi; kw...)
+            pl = plot(1:3; dpi, title = "T", xlabel = "x", ylabel = "y", label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return collect(PythonPlot.pyconvert(Any, pl[1].o.get_position().bounds))
+        end
+        for kw in ((;), (; legend = :outerright), (; margin = 5PlotsBase.mm))
+            @test maximum(abs, bounds(300; kw...) .- bounds(100; kw...)) < 0.01
+        end
     end
 end
 
