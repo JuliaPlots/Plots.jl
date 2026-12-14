@@ -2670,6 +2670,7 @@ function gr_draw_contour(series, x, y, z, clims)
         grad = _as_gradient(series[:linecolor])
         for cl in Contour.levels(Contour.contours(x, y, z, gr_contour_levels(series, clims)))
             gr_set_line(get_linewidth(series), get_linestyle(series), grad[(Contour.level(cl) - clims[1]) / (clims[2] - clims[1])], series)
+            gr_set_transparency(get_linealpha(series))
             foreach(l -> gr_polyline(Contour.coordinates(l)...), Contour.lines(cl))
         end
         return nothing
