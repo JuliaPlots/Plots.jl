@@ -1398,6 +1398,11 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 delete!(plotattributes_out_fillrange, :marker)
                 delete!(plotattributes_out, :fill)
                 delete!(plotattributes_out, :fillcolor)
+                # the legend shows the fill when the line can't be seen
+                if get_linealpha(series, i) == 0 || get_linewidth(series, i) == 0
+                    plotattributes_out_fillrange[:showlegend] = plotattributes_out[:showlegend]
+                    plotattributes_out[:showlegend] = false
+                end
             end
 
             plotattributes_outs[(2k - 1):(2k)] =
