@@ -88,6 +88,8 @@
 - StatsPlots: `marginalkde` builds the interpolation of the 2D density once, where it built it for each point to
   set the contour levels: 20000 points take 0.02 s, where they took 19 s (#5383)
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
+- Plotly backend: the series annotations of a 3d plot are placed in its scene, where they were placed on the paper by
+  their `x` and `y`
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
 - GR backend: a `fillrange` of `Inf` fills up to the top of the plot area, as `-Inf` fills down to its bottom,

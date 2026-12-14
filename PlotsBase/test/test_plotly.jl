@@ -454,6 +454,13 @@ Sys.isunix() && with(:plotly) do
         @test (ann[:x], ann[:y], ann[:z], ann[:text]) == (1, 2, 3, "Hej")
     end
 
+    @testset "series annotations of a 3d plot are placed in the scene" begin
+        pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ["A", "B", "C"])
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        @test [(a[:x], a[:y], a[:z], a[:text]) for a in lay[:scene][:annotations]] == [(0, 0, 0, "A"), (1, 0, 1, "B"), (0, 1, 2, "C")]
+    end
+
     @testset "Requirejs" begin
         pl = plot(sin, 0, 2pi)
         io = PipeBuffer()
