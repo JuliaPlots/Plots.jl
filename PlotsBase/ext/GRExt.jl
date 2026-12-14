@@ -2887,8 +2887,8 @@ for (mime, fmt) in (
                 gr_display(plt, dpi_factor)
             finally
                 gr_printing_pdf[] = false
+                GR.endprint()
             end
-            GR.endprint()
         end
         write(io, read(filepath, String))
         return rm(filepath)

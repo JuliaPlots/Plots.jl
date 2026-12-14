@@ -125,6 +125,8 @@
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- GR backend: a plot that throws while it is drawn no longer leaves GR printing to its file, where the svg, png or pdf
+  drawn next came out empty
 - `mp4`, `mov` and `webm` take frames of an odd width or height, cropped by a pixel, where ffmpeg failed
 - PythonPlot backend: a plot keeps its layout at any `dpi`, where the margins and the gap of an outer legend shrank as
   the dpi grew, making the plot area up to 6% of the figure larger at `dpi = 300` (part of #733)
