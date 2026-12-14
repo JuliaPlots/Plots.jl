@@ -555,6 +555,21 @@ end
     end
 end
 
+@testset "GR puts the series annotations of a 3d plot at their points" begin
+    with(:gr) do
+        function svg(ann)
+            pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ann, legend = false, framestyle = :none, grid = false)
+            return replace(sprint(show, MIME("image/svg+xml"), pl), r"clip-path=\"url\(#clip\d+\)\" " => "")
+        end
+        starts(s) = [parse.(Float64, (m[1], m[2])) for m in eachmatch(r"<path d=\"M(-?[\d.]+) (-?[\d.]+)", s)]
+        a = svg(["A", "B", "C"])
+        labels = setdiff(starts(a), starts(svg(nothing)))
+        markers = [parse.(Float64, (m[1], m[2])) for m in eachmatch(r"<circle cx=\"([\d.]+)\" cy=\"([\d.]+)\"", a)]
+        @test length(labels) == 3
+        @test all(l -> minimum(c -> hypot((l .- c)...), markers) < 100, labels)
+    end
+end
+
 @testset "GR draws shape markers in 3d" begin
     with(:gr) do
         function red_pixels(marker)

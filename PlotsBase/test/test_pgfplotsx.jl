@@ -710,6 +710,11 @@ with(:pgfplotsx) do
         @test length(plots) == 9
     end
 
+    @testset "series annotations of a 3d plot" begin
+        pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ["A", "B", "C"])
+        @test occursin("(axis cs:0.0,1.0,2.0) {C}", sprint(show, MIME("application/x-tex"), pl))
+    end
+
     @testset "a marker for each point" begin
         marks(pl) = [m[1] for m in eachmatch(r"mark=\{([a-z*0-9]+)\}", sprint(show, MIME("application/x-tex"), pl))]
         shapes = [:circle, :rect, :utriangle]
