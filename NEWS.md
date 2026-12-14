@@ -123,6 +123,8 @@
   where it threw an error
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
+  plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)
