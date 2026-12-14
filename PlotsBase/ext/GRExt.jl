@@ -1647,7 +1647,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
             end
 
-            if (msh = series[:markershape]) ≢ :none
+            if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
                 msz = max(first(series[:markersize]), 0)
                 msh = gr_get_markershape.(msh)
                 msw = max(first(series[:markerstrokewidth]), 0)
@@ -2550,6 +2550,7 @@ function gr_draw_markers(
         i = segment.attr_index
         ms = get_thickness_scaling(series) * _cycle(msize, i)
         msw = get_thickness_scaling(series) * _cycle(strokewidth, i)
+        iszero(ms) && continue
         shape = _cycle(shapes, i)
         if !(shape isa Shape)
             shape = gr_get_markershape.(shape)
@@ -2890,8 +2891,8 @@ for (mime, fmt) in (
                 gr_display(plt, dpi_factor)
             finally
                 gr_printing_pdf[] = false
+                GR.endprint()
             end
-            GR.endprint()
         end
         write(io, read(filepath, String))
         return rm(filepath)

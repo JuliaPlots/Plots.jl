@@ -162,6 +162,22 @@ end
     end
 end
 
+@testset "PythonPlot draws a 3d inset with a colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
+        surface!(pl, rand(3, 3); subplot = 2)
+        @test sprint(show, MIME("image/png"), pl) isa String
+    end
+end
+
+@testset "PythonPlot draws a colorbar of a single value or of NaN" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for pl in (contour(ones(3, 3)), heatmap(fill(NaN, 3, 3)), scatter(1:3; marker_z = fill(NaN, 3)))
+            @test sprint(show, MIME("image/png"), pl) isa String
+        end
+    end
+end
+
 @testset "GR fills a ribbon with a gap in two parts (#2923)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
@@ -261,6 +277,18 @@ end
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@testset "GR shows step markers in the legend (#4928)" begin
+    with(:gr) do
+        for st in (:steppre, :stepmid, :steppost)
+            pl = plot(1:3, [1 3; 2 2; 3 1]; seriestype = st, marker = :auto, markercolor = :red, label = ["A" "B"])
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            # Each series has three observations and one legend marker, with no markers at the bends.
+            @test count(r"<circle[^>]* fill=\"#ff0000\"", svg) == 4
+            @test count(r"<path[^>]* fill=\"#ff0000\"", svg) == 4
+        end
     end
 end
 
@@ -383,6 +411,13 @@ end
         @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
         @test lines(contour(x, y, z; levels = 4)) > lines(contour(x, y, z; levels = 1))
         @test lines(contourf(x, y, z; levels = 4)) > lines(contourf(x, y, z; levels = 1))
+    end
+end
+
+@testset "GR draws the next plot after one that threw while drawing" begin
+    with(:gr) do
+        @test_throws ArgumentError sprint(show, MIME("image/svg+xml"), contour(1:3, 1:3, fill(NaN, 3, 3)))
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), plot(1:3)))
     end
 end
 
@@ -677,6 +712,14 @@ end
     end
 end
 
+@testset "GR leaves out markers of size 0" begin
+    with(:gr) do
+        circles(ms) = count("<circle", sprint(show, MIME("image/svg+xml"), scatter([1]; markersize = ms, framestyle = :none, legend = false)))
+        @test circles(0) == 0
+        @test circles(3) == 1
+    end
+end
+
 @testset "png of the given size (#2303)" begin
     for (pkg, cases) in (
             :GR => (((500, 500), 100), ((112, 400), 100), ((500, 500), 300)),
@@ -689,6 +732,27 @@ end
                 @test reverse(size(load(fn))) == sz .* dpi .÷ 100
             end
         end
+    end
+end
+
+@testset "GR keeps the transparency of the first lines of a pdf (#4992)" begin
+    with(:gr) do
+        file = tempname() * ".pdf"
+        savefig(plot(; background = :transparent, grid = (:both, :red, :solid, 5, 0.25)), file)
+        data, content, i = read(file), IOBuffer(), 1
+        # the page content is deflated
+        while (r = findnext(codeunits("\nstream\n"), data, i)) ≢ nothing
+            stop = findnext(codeunits("\nendstream"), data, last(r))
+            src = data[(last(r) + 1):(first(stop) - 1)]
+            buf, n = Vector{UInt8}(undef, 100length(src)), Ref(Culong(100length(src)))
+            ccall((:uncompress, Zlib_jll.libz), Cint, (Ptr{UInt8}, Ref{Culong}, Ptr{UInt8}, Culong), buf, n, src, length(src)) == 0 &&
+                write(content, buf[1:n[]])
+            i = last(stop)
+        end
+        alpha = Dict(m[1] => parse(Float64, m[2]) for m in eachmatch(r"/(GS\d+)\s*<<[^>]*?/CA\s*([\d.]+)", String(copy(data))))
+        alphas = [alpha[m[1]] for m in eachmatch(r"/(GS\d+) gs", String(take!(content)))]
+        # 6 vertical and 6 horizontal grid lines
+        @test count(a -> isapprox(a, 0.25; atol = 0.01), alphas) ≥ 12
     end
 end
 

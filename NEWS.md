@@ -92,7 +92,10 @@
   where it drew nothing (#4075)
 - Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw
 - `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
+- `plots_heatmap` draws a matrix, with or without `x` and `y`, where it threw an error
 - `abline!` is exported, as its docstring has it (#4831)
+- PGFPlotsX backend: a scatter with a marker shape for each point draws the last one in its shape, where it drew the
+  first shape over it
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
   value, gets a span for pgfplots, where the LaTeX run failed
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
@@ -121,12 +124,18 @@
   and FileIO, where showing the plot in Jupyter or Pluto threw an error. `html_output_format = :txt` wraps the
   text in `<pre>`
 - PythonPlot backend: `scale = :ln` draws a natural log axis, where matplotlib rejected its base
+- GR backend: GR is no longer pinned to 0.73.27, so 0.73.30 keeps the transparency of the lines drawn first in a pdf,
+  as the x grid lines of a transparent plot, where they came out opaque (#4992)
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- GR backend: a plot that throws while it is drawn no longer leaves GR printing to its file, where the svg, png or pdf
+  drawn next came out empty
+- GraphRecipes: `method = :tree` puts the root on the side given by `root`, where `:bottom`, `:left` and `:right` were
+  turned twice and came out on another side (part of #5248)
 - `mp4`, `mov` and `webm` take frames of an odd width or height, cropped by a pixel, where ffmpeg failed
 - PythonPlot backend: a plot keeps its layout at any `dpi`, where the margins and the gap of an outer legend shrank as
   the dpi grew, making the plot area up to 6% of the figure larger at `dpi = 300` (part of #733)
@@ -138,6 +147,18 @@
   (#3959)
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
+- PGFPlotsX backend: points more than 10 axis spans outside the limits are left out, where pgfplots failed with
+  "Dimension too large", as for `plot(sin, 0, 1000; xlims = (0, 5))` (#685)
+- A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
+  plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
+- PythonPlot backend: a 3d inset of the whole figure draws its colorbar, where it threw a `KeyError`
+- Plots of degenerate data that threw: a PythonPlot colorbar of a single value or of NaN only, `pie` of zeros,
+  dates or times with `missing`, which are now gaps, and `missing` in `marker_z`, `line_z` or `fill_z`, which gets no
+  color
+- Series annotations of `sticks` and the step series types label the given points, where they went around the points
+  of the drawn path, and twice with markers. The GR backend draws no marker of size 0
+- Plots with units that threw: an axis without guide when `unitformat` is a function, `quiver` vectors with units,
+  and a heatmap, contour or surface with units on UnicodePlots
 - A layout such as `grid(1, 2)` can be given to several plots, where the ones after the first came out blank (#4579)
 - Plotly backend: images are drawn as an image trace, where they were a heatmap with a colorscale stop for each
   pixel, which was slow to draw (#5050)

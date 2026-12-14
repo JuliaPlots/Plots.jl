@@ -308,39 +308,21 @@ function tree_graph(
         layers = compute_tree_layers(source, destiny, n)
     end
 
-    # reverse direction?
-    if root in (:top, :right)
-        layers = -layers
-    end
+    # laid out from the top, `graphplot` turns it after `root`
+    layers = -layers
 
     # add noise
     add_noise && (layers += 0.6rand(rng_from_rng_or_seed(rng, nothing), size(layers)...))
 
     # TODO: normalize layers somehow so it's in line with distances
     layers .*= layers_scalar
-    if dim == 2
-        if root in (:top, :bottom)
-            extrakw[:y] = layers
-            extrakw[:free_dims] = if isnothing(positions)
-                [1]
-            else
-                extrakw[:x] = positions
-                Int[]
-            end
-        elseif root in (:left, :right)
-            extrakw[:x] = layers
-            # extrakw[:free_dims] = [2]
-            extrakw[:free_dims] = if isnothing(positions)
-                [2]
-            else
-                extrakw[:y] = positions
-                Int[]
-            end
-        else
-            error("unknown root: $root")
-        end
+    dim == 2 || error("3d not supported")
+    extrakw[:y] = layers
+    extrakw[:free_dims] = if isnothing(positions)
+        [1]
     else
-        error("3d not supported")
+        extrakw[:x] = positions
+        Int[]
     end
 
     # now that we've fixed one dimension, let the stress algo solve for the other(s)

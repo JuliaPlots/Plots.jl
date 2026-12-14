@@ -55,6 +55,9 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
             return ticks, formatter isa TypedFormatter ? get_labels(formatter, ticks, scale) : labels
     end
 
+    # a colorbar of data that is all NaN has no limits to put ticks in
+    isfinite(amin) && isfinite(amax) || return Float64[], String[]
+
     # get a list of well-laid-out ticks
     scaled_ticks = if ticks ≡ nothing
         # `optimize_ticks` finds no ticks for limits below about 1e-15 (#3830)

@@ -470,15 +470,9 @@ get_guide(axis::Axis) = if isnothing(axis[:guide])
 elseif isnothing(axis[:unit]) || axis[:unitformat] ≡ :nounit
     axis[:guide]
 else
-    unit = if axis[:unitformat] isa Function
-        axis[:unit]
-    elseif PlotsBase.backend_name(first(axis.sps).plt.backend) ≡ :pgfplotsx
-        latexify(axis[:unit])
-    else
-        string(axis[:unit])
-    end
+    unit = PlotsBase.backend_name(first(axis.sps).plt.backend) ≡ :pgfplotsx ? latexify(axis[:unit]) : string(axis[:unit])
     isempty(string(axis[:guide])) && return unit
-    format_unit_label(axis[:guide], unit, axis[:unitformat])
+    format_unit_label(axis[:guide], axis[:unitformat] isa Function ? axis[:unit] : unit, axis[:unitformat])
 end
 
 # Keyword options for unit formats
