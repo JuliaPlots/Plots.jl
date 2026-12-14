@@ -371,6 +371,17 @@ with(:gr) do
     end
 end
 
+@testset "plots_heatmap of a matrix" begin
+    with(:gr) do
+        z = [1 2 3; 4 5 6]
+        for pl in (plots_heatmap(z), plots_heatmap(1:3, 1:2, z))
+            s = pl[1][1]
+            @test s[:seriestype] ≡ :shape
+            @test sort(s[:fill_z]) == 1:6
+        end
+    end
+end
+
 @testset "Heatmaps on a curvilinear grid" begin
     # `x` and `y` as matrices, github.com/JuliaPlots/Plots.jl/pull/4298
     x = [Float64(i) for j in 1:3, i in 1:4]

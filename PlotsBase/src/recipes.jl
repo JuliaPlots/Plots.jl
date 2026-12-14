@@ -591,7 +591,6 @@ end
         y_pts[inds] .= [ye[i], ye[i], ye[i + 1], ye[i + 1], ye[i]]
         fz[k] = z.surf[i, j]
     end
-    ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     fill_z := fz
     line_z := fz
     x := x_pts
@@ -651,7 +650,7 @@ end
 
 @specialize
 
-is_3d(::Type{Val{:plots_heatmap}}) = true
+RecipesPipeline.is3d(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:plots_heatmap}}) = true
 RecipesPipeline.is_surface(::Type{Val{:hexbin}}) = true
 # so that a matrix from a user recipe with `seriestype := :spy` is wrapped in a Surface
