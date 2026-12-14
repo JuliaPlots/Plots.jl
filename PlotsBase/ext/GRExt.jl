@@ -1620,7 +1620,8 @@ function gr_add_legend(sp, leg, viewport_area)
             gr_set_line(clamped_lw, ls, lc, sp)  # see github.com/JuliaPlots/Plots.jl/issues/3003
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
 
-            if ((st ≡ :shape || series[:fillrange] ≢ nothing) && series[:ribbon] ≡ nothing)
+            # a ribbon gets the line alone, unless the line can't be seen
+            if (st ≡ :shape || series[:fillrange] ≢ nothing) && (series[:ribbon] ≡ nothing || la == 0 || lw == 0)
                 (fc = get_fillcolor(series, clims, 1, gr_colorbar_scale(series))) |> gr_set_fill
                 gr_set_fillstyle(get_fillstyle(series, 0))
                 l, r = xpos + lft, xpos + rgt

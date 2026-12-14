@@ -681,6 +681,13 @@ end
     end
 end
 
+@testset "GR shows the fill of a ribbon in the legend when its line can't be seen (#3162)" begin
+    with(:gr) do
+        fills(la) = count(r"<path[^>]*fill=\"#808080\"", sprint(show, MIME("image/svg+xml"), plot(1:3; ribbon = 1, color = :gray, linealpha = la, label = "r")))
+        @test fills(0) == fills(1) + 1
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))

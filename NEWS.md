@@ -90,6 +90,8 @@
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
 - Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw
 - `sticks` takes categories for `x`, as `bar` does, where it threw an error on every backend
+- GR backend: a ribbon whose line can't be seen, as with `alpha = 0`, shows its fill in the legend, where its entry
+  was empty (part of #3162)
 - `abline!` is exported, as its docstring has it (#4831)
 - PGFPlotsX backend: a colorbar of a single value, as for a constant heatmap or one `marker_z`, or of no finite
   value, gets a span for pgfplots, where the LaTeX run failed
