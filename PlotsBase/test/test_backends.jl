@@ -724,6 +724,27 @@ end
     end
 end
 
+@testset "GR keeps the transparency of the first lines of a pdf (#4992)" begin
+    with(:gr) do
+        file = tempname() * ".pdf"
+        savefig(plot(; background = :transparent, grid = (:both, :red, :solid, 5, 0.25)), file)
+        data, content, i = read(file), IOBuffer(), 1
+        # the page content is deflated
+        while (r = findnext(codeunits("\nstream\n"), data, i)) ≢ nothing
+            stop = findnext(codeunits("\nendstream"), data, last(r))
+            src = data[(last(r) + 1):(first(stop) - 1)]
+            buf, n = Vector{UInt8}(undef, 100length(src)), Ref(Culong(100length(src)))
+            ccall((:uncompress, Zlib_jll.libz), Cint, (Ptr{UInt8}, Ref{Culong}, Ptr{UInt8}, Culong), buf, n, src, length(src)) == 0 &&
+                write(content, buf[1:n[]])
+            i = last(stop)
+        end
+        alpha = Dict(m[1] => parse(Float64, m[2]) for m in eachmatch(r"/(GS\d+)\s*<<[^>]*?/CA\s*([\d.]+)", String(copy(data))))
+        alphas = [alpha[m[1]] for m in eachmatch(r"/(GS\d+) gs", String(take!(content)))]
+        # 6 vertical and 6 horizontal grid lines
+        @test count(a -> isapprox(a, 0.25; atol = 0.01), alphas) ≥ 12
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
