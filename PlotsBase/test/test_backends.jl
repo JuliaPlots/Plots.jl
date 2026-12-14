@@ -880,6 +880,14 @@ end
     end
 end
 
+@testset "Gaston saves a png at the dpi and a vector image at the size of the plot" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(1:3; size = (400, 260), dpi = 200)
+        @test ntoh.(reinterpret(UInt32, codeunits(sprint(show, MIME("image/png"), pl))[17:24])) == [800, 520]
+        @test occursin("%%BoundingBox: 0 0 400 260", sprint(show, MIME("image/eps"), pl))
+    end
+end
+
 @testset "Gaston takes colorbar_ticks (#4658)" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)

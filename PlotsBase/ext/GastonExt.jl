@@ -180,7 +180,7 @@ for (mime, term) in (
         term = String($term)
         if plt.o ≢ nothing
             filename = tempname() * ".$term"
-            Gaston.producefigure(plt.o; filename, term = "$term $(gaston_saveopts(plt))")
+            Gaston.producefigure(plt.o; filename, term = "$term $(gaston_saveopts(plt, term))")
             while !isfile(filename)
             end  # avoid race condition with read in next line
             write(io, read(filename))
@@ -196,11 +196,19 @@ PlotsBase._display(plt::Plot{GastonBackend}) = display(plt.o)
 # These functions are Gaston specific
 # --------------------------------------------
 
-function gaston_saveopts(plt::Plot{GastonBackend})
-    saveopts = ["size " * join(plt[:size], ',')]
-
-    # scale all plot elements to match PlotsBase.jl DPI standard
-    scaling = plt[:dpi] / DPI
+function gaston_saveopts(plt::Plot{GastonBackend}, term)
+    # only a png is scaled by the dpi, as on GR, and the vector terminals measure in inches, where a pixel of `size` is a point
+    scaling = term == "png" ? plt[:dpi] / DPI : 1
+    w, h = plt[:size]
+    saveopts = [
+        if term == "png"
+            "size $(round(Int, scaling * w)),$(round(Int, scaling * h))"
+        elseif term in ("pdfcairo", "epscairo", "postscript")
+            "size $(w / 72)in,$(h / 72)in"
+        else
+            "size $w,$h"
+        end,
+    ]
 
     push!(
         saveopts,
