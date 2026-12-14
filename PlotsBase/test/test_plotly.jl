@@ -432,6 +432,12 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "Line markers take the marker color" begin
+        stroke(m) = first(PlotsBase.plotly_series(scatter(1:2; m, c = :red, msc = :black)))[:marker][:line][:color]
+        @test stroke(:vline) == stroke(:hline) == "rgba(255, 0, 0, 1.000)"
+        @test stroke(:circle) == "rgba(0, 0, 0, 1.000)"
+    end
+
     @testset "markerstrokestyle is not supported (#4877)" begin
         delete!(get!(Set{Symbol}, PlotsBase._already_warned, :plotly), :markerstrokestyle)
         @test_logs (:warn, r"markerstrokestyle not supported") scatter(1:2; markerstrokestyle = :dash)
