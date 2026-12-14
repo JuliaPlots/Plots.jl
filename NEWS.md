@@ -120,6 +120,8 @@
   Plotly with #6120
 - PGFPlotsX backend: a tuple `fillrange` fills between its two bounds, as on the other backends, where it threw
   an `UndefVarError` unless it came from a `ribbon`
+- PGFPlotsX backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
+  where it drew nothing (#4075)
 - PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
   backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
 - PythonPlot backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
