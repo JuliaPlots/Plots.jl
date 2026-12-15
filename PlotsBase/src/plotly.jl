@@ -1321,17 +1321,10 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             else
                 mcolor
             end
-            lcolor = rgba_string(
-                plot_color(
-                    get_markerstrokecolor(series, i),
-                    get_markerstrokealpha(series, i),
-                ),
-            )
-            lcolor_next =
-                plot_color(
-                get_markerstrokecolor(series, i + 1),
-                get_markerstrokealpha(series, i + 1),
-            ) |> rgba_string
+            # plotly draws `:vline` and `:hline` with their outline only, which takes the marker color as on the other backends
+            stroke(j, mc) = _cycle(series[:markershape], j) in (:vline, :hline) ? mc :
+                rgba_string(plot_color(get_markerstrokecolor(series, j), get_markerstrokealpha(series, j)))
+            lcolor, lcolor_next = stroke(i, mcolor), stroke(i + 1, mcolor_next)
 
             plotattributes_out[:marker] = KW(
                 :symbol => get_plotly_marker(
