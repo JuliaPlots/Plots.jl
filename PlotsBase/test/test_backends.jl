@@ -1062,6 +1062,20 @@ end
     end
 end
 
+@testset "Gaston rotates the tick labels by `rotation`" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function settings(; kw...)
+            pl = plot(1:5; kw...)
+            PlotsBase.prepare_output(pl)
+            return only(pl.o.axes).settings
+        end
+        @test occursin(r"set xtics in font '[^']*' right rotate by 45.0 ", settings(xrotation = 45))
+        @test occursin(r"set xtics in font '[^']*' left rotate by -45.0 ", settings(xrotation = -45))
+        @test occursin(r"set ytics in font '[^']*' center rotate by 30.0 ", settings(yrotation = 30))
+        @test occursin(r"set xtics in font '[^']*' right rotate by 30.0 ", settings(xtickfontrotation = 30))
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
