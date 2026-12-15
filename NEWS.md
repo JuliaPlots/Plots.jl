@@ -190,6 +190,8 @@
 - A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
   plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
 - PythonPlot backend: a 3d inset of the whole figure draws its colorbar, where it threw a `KeyError`
+- A `brush` given to `fill` or `line`, as `fill = brush(0, :blue, 0.3)`, sets the fill, where it threw a `FieldError`,
+  and a font family given after a color, as `titlefont = (:red, "Helvetica")`, is used, where it was dropped
 - Plots of degenerate data that threw: a PythonPlot colorbar of a single value or of NaN only, `pie` of zeros,
   dates or times with `missing`, which are now gaps, and `missing` in `marker_z`, `line_z` or `fill_z`, which gets no
   color

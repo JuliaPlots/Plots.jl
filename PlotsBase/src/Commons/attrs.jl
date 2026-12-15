@@ -857,7 +857,6 @@ function process_line_attr(plotattributes::AKW, arg)
         arg.color ≡ nothing ||
             (plotattributes[:fillcolor] = arg.color ≡ :auto ? :auto : plot_color(arg.color))
         arg.alpha ≡ nothing || (plotattributes[:fillalpha] = arg.alpha)
-        arg.style ≡ nothing || (plotattributes[:fillstyle] = arg.style)
 
     elseif typeof(arg) <: PlotsBase.Arrow || arg in (:arrow, :arrows)
         plotattributes[:arrow] = arg
@@ -927,7 +926,6 @@ function process_fill_attr(plotattributes::AKW, arg)
         arg.color ≡ nothing ||
             (plotattributes[:fillcolor] = arg.color ≡ :auto ? :auto : plot_color(arg.color))
         arg.alpha ≡ nothing || (plotattributes[:fillalpha] = arg.alpha)
-        arg.style ≡ nothing || (plotattributes[:fillstyle] = arg.style)
 
     elseif typeof(arg) <: Bool
         plotattributes[:fillrange] = arg ? 0 : nothing
@@ -1035,7 +1033,7 @@ function process_minor_grid_attr!(plotattributes::AKW, arg, letter)
         )
         plotattributes[get_attr_symbol(letter, :minorgrid)] = true
     else
-        @maxlog_warn "Skipped grid arg $arg."
+        @maxlog_warn "Skipped minorgrid arg $arg."
     end
 end
 
@@ -1060,7 +1058,8 @@ end
         Symbol(fontname, :color) --> arg
     elseif T <: Symbol || T <: AbstractString
         try
-            Symbol(fontname, :color) --> parse(Colorant, string(arg))
+            color = parse(Colorant, string(arg))  # outside `-->`, which skips it once a color is set
+            Symbol(fontname, :color) --> color
         catch
             Symbol(fontname, :family) --> string(arg)
         end
