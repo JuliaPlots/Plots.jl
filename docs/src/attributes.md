@@ -8,7 +8,15 @@ using Plots
 In Plots, input data is passed positionally (for example, the `y` in `plot(y)`), and attributes are passed as keywords (for example, `plot(y; color = :blue)`).
 Most of the information on this page is available from your `Julia` `REPL`.
 
-After one executes, `using Plots` in the `REPL`, one can use the function `plotattr` to print a list of all attributes for either series, plots, subplots, or axes:
+### [REPL Help](@id repl-help)
+After `using Plots` in the REPL, `?plot`, `?contour`, and other plotting functions
+show their docstrings. Plotting shorthands such as `contour3d`, `scatter`, and `bar`
+are conveniences for `plot(...; seriestype = ...)` and accept the same Plot, Subplot,
+Axis, and Series attributes as `plot`. Julia's `?` help cannot list keyword arguments,
+so use `plotattr` to discover them in the REPL.
+
+Call `plotattr` with a symbol to print a list of all supported attributes for either
+series, plots, subplots, or axes:
 ```julia
 # valid operations
 plotattr(:Plot)
@@ -17,10 +25,13 @@ plotattr(:Subplot)
 plotattr(:Axis)
 ```
 
-Once you acquire the list of attributes, you can either use the aliases of a specific attribute or investigate a specific attribute to print that attribute's aliases and its description:
+Once you acquire the list of attributes, you can either use the aliases of a specific attribute or investigate a specific attribute to print that attribute's aliases, type, default, and description:
 ```@repl attr
 plotattr("size")  # specific attribute example
 ```
+
+For example, `plotattr("levels")` shows the contour levels attribute. To see every
+attribute available to a contour plot, call `plotattr(:Series)` and `plotattr(:Plot)`.
 
 !!! note
     Do not forget to enclose the attribute you are attempting to use with double quotes!

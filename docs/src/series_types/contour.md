@@ -81,6 +81,12 @@ example, `plotattr("cbar")` shows that it can take either symbols from a predefi
 which move the colorbar from its default location; or a boolean `true` or `false`, the latter of which hides the
 colorbar.
 
+The functions `contour`, `contour!`, `contourf`, `contourf!`, and `contour3d` are
+shorthands for `plot(...; seriestype = ...)`, so they accept all the same Plot, Subplot,
+Axis, and Series attributes as `plot`. To list all supported keyword arguments in the REPL,
+call `plotattr(:Series)` and `plotattr(:Plot)`, and use `plotattr("levels")` to look up
+details about the `levels` attribute and its aliases.
+
 ## Filled Contours
 
 We can also specify that the contours should be filled in. One way to do this is by using the attribute `fill`:
