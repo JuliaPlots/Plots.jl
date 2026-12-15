@@ -36,6 +36,12 @@ function Base.push!(segments::Segments{T}, vs...) where {T}
     return segments
 end
 
+function Base.push!(segments::Segments{T}, vs::AVec) where {T}
+    isempty(segments.pts) || push!(segments.pts, to_nan(T))
+    foreach(v -> push!(segments.pts, convert(T, v)), vs)
+    return segments
+end
+
 # Find minimal type that can contain NaN and x
 # To allow use of NaN separated segments with categorical x axis
 
