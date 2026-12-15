@@ -96,7 +96,7 @@ const _unicodeplots_markers = [
     :+,
     :x,
 ]
-# UnicodePlots has no custom markers, the series warns about it
+# UnicodePlots has no custom markers
 up_marker(::Shape) = :circle
 up_marker(m::AVec) = map(up_marker, m)
 up_marker(m) = m
