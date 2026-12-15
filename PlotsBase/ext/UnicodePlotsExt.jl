@@ -96,6 +96,10 @@ const _unicodeplots_markers = [
     :+,
     :x,
 ]
+# UnicodePlots has no custom markers, the series warns about it
+up_marker(::Shape) = :circle
+up_marker(m::AVec) = map(up_marker, m)
+up_marker(m) = m
 const _unicodeplots_scales = [:identity, :ln, :log2, :log10]
 _up_scale(axis) = axis[:scale] ∈ _unicodeplots_scales ? axis[:scale] : :identity
 
@@ -339,7 +343,7 @@ function addUnicodeSeries!(
     elseif st in (:scatter, :scatter3d) || series[:markershape] ≢ :none
         func = UnicodePlots.scatterplot!
         # UnicodePlots scatters 3d data as pixels only
-        series_kw = (; marker = plot_3d ? :pixel : series[:markershape])
+        series_kw = (; marker = plot_3d ? :pixel : up_marker(series[:markershape]))
     else
         throw(ArgumentError("PlotsBase(UnicodePlots): series type $st not supported"))
     end

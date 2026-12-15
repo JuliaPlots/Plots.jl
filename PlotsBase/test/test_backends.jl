@@ -44,6 +44,12 @@ end
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
 
+        # a `Shape` marker falls back to a circle
+        circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
+        for m in (Shape([(0, 0), (1, 0), (0.5, 1)]), [Shape(:hexagon), :circle, :circle])
+            @test sprint(show, MIME("text/plain"), scatter(1:3; markershape = m)) == circles
+        end
+
         # a single color for the values
         for f in (contour, heatmap, wireframe)
             @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing

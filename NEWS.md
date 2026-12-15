@@ -538,6 +538,8 @@
 - PGFPlotsX backend: a series annotation at a point that is not drawn (a `NaN`, or the gaps of `hline`) is left out,
   where its node failed the LaTeX run
 - UnicodePlots backend: a contour, heatmap, surface or wireframe of a single color draws, where it threw a `MethodError`
+- UnicodePlots backend: a `Shape` marker, which UnicodePlots cannot draw, falls back to a circle, where it threw a
+  `TypeError`
 - PGFPlotsX and Plotly backends: a legend placed by its angle (`legend = 45` or `(0, :outer)`) is drawn, where it threw an
   `UndefVarError`, and on PGFPlotsX it is anchored on the side it points to
 - Plotly backend: a ribbon or fillrange pair on a line with gaps (`NaN` or `missing`) fills each part of the line,
