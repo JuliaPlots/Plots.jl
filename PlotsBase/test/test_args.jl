@@ -29,6 +29,28 @@ foo = Foo(x, sin.(x))
             markershape = :diamond,
         )[1][1][:markershape]
     ) ≡ :diamond
+
+    # a stroke or a brush sets each attribute it holds
+    s = plot(1:3; line = stroke(3, :red, 0.5, :dash), fill = brush(1, :blue, 0.3))[1][1]
+    @test (s[:linewidth], s[:linecolor], s[:linealpha], s[:linestyle]) == (3, plot_color(:red), 0.5, :dash)
+    @test (s[:fillrange], s[:fillcolor], s[:fillalpha]) == (1, plot_color(:blue), 0.3)
+    @test plot(1:3; line = brush(2, :blue, 0.4))[1][1][:fillalpha] == 0.4
+    s = plot(1:3; marker = (stroke(2, :green, 0.4, :dot), brush(7, :red, 0.6)))[1][1]
+    @test (s[:markerstrokewidth], s[:markerstrokealpha], s[:markerstrokestyle]) == (2, 0.4, :dot)
+    @test (s[:markersize], s[:markercolor], s[:markeralpha]) == (7, plot_color(:red), 0.6)
+    ax = plot(1:3; grid = stroke(2, :red, 0.3, :dot), minorgrid = (:dash, 0.4, 3, :blue))[1][:xaxis]
+    @test (ax[:gridlinewidth], ax[:foreground_color_grid], ax[:gridalpha], ax[:gridstyle]) == (2, plot_color(:red), 0.3, :dot)
+    @test (ax[:minorgrid], ax[:minorgridstyle], ax[:minorgridalpha], ax[:minorgridlinewidth]) == (true, :dash, 0.4, 3)
+    @test ax[:foreground_color_minor_grid] == plot_color(:blue)
+    ax = plot(1:3; minorgrid = stroke(2, :red, 0.3, :dot))[1][:xaxis]
+    @test (ax[:minorgrid], ax[:minorgridlinewidth], ax[:minorgridalpha], ax[:minorgridstyle]) == (true, 2, 0.3, :dot)
+    sp = plot(1:3; titlefont = (:left, :top, 12, 45.0, :red, "Helvetica"))[1]
+    @test (sp[:title_font_halign], sp[:title_font_valign], sp[:title_font_size]) == (:left, :top, 12)
+    @test (sp[:title_font_rotation], plot_color(sp[:title_font_color]), sp[:title_font_family]) == (45.0, plot_color(:red), "Helvetica")
+    sp = plot(1:3; titlefont = (:center, RGB(0, 0, 1)))[1]
+    @test (sp[:title_font_halign], sp[:title_font_valign], sp[:title_font_color]) == (:hcenter, :vcenter, RGB(0, 0, 1))
+    @test_logs (:warn, r"Skipped font arg") plot(1:3; titlefont = [1])
+    @test_logs (:warn, "Skipped minorgrid arg foo.") plot(1:3; minorgrid = :foo)
 end
 
 @testset "Subplot Attributes" begin
