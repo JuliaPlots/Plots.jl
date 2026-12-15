@@ -21,6 +21,7 @@ standalone_html(
 
 embeddable_html(plt::AbstractPlot) = html_head(plt) * html_body(plt)
 
+# COV_EXCL_START
 function open_browser_window(filename::AbstractString)
     @static if Sys.isapple()
         return run(`open $filename`)
@@ -32,6 +33,7 @@ function open_browser_window(filename::AbstractString)
         @maxlog_warn "Unknown OS... cannot open browser window."
     end
 end
+# COV_EXCL_STOP
 
 function write_temp_html(plt::AbstractPlot)
     html = standalone_html(plt; title = plt.attr[:window_title])
@@ -40,6 +42,7 @@ function write_temp_html(plt::AbstractPlot)
     return filename
 end
 
+# COV_EXCL_START
 function standalone_html_window(plt::AbstractPlot)
     old = _use_local_dependencies[] # save state to restore afterwards
     # if we open a browser ourself, we can host local files, so
@@ -51,3 +54,4 @@ function standalone_html_window(plt::AbstractPlot)
     # restore for other backends
     return _use_local_dependencies[] = old
 end
+# COV_EXCL_STOP

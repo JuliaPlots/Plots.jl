@@ -532,31 +532,31 @@ PlotsBase.is_marker_supported(::HDF5Backend, shape::Shape) = true
 PlotsBase.is_extra_kwarg_supported(::HDF5Backend, k) = true
 
 # Create the window/figure for this backend.
-function PlotsBase._create_backend_figure(plt::Plot{HDF5Backend}) end
+function PlotsBase._create_backend_figure(plt::Plot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Set up the subplot within the backend object.
-function PlotsBase._initialize_subplot(plt::Plot{HDF5Backend}, sp::Subplot{HDF5Backend}) end
+function PlotsBase._initialize_subplot(plt::Plot{HDF5Backend}, sp::Subplot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Add one series to the underlying backend object.
 # Called once per series
 # NOTE: Seems to be called when user calls plot()... even if backend
 #       plot, sp.o has not yet been constructed...
-function PlotsBase._series_added(plt::Plot{HDF5Backend}, series::Series) end
+function PlotsBase._series_added(plt::Plot{HDF5Backend}, series::Series) end  # COV_EXCL_LINE
 
 # When series data is added/changed, this callback can do dynamic updates to the backend object.
 # note: if the backend rebuilds the plot from scratch on display, then you might not do anything here.
-function PlotsBase._series_updated(plt::Plot{HDF5Backend}, series::Series) end
+function PlotsBase._series_updated(plt::Plot{HDF5Backend}, series::Series) end  # COV_EXCL_LINE
 
 # called just before updating layout bounding boxes... in case you need to prep
 # for the calcs
-function PlotsBase._before_layout_calcs(plt::Plot{HDF5Backend}) end
+function PlotsBase._before_layout_calcs(plt::Plot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
-function PlotsBase._update_min_padding!(sp::Subplot{HDF5Backend}) end
+function PlotsBase._update_min_padding!(sp::Subplot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Override this to update plot items (title, xlabel, etc), and add annotations (plotattributes[:annotations])
-function PlotsBase._update_plot_object(plt::Plot{HDF5Backend}) end
+function PlotsBase._update_plot_object(plt::Plot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # ----------------------------------------------------------------
 

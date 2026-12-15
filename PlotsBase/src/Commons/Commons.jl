@@ -110,7 +110,7 @@ end
 # docs.julialang.org/en/v1/manual/methods/#Empty-generic-functions
 macro generic_functions(exs...)
     blk = Expr(:block)
-    foreach(ex -> push!(blk.args, :(function $ex end)), exs)
+    foreach(ex -> push!(blk.args, :(function $ex end)), exs)  # COV_EXCL_LINE
     return blk |> esc
 end
 
