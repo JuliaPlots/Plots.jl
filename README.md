@@ -14,8 +14,8 @@
 [![CI](https://github.com/JuliaPlots/Plots.jl/actions/workflows/ci.yml/badge.svg?branch=v2)](
   https://github.com/JuliaPlots/Plots.jl/actions?query=workflow%3Aci
 )
-[![PkgEval](https://juliaci.github.io/NanosoldierReports/pkgeval_badges/P/Plots.svg)](
-  https://juliaci.github.io/NanosoldierReports/pkgeval_badges/report.html
+[![PkgEval](https://perf.julialang.org/badges/pkgeval/Plots.svg)](
+  https://perf.julialang.org/?tab=eco-pkgeval&pkg=Plots
 )
 [![project chat](https://img.shields.io/badge/zulip-join_chat-brightgreen.svg)](
   https://julialang.zulipchat.com/#narrow/stream/236493-plots
