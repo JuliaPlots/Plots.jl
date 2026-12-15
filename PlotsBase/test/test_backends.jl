@@ -103,6 +103,11 @@ end
         @test occursin("a&lt;b", html)
 
         @test show(io, scatter3d(1:5, 1:5, 1:5)) isa Nothing
+
+        # the canvas of a 3d plot spans the projected points, not the data
+        pl = scatter3d(11:13, 11:13, 11:13; series_annotations = ["ann1", "ann2", "ann3"], annotations = (11, 13, 12, "ann4"))
+        str = sprint(show, MIME("text/plain"), pl)
+        @test all(i -> occursin("ann$i", str), 1:4)
     end
 end
 

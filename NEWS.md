@@ -584,6 +584,8 @@
   `steppre`, `stepmid` and `steppost`, and `line_z` the lines of `hline` and `vline`, where they threw a `BoundsError`
 - UnicodePlots backend: `scatter3d` draws its points as pixels, the only 3d markers UnicodePlots has, where it threw
   `unsupported scatter with 3D data`
+- UnicodePlots backend: annotations and series annotations of a 3d plot are placed at their points, where an annotation
+  threw an error and series annotations were placed by their `x` and `y` on the canvas, mostly off it
 - Plotly backend: `arrow` and `quiver` draw their arrow heads (#4593)
 - PythonPlot backend: a `:best` legend goes where matplotlib's `loc = "best"` puts it, away from the data, where it was
   always in the top right corner (#4725)

@@ -232,7 +232,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
         end
 
         for ann in sp[:annotations]
-            x, y, val = locate_annotation(sp, ann...)
+            pos..., val = locate_annotation(sp, ann...)
+            x, y = length(pos) == 3 ? up_project(o, pos...) : pos
             o = UnicodePlots.annotate!(
                 o,
                 x,
@@ -253,6 +254,9 @@ up_color(col::UnicodePlots.UserColorType) = col
 up_color(col::RGBA) =
     (c = convert(ARGB32, col); map(Int, (red(c).i, green(c).i, blue(c).i)))
 up_color(::Any) = :auto
+
+# the position on the canvas of a point of a 3d plot
+up_project(o, x, y, z) = only.(UnicodePlots.transform(o.projection, x, y, z))
 
 function up_cmap(series)
     cg = get_colorgradient(series)
@@ -368,7 +372,8 @@ function addUnicodeSeries!(
         )
     end
 
-    for (xi, yi, str, fnt) in EachAnn(series[:series_annotations], x, y)
+    for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
+        plot_3d && series[:z] isa AVec && ((xi, yi) = up_project(up, xi, yi, _cycle(series[:z], i)))
         up = UnicodePlots.annotate!(
             up,
             xi,
