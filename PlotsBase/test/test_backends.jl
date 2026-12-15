@@ -44,6 +44,12 @@ end
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
 
+        # a `Shape` marker falls back to a circle
+        circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
+        for m in (Shape([(0, 0), (1, 0), (0.5, 1)]), [Shape(:hexagon), :circle, :circle])
+            @test sprint(show, MIME("text/plain"), scatter(1:3; markershape = m)) == circles
+        end
+
         # a single color for the values
         for f in (contour, heatmap, wireframe)
             @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing
@@ -103,6 +109,11 @@ end
         @test occursin("a&lt;b", html)
 
         @test show(io, scatter3d(1:5, 1:5, 1:5)) isa Nothing
+
+        # the canvas of a 3d plot spans the projected points, not the data
+        pl = scatter3d(11:13, 11:13, 11:13; series_annotations = ["ann1", "ann2", "ann3"], annotations = (11, 13, 12, "ann4"))
+        str = sprint(show, MIME("text/plain"), pl)
+        @test all(i -> occursin("ann$i", str), 1:4)
     end
 end
 
@@ -313,6 +324,15 @@ end
     with(:gr) do
         fills(la) = count(r"<path[^>]*fill=\"#808080\"", sprint(show, MIME("image/svg+xml"), plot(1:3; ribbon = 1, color = :gray, linealpha = la, label = "r")))
         @test fills(0) == fills(1) + 1
+    end
+end
+
+@testset "GR draws no legend without entries" begin
+    with(:gr) do
+        svg(; kw...) = replace(sprint(show, MIME("image/svg+xml"), plot(1:3; legend_background_color = :red, kw...)), r"clip\d+" => "clip")
+        @test !occursin("#ff0000", svg(; legend_column = 2))
+        @test svg(; legend = :outerright) == svg(; legend = :none)
+        @test occursin("#ff0000", svg(; legend_column = 2, label = "a"))
     end
 end
 
@@ -944,6 +964,12 @@ end
         fill = only(first(pl.o.axes).plots)
         @test startswith(fill.plotline, "using 1:3:4 ")
         @test [parse.(Float64, split(l)) for l in eachline(fill.datafile) if !isempty(l)] == [[1, 1, 0.5, 2], [2, 2, 1.5, 3], [3, 1, 0.5, 2]]
+
+        # an infinite bound fills up to the edge of the plot area (#4075)
+        pl = plot(1:3, [1, 2, 1]; fillrange = Inf)
+        PlotsBase.prepare_output(pl)
+        rows = [parse.(Float64, split(l)) for l in eachline(only(first(pl.o.axes).plots).datafile) if !isempty(l)]
+        @test all(r -> r[4] == last(PlotsBase.axis_limits(pl[1], :y)), rows)
     end
 end
 

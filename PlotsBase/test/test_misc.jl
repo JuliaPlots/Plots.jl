@@ -246,6 +246,13 @@ end
     @test plot(skipmissing(1:5)) isa PlotsBase.Plot
 end
 
+# one `x` for many `y` values, as `boxplot(["a" "b"], y)` has for each column
+@recipe function f(::Type{Val{:one_x}}, x, y, z)
+    x := fill(only(x), length(y))
+    seriestype := :scatter
+    ()
+end
+
 with(:gr) do
     @testset "text" begin
         io = PipeBuffer()
@@ -457,6 +464,8 @@ with(:gr) do
         @test_throws "`z` has 2 values and `y` has 3" scatter(1:3, 1:3, 1:2)
         @test bar(0:3, [1, 2, 3]) isa PlotsBase.Plot  # the edges of the bars
         @test heatmap(1:3, 1:2, rand(2, 3))[1][1][:x] == 1:3
+        # the series type of a recipe gives its data its own meaning
+        @test length(plot(["a" "b"], rand(5, 2); seriestype = :one_x)[1][2][:x]) == 5
     end
 end
 

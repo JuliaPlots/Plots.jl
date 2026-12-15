@@ -112,6 +112,8 @@
   less in each direction
 - Gaston backend: a ribbon, or a `fillrange` of two bounds, fills between its bounds, where it filled between the line
   and the straight line from its first point to its last
+- Gaston backend: a `fillrange` of `Inf` or `-Inf` fills up to the edge of the plot area, where `Inf` filled from the
+  line down to the bottom (#4075)
 - `ohlc` takes a vector of a concrete `OHLC` type, such as `OHLC.(o, h, l, c)` makes, where only `OHLC[...]` worked
 - GR and PGFPlotsX backends: the series annotations of a 3d plot are put at their points, where they were put at
   their `x` and `y` as in 2d
@@ -179,8 +181,8 @@
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
 - Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
   (#3959)
-- Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, where they were drawn
-  in the stroke color, black by default
+- Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, also in the legend of a
+  step series, where they were drawn in the stroke color, black by default
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - PGFPlotsX backend: points more than 10 axis spans outside the limits are left out, where pgfplots failed with
@@ -193,6 +195,9 @@
   color
 - A `missing` in a `ribbon` or `fillrange` leaves a gap in the fill, as it does in the line, where it threw an error on
   every backend
+- A number in the tuple of `xerror`, `yerror` or `quiver` stands for every point, so `yerror = (0.1, 0.3)` and
+  `quiver = (1, 0.5)` draw, where they threw a `MethodError`, and `yerror = (lower, 0.5)` with a vector `lower` gives each
+  point its own lower error, where all took the first
 - Series annotations of `sticks` and the step series types label the given points, where they went around the points
   of the drawn path, and twice with markers. The GR backend draws no marker of size 0
 - Plots with units that threw: an axis without guide when `unitformat` is a function, `quiver` vectors with units,
@@ -257,6 +262,8 @@
   took them from the values of the levels (#4950), and values below `clims` take the lowest color, as those above
   take the highest, where they were left blank (#5043)
 - GR backend: the grid and the ticks of a polar heatmap are drawn over it, where the heatmap hid them (#5759)
+- GR backend: a legend without entries is left out, where an outer one took room from the plot area and one with
+  `legend_column` above 1 drew an empty box, a line over the plot
 - PythonPlot backend: the axes of `twinx` and `twiny` line up with those of their subplot when a colorbar or the
   aspect ratio narrows it, and a colorbar comes after the y axis on the right, of a twin or mirrored, where it
   covered its labels (#5763)
@@ -368,6 +375,8 @@
 - PGFPlotsX backend: `aspect_ratio` shrinks the axis of a 2d plot as with the other backends, where it was left out and
   only took effect through the limits, so not at all when they were given (#4766)
 - PGFPlotsX backend: `yguide_font_valign` places the y guide along the axis, as in GR, where `yguide_font_halign` moved it (#3524)
+- PGFPlotsX backend: `guide_position` moves a guide to the side it names, as `xguide_position = :top`, where the guide
+  stayed by its tick labels
 - PGFPlotsX backend: plotting empty vectors, as in `plot([], [])`, gives an empty plot instead of a `BoundsError` (#2795)
 - Log axes put minor ticks and a minor grid between major ticks less than a decade apart, as when zoomed in to
   `xlims = (1, 1.2)`, where there were none (#4443)
@@ -399,8 +408,8 @@
   accepts any `AbstractDict` and is no longer changed, `method = :tree` and `:buchheim` draw `edgelabel`, and
   `TreePlot` plots a tree of one node (#5244, #5245, #5252, #5279, #5265, #5239)
 - `Date` ticks given as `xticks` are labeled with the date alone, as `2021-01-10`, rather than `2021-01-10T00:00:00` (#4323)
-- `xticks = 1`, and the same for the other axes and `colorbar_ticks`, draws one tick, where it threw an error on
-  every backend. A count below one draws none
+- `xticks = 1`, and the same for the other axes and `colorbar_ticks`, draws one tick, the middle category on a
+  categorical axis, where it threw an error on every backend. A count below one draws none
 - `link = :all` (or `:x`, `:y`) no longer errors for plots that are themselves a plot nested in a plot (#2767)
 - `fillrange` takes `Date` and `DateTime` values, so `bar` of dates filled down to a date no longer errors (#4397)
 - `Shape(Any[], Any[])` makes an empty shape, where it ran into a `StackOverflowError` (#3578)
@@ -560,6 +569,8 @@
 - PGFPlotsX backend: a series annotation at a point that is not drawn (a `NaN`, or the gaps of `hline`) is left out,
   where its node failed the LaTeX run
 - UnicodePlots backend: a contour, heatmap, surface or wireframe of a single color draws, where it threw a `MethodError`
+- UnicodePlots backend: a `Shape` marker, which UnicodePlots cannot draw, falls back to a circle, where it threw a
+  `TypeError`
 - PGFPlotsX and Plotly backends: a legend placed by its angle (`legend = 45` or `(0, :outer)`) is drawn, where it threw an
   `UndefVarError`, and on PGFPlotsX it is anchored on the side it points to
 - Plotly backend: a ribbon or fillrange pair on a line with gaps (`NaN` or `missing`) fills each part of the line,
@@ -575,6 +586,8 @@
   `steppre`, `stepmid` and `steppost`, and `line_z` the lines of `hline` and `vline`, where they threw a `BoundsError`
 - UnicodePlots backend: `scatter3d` draws its points as pixels, the only 3d markers UnicodePlots has, where it threw
   `unsupported scatter with 3D data`
+- UnicodePlots backend: annotations and series annotations of a 3d plot are placed at their points, where an annotation
+  threw an error and series annotations were placed by their `x` and `y` on the canvas, mostly off it
 - Plotly backend: `arrow` and `quiver` draw their arrow heads (#4593)
 - PythonPlot backend: a `:best` legend goes where matplotlib's `loc = "best"` puts it, away from the data, where it was
   always in the top right corner (#4725)
@@ -590,7 +603,9 @@
 ## Breaking changes
 - `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
   bars, whose `x` can be their edges, one longer: other lengths throw an `ArgumentError`, where GR drew a scatter with
-  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980)
+  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980).
+  The series types of recipes are left to read their data their own way, as `boxplot` and `violin` take one category
+  for many values
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
   cut and a shorter one threw a `BoundsError` when drawing (#4077)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored

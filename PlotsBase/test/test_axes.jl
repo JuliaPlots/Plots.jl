@@ -128,6 +128,8 @@ end
     ticks, labels = PlotsBase.get_ticks(pl[1], :x)
     @test ticks isa AbstractVector{<:Real}
     @test labels == ["A", "G", "M"]
+    @test last(PlotsBase.get_ticks(plot('A':'M', 1:13; xticks = 1)[1], :x)) == ["G"]
+    @test isempty(last(PlotsBase.get_ticks(bar(["a", "b"], 1:2; xticks = -1)[1], :x)))
 end
 
 @testset "Ticks getter functions" begin
