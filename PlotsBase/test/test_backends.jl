@@ -316,6 +316,15 @@ end
     end
 end
 
+@testset "GR draws no legend without entries" begin
+    with(:gr) do
+        svg(; kw...) = replace(sprint(show, MIME("image/svg+xml"), plot(1:3; legend_background_color = :red, kw...)), r"clip\d+" => "clip")
+        @test !occursin("#ff0000", svg(; legend_column = 2))
+        @test svg(; legend = :outerright) == svg(; legend = :none)
+        @test occursin("#ff0000", svg(; legend_column = 2, label = "a"))
+    end
+end
+
 @testset "GR draws a ribbon on a polar plot (#4041)" begin
     with(:gr) do
         pl = plot(range(0, 2π, 20), 2 .+ sin.(range(0, 2π, 20)); projection = :polar, ribbon = 0.5)
