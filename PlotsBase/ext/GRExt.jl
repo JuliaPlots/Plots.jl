@@ -1573,7 +1573,7 @@ function gr_add_legend(sp, leg, viewport_area)
     GR.setscale(0)
     vertical = leg.vertical
     legend_rows, legend_cols = leg.column_layout
-    if leg.w > 0 || leg.h > 0
+    if leg.entries > 0
         xpos, ypos = gr_legend_pos(sp, leg, viewport_area)  # position between the legend line and text (see ref(1))
         GR.setfillintstyle(GR.INTSTYLE_SOLID)
         gr_set_fillcolor(sp[:legend_background_color])
@@ -1860,6 +1860,7 @@ end
 ## Viewport, window and scale
 
 function gr_update_viewport_legend!(vp, sp, leg)
+    leg.entries > 0 || return nothing
     xaxis, yaxis = sp[:xaxis], sp[:yaxis]
     xmirror = mirrored(xaxis, :top)
     ymirror = mirrored(yaxis, :right)
@@ -2341,7 +2342,7 @@ if (title = sp[:title]) |> !isempty
     GR.savestate()
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
     # an outer top legend sits between the plot area and the title
-    sp[:legend_position] ≡ :outertop && (title_gap_ndc += leg.yoffset + leg.h + leg.dy)
+    sp[:legend_position] ≡ :outertop && leg.entries > 0 && (title_gap_ndc += leg.yoffset + leg.h + leg.dy)
     # and so does a top colorbar, with its title
     if hascolorbar(sp) && gr_cbar_side(sp) ≡ :top
         cbar_title = gr_colorbar_title(sp)
