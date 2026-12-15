@@ -352,6 +352,8 @@
 - PGFPlotsX backend: `aspect_ratio` shrinks the axis of a 2d plot as with the other backends, where it was left out and
   only took effect through the limits, so not at all when they were given (#4766)
 - PGFPlotsX backend: `yguide_font_valign` places the y guide along the axis, as in GR, where `yguide_font_halign` moved it (#3524)
+- PGFPlotsX backend: `guide_position` moves a guide to the side it names, as `xguide_position = :top`, where the guide
+  stayed by its tick labels
 - PGFPlotsX backend: plotting empty vectors, as in `plot([], [])`, gives an empty plot instead of a `BoundsError` (#2795)
 - Log axes put minor ticks and a minor grid between major ticks less than a decade apart, as when zoomed in to
   `xlims = (1, 1.2)`, where there were none (#4443)

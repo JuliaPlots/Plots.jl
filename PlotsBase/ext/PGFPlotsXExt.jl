@@ -1128,23 +1128,25 @@ pgfx_get_marker(k::Symbol) = get(
 pgfx_get_xguide_pos(k::AbstractString) = pgfx_get_xguide_pos(Symbol(k))
 pgfx_get_xguide_pos(k::Symbol) = get(
     (
-        top = "at={(0.5,1)},above,",
-        right = "at={(ticklabel* cs:1.02)}, anchor=west,",
-        left = "at={(ticklabel* cs:-0.02)}, anchor=east,",
+        top = "at={(0.5,1)},above",
+        bottom = "at={(0.5,0)},below",
+        right = "at={(ticklabel* cs:1.02)}, anchor=west",
+        left = "at={(ticklabel* cs:-0.02)}, anchor=east",
     ),
     k,
-    "at={(ticklabel cs:0.5)}, anchor=near ticklabel",
+    nothing,
 )
 
 pgfx_get_yguide_pos(k::AbstractString) = pgfx_get_yguide_pos(Symbol(k))
 pgfx_get_yguide_pos(k::Symbol) = get(
     (
         top = "at={(ticklabel* cs:1.02)}, anchor=south",
-        right = "at={(1,0.5)},below,",
-        bottom = "at={(ticklabel* cs:-0.02)}, anchor=north,",
+        right = "at={(1,0.5)},below",
+        left = "at={(0,0.5)},above",
+        bottom = "at={(ticklabel* cs:-0.02)}, anchor=north",
     ),
     k,
-    "at={(ticklabel cs:0.5)}, anchor=near ticklabel",
+    nothing,
 )
 
 pgfx_get_legend_pos(k::AbstractString) = pgfx_get_legend_pos(Symbol(k))
@@ -1648,23 +1650,23 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     # set to supported framestyle
     framestyle = pgfx_framestyle(sp[:framestyle] == false ? :none : sp[:framestyle])
 
-    # axis label position
-    labelpos = if letter ≡ :x
+    # a guide by its tick labels is placed along them by its alignment, one moved to another side by `guide_position`
+    ticks_side = letter ≡ :x ? (axis[:mirror] ? :top : :bottom) : (axis[:mirror] ? :right : :left)
+    labelpos = if axis[:guide_position] ≡ ticks_side || RecipesPipeline.is3d(sp)
+        nothing
+    elseif letter ≡ :x
         pgfx_get_xguide_pos(axis[:guide_position])
     elseif letter ≡ :y
         pgfx_get_yguide_pos(axis[:guide_position])
-    else
-        ""
     end
+    along = "{(ticklabel cs:$(letter ≡ :y ? get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5) : get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}"
 
     # add label font
     cstr = plot_color(axis[:guide_font_color])
     push!(
         opt,
         "$(letter)label style" => Options(
-            labelpos => nothing,
-            "at" => "{(ticklabel cs:$(letter ≡ :y ? get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5) : get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}",
-            "anchor" => "near ticklabel",
+            (labelpos ≡ nothing ? ("at" => along, "anchor" => "near ticklabel") : (labelpos => nothing,))...,
             "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
             "color" => cstr,
             "draw opacity" => alpha(cstr),
