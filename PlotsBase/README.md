@@ -10,8 +10,8 @@
 [![CI](https://github.com/JuliaPlots/Plots.jl/actions/workflows/ci.yml/badge.svg?branch=v2)](
   https://github.com/JuliaPlots/Plots.jl/actions?query=workflow%3Aci
 )
-[![PkgEval](https://juliaci.github.io/NanosoldierReports/pkgeval_badges/P/Plots.svg)](
-  https://juliaci.github.io/NanosoldierReports/pkgeval_badges/report.html
+[![PkgEval](https://perf.julialang.org/badges/pkgeval/Plots.svg)](
+  https://perf.julialang.org/?tab=eco-pkgeval&pkg=Plots
 )
 [![Codecov](https://codecov.io/gh/JuliaPlots/Plots.jl/branch/v2/graph/badge.svg)](
   https://codecov.io/gh/JuliaPlots/Plots.jl/tree/v2
