@@ -69,6 +69,8 @@ end
     for (value, shown) in ((:yes, true), (:hide, false), ("no", false), (:x, true), (:y, false))
         @test plot(1:5, xshowaxis = value)[1][:xaxis][:showaxis] ≡ shown
     end
+    pl = plot(rand(5, 2); layout = 2, xshowaxis = [:yes :hide])
+    @test [sp[:xaxis][:showaxis] for sp in pl.subplots] == [true, false]
 end
 
 @testset "Magic axis" begin

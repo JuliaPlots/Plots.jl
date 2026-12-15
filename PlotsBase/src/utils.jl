@@ -472,7 +472,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             end
         end
         ssym = get_attr_symbol(letter, :showaxis)
-        haskey(plotattributes, ssym) && (plotattributes[ssym] = Commons.showaxis(plotattributes[ssym], letter))
+        haskey(plotattributes, ssym) && (plotattributes[ssym] = Commons.showaxis.(plotattributes[ssym], letter))
     end
 
     # handle grid args common to all axes
