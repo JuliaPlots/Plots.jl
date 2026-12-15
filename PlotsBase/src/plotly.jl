@@ -1321,17 +1321,10 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             else
                 mcolor
             end
-            lcolor = rgba_string(
-                plot_color(
-                    get_markerstrokecolor(series, i),
-                    get_markerstrokealpha(series, i),
-                ),
-            )
-            lcolor_next =
-                plot_color(
-                get_markerstrokecolor(series, i + 1),
-                get_markerstrokealpha(series, i + 1),
-            ) |> rgba_string
+            # plotly draws `:vline` and `:hline` with their outline only, which takes the marker color as on the other backends
+            stroke(j, mc) = _cycle(series[:markershape], j) in (:vline, :hline) ? mc :
+                rgba_string(plot_color(get_markerstrokecolor(series, j), get_markerstrokealpha(series, j)))
+            lcolor, lcolor_next = stroke(i, mcolor), stroke(i + 1, mcolor_next)
 
             plotattributes_out[:marker] = KW(
                 :symbol => get_plotly_marker(
@@ -1412,6 +1405,25 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
     end
     isscatter && !hasfillrange && length(segments) > 1 &&
         (plotattributes_outs = plotly_merge_points(plotattributes_outs))
+
+    # the markers of a path of steps are a series of their own, so a trace without points shows them in the legend
+    if (msh = _cycle(get(series.plotattributes, :legend_markershape, :none), 1)) ≢ :none &&
+            (j = findfirst(d -> get(d, :showlegend, false), plotattributes_outs)) ≢ nothing
+        key = deepcopy(plotattributes_outs[j])
+        plotattributes_outs[j][:showlegend] = false
+        foreach(k -> haskey(key, k) && (key[k] = [nothing]), (:x, :y, :r, :theta))
+        key[:mode] = "lines+markers"
+        key[:marker] = KW(
+            :symbol => get_plotly_marker(msh, string(msh)),
+            :size => 2first(series[:markersize]),
+            :color => rgba_string(plot_color(get_markercolor(series, clims, 1), get_markeralpha(series, 1))),
+            :line => KW(
+                :color => rgba_string(plot_color(get_markerstrokecolor(series, 1), get_markerstrokealpha(series, 1))),
+                :width => first(series[:markerstrokewidth]),
+            ),
+        )
+        insert!(plotattributes_outs, j + 1, key)
+    end
 
     if series[:line_z] ≢ nothing
         push!(plotattributes_outs, plotly_colorbar_hack(series, plotattributes_base, :line))

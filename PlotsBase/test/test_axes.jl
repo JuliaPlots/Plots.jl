@@ -113,6 +113,16 @@ end
     amin, amax = PlotsBase.xlims(pl)
     @test amin ≤ -π && amax ≥ π
 
+    for kw in ((;), (; xscale = :log10), (; xlims = (0, 1)))
+        pl = plot(1:100; xticks = 1, kw...)
+        ticks, labels = PlotsBase.get_ticks(pl[1], :x)
+        amin, amax = PlotsBase.axis_limits(pl[1], :x)
+        @test length(ticks) == length(labels) == 1 && amin ≤ only(ticks) ≤ amax
+        @test (amin, amax) == PlotsBase.axis_limits(plot(1:100; kw...)[1], :x)
+    end
+    @test isempty(first(PlotsBase.get_ticks(plot(1:3; xticks = -1)[1], :x)))
+    @test length(first(PlotsBase.get_colorbar_ticks(heatmap(rand(3, 3); colorbar_ticks = 1)[1]))) == 1
+
     # discrete axes index the categories instead (and must not swap ticks and labels)
     pl = plot('A':'M', 1:13; xticks = 3)
     ticks, labels = PlotsBase.get_ticks(pl[1], :x)
