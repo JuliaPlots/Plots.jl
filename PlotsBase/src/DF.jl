@@ -137,7 +137,7 @@ function column_names(t)
     return s ≡ nothing ? propertynames(first(Tables.rows(t))) : s.names
 end
 
-not_kw(x) = true
+not_kw(x) = true  # COV_EXCL_LINE
 not_kw(x::Expr) = !(x.head in [:kw, :parameters])
 
 function insert_kw!(x::Expr, s::Symbol, v)

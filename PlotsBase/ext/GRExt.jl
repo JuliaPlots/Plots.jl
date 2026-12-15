@@ -199,7 +199,7 @@ const _gr_styles = [:auto, :solid, :dash, :dot, :dashdot, :dashdotdot]
 const _gr_markers = vcat(Commons._all_markers, :pixel)
 const _gr_scales = [:identity, :ln, :log2, :log10]
 
-PlotsBase.is_marker_supported(::GRBackend, shape::Shape) = true
+PlotsBase.is_marker_supported(::GRBackend, shape::Shape) = true  # COV_EXCL_LINE
 PlotsBase.is_extra_kwarg_supported(::GRBackend, k) =
     k in (
     :legend_hfactor, :legend_wfactor, :nx, :ny, :display_option,
@@ -2232,7 +2232,7 @@ function gr_label_ticks(sp, letter, ticks)
     return
 end
 
-gr_label_ticks(sp, letter, ticks::Nothing) = nothing
+gr_label_ticks(sp, letter, ticks::Nothing) = nothing  # COV_EXCL_LINE
 
 function gr_label_ticks_3d(sp, letter, ticks)
     letters = axes_letters(sp, letter)

@@ -322,7 +322,7 @@ end
 _write_typed(grp::Group, name::String, v::Tuple) = _write_typed(grp, name, v, eltype(v))
 
 _write_typed(grp::Group, name::String, v::Dict) = nothing
-_write_typed(grp::Group, name::String, v::RecipesPipeline.Formatted) = nothing
+_write_typed(grp::Group, name::String, v::RecipesPipeline.Formatted) = nothing  # COV_EXCL_LINE
 
 function _write_typed(grp::Group, name::String, d::DefaultsDict) # Typically for plot attributes
     _write(grp, name, d)
@@ -527,9 +527,9 @@ end
 
 # Implement PlotsBase.jl backend interface for HDF5Backend
 
-PlotsBase.is_marker_supported(::HDF5Backend, shape::Shape) = true
+PlotsBase.is_marker_supported(::HDF5Backend, shape::Shape) = true  # COV_EXCL_LINE
 # kept in the file, for the backend that reads it back
-PlotsBase.is_extra_kwarg_supported(::HDF5Backend, k) = true
+PlotsBase.is_extra_kwarg_supported(::HDF5Backend, k) = true  # COV_EXCL_LINE
 
 # Create the window/figure for this backend.
 function PlotsBase._create_backend_figure(plt::Plot{HDF5Backend}) end

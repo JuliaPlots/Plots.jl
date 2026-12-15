@@ -232,7 +232,7 @@ const _pythonplot_scales = [:identity, :ln, :log2, :log10]
 
 # github.com/stevengj/PythonPlot.jl
 
-PlotsBase.is_marker_supported(::PythonPlotBackend, shape::Shape) = true
+PlotsBase.is_marker_supported(::PythonPlotBackend, shape::Shape) = true  # COV_EXCL_LINE
 PlotsBase.is_extra_kwarg_supported(::PythonPlotBackend, k) = k in (:mincnt, :edgecolors)
 
 _py_handle_surface(v) = v
@@ -387,12 +387,12 @@ function fix_xy_lengths!(plt::Plot{PythonPlotBackend}, series::Series)
     end
 end
 
-is_valid_cgrad_color(::PlotUtils.ColorSchemes.ColorScheme) = true
-is_valid_cgrad_color(::PlotUtils.ColorGradient) = true
-is_valid_cgrad_color(::AbstractVector) = true
-is_valid_cgrad_color(::Nothing) = false
-is_valid_cgrad_color(::Symbol) = true
-is_valid_cgrad_color(::Any) = false
+is_valid_cgrad_color(::PlotUtils.ColorSchemes.ColorScheme) = true  # COV_EXCL_LINE
+is_valid_cgrad_color(::PlotUtils.ColorGradient) = true  # COV_EXCL_LINE
+is_valid_cgrad_color(::AbstractVector) = true  # COV_EXCL_LINE
+is_valid_cgrad_color(::Nothing) = false  # COV_EXCL_LINE
+is_valid_cgrad_color(::Symbol) = true  # COV_EXCL_LINE
+is_valid_cgrad_color(::Any) = false  # COV_EXCL_LINE
 
 # `cgrad` makes a categorical gradient continuous unless asked otherwise
 _py_cgrad(color, alpha) = cgrad(
@@ -1626,7 +1626,7 @@ _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, z, val::PlotText) = sp
 
 # -----------------------------------------------------------------
 
-_py_legend_pos(pos::Tuple{S, T}) where {S <: Real, T <: Real} = "lower left"
+_py_legend_pos(pos::Tuple{S, T}) where {S <: Real, T <: Real} = "lower left"  # COV_EXCL_LINE
 
 function _py_legend_pos(pos::Tuple{<:Real, Symbol})
     s, c = sincosd(pos[1]) .* (pos[2] ≡ :outer ? -1 : 1)

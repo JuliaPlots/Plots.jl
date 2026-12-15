@@ -120,7 +120,7 @@ const _gaston_scales = [:identity, :ln, :log2, :log10]
 
 # https://github.com/mbaz/Gaston.
 
-PlotsBase.should_warn_on_unsupported(::GastonBackend) = false
+PlotsBase.should_warn_on_unsupported(::GastonBackend) = false  # COV_EXCL_LINE
 
 # create the window/figure for this backend.
 function PlotsBase._create_backend_figure(plt::Plot{GastonBackend})

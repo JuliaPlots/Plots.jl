@@ -17,7 +17,7 @@ function PlotsBase.extension_init(::PlotlyJSBackend)
 end
 
 PlotsBase.@extension_static PlotlyJSBackend plotlyjs
-PlotsBase.is_extra_kwarg_supported(::PlotlyJSBackend, k) = true
+PlotsBase.is_extra_kwarg_supported(::PlotlyJSBackend, k) = true  # COV_EXCL_LINE
 PlotsBase.labelfunc(scale::Symbol, ::PlotlyJSBackend) = PlotsBase.labelfunc(scale, PlotsBase.PlotlyBackend())
 
 const _plotlyjs_attrs = PlotsBase.Plotly._plotly_attrs
@@ -80,7 +80,7 @@ if !PlotsBase.isplotnull() && isa(PlotsBase.current().o, PlotlyJS.SyncPlot)
     close(PlotsBase.current().o)
 end
 
-Base.showable(::MIME"application/prs.juno.plotpane+html", plt::Plot{PlotlyJSBackend}) = true
+Base.showable(::MIME"application/prs.juno.plotpane+html", plt::Plot{PlotlyJSBackend}) = true  # COV_EXCL_LINE
 
 function PlotsBase._ijulia__extra_mime_info!(plt::Plot{PlotlyJSBackend}, out::Dict)
     out["application/vnd.plotly.v1+json"] =

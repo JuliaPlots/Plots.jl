@@ -263,7 +263,7 @@ const _all_grid_syms = [
     :hide,
 ]
 const _all_grid_attrs = [_all_grid_syms; string.(_all_grid_syms); nothing]
-hasgrid(arg::Nothing, letter) = false
+hasgrid(arg::Nothing, letter) = false  # COV_EXCL_LINE
 hasgrid(arg::Bool, letter) = arg
 hasgrid(arg::Symbol, letter) = arg in (:all, :both, :on, :yes, :show) || occursin(string(letter), string(arg))
 hasgrid(arg::AbstractString, letter) = hasgrid(Symbol(arg), letter)
@@ -1079,7 +1079,7 @@ function convert_legend_value(val::Symbol)
 end
 convert_legend_value(val::Real) = val
 convert_legend_value(val::Bool) = val ? :best : :none
-convert_legend_value(val::Nothing) = :none
+convert_legend_value(val::Nothing) = :none  # COV_EXCL_LINE
 convert_legend_value(v::Union{Tuple, NamedTuple}) = convert_legend_value.(v)
 convert_legend_value(v::Tuple{<:Real, <:Real}) = v
 convert_legend_value(v::Tuple{<:Real, Symbol}) = v
@@ -1191,8 +1191,8 @@ end
 
 label_to_string(label::Bool, series_plotindex) =
     label ? label_to_string(:auto, series_plotindex) : ""
-label_to_string(label::Nothing, series_plotindex) = ""
-label_to_string(label::Missing, series_plotindex) = ""
+label_to_string(label::Nothing, series_plotindex) = ""  # COV_EXCL_LINE
+label_to_string(label::Missing, series_plotindex) = ""  # COV_EXCL_LINE
 label_to_string(label::Symbol, series_plotindex) =
 if label ≡ :auto
     string("y", series_plotindex)

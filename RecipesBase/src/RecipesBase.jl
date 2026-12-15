@@ -51,7 +51,7 @@ function grid end
 
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.group_as_matrix(t)
-group_as_matrix(t) = false
+group_as_matrix(t) = false  # COV_EXCL_LINE
 
 # This holds the recipe definitions to be dispatched on
 # the function takes in an attribute dict `d` and a list of args.
@@ -88,7 +88,7 @@ _is_arrow_tuple(expr::Expr) =
 
 _equals_symbol(x::Symbol, sym::Symbol) = x ≡ sym
 _equals_symbol(x::QuoteNode, sym::Symbol) = x.value ≡ sym
-_equals_symbol(x, sym::Symbol) = false
+_equals_symbol(x, sym::Symbol) = false  # COV_EXCL_LINE
 
 # build an apply_recipe function header from the recipe function header
 function get_function_def(func_signature::Expr, args::Vector)

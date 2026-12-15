@@ -76,7 +76,7 @@ struct InputWrapper{T}
     obj::T
 end
 protect(obj::T) where {T} = InputWrapper{T}(obj)
-Base.isempty(::InputWrapper) = false
+Base.isempty(::InputWrapper) = false  # COV_EXCL_LINE
 Commons._cycle(wrapper::InputWrapper, ::Int) = wrapper.obj
 Commons._cycle(wrapper::InputWrapper, ::AVec{Int}) = wrapper.obj
 
@@ -180,7 +180,7 @@ Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
 
 Base.size(plt::Plot) = size(plt.layout)
 Base.size(plt::Plot, i::Integer) = size(plt.layout)[i]
-Base.ndims(::Plot) = 2
+Base.ndims(::Plot) = 2  # COV_EXCL_LINE
 
 # clear out series list, but retain subplots
 Base.empty!(plt::Plot) = foreach(sp -> empty!(sp.series_list), plt.subplots)

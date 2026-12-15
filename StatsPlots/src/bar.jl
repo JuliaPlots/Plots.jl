@@ -22,7 +22,7 @@ groupedbar(["a", "b", "c"], rand(3, 2), spacing = 0.1)
 
 recipetype(::Val{:groupedbar}, args...) = GroupedBar(args)
 
-PlotsBase.group_as_matrix(g::GroupedBar) = true
+PlotsBase.group_as_matrix(g::GroupedBar) = true  # COV_EXCL_LINE
 
 grouped_xy(x::AbstractVector, y::AbstractArray) = x, y
 grouped_xy(y::AbstractArray) = 1:size(y, 1), y

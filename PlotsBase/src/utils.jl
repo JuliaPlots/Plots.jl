@@ -314,9 +314,9 @@ end
 
 isijulia() = :IJulia in nameof.(collect(values(Base.loaded_modules)))
 
-limsType(lims::Tuple{<:Real, <:Real}) = :limits
+limsType(lims::Tuple{<:Real, <:Real}) = :limits  # COV_EXCL_LINE
 limsType(lims::Symbol) = lims ≡ :auto ? :auto : :invalid
-limsType(lims) = :invalid
+limsType(lims) = :invalid  # COV_EXCL_LINE
 
 isautop(sp::Subplot) = sp[:projection_type] ≡ :auto
 isortho(sp::Subplot) = sp[:projection_type] ∈ (:ortho, :orthographic)

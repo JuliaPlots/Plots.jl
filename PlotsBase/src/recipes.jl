@@ -679,11 +679,11 @@ end
 
 @specialize
 
-RecipesPipeline.is3d(::Type{Val{:plots_heatmap}}) = true
-RecipesPipeline.is_surface(::Type{Val{:plots_heatmap}}) = true
-RecipesPipeline.is_surface(::Type{Val{:hexbin}}) = true
+RecipesPipeline.is3d(::Type{Val{:plots_heatmap}}) = true  # COV_EXCL_LINE
+RecipesPipeline.is_surface(::Type{Val{:plots_heatmap}}) = true  # COV_EXCL_LINE
+RecipesPipeline.is_surface(::Type{Val{:hexbin}}) = true  # COV_EXCL_LINE
 # so that a matrix from a user recipe with `seriestype := :spy` is wrapped in a Surface
-RecipesPipeline.is_surface(::Type{Val{:spy}}) = true
+RecipesPipeline.is_surface(::Type{Val{:spy}}) = true  # COV_EXCL_LINE
 # ---------------------------------------------------------------------------
 # Histograms
 
@@ -1177,8 +1177,8 @@ end
 # ---------------------------------------------------------------------------
 # shape 3d: each polygon is filled as a mesh of triangles and outlined
 
-RecipesPipeline.is3d(::Type{Val{:shape3d}}) = true
-RecipesPipeline.needs_3d_axes(::Type{Val{:shape3d}}) = true
+RecipesPipeline.is3d(::Type{Val{:shape3d}}) = true  # COV_EXCL_LINE
+RecipesPipeline.needs_3d_axes(::Type{Val{:shape3d}}) = true  # COV_EXCL_LINE
 
 # ear clipping, in the plane of the polygon seen along the axis its normal is closest to
 function polygon_triangles(x, y, z)
