@@ -38,7 +38,6 @@ UnicodeFun = "1cfade01-22cf-5700-b092-accc4b62d6e1"
 Unzip = "41fe7b60-77ed-43a1-b4f0-825fd5a5650d"
 
 [weakdeps]
-FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 GR = "28b8d3ca-fb5f-59d9-8090-bfdbd6d07a71"
 Gaston = "4b11ee91-296f-5714-9832-002c20994614"
 GeometryBasics = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
@@ -61,7 +60,6 @@ RecipesPipeline = {path = "../RecipesPipeline"}
 projects = ["test"]
 
 [extensions]
-FileIOExt = "FileIO"
 GRExt = "GR"
 GastonExt = "Gaston"
 GeometryBasicsExt = "GeometryBasics"
