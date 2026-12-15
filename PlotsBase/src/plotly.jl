@@ -803,15 +803,6 @@ end
 
 # the Shape constructor will automatically close the shape. since we need it closed,
 # we split by NaNs and then construct/destruct the shapes to get the closed coords
-function plotly_close_shapes(x, y)
-    xs, ys = nansplit(x), nansplit(y)
-    for i in eachindex(xs)
-        shape = Shape(xs[i], ys[i])
-        xs[i], ys[i] = coords(shape)
-    end
-    return nanvcat(xs), nanvcat(ys)
-end
-
 function plotly_data(series::Series, letter::Symbol, data)
     axis = series[:subplot][get_attr_symbol(letter, :axis)]
 
@@ -1348,15 +1339,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                     plot_color(get_linecolor(series, clims, i), get_linealpha(series, i)),
                 ),
                 :width => get_linewidth(series, i),
-                :shape => if st ≡ :steppre
-                    "vh"
-                elseif st ≡ :stepmid
-                    "hvh"
-                elseif st ≡ :steppost
-                    "hv"
-                else
-                    "linear"
-                end,
+                :shape => "linear",
                 :dash => string(get_linestyle(series, i)),
             )
         end
@@ -1528,7 +1511,7 @@ function plotly_html_head(plt::Plot)
     end
 
     return if PlotsBase.isijulia()
-        mathjax_head
+        mathjax_head  # COV_EXCL_LINE
     else
         "$mathjax_head<script src=$(repr(plotly))></script>"
     end
@@ -1541,6 +1524,7 @@ function plotly_html_body(plt, style = nothing)
     end
 
     requirejs_prefix = requirejs_suffix = ""
+    # COV_EXCL_START
     if PlotsBase.isijulia()
         # require.js adds .js automatically
         plotly_no_ext = plotly_url() |> splitext |> first
@@ -1555,6 +1539,7 @@ function plotly_html_body(plt, style = nothing)
         """
         requirejs_suffix = "});"
     end
+    # COV_EXCL_STOP
 
     unique_tag = "id_$(replace(string(UUIDs.uuid4()), '-' => '_'))"
 
@@ -1595,12 +1580,14 @@ PlotsBase._show(io::IO, ::MIME"application/vnd.plotly.v1+json", plot::Plot{Plotl
 PlotsBase._show(io::IO, ::MIME"text/html", plt::Plot{PlotlyBackend}) =
     write(io, PlotsBase.embeddable_html(plt))
 
-PlotsBase._display(plt::Plot{PlotlyBackend}) = PlotsBase.standalone_html_window(plt)
+PlotsBase._display(plt::Plot{PlotlyBackend}) = PlotsBase.standalone_html_window(plt)  # COV_EXCL_LINE
 
+# COV_EXCL_START
 function _ijulia__extra_mime_info!(plt::Plot{PlotlyBackend}, out::Dict)
     out["application/vnd.plotly.v1+json"] =
         Dict(:data => plotly_series(plt), :layout => plotly_layout(plt))
     return out
 end
+# COV_EXCL_STOP
 
 end

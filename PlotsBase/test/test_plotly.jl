@@ -482,6 +482,58 @@ Sys.isunix() && with(:plotly) do
         @test [(a[:x], a[:y], a[:z], a[:text]) for a in lay[:scene][:annotations]] == [(0, 0, 0, "A"), (1, 0, 1, "B"), (0, 1, 2, "C")]
     end
 
+    @testset "Title positions" begin
+        function title(loc)
+            pl = plot(1:3; title = "t", titlelocation = loc)
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.plotly_layout(pl)[:annotations][1]
+        end
+        left, right = title(:left), title(:right)
+        @test left[:x] < right[:x] && right[:xanchor] ≡ :right
+        @test title((0.2, 0.9))[:x] ≈ left[:x] + 0.2(right[:x] - left[:x])
+    end
+
+    @testset "Aspect ratio with fixed limits shrinks the domain" begin
+        for ar in (3, 0.2)  # narrower, then flatter than the plot area
+            pl = plot(1:3; aspect_ratio = ar, lims = (1, 3), size = (600, 300))
+            PlotsBase.prepare_output(pl)
+            xd, yd = PlotsBase.Plotly.plotly_domain(pl[1])
+            @test 600(xd[2] - xd[1]) / 300(yd[2] - yd[1]) ≈ 1 / ar
+        end
+    end
+
+    @testset "Colorscales of a color vector or a categorical gradient" begin
+        cs(c) = PlotsBase.plotly_series(heatmap(rand(3, 3); color = c))[1][:colorscale]
+        @test first.(cs([:red, :blue, :green])) == [0, 0.5, 1]
+        @test last.(cs([:red])) == fill("rgba(255, 0, 0, 1.000)", 2)
+        @test first.(cs(cgrad(:viridis, 3; categorical = true))) ≈ [0, 1 / 3, 1 / 3, 2 / 3, 2 / 3, 1]
+    end
+
+    @testset "mesh3d connections that do not fit" begin
+        mesh(c) = PlotsBase.plotly_series(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = c))
+        @test_throws "equally sized arrays" mesh(([0], [1, 2], [2]))
+        @test_throws "has to be either" mesh("x")
+    end
+
+    @testset "z values color a surface, or get a colorbar series" begin
+        @test haskey(only(PlotsBase.plotly_series(surface(rand(3, 3); fill_z = rand(3, 3)))), :surfacecolor)
+        for kw in ((; fill_z = 1:3, fillrange = 0), (; line_z = 1:3))
+            marker = last(PlotsBase.plotly_series(plot(1:3; kw...)))[:marker]
+            @test marker[:showscale] && (marker[:cmin], marker[:cmax]) == (1, 3)
+        end
+    end
+
+    @testset "Hover, json and local plotly.js" begin
+        @test only(PlotsBase.plotly_series(plot(1:3; hover = :none)))[:hoverinfo] == "none"
+        @test PlotsBase.plotly_layout(plot(1:3; hover = false))[:hovermode] == "none"
+        json = JSON.parse(sprint(show, MIME("application/vnd.plotly.v1+json"), plot(1:3)))
+        @test json["data"][1]["y"] == [1, 2, 3]
+        old = PlotsBase._use_local_dependencies[]
+        PlotsBase._use_local_dependencies[] = true
+        @test startswith(PlotsBase.Plotly.plotly_url(), "file:///")
+        PlotsBase._use_local_dependencies[] = old
+    end
+
     @testset "Requirejs" begin
         pl = plot(sin, 0, 2pi)
         io = PipeBuffer()
