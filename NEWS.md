@@ -315,6 +315,9 @@
   `the levels keyword argument must be an integer or AbstractVector`
 - `grid` and `minorgrid` take a row with one per subplot, as in `xgrid = [true false]` or `grid = [:x :y]`,
   where a row of flags used to be read as line widths and left the grid on everywhere
+- `grid = :yes` and `grid = :show` turn the grid on for every axis, and `showaxis = :show` shows every axis, where
+  they turned them off, all but the y axis for `:yes`. A string given to `showaxis`, as `"x"`, is read as the symbol,
+  where it set the guide of every axis
 - PythonPlot backend: a hatched fill takes one legend entry, where it used to push the entries after it out of
   step with their labels
 - GR backend: `legend_column` below `-1` falls back to one column with a warning, as `0` does
