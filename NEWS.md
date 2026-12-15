@@ -189,6 +189,8 @@
   step series, where they were drawn in the stroke color, black by default
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
+- HDF5 backend: a plot read back keeps a `Shape` marker and the `Date` or `Time` formatter of its axes, where they
+  were lost
 - PGFPlotsX backend: points more than 10 axis spans outside the limits are left out, where pgfplots failed with
   "Dimension too large", as for `plot(sin, 0, 1000; xlims = (0, 5))` (#685)
 - A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
