@@ -286,7 +286,16 @@ function addUnicodeSeries!(
         series[:x], series[:y]
     end
 
-    (ispolar(sp) || ispolar(series)) && return UnicodePlots.polarplot(x, y)
+    if ispolar(sp)
+        pkw = (;
+            rlim = (0, axis_limits(sp, :y)[2]),
+            scatter = st ≡ :scatter,
+            color = up_color(get_linecolor(series, 1)),
+            name = addlegend ? series[:label] : "",
+        )
+        series ≡ first(series_list(sp)) || return UnicodePlots.polarplot!(up, x, y; pkw...)
+        return UnicodePlots.polarplot(x, y; kw.title, kw.width, kw.height, kw.compact, pkw...)
+    end
 
     # special handling (src/interface)
     fix_ar = get(se_kw, :fix_ar, true)
