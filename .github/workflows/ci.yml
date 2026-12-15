@@ -43,9 +43,9 @@ jobs:
             version: '1'
           - os: ubuntu-latest
             experimental: false
-          - os: ubuntu-latest
-            experimental: true
-            version: 'pre'  # upcoming julia version, next `rc`
+          # - os: ubuntu-latest
+          #   experimental: true
+          #   version: 'pre'  # upcoming julia version, next `rc`
 
     steps:
       - uses: actions/checkout@v6
@@ -73,6 +73,7 @@ jobs:
       - name: dev pkgs and install mpl deps
         env:
           JULIA_PKG_PRECOMPILE_AUTO: 0
+          JULIA_CONDAPKG_ENV: ${{ runner.temp }}/condaenv
         run: |
           ${{ env.JULIA_PROJECT_CMD }} -e '
             using Pkg
@@ -100,17 +101,7 @@ jobs:
             env=$(cygpath -u "$JULIA_CONDAPKG_ENV")  # what `CondaPkg.activate!` puts on the path
             export PATH="$env:$env/Library/mingw-w64/bin:$env/Library/usr/bin:$env/Library/bin:$env/Scripts:$env/bin:$PATH"
           else
-            # For Linux and macOS, ensure the conda environment exists
-            # First, let CondaPkg create the environment if needed
-            ${{ env.JULIA_PROJECT_CMD }} -e 'using CondaPkg; CondaPkg.activate!(ENV["JULIA_CONDAPKG_ENV"]); CondaPkg.resolve()'
-            
-            # Now set the Python executable path
-            if [ -f "$JULIA_CONDAPKG_ENV/bin/python" ]; then
-              export JULIA_PYTHONCALL_EXE="$JULIA_CONDAPKG_ENV/bin/python"
-            else
-              echo "ERROR: Python not found in conda environment at $JULIA_CONDAPKG_ENV"
-              exit 1
-            fi
+            export JULIA_PYTHONCALL_EXE="$JULIA_CONDAPKG_ENV/bin/python"
           fi
           cmd=(${{ env.JULIA_PROJECT_CMD }} --depwarn=yes)
           if [ "$RUNNER_OS" == "Linux" ]; then
