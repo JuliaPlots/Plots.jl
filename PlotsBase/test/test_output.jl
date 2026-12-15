@@ -112,6 +112,9 @@ end
     with(:plotly) do
         fn = PlotsBase.html(plot(1:2; ylabel = "mean ± SE"), tempname())
         @test startswith(read(fn, String), "<meta charset=\"utf-8\">")
+        # the page a browser window shows
+        page = read(PlotsBase.write_temp_html(plot(1:2; window_title = "wt")), String)
+        @test occursin("<title>wt</title>", page) && occursin("Plotly.newPlot(", page)
     end
 end
 
