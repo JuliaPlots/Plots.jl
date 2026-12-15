@@ -21,6 +21,9 @@ const Shapes = PlotsBase.Shapes
         tri = Shape(xs, ys)
         @test isa(tri, Shape{Float64, Int64})
         @test vertices(tri) == [(0.0, 6), (1.0, 4), (2.0, 7)]
+
+        gap = Shape(Union{Missing, Float64}[0, 1, missing, 2], Union{Missing, Float64}[0, 1, 1, 2])
+        @test isnan(get_xs(gap)[3]) && get_xs(gap)[[1, 2, 4]] == [0, 1, 2]
     end
 
     @testset "Copy" begin
@@ -183,6 +186,12 @@ end
         annotate!(sp = 1, (0.03, 0.95), text("Cats&Dogs", :left))
         annotate!(sp = 2, (0.03, 0.95), text("Cats&Dogs", :left))
     end
+
+    pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+    @test only(pl[1][:annotations])[1:3] == (1, 2, 3)
+    @test only(pl[1][:annotations])[4].str == "Hej"
+    pl = plot(1:3; annotations = (1, 2, 3, 12))
+    @test only(pl[1][:annotations])[3].str == "3"
 
     for scale in PlotsBase._log_scales
         pl = plot(xlim = (1, 10), xscale = scale)

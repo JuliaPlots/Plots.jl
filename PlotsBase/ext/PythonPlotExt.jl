@@ -108,6 +108,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
+        :markerstrokestyle,
         :fillrange,
         :fillcolor,
         :fillalpha,
@@ -188,6 +189,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :orientation,
         :overwrite_figure,
         :polar,
+        :theta_offset,
         :normalize,
         :weights,
         :contours,
@@ -241,6 +243,11 @@ _py_color(c::Colorant) = [red(c), green(c), blue(c), alpha(c)]  # NOTE: returnin
 _py_color(cs::AVec) = map(_py_color, cs)
 _py_color(grad::PlotUtils.AbstractColorList) = _py_color(color_list(grad))
 _py_color(c::Colorant, α) = _py_color(plot_color(c, α))
+# a gradient without values to look up takes its middle color
+_py_color(grad::PlotUtils.ColorGradient, α) = _py_color(single_color(grad), α)
+
+# matplotlib draws no colorbar for a single value or none
+_py_clims((lo, hi)) = !(isfinite(lo) && isfinite(hi)) ? (0.0, 1.0) : lo == hi ? (lo - 0.5, hi + 0.5) : (lo, hi)
 
 function _py_colormap(cg::PlotUtils.ColorGradient)
     pyvals = collect(zip(cg.values, _py_color(PlotUtils.color_list(cg))))
@@ -359,8 +366,8 @@ end
 get_locator_and_formatter(vals::AVec) =
     mpl.ticker.FixedLocator(eachindex(vals)), mpl.ticker.FixedFormatter(vals)
 
-labelfunc(scale::Symbol, backend::PythonPlotBackend) =
-    PythonPlot.LaTeXStrings.latexstring ∘ labelfunc_tex(scale)
+PlotsBase.labelfunc(scale::Symbol, backend::PythonPlotBackend) =
+    PythonPlot.LaTeXStrings.latexstring ∘ PlotsBase.labelfunc_tex(scale)
 
 _py_mask_nans(z) = PythonPlot.pycall(numpy.ma.masked_invalid, z)
 
@@ -573,18 +580,16 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     # make negative radii positive and flip the angle (PythonPlot ignores negative radii)
-    ispolar(series) && for i in eachindex(y)
-        if y[i] < 0
-            y[i] = -y[i]
-            x[i] -= π
-        end
+    if ispolar(series) && length(x) == length(y)
+        x = @. ifelse(y < 0, x - π, x)
+        y = abs.(y)
     end
 
     xyargs = st ∈ Commons._3dTypes ? (x, y, z) : (x, y)
 
     # handle zcolor and get c/cmap
     needs_colorbar = hascolorbar(sp)
-    vmin, vmax = clims = get_clims(sp, series)
+    vmin, vmax = clims = _py_clims(get_clims(sp, series))
 
     # Dict to store extra kwargs
     extrakw = if st ≡ :wireframe || st ≡ :hexbin
@@ -686,6 +691,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     get_markerstrokealpha(series, i),
                 ),
                 linewidths = _py_thickness_scale(plt, get_markerstrokewidth(series, i)),
+                linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
                 label,
                 extrakw...,
             ) |> push_h
@@ -940,10 +946,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
             n = length(dim1)
+            # an infinite fill goes to the edge of the plot area, where matplotlib leaves it out
+            ymin, ymax = axis_limits(sp, :y)
+            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
             args = if typeof(fillrange) <: Union{Real, AVec}
-                dim1, _cycle(fillrange, rng), dim2
+                dim1, edge.(_cycle(fillrange, rng)), dim2
             elseif is_2tuple(fillrange)
-                dim1, _cycle(fillrange[1], rng), _cycle(fillrange[2], rng)
+                dim1, edge.(_cycle(fillrange[1], rng)), edge.(_cycle(fillrange[2], rng))
             end
 
             la = get_linealpha(series, i)
@@ -969,8 +978,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     # this is all we need to add the series_annotations text
-    for (xi, yi, str, fnt) in EachAnn(series[:series_annotations], x, y)
-        _py_add_annotations(sp, xi, yi, PlotText(str, fnt))
+    for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
+        pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
+        _py_add_annotations(sp, pos..., PlotText(str, fnt))
     end
     return
 end
@@ -1007,16 +1017,18 @@ function _py_set_ticks(sp, ax, ticks, letter)
 end
 
 function _py_compute_axis_minval(sp::Subplot, axis::Axis)
-    # compute the smallest absolute value for the log scale's linear threshold
+    # compute the smallest nonzero absolute value for the log scale's linear threshold
     minval = 1.0
     for sp in axis.sps, series in series_list(sp)
-        (v = series.plotattributes[axis[:letter]]) |> isempty && continue
-        minval = NaNMath.min(minval, ignorenan_minimum(abs.(v)))
+        (v = filter(!iszero, abs.(series.plotattributes[axis[:letter]]))) |> isempty && continue
+        minval = NaNMath.min(minval, ignorenan_minimum(v))
     end
 
     # now if the axis limits go to a smaller abs value, use that instead
-    vmin, vmax = axis_limits(sp, axis[:letter])
-    return NaNMath.min(minval, abs(vmin), abs(vmax))
+    for lim in axis_limits(sp, axis[:letter])
+        iszero(lim) || (minval = NaNMath.min(minval, abs(lim)))
+    end
+    return minval
 end
 
 function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
@@ -1027,9 +1039,9 @@ function _py_set_scale(ax, sp::Subplot, scale::Symbol, letter::Symbol)
     else
         "symlog",
             KW(
-                get_attr_symbol(:base, Symbol()) => Commons._log_scale_bases[scale],
+                get_attr_symbol(:base, Symbol()) => float(Commons._log_scale_bases[scale]),
                 get_attr_symbol(:linthresh, Symbol()) => NaNMath.max(
-                    1.0e-16,
+                    floatmin(Float64),
                     _py_compute_axis_minval(sp, sp[get_attr_symbol(letter, :axis)]),
                 ),
             )
@@ -1072,7 +1084,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
     w, h = plt[:size]
     fig = plt.o
     fig.clear()
-    fig.set_size_inches(w / DPI, h / DPI, forward = true)
+    # matplotlib truncates the size to whole pixels, 0.001 keeps rounding error from losing one
+    fig.set_size_inches((w + 0.001) / DPI, (h + 0.001) / DPI, forward = true)
     fig.set_facecolor(_py_color(plt[:background_color_outside]))
     fig.set_dpi(plt[:dpi])
 
@@ -1135,7 +1148,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             elseif any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
-                cmin, cmax = get_clims(sp)
+                cmin, cmax = _py_clims(get_clims(sp))
                 norm = if cbar_scale ≡ :identity
                     mpl.colors.Normalize(vmin = cmin, vmax = cmax)
                 else
@@ -1267,8 +1280,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     getproperty(ax.spines, loc).set_visible(false)
                 end
                 if framestyle ≡ :origin
-                    ax.spines.bottom.set_position("zero")
-                    ax.spines.left.set_position("zero")
+                    # a spine outside the limits stays at the edge
+                    (ymin, ymax) = axis_limits(sp, :y)
+                    (xmin, xmax) = axis_limits(sp, :x)
+                    ymin ≤ 0 ≤ ymax && ax.spines.bottom.set_position("zero")
+                    xmin ≤ 0 ≤ xmax && ax.spines.left.set_position("zero")
                 end
             elseif framestyle ∈ (:grid, :none, :zerolines)
                 _py_hide_spines(ax)
@@ -1315,13 +1331,18 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 framestyle ≡ :box && pyaxis.pane.set_edgecolor(_py_color(axis[:foreground_color_axis]))
             end
 
-            if axis[:guide_position] ≢ :auto && letter ≢ :z
+            # a 3d axis has no sides to put its guide on
+            if axis[:guide_position] ≢ :auto && !RecipesPipeline.is3d(sp)
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
 
             _py_set_scale(ax, sp, axis)
             _py_set_lims(ax, sp, axis)
             (ispolar(sp) && letter ≡ :y) && ax.set_rlabel_position(90)
+            if ispolar(sp) && letter ≡ :x
+                ax.set_theta_offset(sp[:theta_offset])
+                ax.set_theta_direction(axis[:flip] ? -1 : 1)
+            end
             ticks = framestyle ≡ :none ? nothing : get_ticks(sp, axis)
 
             has_major_ticks = ticks ≢ :none && ticks ≢ nothing && ticks ≢ false
@@ -1462,8 +1483,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     nothing
                 elseif ratio ≡ :equal  # equal units, the box sized by the axis spans
                     ax.set_box_aspect(axis_spans(sp))
-                else
-                    ax.set_box_aspect(ratio)
+                else  # a y unit `ratio` times as long as an x unit, as in 2d
+                    ax.set_box_aspect(axis_spans(sp) .* (1, ratio, 1))
                 end
             else
                 ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio, anchor = "C")
@@ -1516,6 +1537,8 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     # TODO: this should initialize to the margin from sp.attr
     # figure out how much the axis components and title "stick out" from the plot area
     padding = [0mm, 0mm, 0mm, 0mm]  # leftpad, toppad, rightpad, bottompad
+    # the extents are in pixels of the dpi, the margins are not
+    margins = [sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin]]
 
     for bb in (_py_bbox_axis(ax, :x), _py_bbox_axis(ax, :y), _py_bbox_title(ax))
         expand_padding!(padding, bb, plotbb)
@@ -1526,7 +1549,8 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     elseif ispos(width(legbb))
         # an outer legend goes beyond the tick labels, guide and title on its side
         i = (left = 1, top = 2, right = 3, bottom = 4)[side]
-        padding[i] += (side in (:left, :right) ? width(legbb) : height(legbb)) + 2mm
+        padding[i] += side in (:left, :right) ? width(legbb) : height(legbb)
+        margins[i] += 2mm
     end
     if haskey(sp.attr, :cbar_pad)
         side = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
@@ -1565,10 +1589,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
         end
     end
 
-    # add ∈ the user-specified margin
-    padding .+= [sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin]]
-
-    return sp.minpad = Tuple((DPI / sp.plt[:dpi]) .* padding)
+    return sp.minpad = Tuple((DPI / sp.plt[:dpi]) .* padding .+ margins)
 end
 
 # -----------------------------------------------------------------
@@ -1699,6 +1720,13 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             push_h(patch)
         elseif series[:seriestype] ∈ _py_legend_series
             has_line = get_linewidth(series) > 0
+            marker = _py_marker(_cycle(series[:markershape], 1))
+            mc = _py_color(
+                single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
+                get_markeralpha(series),
+            )
+            # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
+            filled = PythonPlot.pyconvert(Bool, mpl.markers.MarkerStyle(marker).is_filled())
             PythonPlot.pyplot.Line2D(
                 (0, 1),
                 (0, 0),
@@ -1715,16 +1743,13 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 solid_joinstyle = "miter",
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
-                marker = _py_marker(_cycle(series[:markershape], 1)),
+                marker = marker,
                 markersize = _py_thickness_scale(plt, 0.8sp[:legend_font_size]),
-                markeredgecolor = _py_color(
-                    single_color(get_markerstrokecolor(series)),
-                    get_markerstrokealpha(series),
-                ),
-                markerfacecolor = _py_color(
-                    single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
-                    get_markeralpha(series),
-                ),
+                markeredgecolor = filled ? _py_color(
+                        single_color(get_markerstrokecolor(series)),
+                        get_markerstrokealpha(series),
+                    ) : mc,
+                markerfacecolor = mc,
                 markeredgewidth = _py_thickness_scale(
                     plt,
                     0.8get_markerstrokewidth(series) * sp[:legend_font_size] /
@@ -1740,6 +1765,8 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     # if anything was added, call ax.legend and set the colors
     isempty(handles) && return
 
+    # matplotlib places a `:best` legend where it covers the least data
+    best = leg ≡ :best
     leg = PlotsBase.legend_angle(leg)
     ncol = PlotsBase.legend_ncols(sp, nseries)
     # matplotlib fills a column before the next, reordered to read row by row as in GR
@@ -1747,8 +1774,12 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg = ax.legend(
         handles[order],
         labels[order];
-        loc = (side = _py_outer_legend_side(sp)) ≡ nothing ? _py_legend_pos(leg) : last(_py_outer_legend_anchor(sp, side)),
-        bbox_to_anchor = _py_legend_bbox(leg),
+        loc = if (side = _py_outer_legend_side(sp)) ≢ nothing
+            last(_py_outer_legend_anchor(sp, side))
+        else
+            best ? "best" : _py_legend_pos(leg)
+        end,
+        bbox_to_anchor = best ? nothing : _py_legend_bbox(leg),
         borderaxespad = side ≡ nothing ? 0.5 : 0,
         scatterpoints = 1,
         fontsize = _py_thickness_scale(plt, sp[:legend_font_size]),
@@ -1800,7 +1831,8 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
         end
 
         if haskey(sp.attr, :cbar_ax) && RecipesPipeline.is3d(sp)  # 2D plots are completely handled by axis dividers
-            bb = sp.attr[:cbar_bbox]
+            # an inset of the whole figure gets no padding pass that would store it
+            bb = haskey(sp.attr, :cbar_bbox) ? sp.attr[:cbar_bbox] : _py_bbox(sp.attr[:cbar_handle].ax)
             # this is the bounding box of just the colors of the colorbar (not labels)
             pad = 2mm
             # `colorbar_width` / `colorbar_height` are fractions of the plot area

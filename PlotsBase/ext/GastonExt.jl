@@ -170,7 +170,7 @@ for (mime, term) in (
         "image/eps" => "epscairo",
         "application/pdf" => "pdfcairo",
         "application/postscript" => "postscript",
-        "image/png" => "png",
+        "image/png" => "pngcairo",
         "image/svg+xml" => "svg",
         "text/latex" => "tikz",
         "application/x-tex" => "cairolatex",
@@ -180,7 +180,7 @@ for (mime, term) in (
         term = String($term)
         if plt.o ≢ nothing
             filename = tempname() * ".$term"
-            Gaston.producefigure(plt.o; filename, term = "$term $(gaston_saveopts(plt))")
+            Gaston.producefigure(plt.o; filename, term = "$term $(gaston_saveopts(plt, term))")
             while !isfile(filename)
             end  # avoid race condition with read in next line
             write(io, read(filename))
@@ -196,11 +196,20 @@ PlotsBase._display(plt::Plot{GastonBackend}) = display(plt.o)
 # These functions are Gaston specific
 # --------------------------------------------
 
-function gaston_saveopts(plt::Plot{GastonBackend})
-    saveopts = ["size " * join(plt[:size], ',')]
-
-    # scale all plot elements to match PlotsBase.jl DPI standard
-    scaling = plt[:dpi] / DPI
+function gaston_saveopts(plt::Plot{GastonBackend}, term)
+    # only a png is scaled by the dpi, as on GR, and the vector terminals measure in inches, where a pixel of `size` is a point
+    raster = startswith(term, "png")
+    scaling = raster ? plt[:dpi] / DPI : 1
+    w, h = plt[:size]
+    saveopts = [
+        if raster
+            "size $(round(Int, scaling * w)),$(round(Int, scaling * h))"
+        elseif term in ("pdfcairo", "epscairo", "postscript")
+            "size $(w / 72)in,$(h / 72)in"
+        else
+            "size $w,$h"
+        end,
+    ]
 
     push!(
         saveopts,
@@ -313,7 +322,8 @@ function gaston_multiplot_pos_size!(dat)
             sp.o ≡ nothing && continue
             # gnuplot screen coordinates: bottom left at 0,0 and top right at 1,1
             gx, gy = x, 1 - y - h
-            sp.o.settings = "set origin $gx, $gy; set size $w, $h; " * sp.o.settings
+            # gnuplot keeps the settings of a plot for the next one of a multiplot, as its labels and grid
+            sp.o.settings = "reset; set origin $gx, $gy; set size $w, $h; " * sp.o.settings
         end
     end
     return nothing
@@ -325,16 +335,22 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
     x, y, z = series[:x], series[:y], series[:z]
     st = series[:seriestype]
     if !gsp.is3d && z ≡ nothing
+        # gnuplot leaves out an infinite bound, which fills up to the edge of the plot area
+        ymin, ymax = axis_limits(sp, :y)
+        edge(v) = v isa Real && isinf(v) ? (v > 0 ? ymax : ymin) : v
         for (n, seg) in enumerate(series_segments(series, st; check = true))
             i, rng = seg.attr_index, seg.range
-            fr = _cycle(series[:fillrange], 1:length(x[rng]))
+            # a filled path takes the two bounds of its fill after the data, as `gaston_seriesconf!` reads them
+            lo, hi = (fr = series[:fillrange]) isa Tuple ? fr : (y, fr)
+            cols = fr ≡ nothing || st ∉ (:path, :straightline) ? (_cycle(fr, rng),) : (edge.(_cycle(lo, rng)), edge.(_cycle(hi, rng)))
             for sc in gaston_seriesconf!(sp, series, n == 1, i)
-                push!(gsp.plots, Gaston.Plot(x[rng], y[rng], fr, sc))
+                push!(gsp.plots, Gaston.Plot(x[rng], y[rng], cols..., sc))
             end
         end
     else
         if z isa Surface
             z = z.surf
+            x isa Surface && ((x, y) = (x.surf, y.surf))  # matrix x and y
             if st ≡ :image
                 z = reverse(Float32.(Gray.(z)), dims = 1)  # flip y axis
                 nr, nc = size(z)
@@ -345,10 +361,18 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
                     x = collect(range(x[1], x[2], length = nc))
                 end
             end
-            length(x) == size(z, 2) + 1 && (x = (x[1:(end - 1)] + x[2:end]) / 2)
-            length(y) == size(z, 1) + 1 && (y = (y[1:(end - 1)] + y[2:end]) / 2)
+            if st ≡ :heatmap && x isa AVec
+                # pm3d fills the quads between points, so it gets the edges of the cells, each quad taking the
+                # value of its first corner
+                x, y = PlotsBase.heatmap_edges(x, sp[:xaxis][:scale], y, sp[:yaxis][:scale], size(z))
+                z = z[[1:end; end], [1:end; end]]
+            else
+                length(x) == size(z, 2) + 1 && (x = (x[1:(end - 1)] + x[2:end]) / 2)
+                length(y) == size(z, 1) + 1 && (y = (y[1:(end - 1)] + y[2:end]) / 2)
+            end
         end
         if st ≡ :mesh3d
+            PlotsBase.mesh3d_check_connections(series[:connections])
             x, y, z = PlotsBase.mesh3d_triangles(x, y, z, series[:connections])
         elseif st ≡ :surface
             if ndims(x) == ndims(y) == ndims(z) == 1
@@ -412,13 +436,15 @@ function gaston_seriesconf!(
         fc = gaston_color(get_fillcolor(series, i), get_fillalpha(series, i))
         fs = gaston_fillstyle(get_fillstyle(series, i))
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
-        curveconf *= if fr ≢ nothing  # filled curves, but not filled curves with markers
-            "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
+        curveconf = if fr ≢ nothing && st ≢ :path3d  # filled curves, but not filled curves with markers
+            "using 1:3:4 $(curveconf)w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' using 1:2 w lines lc $lc lw $lw dt $dt"
+        elseif fr ≢ nothing
+            curveconf * "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
         elseif series[:markershape] ≡ :none  # simplepath
-            "w lines lc $lc dt $dt lw $lw"
+            curveconf * "w lines lc $lc dt $dt lw $lw"
         else
             pt, ps, mc = gaston_mk_ms_mc(series, clims, i)
-            "w lp lc $mc dt $dt lw $lw pt $pt ps $ps"
+            curveconf * "w lp lc $mc dt $dt lw $lw pt $pt ps $ps"
         end
     elseif st ≡ :shape
         fc = gaston_color(get_fillcolor(series, i), get_fillalpha(series, i))
@@ -458,7 +484,7 @@ function gaston_seriesconf!(
     elseif st ∈ (:surface, :heatmap)
         curveconf *= "w pm3d"
         gsp.settings *= gaston_palette_conf(series)
-        st ≡ :heatmap && (gsp.settings *= "; set view map")
+        st ≡ :heatmap && (gsp.settings *= "; set view map; set pm3d corners2color c1")
     elseif st ∈ (:wireframe, :mesh3d)
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
         curveconf *= "w lines lc $lc dt $dt lw $lw"
@@ -536,14 +562,14 @@ function gaston_parse_axes_attrs(
             "set $(letter)$(I)label '$(PlotsBase.get_guide(axis))' $(gaston_font(guide_font))",
         )
 
-        logscale, base = if (scale = axis[:scale]) ≡ :identity
-            "nologscale", ""
-        elseif scale ≡ :log10
+        logscale, base = if (scale = axis[:scale]) ≡ :log10
             "logscale", "10"
         elseif scale ≡ :log2
             "logscale", "2"
         elseif scale ≡ :ln
             "logscale", "e"
+        else  # a scale gnuplot has no log for is drawn linear
+            "nologscale", ""
         end
         push!(settings, "set $logscale $letter $base")
 
@@ -552,10 +578,11 @@ function gaston_parse_axes_attrs(
             if polar
                 push!(settings, "set size square; unset $(letter)tics")
             else
-                push!(
-                    settings,
-                    "set $(letter)$(I)tics $(axis[:tick_direction]) $(gaston_font(tickfont(axis)))",
-                )
+                # a rotated x tick label hangs from its tick, as on GR, by its end below the axis and by its start above
+                tf = tickfont(axis)
+                rot = axis[:rotation] == 0 ? tf.rotation : axis[:rotation]
+                tf = font(tf; rotation = rot, (letter ≡ :x && rot != 0 ? (; halign = (rot > 0) == isempty(I) ? :right : :left) : (;))...)
+                push!(settings, "set $(letter)$(I)tics $(axis[:tick_direction]) $(gaston_font(tf))")
 
                 # major tick locations
                 if axis[:ticks] ≢ :native
@@ -650,6 +677,9 @@ function gaston_parse_axes_attrs(
             "set colorbox",
             "set cbtics border offset 1 $(gaston_font(colorbartitlefont(sp)))",
         )
+        cticks = sp[:colorbar_ticks]
+        cticks ≡ :native ||
+            gaston_set_ticks!(settings, cticks ∈ (:auto, :none, nothing, false) ? cticks : get_colorbar_ticks(sp), :cb, "", "", "")
     else
         push!(settings, "unset colorbox")
     end
@@ -712,7 +742,7 @@ function gaston_set_ticks!(settings, ticks, letter, I, maj_min, add)
     elseif ttype ≡ :ticks_and_labels
         tics = gaston_fix_ticks_overflow(first(ticks))
         labs = last(ticks)
-        map(i -> "'$(gaston_enclose_tick_string(labs[i]))' $(tics[i])", eachindex(tics))
+        map(i -> "'$(gaston_enclose_tick_string(get(labs, i, "")))' $(tics[i])", eachindex(tics))
     else
         @error "Gaston: invalid input for $(maj_min)$(letter)ticks: $ticks ($ttype)"
         nothing
@@ -725,22 +755,26 @@ end
 
 function gaston_set_legend!(settings, sp, any_label)
     if (lp = sp[:legend_position]) ∉ (:none, :inline) && any_label
-        leg_str = string(PlotsBase._guess_best_legend_position(lp, sp))
+        if lp isa Tuple
+            pos = gaston_legend_at(lp)
+        else
+            leg_str = string(PlotsBase._guess_best_legend_position(lp, sp))
 
-        pos = occursin("outer", leg_str) ? "outside " : "inside "
-        pos *= if occursin("top", leg_str)
-            "top "
-        elseif occursin("bottom", leg_str)
-            "bottom "
-        else
-            "center "
-        end
-        pos *= if occursin("left", leg_str)
-            "left "
-        elseif occursin("right", leg_str)
-            "right "
-        else
-            "center "
+            pos = occursin("outer", leg_str) ? "outside " : "inside "
+            pos *= if occursin("top", leg_str)
+                "top "
+            elseif occursin("bottom", leg_str)
+                "bottom "
+            else
+                "center "
+            end
+            pos *= if occursin("left", leg_str)
+                "left "
+            elseif occursin("right", leg_str)
+                "right "
+            else
+                "center "
+            end
         end
         pos *= sp[:legend_column] == 1 ? "vertical" : "horizontal"
         push!(settings, "set key $pos box lw 1 opaque noautotitle")
@@ -755,6 +789,17 @@ function gaston_set_legend!(settings, sp, any_label)
     return nothing
 end
 
+# the bottom left corner of the legend at `(x, y)` of the axes, or the legend at an angle
+gaston_legend_at((x, y)::Tuple{<:Real, <:Real}) = "at graph $x, $y left bottom "
+function gaston_legend_at((θ, inout)::Tuple{<:Real, Symbol})
+    s, c = sincosd(θ)
+    v = ("bottom", "center", "top")[PlotsBase.legend_anchor_index(s)]
+    h = ("left", "center", "right")[PlotsBase.legend_anchor_index(c)]
+    inout ≡ :inner || return "outside $v $h "  # gnuplot makes room for it
+    x, y = PlotsBase.legend_pos_from_angle(θ, 0.03, 0.5, 0.97, 0.03, 0.5, 0.97)
+    return "at graph $x, $y $h $v "
+end
+
 # --------------------------------------------
 # Helpers
 # --------------------------------------------
@@ -762,22 +807,22 @@ end
 gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
 gaston_valign(k) = (top = :top, vcenter = :center, bottom = :bottom)[k]
 
-# from the gnuplot docs:
-# - an alpha value of 0 represents a fully opaque color; i.e., "#00RRGGBB" is the same as "#RRGGBB".
-# - an alpha value of 255 (FF) represents full transparency
-gaston_alpha(alpha) = alpha ≡ nothing ? 0 : alpha
-
 gaston_lc_ls_lw(series::Series, clims, i::Int) = (
     gaston_color(get_linecolor(series, clims, i), get_linealpha(series, i)),
     gaston_linestyle(get_linestyle(series, i)),
     get_linewidth(series, i),
 )
 
-gaston_mk_ms_mc(series::Series, clims, i::Int) = (
-    gaston_marker(_cycle(series[:markershape], i), get_markeralpha(series, i)),
-    0.2_cycle(series[:markersize], i),
-    gaston_color(get_markercolor(series, clims, i), get_markeralpha(series, i)),
-)
+function gaston_mk_ms_mc(series::Series, clims, i::Int)
+    ma = get_markeralpha(series, i)
+    # gnuplot draws a marker in one color, so one without fill is drawn open in its stroke color
+    mc = if ma == 0
+        gaston_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
+    else
+        gaston_color(get_markercolor(series, clims, i), ma)
+    end
+    return gaston_marker(_cycle(series[:markershape], i), ma), 0.2_cycle(series[:markersize], i), mc
+end
 
 function gaston_font(f; rot = true, align = true, color = true, scale = 1)
     font = "font '$(f.family),$(round(Int, scale * f.pointsize))'"
@@ -795,7 +840,7 @@ gaston_palette_conf(series) = "; set palette model RGB defined $(gaston_palette(
 
 function gaston_marker(marker, alpha)
     # NOTE: :rtriangle, :ltriangle, :hexagon, :heptagon, :octagon seems unsupported by gnuplot
-    filled = gaston_alpha(alpha) != 1
+    filled = alpha != 0
     marker ≡ :none && return -1
     marker ≡ :pixel && return 0
     marker ∈ (:+, :cross) && return 1
@@ -811,9 +856,10 @@ function gaston_marker(marker, alpha)
     return 1
 end
 
-function gaston_color(col, alpha = 0)
+# gnuplot takes the transparency, where 0 is opaque and 255 (FF) transparent
+function gaston_color(col, a = nothing)
     col = single_color(col)  # in case of gradients
-    col = PlotUtils.alphacolor(col, gaston_alpha(alpha))  # add a default alpha if non existent
+    col = PlotUtils.alphacolor(col, 1 - something(a, alpha(col)))
     return "rgbcolor '#$(PlotUtils.hex(col, :aarrggbb))'"
 end
 

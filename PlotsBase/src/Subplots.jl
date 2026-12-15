@@ -242,6 +242,13 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
         end
     end
 
+    # a quiver that the backend draws itself reaches to the tips of its arrows
+    if plotattributes[:seriestype] ≡ :quiver && (q = plotattributes[:quiver]) isa Tuple
+        for (letter, d) in zip((:x, :y, :z), q)
+            expand_extrema!(sp[get_attr_symbol(letter, :axis)], plotattributes[letter] .+ d)
+        end
+    end
+
     # expand for bar_width
     if plotattributes[:seriestype] ≡ :bar
         dsym = :x

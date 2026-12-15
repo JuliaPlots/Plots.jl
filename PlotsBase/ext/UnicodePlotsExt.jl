@@ -96,7 +96,12 @@ const _unicodeplots_markers = [
     :+,
     :x,
 ]
+# UnicodePlots has no custom markers
+up_marker(::Shape) = :circle
+up_marker(m::AVec) = map(up_marker, m)
+up_marker(m) = m
 const _unicodeplots_scales = [:identity, :ln, :log2, :log10]
+_up_scale(axis) = axis[:scale] ∈ _unicodeplots_scales ? axis[:scale] : :identity
 
 # https://github.com/JuliaPlots/UnicodePlots.jl
 
@@ -200,8 +205,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
             xlabel = texmath2unicode(PlotsBase.get_guide(xaxis)),
             ylabel = texmath2unicode(PlotsBase.get_guide(yaxis)),
             labels = !plot_3d,  # guide labels and limits do not make sense in 3d
-            xscale = xaxis[:scale],
-            yscale = yaxis[:scale],
+            xscale = _up_scale(xaxis),
+            yscale = _up_scale(yaxis),
             xflip = xaxis[:flip],
             yflip = yaxis[:flip],
             xticks = has_ticks(xaxis),
@@ -227,7 +232,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
         end
 
         for ann in sp[:annotations]
-            x, y, val = locate_annotation(sp, ann...)
+            pos..., val = locate_annotation(sp, ann...)
+            x, y = length(pos) == 3 ? up_project(o, pos...) : pos
             o = UnicodePlots.annotate!(
                 o,
                 x,
@@ -249,10 +255,15 @@ up_color(col::RGBA) =
     (c = convert(ARGB32, col); map(Int, (red(c).i, green(c).i, blue(c).i)))
 up_color(::Any) = :auto
 
-up_cmap(series) = map(
-    c -> (red(c), green(c), blue(c)),
-    get(get_colorgradient(series), range(0, 1, length = 256)),
-)
+# the position on the canvas of a point of a 3d plot
+up_project(o, x, y, z) = only.(UnicodePlots.transform(o.projection, x, y, z))
+
+function up_cmap(series)
+    cg = get_colorgradient(series)
+    # a single color, as `contour(x, y, z; color = :black)` has, colors every value alike
+    colors = cg isa Colorant ? fill(cg, 256) : get(cg, range(0, 1, length = 256))
+    return map(c -> (red(c), green(c), blue(c)), colors)
+end
 
 # add a single series
 function addUnicodeSeries!(
@@ -275,7 +286,16 @@ function addUnicodeSeries!(
         series[:x], series[:y]
     end
 
-    (ispolar(sp) || ispolar(series)) && return UnicodePlots.polarplot(x, y)
+    if ispolar(sp)
+        pkw = (;
+            rlim = (0, axis_limits(sp, :y)[2]),
+            scatter = st ≡ :scatter,
+            color = up_color(get_linecolor(series, 1)),
+            name = addlegend ? series[:label] : "",
+        )
+        series ≡ first(series_list(sp)) || return UnicodePlots.polarplot!(up, x, y; pkw...)
+        return UnicodePlots.polarplot(x, y; kw.title, kw.width, kw.height, kw.compact, pkw...)
+    end
 
     # special handling (src/interface)
     fix_ar = get(se_kw, :fix_ar, true)
@@ -289,7 +309,7 @@ function addUnicodeSeries!(
         colormap = get(se_kw, :colormap, :none)
         kw = (
             kw...,
-            zlabel = sp[:colorbar_title],
+            zlabel = texmath2unicode(string(sp[:colorbar_title])),
             colormap = colormap ≡ :none ? up_cmap(series) : colormap,
             colorbar = hascolorbar(sp),
         )
@@ -297,7 +317,11 @@ function addUnicodeSeries!(
         if st ≡ :contour
             isfilledcontour(series) &&
                 @maxlog_warn "PlotsBase(UnicodePlots): filled contour is not implemented"
-            return UnicodePlots.contourplot(x, y, z; kw..., levels = series[:levels])
+            if (levels = series[:levels]) isa AbstractVector
+                @maxlog_warn "PlotsBase(UnicodePlots): contour levels are spread evenly, as many as given"
+                levels = length(levels)
+            end
+            return UnicodePlots.contourplot(x, y, z; kw..., levels)
         elseif st ≡ :heatmap
             return UnicodePlots.heatmap(z; fix_ar = fix_ar, kw...)
         end
@@ -307,7 +331,7 @@ function addUnicodeSeries!(
         zscale = get(se_kw, :zscale, :aspect)
         kw = (
             kw...,
-            zlabel = sp[:colorbar_title],
+            zlabel = texmath2unicode(string(sp[:colorbar_title])),
             color = st ≡ :wireframe ? up_color(get_linecolor(series, 1)) : nothing,
             colormap = colormap ≡ :none ? up_cmap(series) : colormap,
             colorbar = hascolorbar(sp),
@@ -315,6 +339,7 @@ function addUnicodeSeries!(
             lines,
         )
         z = Array(series[:z])
+        x isa AbstractVector || ((x, y) = (transpose(Array(x)), transpose(Array(y))))
         return UnicodePlots.surfaceplot(x, y, z isa AMat ? transpose(z) : z; kw...)
     elseif st ≡ :mesh3d
         PlotsBase.mesh3d_check_connections(series[:connections])
@@ -330,7 +355,8 @@ function addUnicodeSeries!(
         series_kw = (; head_tail = series[:arrow] isa Arrow ? series[:arrow].side : nothing)
     elseif st in (:scatter, :scatter3d) || series[:markershape] ≢ :none
         func = UnicodePlots.scatterplot!
-        series_kw = (; marker = series[:markershape])
+        # UnicodePlots scatters 3d data as pixels only
+        series_kw = (; marker = plot_3d ? :pixel : up_marker(series[:markershape]))
     else
         throw(ArgumentError("PlotsBase(UnicodePlots): series type $st not supported"))
     end
@@ -355,7 +381,8 @@ function addUnicodeSeries!(
         )
     end
 
-    for (xi, yi, str, fnt) in EachAnn(series[:series_annotations], x, y)
+    for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
+        plot_3d && series[:z] isa AVec && ((xi, yi) = up_project(up, xi, yi, _cycle(series[:z], i)))
         up = UnicodePlots.annotate!(
             up,
             xi,

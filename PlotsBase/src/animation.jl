@@ -84,16 +84,17 @@ animate(
 
 # -----------------------------------------------
 
-"Wraps the location of an animated gif so that it can be displayed"
-struct AnimatedGif
+"Wraps the location of an animation file, of any format, so that it can be displayed"
+struct AnimationFile
     filename::String
 end
+Base.@deprecate_binding AnimatedGif AnimationFile false
 
 file_extension(fn) = Base.Filesystem.splitext(fn)[2][2:end]
 
 """
     gif(animation[, filename]; fps=20, loop=0, variable_palette=false, verbose=false, show_msg=true)
-Creates an animated .gif-file from an `Animation` object.
+Creates an animated .gif-file from an `Animation` object. Other formats are made by `mp4`, `mov`, `webm` and `apng`.
 
 - `fps`: frames per second
 - `loop`: how many times the animation repeats, `0` for ever and `-1` to play it once
@@ -101,7 +102,13 @@ Creates an animated .gif-file from an `Animation` object.
 - `verbose`: print the messages of `ffmpeg`, or its log level as an `Int`
 - `show_msg`: log where the file is saved
 """
-gif(anim::Animation, fn = giffn(anim.dir); kw...) = build_animation(anim, fn; kw...)
+function gif(anim::Animation, fn = giffn(anim.dir); kw...)
+    if (ext = lowercase(file_extension(fn))) != "gif"
+        f = get((mp4 = "mp4", mov = "mov", webm = "webm", png = "apng", apng = "apng"), Symbol(ext), nothing)
+        throw(ArgumentError("`gif` makes a .gif file" * (f ≡ nothing ? ", not .$ext" : ", for .$ext use `$f`")))
+    end
+    return build_animation(anim, fn; kw...)
+end
 """
     mov(animation[, filename]; fps=20, loop=0, verbose=false, show_msg=true)
 Creates an .mov-file from an `Animation` object.
@@ -164,16 +171,17 @@ function build_animation(
         `-v $verbose_level -framerate $framerate -i $pattern -plays $loop -f apng  -y $fn` |>
             ffmpeg_exe
     else
-        `-v $verbose_level -framerate $framerate -i $pattern -vf format=yuv420p -loop $loop -y $fn` |>
+        # yuv420p needs an even width and height, so an odd one loses its last pixel
+        `-v $verbose_level -framerate $framerate -i $pattern -vf "crop=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" -loop $loop -y $fn` |>
             ffmpeg_exe
     end
 
     show_msg && @info "Saved animation to $fn"
-    return AnimatedGif(fn)
+    return AnimationFile(fn)
 end
 
 # write out html to view the gif
-function Base.show(io::IO, ::MIME"text/html", agif::AnimatedGif)
+function Base.show(io::IO, ::MIME"text/html", agif::AnimationFile)
     html = if (ext = file_extension(agif.filename)) == "gif"
         "<img src=\"data:image/gif;base64,$(Base64.base64encode(read(agif.filename)))\" />"
     elseif ext == "apng"
@@ -189,16 +197,16 @@ function Base.show(io::IO, ::MIME"text/html", agif::AnimatedGif)
 end
 
 # Only gifs can be shown via image/gif
-Base.showable(::MIME"image/gif", agif::AnimatedGif) = file_extension(agif.filename) == "gif"
-Base.showable(::MIME"image/png", agif::AnimatedGif) =
+Base.showable(::MIME"image/gif", agif::AnimationFile) = file_extension(agif.filename) == "gif"
+Base.showable(::MIME"image/png", agif::AnimationFile) =
 let ext = file_extension(agif.filename)
     ext == "apng" || ext == "png"
 end
 
-Base.show(io::IO, ::MIME"image/gif", agif::AnimatedGif) =
+Base.show(io::IO, ::MIME"image/gif", agif::AnimationFile) =
     open(fio -> write(io, fio), agif.filename)
 
-Base.show(io::IO, ::MIME"image/png", agif::AnimatedGif) =
+Base.show(io::IO, ::MIME"image/png", agif::AnimationFile) =
     open(fio -> write(io, fio), agif.filename)
 
 # -----------------------------------------------

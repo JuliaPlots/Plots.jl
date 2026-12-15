@@ -55,6 +55,9 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
             return ticks, formatter isa TypedFormatter ? get_labels(formatter, ticks, scale) : labels
     end
 
+    # a colorbar of data that is all NaN has no limits to put ticks in
+    isfinite(amin) && isfinite(amax) || return Float64[], String[]
+
     # get a list of well-laid-out ticks
     scaled_ticks = if ticks ≡ nothing
         # `optimize_ticks` finds no ticks for limits below about 1e-15 (#3830)
@@ -110,17 +113,25 @@ Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter) =
 if isempty(dvals)
     optimal_ticks_and_labels(ticks, alims, scale, formatter)
 else
-    rng = round.(Int, range(1, stop = length(dvals), length = ticks))
+    n = length(dvals)
+    rng = if ticks > 1
+        round.(Int, range(1, stop = n, length = ticks))
+    else  # the middle category, or none
+        ticks == 1 ? [cld(n, 2)] : Int[]
+    end
     cvals[rng], discrete_labels(dvals[rng], formatter)
 end
 
+# the backend whose labels the ticks get, that of their plot rather than the current one
+const TICK_LABEL_BACKEND = ScopedValue{Union{Nothing, AbstractBackend}}(nothing)
+
 get_labels(formatter::Symbol, scaled_ticks, scale) =
 if formatter in (:auto, :plain, :scientific, :engineering)
-    map(labelfunc(scale, backend()), Showoff.showoff(scaled_ticks, formatter))
+    map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, formatter))
 elseif formatter ≡ :latex
     map(
-        l -> string("\$", replace(convert_sci_unicode(l), '×' => "\\times"), "\$"),
-        get_labels(:auto, scaled_ticks, scale),
+        l -> string("\$", replace(l, '×' => "\\times"), "\$"),
+        map(labelfunc_tex(scale), Showoff.showoff(scaled_ticks, :auto)),
     )
 elseif formatter ≡ :none
     String[]
@@ -274,8 +285,8 @@ function add_major_or_minor_segments_2d(
         f, invf = scale_inverse_scale_func(oax[:scale])
         tick_start, tick_stop = if sp[:framestyle] ≡ :origin
             oamin, oamax = oamM
-            t = invf(f(0) + factor * (f(oamax) - f(oamin)))
-            (-t, t)
+            t = factor * (f(oamax) - f(oamin))
+            (invf(f(first(oas)) - t), invf(f(first(oas)) + t))
         else
             ticks_in = ax[:tick_direction] ≡ :out ? -1 : 1
             oa1, oa2 = oas
@@ -315,7 +326,11 @@ function axis_drawing_info(sp, letter)
 
     if sp[:framestyle] ≢ :none
         isy = letter ≡ :y
-        oa1, oa2 = oas = if sp[:framestyle] in (:origin, :zerolines)
+        oa1, oa2 = oas = if sp[:framestyle] ≡ :origin
+            # at the nearest edge when the origin is outside the limits
+            o = clamp(0, oamM...)
+            o, o
+        elseif sp[:framestyle] ≡ :zerolines
             0, 0
         else
             xor(ax[:mirror], oax[:flip]) ? reverse(oamM) : oamM

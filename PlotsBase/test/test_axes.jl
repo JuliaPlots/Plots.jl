@@ -113,11 +113,23 @@ end
     amin, amax = PlotsBase.xlims(pl)
     @test amin ≤ -π && amax ≥ π
 
+    for kw in ((;), (; xscale = :log10), (; xlims = (0, 1)))
+        pl = plot(1:100; xticks = 1, kw...)
+        ticks, labels = PlotsBase.get_ticks(pl[1], :x)
+        amin, amax = PlotsBase.axis_limits(pl[1], :x)
+        @test length(ticks) == length(labels) == 1 && amin ≤ only(ticks) ≤ amax
+        @test (amin, amax) == PlotsBase.axis_limits(plot(1:100; kw...)[1], :x)
+    end
+    @test isempty(first(PlotsBase.get_ticks(plot(1:3; xticks = -1)[1], :x)))
+    @test length(first(PlotsBase.get_colorbar_ticks(heatmap(rand(3, 3); colorbar_ticks = 1)[1]))) == 1
+
     # discrete axes index the categories instead (and must not swap ticks and labels)
     pl = plot('A':'M', 1:13; xticks = 3)
     ticks, labels = PlotsBase.get_ticks(pl[1], :x)
     @test ticks isa AbstractVector{<:Real}
     @test labels == ["A", "G", "M"]
+    @test last(PlotsBase.get_ticks(plot('A':'M', 1:13; xticks = 1)[1], :x)) == ["G"]
+    @test isempty(last(PlotsBase.get_ticks(bar(["a", "b"], 1:2; xticks = -1)[1], :x)))
 end
 
 @testset "Ticks getter functions" begin
@@ -245,6 +257,13 @@ end
             @test PlotsBase.xlims(pl) == (-2.0, 4.0)
         end
     end
+
+    @testset "a log axis without data" begin
+        for y in (Float64[], [NaN, NaN])
+            lims = PlotsBase.axis_limits(plot(eachindex(y), y; yscale = :log10)[1], :y)
+            @test all(l -> isfinite(l) && l > 0, lims)
+        end
+    end
 end
 
 @testset "3D Axis" begin
@@ -270,11 +289,23 @@ end
     @testset "#1949 - `aspect_ratio = :equal` in 3D" begin
         x, y = range(0, 10, length = 10), range(0, 1, length = 10)
         pl = surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = :equal)
-        # GR's 3D box stays a cube, but the 2D correction no longer shrinks it
+        # the 2D correction does not shrink a 3D subplot on GR
         GRExt = Base.get_extension(PlotsBase, :GRExt)
         vp = GRExt.GRViewport(0.1, 0.9, 0.1, 0.9)
         GRExt.gr_update_viewport_ratio!(vp, pl[1])
         @test (vp.xmin, vp.xmax, vp.ymin, vp.ymax) == (0.1, 0.9, 0.1, 0.9)
+        # GR sizes the box by the axis spans through its scale factors (#5044), and keeps a cube without a ratio
+        with(:gr) do
+            spans = collect(PlotsBase.Axes.axis_spans(pl[1]))
+            for (ar, box) in ((:none, [1, 1, 1]), (:equal, spans), (2, spans .* [1, 2, 1]))
+                show(devnull, MIME("image/png"), surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = ar))
+                sx, sy, sz = Ref(0.0), Ref(0.0), Ref(0.0)
+                inq = Libc.Libdl.dlsym(GRExt.GR.libGR_handle[], :gr_inqscalefactors3d)
+                ccall(inq, Nothing, (Ref{Float64}, Ref{Float64}, Ref{Float64}), sx, sy, sz)
+                drawn = [sx[], sy[], sz[]] .* spans
+                @test drawn ./ maximum(drawn) ≈ box ./ maximum(box)
+            end
+        end
         # PythonPlot sizes the box by the axis spans, for equal units as in plotly
         haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
             pl = surface(x, y, [xi * yi for xi in x, yi in y], aspect_ratio = :equal)
@@ -331,6 +362,29 @@ end
         @test vp(pl[1])[2] < vp(twinned(twinx)[1])[2]
         @test GRExt.gr_right_axes_width(pl[1]) > 0
         @test GRExt.gr_right_axes_width(scatter(1:3; zcolor = 1:3)[1]) == 0
+    end
+end
+
+@testset "linked axes line up (#1912, #1990)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        vp(sp) = first(GRExt.gr_plotarea_viewport(sp, 600PlotsBase.px, 400PlotsBase.px, canvas))
+        function pl2(layout, link; kw...)
+            pl = plot(heatmap(rand(20, 100); kw...), plot(1:3); layout, link)
+            PlotsBase.prepare_output(pl)
+            return pl
+        end
+        # a colorbar narrows the x axis linked below it
+        @test vp(pl2((2, 1), :x)[2]).xmax == vp(pl2((2, 1), :x)[1]).xmax
+        @test vp(pl2((2, 1), :none)[2]).xmax > vp(pl2((2, 1), :none)[1]).xmax
+        # not across columns
+        sp = pl2((1, 2), :all)[2]
+        @test vp(sp).xmax ≈ PlotsBase.right(PlotsBase.plotarea(sp)) / 600PlotsBase.px
+        # an aspect ratio sets the limits and the height of the y axis linked beside it
+        pl = pl2((1, 2), :y; aspect_ratio = 1)
+        @test PlotsBase.axis_limits(pl[2], :y) == PlotsBase.axis_limits(pl[1], :y)
+        @test (vp(pl[2]).ymin, vp(pl[2]).ymax) == (vp(pl[1]).ymin, vp(pl[1]).ymax)
     end
 end
 
@@ -634,11 +688,40 @@ end
     xticks!(p, dates, labels)
     @test PlotsBase.get_ticks(p[1], :x)[2] == labels
 end
+
+@testset "origin framestyle with the origin outside the limits (#1848)" begin
+    pl = plot(201:210, 1:10; framestyle = :origin, xlims = (190, 220))
+    info = PlotsBase.axis_drawing_info(pl[1], :y)
+    @test all(p -> first(p) == 190, filter(p -> !isnan(first(p)), info.segments.pts))
+    lo, hi = extrema(first.(filter(p -> !isnan(first(p)), info.tick_segments.pts)))
+    @test lo < 190 < hi
+end
+
 @testset "ticks for data around 1e-16 (#3830)" begin
     pl = plot([0, 1.9e-16])
     ticks = first(only(yticks(pl)))
     @test length(ticks) ≥ 3
     @test all(≤(3.0e-16) ∘ abs, ticks)
+end
+
+@testset "tick labels follow the backend of their plot (#6119)" begin
+    labels(pl) = PlotsBase.get_ticks(pl[1], :y)[2]
+    pl = with(() -> plot(1.0e-5 .* [1, -2, 3]; ylims = (-3.0e-5, 3.0e-5)), :gr)
+    gr_labels = with(() -> labels(pl), :gr)
+    @test any(contains("^{"), gr_labels)
+    @test with(() -> labels(pl), :plotly) == gr_labels
+    latex(be) = with(() -> labels(plot([1, 1.0e-4]; yscale = :log10, formatter = :latex)), be)
+    @test latex(:plotly) == latex(:gr) == ["\$10^{$e}\$" for e in -4:0]
+    ply = with(() -> plot(1.0e-5 .* [1, -2, 3]; ylims = (-3.0e-5, 3.0e-5)), :plotly)
+    @test with(() -> labels(ply), :gr) == with(() -> labels(ply), :plotly)
+    hm = with(() -> heatmap(1.0e-5 .* [1 2; 3 4]), :gr)
+    cbar_labels(pl) = PlotsBase.get_colorbar_ticks(pl[1])[2]
+    @test with(() -> cbar_labels(hm), :plotly) == with(() -> cbar_labels(hm), :gr)
+    if haskey(TEST_BACKENDS, :PGFPlotsX)
+        guide(pl) = PlotsBase.get_guide(pl[1][:yaxis])
+        pl = with(() -> plot([1, 2]u"m/s"; ylabel = "v"), :pgfplotsx)
+        @test with(() -> guide(pl), :gr) == with(() -> guide(pl), :pgfplotsx)
+    end
 end
 
 @testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin
@@ -679,4 +762,13 @@ end
         xs, (xlo, xhi) = axis_side(az, :y, 1)
         @test only(xs) == (xmax_side ? xhi : xlo)
     end
+end
+
+@testset "a log axis leaves out values ≤ 0 (#5071)" begin
+    lims(pl) = PlotsBase.axis_limits(pl[1], :y)
+    @test all(l -> isfinite(l) && l > 0, lims(plot([0.0; 1:10]; yscale = :log10)))
+    pl = plot([0, 1.0e-3, 1, 10])
+    @test lims(pl)[1] < 0
+    plot!(pl; yscale = :log10)
+    @test all(l -> isfinite(l) && l > 0, lims(pl))
 end

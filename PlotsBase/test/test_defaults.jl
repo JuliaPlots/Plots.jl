@@ -32,6 +32,39 @@ end
     default()
 end
 
+@testset "reset the legend defaults" begin
+    # the legend attributes are added after the others, and `default()` and `theme` reset them too
+    Commons = PlotsBase.Commons
+    @test all(keys(d) ⊆ keys(i) for (d, i) in zip(Commons._all_defaults, Commons._initial_defaults))
+    @test keys(Commons._axis_defaults) ⊆ keys(Commons._initial_axis_defaults)
+
+    default(legend_position = :outertopright, legend_title = "title", legend_column = 2)
+    default()
+    pl = plot(1:5)
+    @test pl[1][:legend_position] ≡ :best
+    @test pl[1][:legend_title] ≡ nothing
+    @test pl[1][:legend_column] == 1
+
+    # a dark theme has white legend text and a white legend frame
+    theme(:dark)
+    theme(:default)
+    pl = plot(1:5)
+    @test pl[1][:legend_font_color] == RGB{Colors.N0f8}(0.0, 0.0, 0.0)
+    @test pl[1][:legend_title_font_color] == RGB{Colors.N0f8}(0.0, 0.0, 0.0)
+    @test pl[1][:legend_foreground_color] == RGB{Colors.N0f8}(0.0, 0.0, 0.0)
+end
+
+@testset "a plot keeps the axis defaults it was made with" begin
+    sizes(pl) = (pl[1][:title_font_size], pl[1][:xaxis][:guide_font_size], pl[1][:xaxis][:tick_font_size])
+    pl = with(() -> plot(1:3), scalefonts = 2)
+    @test sizes(pl) == (28, 22, 16)
+    default(xguidefontsize = 30)
+    pl = plot(1:3)
+    default()
+    @test sizes(pl) == (14, 30, 8)
+    @test sizes(plot(1:3)) == (14, 11, 8)
+end
+
 @testset "Legend defaults" begin
     pl = plot()
     @test pl[1][:legend_font_family] == "sans-serif"

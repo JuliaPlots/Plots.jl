@@ -45,6 +45,13 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     gpl2 = groupedhist(data[.!mask], group = mask[.!mask], color = 2)
     gpl12 = groupedhist(data, group = mask, nbins = 5, bar_position = :stack)
     @test NaNMath.maximum(gpl12[1][end][:y]) == NaNMath.maximum(gpl1[1][1][:y])
+
+    # each group is normalized on its own, as `histogram` does with `group` (#5190)
+    data, grp = [1.0, 1.2, 1.7, 2.6, 3.1, 1.1, 2.2], [1, 1, 1, 1, 1, 2, 2]
+    for (normalize, binwidth, totals) in ((true, 0.5, [1, 1]), (:pdf, 0.5, [1, 1]), (:probability, 1, [1, 1]), (:density, 0.5, [5, 2]), (:none, 1, [5, 2]))
+        gpl = with(() -> groupedhist(data; group = grp, bins = 1:0.5:3.5, normalize), :none)
+        @test [binwidth * sum(s[:y]) for s in gpl[1].series_list] ≈ totals
+    end
     data = [10 12; 1 1; 0.25 0.25]
     gplr = groupedbar(data)
     @test NaNMath.maximum(gplr[1][1][:y]) == 10
@@ -276,6 +283,9 @@ end
     rng = StableRNG(1337)
     pl = marginalscatter(rand(rng, 100), rand(rng, 100))
     @test show(devnull, pl) isa Nothing
+    # the densities are those of the samples, as in `marginalhist` (#5397)
+    pl = marginalscatter(rand(rng, 100), rand(rng, 100); density = true)
+    @test !allequal(pl[1][1][:y]) && !allequal(pl[3][1][:x])
 end
 
 @testset "marginalkde" begin
@@ -284,6 +294,9 @@ end
     y = randn(rng, 1024)
     pl = marginalkde(x, x + y)
     @test show(devnull, pl) isa Nothing
+    k = StatsPlots.KernelDensity.kde((x, x + y))
+    ps = [pdf(k, a, b) for (a, b) in zip(x, x + y)]
+    @test pl[2][1][:levels] ≈ quantile(ps, range(0.1, 0.9, length = 9))
 
     # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
     @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
@@ -296,6 +309,8 @@ end
     violin(y, show_median = true)
     violin(y, quantiles = [0.1, 0.5, 0.9], linecolor = :white, linewidth = 3)
     violin(y, quantiles = 3, show_mean = true)
+    # one category for each column, as in the tutorial
+    @test show(devnull, violin(["a" "b"], rand(StableRNG(1337), 100, 2))) isa Nothing
 end
 
 @testset "violin df" begin
@@ -341,6 +356,33 @@ end
             a, b = density(d)[1][1], plot(d)[1][1]
             @test isequal(a[:x], b[:x]) && isequal(a[:y], b[:y])
         end
+    end
+
+    # samples of two variables give the contours of their 2D density (#5501), one variable keeps its 1D density
+    with(:gr) do
+        a, b = randn(StableRNG(1), 500), randn(StableRNG(2), 500)
+        s, k = density(a, b)[1][1], StatsPlots.KernelDensity.kde((a, b))
+        @test s[:seriestype] ≡ :contour
+        @test s[:x] == k.x && s[:y] == k.y
+        @test all(s[:seriestype] ≡ :path for s in density(b; group = repeat(1:2, 250)).series_list)
+        @test plot(a, b; seriestype = :density)[1][1][:seriestype] ≡ :path
+    end
+
+    # the kernel of the estimate (#5418)
+    with(:gr) do
+        y = randn(StableRNG(3), 200)
+        for kernel in (Uniform, SymTriangularDist)
+            @test density(y; kernel)[1][1][:y] ≈ StatsPlots.KernelDensity.kde(y; kernel, npoints = 200).density
+        end
+        @test violin(y; kernel = Uniform)[1][1][:x] != violin(y)[1][1][:x]
+    end
+
+    # the axis of the samples takes the formatter or unit of their type (#5637)
+    days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
+    for f in (density, cdensity, ecdfplot, ea_histogram)
+        sp = f(days)[1]
+        @test sp[:xaxis][:formatter] ≢ :auto
+        @test sp[:yaxis][:formatter] ≡ :auto
     end
 end
 
@@ -390,6 +432,13 @@ end
     @test length(pl.subplots) == 4
     @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
 
+    # `colorbar` gives one bar, for the correlations, next to the panels, github.com/JuliaPlots/Plots.jl/issues/5470
+    pl = corrplot(M; colorbar = true)
+    @test length(pl.subplots) == 17
+    @test PlotsBase.Commons.get_clims(pl[17]) == (-1, 1)
+    @test pl[17][:colorbar] ≢ :none && all(sp -> sp[:colorbar] ≡ :none, pl.subplots[1:16])
+    @test all(sp -> sp[:colorbar] ≡ :none, corrplot(M).subplots)
+
     pl = cornerplot(M)
     @test show(devnull, pl) isa Nothing
     # the histograms in the right column lie along y, github.com/JuliaPlots/Plots.jl/issues/5007
@@ -408,6 +457,14 @@ end
     x[2] -= 1.0e-16
     with(:gr) do
         @test all(==(1), dotplot(x)[1][1][:x])
+    end
+
+    # weighted quartiles and median (#5514)
+    with(:gr) do
+        y, w = 1.0:10, [ones(9); 10]
+        ys = filter(isfinite, boxplot(y; weights = w)[1][1][:y])
+        @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
+        @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
     end
 end
 
@@ -730,4 +787,11 @@ end
         @test show(devnull, boxplot(x, y)) isa Nothing
         @test show(devnull, violin(x, y)) isa Nothing
     end
+end
+
+@testset "@df expressions" begin
+    t = (t0 = 1:3, var"a b" = [1.0, 2, 3], a = [1.0, 2, 3], b = [4.0, 5, 6])
+    pl = @df t plot(:t0, Symbol("a b"))
+    @test pl[1][1][:y] == t.a
+    @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end

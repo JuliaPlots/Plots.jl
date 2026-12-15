@@ -60,7 +60,6 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :markerstrokewidth,
         :markerstrokecolor,
         :markerstrokealpha,
-        :markerstrokestyle,
         :fill,
         :fillrange,
         :fillcolor,
@@ -137,6 +136,7 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :orientation,
         # :overwrite_figure,
         :polar,
+        :theta_offset,
         :plot_title,
         :plot_title_font_color,
         :plot_title_font_family,
@@ -180,6 +180,7 @@ const _plotly_seriestypes = [
     :scattergl,
     :straightline,
     :mesh3d,
+    :image,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -205,7 +206,7 @@ PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"
 
 # ----------------------------------------------------------------
 
-function labelfunc(scale::Symbol, backend::PlotlyBackend)
+function PlotsBase.labelfunc(scale::Symbol, backend::PlotlyBackend)
     texfunc = PlotsBase.labelfunc_tex(scale)
     return x -> begin
         tex_x = texfunc(x)
@@ -233,17 +234,6 @@ plotly_font(font::Font, color = font.color) = KW(
 plotly_annotation_dict(x, y, val; xref = "paper", yref = "paper") =
     KW(:text => val, :xref => xref, :x => x, :yref => yref, :y => y, :showarrow => false)
 
-plotly_annotation_dict(x, y, z, val; xref = "paper", yref = "paper", zref = "paper") = KW(
-    :text => val,
-    :xref => xref,
-    :x => x,
-    :yref => yref,
-    :y => y,
-    :zref => zref,
-    :z => z,
-    :showarrow => false,
-)
-
 plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = merge(
     plotly_annotation_dict(x, y, ptxt.str; xref = xref, yref = yref),
     KW(
@@ -254,22 +244,17 @@ plotly_annotation_dict(x, y, ptxt::PlotText; xref = "paper", yref = "paper") = m
     ),
 )
 
-plotly_annotation_dict(
-    x,
-    y,
-    z,
-    ptxt::PlotText;
-    xref = "paper",
-    yref = "paper",
-    zref = "paper",
-) = merge(
-    plotly_annotation_dict(x, y, z, ptxt.str; xref = xref, yref = yref, zref = zref),
-    KW(
-        :font => plotly_font(ptxt.font),
-        :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
-        :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
-        :textangle => -ptxt.font.rotation,
-    ),
+# an annotation of a 3d scene is placed in data coordinates
+plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
+    :text => ptxt.str,
+    :x => x,
+    :y => y,
+    :z => z,
+    :showarrow => false,
+    :font => plotly_font(ptxt.font),
+    :xanchor => ptxt.font.halign ≡ :hcenter ? :center : ptxt.font.halign,
+    :yanchor => ptxt.font.valign ≡ :vcenter ? :middle : ptxt.font.valign,
+    :textangle => -ptxt.font.rotation,
 )
 
 plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
@@ -280,6 +265,9 @@ function plotly_annotation_position(sp, x, y, txt)
     pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
     return pos(x, :x), pos(y, :y), txt
 end
+
+# plotly.js names the first scene `scene`, not `scene1`, and the axes in a scene `xaxis`, `yaxis` and `zaxis`
+plotly_scene(sp::Subplot) = Symbol(:scene, sp[:subplot_index] == 1 ? "" : sp[:subplot_index])
 
 function shrink_by(lo, sz, ratio)
     amt = 0.5(1 - ratio) * sz
@@ -516,18 +504,23 @@ function plotly_layout(plt::Plot)
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
             x_domain, y_domain = plotly_domain(sp)
-            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] =
-                KW(:domain => KW(:x => x_domain, :y => y_domain))
+            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
+                :domain => KW(:x => x_domain, :y => y_domain),
+                :angularaxis => KW(
+                    :rotation => rad2deg(sp[:theta_offset]),
+                    :direction => sp[:xaxis][:flip] ? "clockwise" : "counterclockwise",
+                ),
+            )
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
                 azim = sp[:camera][1] - 90 #convert azimuthal to match GR behaviour
                 theta = 90 - sp[:camera][2] #spherical coordinate angle from z axis
-                plotattributes_out[Symbol(:scene, spidx)] = KW(
+                plotattributes_out[plotly_scene(sp)] = KW(
                     :domain => KW(:x => x_domain, :y => y_domain),
-                    Symbol("xaxis$(spidx)") => plotly_axis(sp[:xaxis], sp),
-                    Symbol("yaxis$(spidx)") => plotly_axis(sp[:yaxis], sp),
-                    Symbol("zaxis$(spidx)") => plotly_axis(sp[:zaxis], sp),
+                    :xaxis => plotly_axis(sp[:xaxis], sp),
+                    :yaxis => plotly_axis(sp[:yaxis], sp),
+                    :zaxis => plotly_axis(sp[:zaxis], sp),
                     plotly_scene_aspect(sp)...,
 
                     #2.6 multiplier set camera eye such that whole plot can be seen
@@ -569,6 +562,14 @@ function plotly_layout(plt::Plot)
 
         # annotations
         for ann in sp[:annotations]
+            if RecipesPipeline.is3d(sp)
+                scene = plotattributes_out[plotly_scene(sp)]
+                push!(
+                    get!(scene, :annotations, KW[]),
+                    plotly_scene_annotation_dict(locate_annotation(sp, ann...)...),
+                )
+                continue
+            end
             append!(
                 plotattributes_out[:annotations],
                 KW[
@@ -582,8 +583,13 @@ function plotly_layout(plt::Plot)
         end
         # series_annotations
         for series in series_list(sp)
-            anns = series[:series_annotations]
-            for (xi, yi, str, fnt) in EachAnn(anns, series[:x], series[:y])
+            anns, z = series[:series_annotations], series[:z]
+            for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
+                if RecipesPipeline.is3d(sp) && z isa AVec
+                    scene = plotattributes_out[plotly_scene(sp)]
+                    push!(get!(scene, :annotations, KW[]), plotly_scene_annotation_dict(xi, yi, _cycle(z, i), PlotText(str, fnt)))
+                    continue
+                end
                 push!(
                     plotattributes_out[:annotations],
                     plotly_annotation_dict(
@@ -595,17 +601,35 @@ function plotly_layout(plt::Plot)
             end
         end
 
-        # # arrows
-        # for sargs in seriesargs
-        #     a = sargs[:arrow]
-        #     if sargs[:seriestype] in (:path, :line) && typeof(a) <: Arrow
-        #         add_arrows(sargs[:x], sargs[:y]) do xyprev, xy
-        #             push!(plotattributes_out[:annotations], get_annotation_dict_for_arrow(sargs, xyprev, xy, a))
-        #         end
-        #     end
-        # end
-
-        ispolar(sp) && (plotattributes_out[:direction] = "counterclockwise")
+        # arrows
+        if !RecipesPipeline.is3d(sp) && !ispolar(sp)
+            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
+            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            for series in series_list(sp)
+                (a = series[:arrow]) isa PlotsBase.Arrow || continue
+                color = rgba_string(
+                    plot_color(get_linecolor(series, 1), get_linealpha(series, 1)),
+                )
+                # plotly takes "x" but not "x1" as `axref`
+                xr, yr = string("x", x_idx == 1 ? "" : x_idx), string("y", y_idx == 1 ? "" : y_idx)
+                x, y = series[:x], series[:y]
+                for (side, xs, ys) in ((:head, x, y), (:tail, reverse(x), reverse(y)))
+                    a.side in (side, :both) || continue
+                    PlotsBase.add_arrows(xs, ys) do (x0, y0), (x1, y1)
+                        ann = KW(
+                            :x => xscale(x1), :y => yscale(y1),
+                            :ax => xscale(x0), :ay => yscale(y0),
+                            :xref => xr, :yref => yr, :axref => xr, :ayref => yr,
+                            :text => "", :showarrow => true, :arrowhead => 2,
+                            :arrowsize => (a.headlength + a.headwidth) / 2,
+                            :arrowwidth => get_linewidth(series, 1),
+                            :arrowcolor => color,
+                        )
+                        push!(plotattributes_out[:annotations], ann)
+                    end
+                end
+            end
+        end
 
         plotattributes_out
     end
@@ -629,9 +653,11 @@ function plotly_legendrank!(plotattributes_out::KW, series::Series)
 end
 
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
-    plotattributes_out[:showlegend] = sp[:legend_position] ≢ :none
+    # plotly.js draws one legend for the whole plot: shown if a subplot has one, as the first of those sets it
+    sp[:legend_position] ≡ :none && return get!(plotattributes_out, :showlegend, false)
+    get(plotattributes_out, :showlegend, false) && return
+    plotattributes_out[:showlegend] = true
     legend_position = plotly_legend_pos(sp[:legend_position])
-    sp[:legend_position] ≡ :none && return
     return plotattributes_out[:legend] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
@@ -665,26 +691,15 @@ plotly_legend_position_mapping = let center = 0.5,
         bottomright = (coords = [xright, ybot], xanchor = "right", yanchor = "bottom"),
         topright = (coords = [xright, ytop], xanchor = "right", yanchor = "top"),
         topleft = (coords = [xleft, ytop], xanchor = "left", yanchor = "top"),
-        outertop = (coords = [center, youtertop], xanchor = "upper", yanchor = "middle"),
-        outerbottom = (coords = [center, youterbot], xanchor = "lower", yanchor = "middle"),
-        outerleft = (coords = [xouterleft, center], xanchor = "left", yanchor = "top"),
-        outerright = (coords = [xouterright, center], xanchor = "right", yanchor = "top"),
-        outertopleft = (coords = [xouterleft, ytop], xanchor = "upper", yanchor = "left"),
-        outertopright = (
-            coords = [xouterright, ytop],
-            xanchor = "upper",
-            yanchor = "right",
-        ),
-        outerbottomleft = (
-            coords = [xouterleft, ybot],
-            xanchor = "lower",
-            yanchor = "left",
-        ),
-        outerbottomright = (
-            coords = [xouterright, ybot],
-            xanchor = "lower",
-            yanchor = "right",
-        ),
+        # an outer legend is anchored on its side away from the plot
+        outertop = (coords = [center, youtertop], xanchor = "center", yanchor = "middle"),
+        outerbottom = (coords = [center, youterbot], xanchor = "center", yanchor = "middle"),
+        outerleft = (coords = [xouterleft, center], xanchor = "right", yanchor = "middle"),
+        outerright = (coords = [xouterright, center], xanchor = "left", yanchor = "middle"),
+        outertopleft = (coords = [xouterleft, ytop], xanchor = "right", yanchor = "top"),
+        outertopright = (coords = [xouterright, ytop], xanchor = "left", yanchor = "top"),
+        outerbottomleft = (coords = [xouterleft, ybot], xanchor = "right", yanchor = "bottom"),
+        outerbottomright = (coords = [xouterright, ybot], xanchor = "left", yanchor = "bottom"),
         default = (coords = [xright, ytop], xanchor = "auto", yanchor = "auto"),
     )
 end
@@ -704,15 +719,15 @@ function plotly_legend_pos(v::Tuple{S, Symbol}) where {S <: Real}
 
     if v[2] ≡ :inner
         rect = 0.07, 0.5, 1.0, 0.07, 0.52, 1.0
-        xanchor = xanchors[legend_anchor_index(c)]
-        yanchor = yanchors[legend_anchor_index(s)]
+        xanchor = xanchors[PlotsBase.legend_anchor_index(c)]
+        yanchor = yanchors[PlotsBase.legend_anchor_index(s)]
     else
         rect = -0.15, 0.5, 1.05, -0.15, 0.52, 1.1
-        xanchor = xanchors[4 - legend_anchor_index(c)]
-        yanchor = yanchors[4 - legend_anchor_index(s)]
+        xanchor = xanchors[4 - PlotsBase.legend_anchor_index(c)]
+        yanchor = yanchors[4 - PlotsBase.legend_anchor_index(s)]
     end
     return (
-        coords = legend_pos_from_angle(v[1], rect...),
+        coords = PlotsBase.legend_pos_from_angle(v[1], rect...),
         xanchor = xanchor,
         yanchor = yanchor,
     )
@@ -773,6 +788,7 @@ get_plotly_marker(k, def) = get(
     k,
     def,
 )
+get_plotly_marker(::PlotsBase.Shapes.Shape, def) = "circle"  # plotly has no custom markers, the series warns about it
 
 # find indices of axes to which the subplot links to
 function plotly_link_indices(plt::Plot, sp::Subplot)
@@ -815,6 +831,13 @@ plotly_data(v) = v ≢ nothing ? collect(v) : v
 plotly_data(v::AbstractArray) = v
 plotly_data(surf::Surface) = surf.surf
 plotly_data(v::AbstractArray{R}) where {R <: Rational} = float(v)
+
+# the center of the first pixel and the size of one, from the edges of an image
+function plotly_image_pixels(edges, n)
+    d = (last(edges) - first(edges)) / n
+    return first(edges) + d / 2, d
+end
+plotly_rgba(c) = (c = RGBA(c); (round.(Int, 255 .* (red(c), green(c), blue(c)))..., alpha(c)))
 
 plotly_native_data(axis::Axis, a::Surface) = Surface(plotly_native_data(axis, a.surf))
 plotly_native_data(axis::Axis, data::AbstractArray) =
@@ -861,7 +884,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:xaxis] = "x$spidx"
         plotattributes_out[:yaxis] = "y$spidx"
         plotattributes_out[:zaxis] = "z$spidx"
-        plotattributes_out[:scene] = "scene$spidx"
+        plotattributes_out[:scene] = string(plotly_scene(sp))
     else
         x_idx, y_idx = length(plt.subplots) > 1 ? plotly_link_indices(plt, sp) : ("", "")
         plotattributes_out[:xaxis] = "x$(x_idx)"
@@ -931,6 +954,7 @@ function plotly_series(plt::Plot, series::Series)
             :coloring => filled ? "fill" : "lines",
             :showlabels => series[:contour_labels] == true,
         )
+        plotattributes_out[:line] = KW(:width => series[:linewidth], :dash => string(get_linestyle(series)))
         # Plotly does not support arbitrary sets of contours
         # (https://github.com/plotly/plotly.js/issues/4503)
         # so we distinguish AbstractRanges and AbstractVectors
@@ -972,6 +996,7 @@ function plotly_series(plt::Plot, series::Series)
                 :color =>
                     rgba_string(plot_color(series[:linecolor], series[:linealpha])),
                 :highlightwidth => series[:linewidth],
+                :width => clamp(series[:linewidth], 1, 16),  # the range plotly.js takes
             )
             plotattributes_out[:contours] =
                 KW(:x => wirelines, :y => wirelines, :z => wirelines)
@@ -1034,6 +1059,12 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
         end
         plotattributes_out[:showscale] = hascolorbar(sp)
+    elseif st ≡ :image
+        plotattributes_out[:type] = "image"
+        plotattributes_out[:colormodel] = "rgba"
+        plotattributes_out[:z] = [plotly_rgba.(row) for row in eachrow(z)]
+        plotattributes_out[:x0], plotattributes_out[:dx] = plotly_image_pixels(x, size(z, 2))
+        plotattributes_out[:y0], plotattributes_out[:dy] = plotly_image_pixels(y, size(z, 1))
     else
         @maxlog_warn "Plotly: seriestype $st isn't supported."
         return KW()
@@ -1140,6 +1171,7 @@ function plotly_series_shapes(plt::Plot, series::Series, clims)
         :yaxis => "y$(y_idx)",
         :name => series[:label],
         :legendgroup => series[:label],
+        :colorbar => plotly_colorbar(series[:subplot]),
     )
 
     x, y = (
@@ -1224,9 +1256,11 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
     isscatter = st in (:scatter, :scatter3d, :scattergl)
     hasmarker = isscatter || series[:markershape] ≢ :none
     hasline = st in (:path, :path3d, :straightline)
+    fr = series[:fillrange]
+    tozero = fr ≡ true || fr == 0
     hasfillrange =
         st in (:path, :scatter, :scattergl, :straightline) &&
-        (isa(series[:fillrange], AbstractVector) || isa(series[:fillrange], Tuple))
+        (fr isa Union{AbstractVector, Tuple} || fr isa Real && !tozero)
 
     segments = collect(series_segments(series, st))
     plotattributes_outs = fill(KW(), (hasfillrange ? 2 : 1) * length(segments))
@@ -1248,9 +1282,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             else
                 hasline ? "lines" : "none"
             end
-            if series[:fillrange] == true ||
-                    series[:fillrange] == 0 ||
-                    isa(series[:fillrange], Tuple)
+            if tozero || fr isa Tuple
                 plotattributes_out[:fill] = "tozeroy"
                 plotattributes_out[:fillcolor] = rgba_string(
                     plot_color(get_fillcolor(series, clims, i), get_fillalpha(series, i)),
@@ -1289,17 +1321,10 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             else
                 mcolor
             end
-            lcolor = rgba_string(
-                plot_color(
-                    get_markerstrokecolor(series, i),
-                    get_markerstrokealpha(series, i),
-                ),
-            )
-            lcolor_next =
-                plot_color(
-                get_markerstrokecolor(series, i + 1),
-                get_markerstrokealpha(series, i + 1),
-            ) |> rgba_string
+            # plotly draws `:vline` and `:hline` with their outline only, which takes the marker color as on the other backends
+            stroke(j, mc) = _cycle(series[:markershape], j) in (:vline, :hline) ? mc :
+                rgba_string(plot_color(get_markerstrokecolor(series, j), get_markerstrokealpha(series, j)))
+            lcolor, lcolor_next = stroke(i, mcolor), stroke(i + 1, mcolor_next)
 
             plotattributes_out[:marker] = KW(
                 :symbol => get_plotly_marker(
@@ -1344,33 +1369,30 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             # series, one for series being filled to) instead of one
             plotattributes_out_fillrange = deepcopy(plotattributes_out)
             plotattributes_out_fillrange[:showlegend] = false
-            # if fillrange is provided as real or tuple of real, expand to array
-            if typeof(series[:fillrange]) <: Real
-                plotattributes_out[:fillrange] = fill(series[:fillrange], length(rng))
-            elseif typeof(series[:fillrange]) <: Tuple
-                f1 =
-                    (fr1 = series[:fillrange][1]) |> typeof <: Real ?
-                    fill(fr1, length(rng)) : fr1[rng]
-                f2 =
-                    (fr2 = series[:fillrange][2]) |> typeof <: Real ?
-                    fill(fr2, length(rng)) : fr2[rng]
-                plotattributes_out[:fillrange] = (f1, f2)
-            end
-            if isa(series[:fillrange], AbstractVector)
-                plotattributes_out_fillrange[:y] = series[:fillrange][rng]
+            get!(plotattributes_out_fillrange, :line, KW())[:width] = 0
+            plotattributes_out_fillrange[:mode] = "lines"
+            delete!(plotattributes_out_fillrange, :marker)
+            # an infinite fillrange goes to the edge of the plot area
+            ymin, ymax = axis_limits(sp, :y)
+            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
+            if !isa(fr, Tuple)
+                plotattributes_out_fillrange[:y] = edge.(_cycle(fr, rng))
+                plotattributes_out_fillrange[:hoverinfo] = "skip"
                 delete!(plotattributes_out_fillrange, :fill)
                 delete!(plotattributes_out_fillrange, :fillcolor)
             else
                 # if fillrange is a tuple with upper and lower limit, plotattributes_out_fillrange
                 # is the series that will do the filling
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
-                    PlotsBase.concatenate_fillrange(x[rng], series[:fillrange])
+                    PlotsBase.concatenate_fillrange(x[rng], map(f -> edge.(_cycle(f, rng)), fr))
                 plotattributes_out_fillrange[:fill] = "toself"
-                plotattributes_out_fillrange[:line][:width] = 0
-                plotattributes_out_fillrange[:mode] = "lines"
-                delete!(plotattributes_out_fillrange, :marker)
                 delete!(plotattributes_out, :fill)
                 delete!(plotattributes_out, :fillcolor)
+                # the legend shows the fill when the line can't be seen
+                if get_linealpha(series, i) == 0 || get_linewidth(series, i) == 0
+                    plotattributes_out_fillrange[:showlegend] = plotattributes_out[:showlegend]
+                    plotattributes_out[:showlegend] = false
+                end
             end
 
             plotattributes_outs[(2k - 1):(2k)] =
@@ -1378,10 +1400,31 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         else
             plotattributes_outs[k] = plotattributes_out
         end
-        plotattributes_outs[k] = merge(plotattributes_outs[k], series[:extra_kwargs])
+        j = hasfillrange ? 2k : k
+        plotattributes_outs[j] = merge(plotattributes_outs[j], series[:extra_kwargs])
     end
     isscatter && !hasfillrange && length(segments) > 1 &&
         (plotattributes_outs = plotly_merge_points(plotattributes_outs))
+
+    # the markers of a path of steps are a series of their own, so a trace without points shows them in the legend
+    if (msh = _cycle(get(series.plotattributes, :legend_markershape, :none), 1)) ≢ :none &&
+            (j = findfirst(d -> get(d, :showlegend, false), plotattributes_outs)) ≢ nothing
+        key = deepcopy(plotattributes_outs[j])
+        plotattributes_outs[j][:showlegend] = false
+        foreach(k -> haskey(key, k) && (key[k] = [nothing]), (:x, :y, :r, :theta))
+        key[:mode] = "lines+markers"
+        mc = rgba_string(plot_color(get_markercolor(series, clims, 1), get_markeralpha(series, 1)))
+        key[:marker] = KW(
+            :symbol => get_plotly_marker(msh, string(msh)),
+            :size => 2first(series[:markersize]),
+            :color => mc,
+            :line => KW(
+                :color => msh in (:vline, :hline) ? mc : rgba_string(plot_color(get_markerstrokecolor(series, 1), get_markerstrokealpha(series, 1))),
+                :width => first(series[:markerstrokewidth]),
+            ),
+        )
+        insert!(plotattributes_outs, j + 1, key)
+    end
 
     if series[:line_z] ≢ nothing
         push!(plotattributes_outs, plotly_colorbar_hack(series, plotattributes_base, :line))

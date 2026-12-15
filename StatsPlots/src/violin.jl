@@ -8,10 +8,11 @@ function violin_coords(
         wts = nothing,
         trim::Bool = false,
         bandwidth = KernelDensity.default_bandwidth(y),
+        kernel = Normal,
     )
     kd =
-        wts ≡ nothing ? KernelDensity.kde(y, npoints = 200, bandwidth = bandwidth) :
-        KernelDensity.kde(y, weights = weights(wts), npoints = 200, bandwidth = bandwidth)
+        wts ≡ nothing ? KernelDensity.kde(y; npoints = 200, bandwidth, kernel) :
+        KernelDensity.kde(y; weights = weights(wts), npoints = 200, bandwidth, kernel)
     if trim
         xmin, xmax = PlotsBase.ignorenan_extrema(y)
         inside = Bool[xmin ≤ x ≤ xmax for x in kd.x]
@@ -36,6 +37,7 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
         show_median = false,
         quantiles = Float64[],
         bandwidth = KernelDensity.default_bandwidth(filter(isfinite, y)),
+        kernel = Normal,
     )
     # if only y is provided, then x will be UnitRange 1:size(y,2)
     if typeof(x) <: AbstractRange
@@ -62,6 +64,7 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
             trim = trim,
             wts = wts ≡ nothing ? nothing : wts[inds],
             bandwidth = bandwidth,
+            kernel = kernel,
         )
         isempty(widths) && continue
 
@@ -188,6 +191,22 @@ julia> violin(repeat([1,2,3],outer=100),randn(300))
 # ------------------------------------------------------------------------------
 # Grouped Violin
 
+"""
+    groupedviolin(x, y; kw...)
+    groupedviolin!(x, y; kw...)
+
+Draw violin plots of `y` for each value of `x`, with the violins of each `group` placed side by side within an `x` position. If only `y` is given, `x` is `1:size(y, 1)`. Takes the same keyword arguments as `violin`.
+
+# Keyword arguments
+- `spacing = 0.1`: fraction of each group's slot left empty between violins
+- `group`: grouping vector, one violin per group at each `x`
+
+# Example
+```julia
+using StatsPlots
+groupedviolin(repeat(["a", "b"], outer = 100), randn(200), group = repeat(["g1", "g2"], inner = 100))
+```
+"""
 @userplot GroupedViolin
 
 recipetype(::Val{:groupedviolin}, args...) = GroupedViolin(args)

@@ -40,10 +40,29 @@ Sys.isunix() && with(:plotly) do
         @test anns["b"] == (1, 1) && anns["c"] == (2, 3) && anns["d"] == (1, 2)
     end
 
+    @testset "Arrow heads (#4593)" begin
+        arrows(pl) = filter(
+            a -> a[:showarrow], (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl)[:annotations])
+        )
+        @test isempty(arrows(plot(1:3)))
+        anns = arrows(quiver([1, 2, 3], [3, 2, 1]; quiver = ([1, 1, 1], [1, 2, 3])))
+        @test length(anns) == 3
+        @test (anns[1][:ax], anns[1][:ay], anns[1][:x], anns[1][:y]) == (1, 3, 2, 4)
+        head, tail = arrows(plot(1:3; arrow = :both))
+        @test (head[:ax], head[:ay], head[:x], head[:y]) == (2, 2, 3, 3)
+        @test (tail[:ax], tail[:ay], tail[:x], tail[:y]) == (2, 2, 1, 1)
+        @test only(arrows(plot(plot(1:2; arrow = true), plot(1:2))))[:axref] == "x"
+    end
+
     @testset "Contours" begin
         x = (-2π):0.1:(2π)
         y = (-π):0.1:π
         z = cos.(y) .* sin.(x')
+
+        @testset "Contour line style" begin
+            line = only(PlotsBase.plotly_series(contour(z; linewidth = 3, linestyle = :dash)))[:line]
+            @test line[:width] == 3 && line[:dash] == "dash"
+        end
 
         @testset "Contour numbers" begin
             @testset "Default" begin
@@ -127,6 +146,10 @@ Sys.isunix() && with(:plotly) do
         @test marker[:showscale]
         @test marker[:colorbar][:title][:text] == "z"
         @test marker[:colorbar][:x] == last(PlotsBase.Plotly.plotly_domain(pl[1])[1])
+        # and so does a bar, drawn as shapes
+        pl = bar(1:3; marker_z = 1:3, colorbar_title = "z")
+        PlotsBase.prepare_output(pl)
+        @test last(PlotsBase.plotly_series(pl))[:marker][:colorbar][:title][:text] == "z"
 
         cb = cbar(heatmap(rand(10, 10); colorbar_ticks = ([0.2, 0.8], ["lo", "hi"])))
         @test cb[:tickmode] == "array"
@@ -163,6 +186,15 @@ Sys.isunix() && with(:plotly) do
         t = first(PlotsBase.plotly_series(plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1])))
         # a polygon for each side of the gap, which `toself` closes on its own
         @test t[:fill] == "toself" && count(isnan, t[:y]) == 1 && length(t[:x]) == 9
+        # a gap in the data splits the line, each part takes its part of the ribbon
+        fills = filter(t -> get(t, :fill, nothing) == "toself", PlotsBase.plotly_series(plot(1:5, [1, 2, NaN, 2, 1]; ribbon = 0.5)))
+        @test [t[:x] for t in fills] == [[1, 2, 2, 1], [4, 5, 5, 4]]
+    end
+
+    @testset "Ribbon without a line shows its fill in the legend (#3162)" begin
+        legend(; kw...) = [t[:showlegend] for t in PlotsBase.plotly_series(plot(1:3; ribbon = 0.5, label = "a", kw...))]
+        @test legend(linealpha = 0) == legend(linewidth = 0) == [true, false]
+        @test legend() == [false, true]
     end
 
     @testset "Scatter with markers per point (#3778)" begin
@@ -174,6 +206,32 @@ Sys.isunix() && with(:plotly) do
         @test length(PlotsBase.plotly_series(scatter(1:3, 1:3, 1:3; markersize = 1:3))) == 1
         # plotly draws markers of varying size at 0.7 opacity unless told otherwise
         @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
+    end
+
+    @testset "Legend of a subplot that is not the last" begin
+        l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
+        @test l[:showlegend] && l[:legend][:xanchor] == "left"
+        @test !PlotsBase.plotly_layout(plot(plot(1:2; legend = false), plot(1:2; legend = false)))[:showlegend]
+    end
+
+    @testset "Outer legends sit outside the plot" begin
+        for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
+            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
+            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+        end
+        # a legend placed by its angle
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
+    end
+
+    @testset "Steps show their marker in the legend (#4928)" begin
+        traces = PlotsBase.plotly_series(plot(1:3; seriestype = :steppost, marker = :circle, label = "a"))
+        key = only(filter(t -> t[:showlegend], traces))
+        @test key[:mode] == "lines+markers" && key[:marker][:symbol] == "circle" && key[:x] == [nothing]
+        @test length(PlotsBase.plotly_series(plot(1:3; seriestype = :steppost))) == 1
+        key = only(filter(t -> t[:showlegend], PlotsBase.plotly_series(plot(1:3; seriestype = :steppost, marker = :vline, c = :red, label = "a"))))
+        @test key[:marker][:line][:color] == "rgba(255, 0, 0, 1.000)"
     end
 
     @testset "Legend order" begin
@@ -207,6 +265,15 @@ Sys.isunix() && with(:plotly) do
         @test traces[1][:mode] == "lines"
         @test traces[2][:mode] == "lines+markers"
         @test haskey(traces[2], :marker)
+    end
+
+    @testset "Fill to a number or to the edge of the plot area (#4075)" begin
+        bound(fr) = first(PlotsBase.plotly_series(plot([1, 2], [0.5, 0.5]; fillrange = fr, ylims = (0, 2), markershape = :circle)))
+        @test bound(Inf)[:y] == [2, 2] && bound(-Inf)[:y] == [0, 0]
+        @test bound(1)[:y] == [1, 1] && !haskey(bound(1), :marker)
+        @test bound((0.5, Inf))[:y] == [0.5, 0.5, 2, 2]
+        @test length(PlotsBase.plotly_series(scatter(1:3; ribbon = 0.5))) == 2
+        @test last(PlotsBase.plotly_series(plot(1:3; ribbon = 0.5, test = "me")))[:test] == "me"
     end
 
     @testset "Extra kwargs" begin
@@ -247,6 +314,26 @@ Sys.isunix() && with(:plotly) do
         @test minor[:ticks] == "inside"
         @test !minor[:showgrid]
         @test xaxis(plot(1:10; minorgrid = true))[:minor][:showgrid]
+    end
+
+    @testset "Wireframe line width" begin
+        s = only(PlotsBase.plotly_series(wireframe(1:3, 1:3, [1 2 3; 2 3 4; 3 4 5]; linewidth = 3)))
+        @test s[:contours][:x][:width] == 3
+    end
+
+    @testset "Log tick labels as superscripts (#3959)" begin
+        pl = plot([1, 1.0e-4]; yscale = :log10, yticks = [1.0e-4, 1])
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.plotly_layout(pl)[:yaxis][:ticktext] == ["10<sup>−4</sup>", "10<sup>0</sup>"]
+    end
+
+    @testset "3D subplots keep their axes" begin
+        t = 1:3
+        pl = plot(path3d(t, t, t; zscale = :log10, zlabel = "z1"), path3d(t, t, t; xlabel = "x2"))
+        l = PlotsBase.plotly_layout(pl)
+        @test l[:scene][:zaxis][:type] == "log" && l[:scene][:zaxis][:title] == "z1"
+        @test l[:scene2][:xaxis][:title] == "x2"
+        @test [s[:scene] for s in PlotsBase.plotly_series(pl)] == ["scene", "scene2"]
     end
 
     @testset "3D scene aspect" begin
@@ -324,6 +411,14 @@ Sys.isunix() && with(:plotly) do
         @test all(endswith.(PlotsBase.plotly_series(pl)[1][:x], ["0$i:00:00" for i in 1:3]))
     end
 
+    @testset "Polar plot turned by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
+        pl = plot(1:5; proj = :polar, theta_offset = π / 2, xflip = true)
+        PlotsBase.prepare_output(pl)
+        angularaxis = PlotsBase.plotly_layout(pl)[:polar][:angularaxis]
+        @test angularaxis[:rotation] ≈ 90
+        @test angularaxis[:direction] == "clockwise"
+    end
+
     @testset "Polar subplot domain (#2963)" begin
         pl = plot(plot(), plot(1:5, proj = :polar))
         PlotsBase.prepare_output(pl)
@@ -343,6 +438,48 @@ Sys.isunix() && with(:plotly) do
         zs = [x^2 + y^2 for x in xs, y in xs]
         @test_throws ArgumentError PlotsBase.plotly_series(surface(xs, zs, xs))
         @test PlotsBase.plotly_series(surface(xs, xs, zs))[1][:type] == "surface"
+    end
+
+    @testset "Images are drawn as an image trace (#5050)" begin
+        trace = only(PlotsBase.plotly_series(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        @test trace[:type] == "image"
+        @test trace[:z] == [[(255, 0, 0, 1.0), (0, 0, 255, 1.0)]]
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (1, 1, 1, 1)
+        trace = only(PlotsBase.plotly_series(plot(0:10:30, 1:2, fill(Gray(0.2), 2, 3))))
+        @test trace[:z][1][1] == (51, 51, 51, 1.0)
+        @test (trace[:x0], trace[:dx], trace[:y0], trace[:dy]) == (5, 10, 1, 1)
+    end
+
+    @testset "Shape markers are drawn as circles" begin
+        for pl in (scatter(1:3; markershape = PlotsBase.Shape(:star5)), scatter3d(1:3, 1:3, 1:3; markershape = PlotsBase.Shape(:star5)))
+            @test all(t -> t[:marker][:symbol] == "circle", PlotsBase.plotly_series(pl))
+        end
+    end
+
+    @testset "Line markers take the marker color" begin
+        stroke(m) = first(PlotsBase.plotly_series(scatter(1:2; m, c = :red, msc = :black)))[:marker][:line][:color]
+        @test stroke(:vline) == stroke(:hline) == "rgba(255, 0, 0, 1.000)"
+        @test stroke(:circle) == "rgba(0, 0, 0, 1.000)"
+    end
+
+    @testset "markerstrokestyle is not supported (#4877)" begin
+        delete!(get!(Set{Symbol}, PlotsBase._already_warned, :plotly), :markerstrokestyle)
+        @test_logs (:warn, r"markerstrokestyle not supported") scatter(1:2; markerstrokestyle = :dash)
+    end
+
+    @testset "3d annotations are placed in the scene (#362)" begin
+        pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        ann = only(lay[:scene][:annotations])
+        @test (ann[:x], ann[:y], ann[:z], ann[:text]) == (1, 2, 3, "Hej")
+    end
+
+    @testset "series annotations of a 3d plot are placed in the scene" begin
+        pl = scatter3d([0, 1, 0], [0, 0, 1], [0, 1, 2]; series_annotations = ["A", "B", "C"])
+        lay = PlotsBase.plotly_layout(pl)
+        @test isempty(lay[:annotations])
+        @test [(a[:x], a[:y], a[:z], a[:text]) for a in lay[:scene][:annotations]] == [(0, 0, 0, "A"), (1, 0, 1, "B"), (0, 1, 2, "C")]
     end
 
     @testset "Requirejs" begin

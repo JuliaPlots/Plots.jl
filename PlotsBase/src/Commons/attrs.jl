@@ -462,6 +462,7 @@ const _subplot_defaults = KW(
     :annotation_font_color => :match,
     :projection => :none,             # can also be :polar or :3d
     :projection_type => :auto,        # can also be :ortho(graphic) or :persp(ective)
+    :theta_offset => 0,
     :aspect_ratio => :auto,           # choose from :none or :equal
     :margin => 3mm,
     :left_margin => :match,
@@ -553,6 +554,7 @@ const _suppress_warnings = Set{Symbol}(
         :subplot_index,
         :series_plotindex,
         :series_index,
+        :legend_markershape,
         :link,
         :plot_object,
         :primary,
@@ -638,11 +640,19 @@ const _all_plot_attrs = _plot_attrs
 const _all_attrs =
     union(_lettered_all_axis_attrs, _all_subplot_attrs, _all_series_attrs, _all_plot_attrs)
 
-# `@add_attributes` adds its attributes after the sets above are built, so it registers them too
+# `@add_attributes` adds its attributes after the sets above are built, so it registers them too,
+# and after `_initial_defaults` is copied, so it adds their defaults there for `reset_defaults`
 function _register_attr!(level::Symbol, key::Symbol)
     push!(getfield(@__MODULE__, Symbol(:_, level, :_attrs)), key)
     push!(getfield(@__MODULE__, Symbol(:_all_, level, :_attrs)), key)
     push!(_all_attrs, key)
+    defaults = getfield(@__MODULE__, Symbol(:_, level, :_defaults))
+    initial = if level ≡ :axis
+        _initial_axis_defaults
+    else
+        _initial_defaults[findfirst(d -> d ≡ defaults, _all_defaults)]
+    end
+    initial[key] = deepcopy(defaults[key])
     return nothing
 end
 
@@ -784,7 +794,8 @@ function default(k::Symbol, v)
     end
     if (axis_k = parse_axis_kw(k)) ≢ nothing
         letter, key = axis_k
-        _axis_defaults_byletter[letter][key] = v
+        # in a new dict, so that the axes made so far keep their defaults
+        (_axis_defaults_byletter[letter] = copy(_axis_defaults_byletter[letter]))[key] = v
         return v
     end
     return k in _suppress_warnings || error("Unknown key: ", k)
@@ -1205,9 +1216,12 @@ if plotattributes[csym] isa ColorPalette
     plotattributes[asym] isa AbstractVector || (α = plotattributes[asym])
     plotattributes[csym] = cgrad(plotattributes[csym], categorical = true, alpha = α)
 elseif !(plotattributes[csym] isa ColorGradient)
-    plotattributes[csym] =
+    plotattributes[csym] = if (sc = get(plotattributes, :seriescolor, nothing)) isa ColorGradient
+        sc
+    else
         typeof(plotattributes[asym]) <: AbstractVector ? cgrad() :
-        cgrad(alpha = plotattributes[asym])
+            cgrad(alpha = plotattributes[asym])
+    end
 end
 
 # get a good default linewidth... 0 for surface and heatmaps

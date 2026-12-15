@@ -31,6 +31,55 @@ using OffsetArrays
     end
 end
 
+@testset "Recipe keywords named like an alias (#4427)" begin
+    struct AliasKwPlot end
+    @recipe function f(::AliasKwPlot; kwarg = 10, nbins = 10)
+        label := "$kwarg $nbins"
+        1:3
+    end
+    struct BinsKwPlot end
+    @recipe function f(::BinsKwPlot; bins = 10)
+        label := "$bins"
+        1:3
+    end
+    label(pl) = pl[1][1][:label]
+    @test label(plot(AliasKwPlot(); kwarg = 5, nbins = 5)) == "5 5"
+    @test label(plot(AliasKwPlot(); bins = 7)) == "10 7"
+    @test label(plot(AliasKwPlot())) == "10 10"
+    @test label(plot(BinsKwPlot(); nbins = 5)) == "5"
+    @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
+end
+
+@testset "Shapes in 3d (#2845)" begin
+    # a concave L, filled as triangles that cover it
+    x, y = [0, 2, 2, 1, 1, 0], [0, 0, 1, 1, 2, 2]
+    tris = PlotsBase.polygon_triangles(x, y, 0.5x)
+    area(a, b, c) = abs((x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a])) / 2
+    @test length(tris) == 4 && sum(t -> area(t...), tris) ≈ 3
+    pl = plot([0, 1, 1, NaN, 2, 3, 3], [0, 0, 1, NaN, 0, 0, 1], zeros(7); seriestype = :shape)
+    sts = [s[:seriestype] for s in pl[1].series_list]
+    @test :mesh3d in sts && :path3d in sts
+    @test length(only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:connections]) == 2
+    # with no polygon to fill, only the outline is drawn
+    pl = plot([0, 1], [0, 1], [0, 1]; seriestype = :shape)
+    @test [s[:seriestype] for s in pl[1].series_list] == [:path3d]
+end
+
+@testset "Keywords of a type recipe for every argument (#4430)" begin
+    struct KwVector
+        x::Vector{Float64}
+    end
+    @recipe function f(::Type{KwVector}, v::KwVector; kwsize = 14)
+        tickfontsize := kwsize
+        v.x
+    end
+    v = KwVector(1:3)
+    sizes(pl) = map(ax -> PlotsBase.tickfont(pl[1][ax]).pointsize, (:xaxis, :yaxis))
+    @test sizes(@test_nowarn plot(v, v; kwsize = 8)) == (8, 8)
+    @test sizes(plot(v, v)) == (14, 14)
+    @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
@@ -63,6 +112,12 @@ end
     pl = plot(1:3; yerror = 1, series_annotations = ["a", "b", "c"])
     @test pl[1][1][:series_annotations] !== nothing
     @test pl[1][2][:series_annotations] === nothing
+
+    # a number in a tuple of error bars or arrows stands for every point
+    bars(pl) = filter(!isnan, pl[1][2][:y])
+    @test bars(plot(1:3; yerror = (0.1, 0.3))) ≈ [0.9, 1.3, 1.9, 2.3, 2.9, 3.3]
+    @test bars(plot(1:3; yerror = ([0.1, 0.2, 0.3], 0.5))) ≈ [0.9, 1.5, 1.8, 2.5, 2.7, 3.5]
+    @test isequal(quiver(1:3, 1:3; quiver = (1, 0.5))[1][1][:y], quiver(1:3, 1:3; quiver = (ones(3), fill(0.5, 3)))[1][1][:y])
 end
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
@@ -106,6 +161,46 @@ end
     end
 end
 
+@testset "line_z follows the points of hline, vline, sticks and steps" begin
+    y = [1, 3, 2]
+    for (pl, lz) in (
+            hline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            vline(y; line_z = 1:3) => repeat(1:3, inner = 3),
+            sticks(1:3, y; line_z = 1:3) => repeat(1:3, inner = 3),
+            plot(1:3, y; seriestype = :steppre, line_z = 1:3) => [1, 1, 2, 2, 3],
+            plot(1:3, y; seriestype = :stepmid, line_z = 1:3) => [1, 1, 2, 2, 3, 3],
+        )
+        @test pl[1][1][:line_z] == lz
+    end
+    # the markers keep one value per point
+    pl = plot(1:3, y; seriestype = :steppost, line_z = 1:3, marker = :circle, marker_z = 1:3)
+    @test pl[1][1][:line_z] == [1, 1, 2, 2, 3]
+    @test pl[1][2][:marker_z] == pl[1][2][:line_z] == 1:3
+end
+
+@testset "pie and colors of zeros, NaN or missing" begin
+    with(:gr) do
+        @test all(s -> all(isfinite, s[:x]), pie(["a", "b"], [0, 0])[1].series_list)
+    end
+    @test PlotsBase.get_colorbar_ticks(heatmap(fill(NaN, 2, 2))[1]) == (Float64[], String[])
+    @test isequal(scatter(1:3; marker_z = [1, missing, 3])[1][1][:marker_z], [1.0, NaN, 3.0])
+end
+
+@testset "series annotations of sticks and steps stay at the given points" begin
+    with(:gr) do
+        x, y, a = 1:3, [2, 3, 1], ["a", "b", "c"]
+        for pl in (
+                sticks(x, y; series_annotations = a),
+                sticks(x, y; series_annotations = a, marker = :circle),
+                plot(x, y; seriestype = :stepmid, series_annotations = a),
+                plot(x, y; seriestype = :steppre, series_annotations = a, marker = :circle),
+            )
+            s = only(filter(s -> s[:series_annotations] ≢ nothing, pl[1].series_list))
+            @test s[:x] == x && s[:y] == y
+        end
+    end
+end
+
 @testset "3D plot of a function of two variables" begin
     # a function draws as the matrix of its values does, #4628
     x = 0:0.5:1
@@ -117,6 +212,17 @@ end
         @test_nowarn png(pl, tempname() * ".png")
     end
     @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
+end
+
+@testset "contour3d draws its lines at the height of their level" begin
+    with(:gr) do
+        x = range(-1, 1; length = 20)
+        z = [xi^2 + yi^2 for yi in x, xi in x]
+        s = contour3d(x, x, z; levels = [0.25, 0.5])[1][1]
+        @test s[:seriestype] ≡ :path3d
+        @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
+        @test isequal(s[:line_z], s[:z])
+    end
 end
 
 @testset "vline, vspan" begin
@@ -144,10 +250,29 @@ end
     @test_nowarn plot(data, linetype = :steppost)
 end
 
+@testset "steps on categories" begin
+    @test plot(["a", "b", "c"], [1, 3, 2]; seriestype = :steppre)[1][1][:x] == [0.5, 0.5, 1.5, 1.5, 2.5]
+    @test plot([1, 3, 2], ["a", "b", "c"]; seriestype = :steppost)[1][1][:y] == [0.5, 0.5, 1.5, 1.5, 2.5]
+end
+
+@testset "sticks of categories" begin
+    pl = sticks(["a", "b", "c"], [1, 3, 2])
+    @test filter(!isnan, pl[1][1][:x]) == [0.5, 0.5, 1.5, 1.5, 2.5, 2.5]
+    @test pl[1][:xaxis][:discrete_values] == ["a", "b", "c"]
+end
+
 @testset "offset axes" begin
     tri = OffsetVector(vcat(1:5, 4:-1:1), 11:19)
     sticks = plot(tri, seriestype = :sticks)
     @test length(sticks) == 1
+    # a matrix keeps its indices as x and y
+    pl = with(() -> surface(OffsetMatrix(rand(3, 4), 0:2, -1:2)), :gr)
+    @test pl[1][1][:x] == -1:2 && pl[1][1][:y] == 0:2
+    @test !Base.has_offset_axes(pl[1][1][:z].surf)
+    @test sprint(show, MIME("image/png"), pl) isa String
+    # values given per point pair with the data in order
+    ov = OffsetVector([1.0, 2, 3], -1:1)
+    @test first(plot(ov; ribbon = ov)[1][1][:fillrange]) == zeros(3)
 end
 
 @testset "offset images" begin
@@ -159,10 +284,9 @@ end
     @test length(plt) == 1
 
     data = OffsetMatrix(rand(11, 11), -5:5, -5:5)
-    @test_broken begin
-        plt = plot(data)
-        length(plt) == 1
-    end
+    plt = plot(data)
+    @test length(plt.series_list) == 11
+    @test plt[1][1][:x] == -5:5
 end
 
 @testset "image axes" begin
@@ -276,6 +400,17 @@ with(:gr) do
     end
 end
 
+@testset "plots_heatmap of a matrix" begin
+    with(:gr) do
+        z = [1 2 3; 4 5 6]
+        for pl in (plots_heatmap(z), plots_heatmap(1:3, 1:2, z))
+            s = pl[1][1]
+            @test s[:seriestype] ≡ :shape
+            @test sort(s[:fill_z]) == 1:6
+        end
+    end
+end
+
 @testset "Heatmaps on a curvilinear grid" begin
     # `x` and `y` as matrices, github.com/JuliaPlots/Plots.jl/pull/4298
     x = [Float64(i) for j in 1:3, i in 1:4]
@@ -339,6 +474,8 @@ end
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-10, 10))) == 1.0e-10
     @test bottom(bar([1.5, 1.51]; yscale = :log10, ylims = (1.2, 10))) == 1
     @test minimum(filter(isfinite, bar([1.5, 1.51]; yscale = :log10, ylims = (1.0e-3, 10), permute = (:x, :y))[1][1][:x])) == 1.0e-3
+    # a negative bar takes no part in the baseline
+    @test minimum(filter(>(0), bar([1.5, -2, 15]; yscale = :log10)[1][1][:y])) == 1
 end
 
 @testset "histogram3d" begin
@@ -386,6 +523,32 @@ end
             @test marks[:markercolor] == path[:linecolor] == marks[:seriescolor]
         end
         @test pl[1][1][:linecolor] != pl[1][3][:linecolor]
+    end
+end
+
+@testset "histogram of no data (#931)" begin
+    with(:gr) do
+        for pl in (histogram(Float64[]), histogram([NaN]), stephist(Float64[]), histogram(2))
+            @test all(iszero, filter(isfinite, pl[1][1][:y]))
+        end
+        @test length(histogram2d(Float64[], Float64[])[1].series_list) == 1
+        # one point, or a constant variable, has no correlation to bin by
+        @test length(histogram2d([1.0], [2.0])[1].series_list) == 1
+        @test length(histogram2d(1:10, fill(2.0, 10))[1].series_list) == 1
+    end
+end
+
+@testset "hexbin (#3031)" begin
+    with(:gr) do
+        x, y = [0.0, 0.1, 1.0, 2.0], [0.0, 0.1, 1.0, 1.0]
+        s = hexbin(x, y; bins = 2)[1][1]
+        @test s[:seriestype] ≡ :shape
+        @test sort(s[:fill_z]) == [1, 1, 2]
+        @test count(isnan, s[:x]) == 3
+        @test sort(hexbin(x, y; bins = 2, weights = [1, 2, 3, 4])[1][1][:fill_z]) == [3, 3, 4]
+        @test length(hexbin(x, y; bins = 2, show_empty_bins = true)[1][1][:fill_z]) == 3 * 2 + 2 * 1
+        @test length(hexbin(x, y; bins = (2, 3), show_empty_bins = true)[1][1][:fill_z]) == 3 * 4 + 2 * 3
+        @test isempty(hexbin(Float64[], Float64[])[1][1][:fill_z])
     end
 end
 

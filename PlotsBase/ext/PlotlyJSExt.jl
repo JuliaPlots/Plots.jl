@@ -18,6 +18,7 @@ end
 
 PlotsBase.@extension_static PlotlyJSBackend plotlyjs
 PlotsBase.is_extra_kwarg_supported(::PlotlyJSBackend, k) = true
+PlotsBase.labelfunc(scale::Symbol, ::PlotlyJSBackend) = PlotsBase.labelfunc(scale, PlotsBase.PlotlyBackend())
 
 const _plotlyjs_attrs = PlotsBase.Plotly._plotly_attrs
 const _plotlyjs_seriestypes = PlotsBase.Plotly._plotly_seriestypes
@@ -50,7 +51,11 @@ for (mime, fmt) in (
         "image/eps" => "eps",
     )
     @eval PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{PlotlyJSBackend}) =
-        PlotlyJS.savefig(io, plotlyjs_syncplot(plt), format = $fmt, width = plt[:size][1], height = plt[:size][2])
+        PlotlyJS.savefig(
+        io, plotlyjs_syncplot(plt);
+        format = $fmt, width = plt[:size][1], height = plt[:size][2],
+        scale = $fmt == "png" ? plt[:dpi] / PlotsBase.DPI : 1,
+    )
 end
 
 # Use the Plotly implementation for json and html:

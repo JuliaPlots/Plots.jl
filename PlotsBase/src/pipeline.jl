@@ -139,6 +139,7 @@ function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
                     :x => sx,
                     :y => sy,
                     :fillrange => nothing,
+                    :marker_z => nothing,
                     :label => "",
                     :primary => false,
                 ),
@@ -161,7 +162,23 @@ function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
     return nothing
 end
 
+# the data of a series pair up point by point, but for bars, whose `x` can be their edges, and for the series types
+# of recipes, which give their data their own meaning, as a boxplot of one category for many values
+function _check_data_lengths(kw)
+    x, y, z = map(k -> get(kw, k, nothing), (:x, :y, :z))
+    # a matrix `z` has `x` and `y` along its sides
+    x isa AbstractVector && y isa AbstractVector && z isa Union{Nothing, AbstractVector} || return
+    st = get(kw, :seriestype, :path)
+    get(Commons._typeAliases, st, st) in Commons._all_seriestypes || return
+    n = length(y)
+    length(x) == n || length(x) == n + 1 && st in (:bar, :barbins, :stepbins, :scatterbins) ||
+        throw(ArgumentError("`x` has $(length(x)) values and `y` has $n"))
+    z ≡ nothing || length(z) == n || throw(ArgumentError("`z` has $(length(z)) values and `y` has $n"))
+    return
+end
+
 function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
+    foreach(_check_data_lengths, kw_list)
     # determine global extrema
     xe = ye = ze = NaN, NaN
     for kw in kw_list
@@ -186,6 +203,23 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         kw[:y_extrema] = ye
         kw[:z_extrema] = ze
 
+        # values given point by point pair with the data, which is 1-based by now
+        for (k, v) in kw
+            w = v isa Tuple ? map(RecipesPipeline._one_based, v) : RecipesPipeline._one_based(v)
+            w ≡ v || (kw[k] = w)
+        end
+
+        mz, y = get(kw, :marker_z, nothing), get(kw, :y, nothing)
+        if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y)
+            throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
+        end
+
+        # a missing bound leaves a gap in the fill, as a missing point does in the line
+        nan_missing(v) = v isa AbstractArray && Missing <: eltype(v) ? map(x -> ismissing(x) ? NaN : float(x), v) : v
+        for k in (:ribbon, :fillrange)
+            (v = get(kw, k, nothing)) ≡ nothing && continue
+            kw[k] = v isa Union{Tuple, AVec{<:AVec}} ? map(nan_missing, v) : nan_missing(v)
+        end
         rib = get(kw, :ribbon, default(:ribbon))
         fr = get(kw, :fillrange, default(:fillrange))
         if fr isa Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}
@@ -367,6 +401,10 @@ RecipesPipeline.series_defaults(::Plot) = _series_defaults # in args.jl
 RecipesPipeline.is_seriestype_supported(::Plot, st) = is_seriestype_supported(st)
 
 function RecipesPipeline.add_series!(plt::Plot, plotattributes)
+    if plotattributes[:seriestype] ≡ :quiver  # drawn by the backend
+        quiver_field!(plotattributes)
+        plotattributes[:quiver] = quiver_components(plotattributes)
+    end
     sp = _prepare_subplot(plt, plotattributes)
     if (perm = plotattributes[:permute]) ≢ :none
         letter1, letter2 = perm
