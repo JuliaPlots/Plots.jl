@@ -322,7 +322,8 @@ function gaston_multiplot_pos_size!(dat)
             sp.o ≡ nothing && continue
             # gnuplot screen coordinates: bottom left at 0,0 and top right at 1,1
             gx, gy = x, 1 - y - h
-            sp.o.settings = "set origin $gx, $gy; set size $w, $h; " * sp.o.settings
+            # gnuplot keeps the settings of a plot for the next one of a multiplot, as its labels and grid
+            sp.o.settings = "reset; set origin $gx, $gy; set size $w, $h; " * sp.o.settings
         end
     end
     return nothing
