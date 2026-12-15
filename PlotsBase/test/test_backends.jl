@@ -73,6 +73,14 @@ end
         pl = contour(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; levels = [2, 5])
         @test (@test_logs (:warn, r"spread evenly") show(io, pl)) isa Nothing
 
+        # every series of a polar plot is drawn, with its label, in one frame
+        θ = range(0, 2π, 40)
+        pl = plot([θ θ], [fill(1, 40) fill(2, 40)]; proj = :polar, label = ["inner" "outer"])
+        str = sprint(show, MIME("text/plain"), pl)
+        @test occursin("inner", str) && occursin("outer", str)
+        pl = heatmap(θ, 1:5, rand(5, 40); proj = :polar)
+        @test (@test_logs (:warn, r"polar heatmap is not implemented") show(io, pl)) isa Nothing
+
         pl = plot(map(plot, 1:3)..., layout = (2, 2))
         @test show(io, pl) isa Nothing
 
