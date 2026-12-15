@@ -108,6 +108,8 @@
   `InexactError`
 - Gaston backend: a heatmap draws a cell around each value, where it filled the space between the values, one cell
   less in each direction
+- Gaston backend: a ribbon, or a `fillrange` of two bounds, fills between its bounds, where it filled between the line
+  and the straight line from its first point to its last
 - `ohlc` takes a vector of a concrete `OHLC` type, such as `OHLC.(o, h, l, c)` makes, where only `OHLC[...]` worked
 - GR and PGFPlotsX backends: the series annotations of a 3d plot are put at their points, where they were put at
   their `x` and `y` as in 2d

@@ -336,9 +336,11 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
     if !gsp.is3d && z ≡ nothing
         for (n, seg) in enumerate(series_segments(series, st; check = true))
             i, rng = seg.attr_index, seg.range
-            fr = _cycle(series[:fillrange], 1:length(x[rng]))
+            # a filled path takes the two bounds of its fill after the data, as `gaston_seriesconf!` reads them
+            lo, hi = (fr = series[:fillrange]) isa Tuple ? fr : (y, fr)
+            cols = fr ≡ nothing || st ∉ (:path, :straightline) ? (_cycle(fr, rng),) : (_cycle(lo, rng), _cycle(hi, rng))
             for sc in gaston_seriesconf!(sp, series, n == 1, i)
-                push!(gsp.plots, Gaston.Plot(x[rng], y[rng], fr, sc))
+                push!(gsp.plots, Gaston.Plot(x[rng], y[rng], cols..., sc))
             end
         end
     else
@@ -430,13 +432,15 @@ function gaston_seriesconf!(
         fc = gaston_color(get_fillcolor(series, i), get_fillalpha(series, i))
         fs = gaston_fillstyle(get_fillstyle(series, i))
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
-        curveconf *= if fr ≢ nothing  # filled curves, but not filled curves with markers
-            "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
+        curveconf = if fr ≢ nothing && st ≢ :path3d  # filled curves, but not filled curves with markers
+            "using 1:3:4 $(curveconf)w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' using 1:2 w lines lc $lc lw $lw dt $dt"
+        elseif fr ≢ nothing
+            curveconf * "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
         elseif series[:markershape] ≡ :none  # simplepath
-            "w lines lc $lc dt $dt lw $lw"
+            curveconf * "w lines lc $lc dt $dt lw $lw"
         else
             pt, ps, mc = gaston_mk_ms_mc(series, clims, i)
-            "w lp lc $mc dt $dt lw $lw pt $pt ps $ps"
+            curveconf * "w lp lc $mc dt $dt lw $lw pt $pt ps $ps"
         end
     elseif st ≡ :shape
         fc = gaston_color(get_fillcolor(series, i), get_fillalpha(series, i))

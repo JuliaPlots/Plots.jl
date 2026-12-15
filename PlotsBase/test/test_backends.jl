@@ -931,6 +931,16 @@ end
     end
 end
 
+@testset "Gaston fills a ribbon between its bounds" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
+        PlotsBase.prepare_output(pl)
+        fill = only(first(pl.o.axes).plots)
+        @test startswith(fill.plotline, "using 1:3:4 ")
+        @test [parse.(Float64, split(l)) for l in eachline(fill.datafile) if !isempty(l)] == [[1, 1, 0.5, 2], [2, 2, 1.5, 3], [3, 1, 0.5, 2]]
+    end
+end
+
 @testset "Gaston draws a cell of a heatmap for each value" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = heatmap([1 2 3; 4 5 6; 7 8 9])
