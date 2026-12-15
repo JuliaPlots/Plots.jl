@@ -106,6 +106,8 @@
   the other backends, where it was drawn in the stroke color, black by default
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
   `InexactError`
+- Gaston backend: a png is drawn by gnuplot's `pngcairo` terminal, which draws dashed lines, the transparency of
+  lines and `:pentagon` markers, where its `png` terminal drew them solid, opaque and as crosses
 - Gaston backend: a heatmap draws a cell around each value, where it filled the space between the values, one cell
   less in each direction
 - Gaston backend: a ribbon, or a `fillrange` of two bounds, fills between its bounds, where it filled between the line

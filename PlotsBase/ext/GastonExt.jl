@@ -170,7 +170,7 @@ for (mime, term) in (
         "image/eps" => "epscairo",
         "application/pdf" => "pdfcairo",
         "application/postscript" => "postscript",
-        "image/png" => "png",
+        "image/png" => "pngcairo",
         "image/svg+xml" => "svg",
         "text/latex" => "tikz",
         "application/x-tex" => "cairolatex",
