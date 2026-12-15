@@ -802,22 +802,22 @@ end
 gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
 gaston_valign(k) = (top = :top, vcenter = :center, bottom = :bottom)[k]
 
-# from the gnuplot docs:
-# - an alpha value of 0 represents a fully opaque color; i.e., "#00RRGGBB" is the same as "#RRGGBB".
-# - an alpha value of 255 (FF) represents full transparency
-gaston_alpha(alpha) = alpha ≡ nothing ? 0 : alpha
-
 gaston_lc_ls_lw(series::Series, clims, i::Int) = (
     gaston_color(get_linecolor(series, clims, i), get_linealpha(series, i)),
     gaston_linestyle(get_linestyle(series, i)),
     get_linewidth(series, i),
 )
 
-gaston_mk_ms_mc(series::Series, clims, i::Int) = (
-    gaston_marker(_cycle(series[:markershape], i), get_markeralpha(series, i)),
-    0.2_cycle(series[:markersize], i),
-    gaston_color(get_markercolor(series, clims, i), get_markeralpha(series, i)),
-)
+function gaston_mk_ms_mc(series::Series, clims, i::Int)
+    ma = get_markeralpha(series, i)
+    # gnuplot draws a marker in one color, so one without fill is drawn open in its stroke color
+    mc = if ma == 0
+        gaston_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
+    else
+        gaston_color(get_markercolor(series, clims, i), ma)
+    end
+    return gaston_marker(_cycle(series[:markershape], i), ma), 0.2_cycle(series[:markersize], i), mc
+end
 
 function gaston_font(f; rot = true, align = true, color = true, scale = 1)
     font = "font '$(f.family),$(round(Int, scale * f.pointsize))'"
@@ -835,7 +835,7 @@ gaston_palette_conf(series) = "; set palette model RGB defined $(gaston_palette(
 
 function gaston_marker(marker, alpha)
     # NOTE: :rtriangle, :ltriangle, :hexagon, :heptagon, :octagon seems unsupported by gnuplot
-    filled = gaston_alpha(alpha) != 1
+    filled = alpha != 0
     marker ≡ :none && return -1
     marker ≡ :pixel && return 0
     marker ∈ (:+, :cross) && return 1
@@ -851,9 +851,10 @@ function gaston_marker(marker, alpha)
     return 1
 end
 
-function gaston_color(col, alpha = 0)
+# gnuplot takes the transparency, where 0 is opaque and 255 (FF) transparent
+function gaston_color(col, a = nothing)
     col = single_color(col)  # in case of gradients
-    col = PlotUtils.alphacolor(col, gaston_alpha(alpha))  # add a default alpha if non existent
+    col = PlotUtils.alphacolor(col, 1 - something(a, alpha(col)))
     return "rgbcolor '#$(PlotUtils.hex(col, :aarrggbb))'"
 end
 

@@ -1081,6 +1081,20 @@ end
     end
 end
 
+@testset "Gaston gives gnuplot the transparency of a color" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot([0, 1], [0 1 2; 1 2 3]; la = [1 0.2 0], c = :red)
+        PlotsBase.prepare_output(pl)
+        @test [match(r"lc rgbcolor '#(..)", p.plotline)[1] for p in first(pl.o.axes).plots] == ["00", "cc", "ff"]
+        pl = scatter(1:2; ma = 1)
+        PlotsBase.prepare_output(pl)
+        @test occursin("pt 7 ", only(first(pl.o.axes).plots).plotline)  # a filled circle
+        pl = scatter(1:2; ma = 0, msa = 1, msc = :red)
+        PlotsBase.prepare_output(pl)
+        @test occursin("pt 6 ps 0.8 lc rgbcolor '#00ff0000'", only(first(pl.o.axes).plots).plotline)  # an open red circle
+    end
+end
+
 @testset "Gaston legend positions, scales, tick labels and mesh3d" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)

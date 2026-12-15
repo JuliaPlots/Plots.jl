@@ -116,6 +116,9 @@
 - Gaston backend: a legend placed by `(x, y)` or by an angle, a scale gnuplot has no log for, `formatter = :none`
   and a surface of matrix `x` and `y` are drawn, and `mesh3d` without `connections` says they are needed, where
   they threw errors
+- Gaston backend: `linealpha`, `fillalpha` and `markeralpha` give gnuplot the transparency, where they gave it the
+  opacity, so an alpha of 1 hid a line and 0 drew it opaque, and `markeralpha = 1` drew open markers. A color keeps its
+  own alpha, and a marker with `markeralpha = 0` and a visible stroke is drawn open in its stroke color
 - An `OffsetArray` keeps its indices as x and y and its values go to the backend 1-based, so `plot`, `surface` and
   `contour` of an `OffsetMatrix` are drawn, where they threw an error on some backends
 - PGFPlotsX backend: images, and heatmaps given the edges of their cells, are drawn, where the LaTeX run failed on
