@@ -398,6 +398,41 @@ with(:gr) do
     @testset "histogram range" begin
         @test histogram(1:10) isa Plot
     end
+
+    @testset "StatsBase histograms" begin
+        SB = PlotsBase.StatsBase
+        h = SB.fit(SB.Histogram, [1, 2, 2, 3, 3, 3], 0.5:1:3.5)
+        @test plot(h)[1][1][:seriestype] ≡ :shape
+        bars, points = plot(h; seriestype = :scatter)[1].series_list  # an x error bar across each bin
+        @test (points[:x], points[:y]) == ([1, 2, 3], [1, 2, 3])
+        @test isequal(bars[:x], [NaN, 0.5, 1.5, NaN, 1.5, 2.5, NaN, 2.5, 3.5])
+        @test plot(h; seriestype = :step)[1][1][:y] == [0, 1, 1, 2, 2, 3, 3, 0]
+        @test length(plot([h, h])[1].series_list) == 2length(plot(h)[1].series_list)
+    end
+
+    @testset "sticks and curves in 3d" begin
+        s = plot(1:2, 1:2, [3, 4]; seriestype = :sticks)[1][1]
+        @test s[:seriestype] ≡ :path3d && isequal(s[:z], [0, 3, NaN, 0, 4, NaN])
+        @test plot([1, -2]; seriestype = :sticks, markershape = :arrow)[1][1][:markershape] == [:uparrow, :downarrow]
+        s = plot([1, 2, 3], [1, 3, 1], [0, 1, 2]; seriestype = :curves)[1][1]
+        @test s[:seriestype] ≡ :path3d && filter(!isnan, s[:z])[[1, end]] == [0, 2]
+        s = plot([1, 2, 3], [1, 3, 1]; seriestype = :curves, fillrange = 0)[1][1]
+        @test length(s[:fillrange]) == length(s[:y]) && all(iszero, filter(!isnan, s[:fillrange]))
+    end
+
+    @testset "line sorts a tuple fillrange with x" begin
+        pl = plot([3, 1, 2], [1, 2, 3]; seriestype = :line, fillrange = ([0, 0, 0], [5, 6, 7]))
+        @test pl[1][1][:fillrange] == ([0, 0, 0], [6, 7, 5])
+    end
+end
+
+@testset "images on a backend without them" begin
+    with(:pgfplotsx) do
+        for img in (rand(Gray, 2, 2), rand(RGB, 2, 2))
+            @test plot(img)[1][1][:seriestype] ≡ :heatmap
+            @test plot(1:2, 1:2, img)[1][1][:seriestype] ≡ :heatmap
+        end
+    end
 end
 
 @testset "plots_heatmap of a matrix" begin

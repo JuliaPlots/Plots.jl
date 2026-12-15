@@ -1547,52 +1547,13 @@ function quiver_using_arrows(plotattributes::AKW)
     # KW[plotattributes]
 end
 
-# function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
-function quiver_using_hack(plotattributes::AKW)
-    is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
-    plotattributes[:seriestype] = :shape
-
-    velocity = error_zipit(plotattributes[:quiver])
-    xorig, yorig = plotattributes[:x], plotattributes[:y]
-
-    # for each point, we create an arrow of velocity vi, translated to the x/y coordinates
-    pts = P2[]
-    for i in 1:max(length(xorig), length(yorig))
-
-        # get the starting position
-        xi = _cycle(xorig, i)
-        yi = _cycle(yorig, i)
-        p = P2((xi, yi))
-
-        v = P2(_quiver_vector(_cycle(velocity, i), xi, yi))
-
-        dist = norm(v)
-        arrow_h = 0.1dist          # height of arrowhead
-        arrow_w = 0.5arrow_h       # halfwidth of arrowhead
-        U1 = v ./ dist             # vector of arrowhead height
-        U2 = P2((-U1[2], U1[1]))   # vector of arrowhead halfwidth
-        U1 = U1 .* arrow_h
-        U2 = U2 .* arrow_w
-
-        ppv = p .+ v
-        nanappend!(pts, P2[p, ppv .- U1, ppv .- U1 .+ U2, ppv, ppv .- U1 .- U2, ppv .- U1])
-    end
-
-    return plotattributes[:x], plotattributes[:y] = RecipesPipeline.unzip(pts[2:end])
-end
-
-# function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 @recipe function f(::Type{Val{:quiver}}, x, y, z)  # COV_EXCL_LINE
     @nospecialize
     quiver_field!(plotattributes)
-    if :arrow in supported_attrs()
-        quiver_using_arrows(plotattributes)
-    else
-        quiver_using_hack(plotattributes)
-    end
+    quiver_using_arrows(plotattributes)
     ()
 end
-@deps quiver shape path
+@deps quiver path
 
 struct VectorField
     f::Function
