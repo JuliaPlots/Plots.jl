@@ -1,5 +1,6 @@
 module IJuliaExt
 
+# COV_EXCL_START
 import PlotsBase: PlotsBase, Plot
 import Base64
 
@@ -51,5 +52,6 @@ function PlotsBase.inline(plt::Plot = PlotsBase.current())
     IJulia.clear_output(true)
     return display(IJulia.InlineDisplay(), plt)
 end
+# COV_EXCL_STOP
 
 end

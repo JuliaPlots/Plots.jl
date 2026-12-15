@@ -66,7 +66,7 @@ split_attribute(plt, key, val::Tuple, indices) =
 Any plotting package specific preprocessing of user or recipe input happens here.
 For example, Plots replaces aliases and expands magic arguments.
 """
-function preprocess_attributes!(plt, plotattributes) end
+function preprocess_attributes!(plt, plotattributes) end  # COV_EXCL_LINE
 
 # TODO: should the Plots version be defined as fallback in RecipesPipeline?
 """
@@ -168,7 +168,7 @@ Setup plot, subplots and layouts.
 For example, Plots creates the backend figure, initializes subplots, expands extrema and
 links subplot axes.
 """
-function plot_setup!(plt, plotattributes, kw_list) end
+function plot_setup!(plt, plotattributes, kw_list) end  # COV_EXCL_LINE
 
 # ## Series recipes
 
@@ -178,14 +178,14 @@ function plot_setup!(plt, plotattributes, kw_list) end
 For attributes given as vector with one element per series, only select the value for
 current series.
 """
-function slice_series_attributes!(plt, kw_list, kw) end
+function slice_series_attributes!(plt, kw_list, kw) end  # COV_EXCL_LINE
 
 """
     process_sliced_series_attributes!(plt, kw_list)
 
 All series attributes are now properly resolved. Any change of the `kw_list` before the application of recipes must come here.
 """
-function process_sliced_series_attributes!(plt, kw_list) end
+function process_sliced_series_attributes!(plt, kw_list) end  # COV_EXCL_LINE
 
 """
     series_defaults(plt)
@@ -219,4 +219,4 @@ Adds the series defined by `kw` to the plot object.
 For example Plots updates the current subplot arguments, expands extrema and pushes the
 the series to the series_list of `plt`.
 """
-function add_series!(plt, kw) end
+function add_series!(plt, kw) end  # COV_EXCL_LINE

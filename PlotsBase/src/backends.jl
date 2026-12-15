@@ -1,7 +1,7 @@
 const _default_supported_syms = :attr, :seriestype, :marker, :style, :scale
 
-_f1_sym(sym::Symbol) = Symbol("is_$(sym)_supported")
-_f2_sym(sym::Symbol) = Symbol("supported_$(sym)s")
+_f1_sym(sym::Symbol) = Symbol("is_$(sym)_supported")  # COV_EXCL_LINE
+_f2_sym(sym::Symbol) = Symbol("supported_$(sym)s")  # COV_EXCL_LINE
 
 struct NoneBackend <: AbstractBackend end
 
@@ -160,6 +160,7 @@ for sym in _default_supported_syms
     end
 end
 
+# COV_EXCL_START
 function backend_defines(be_type::Symbol, be::Symbol)
     be_sym = QuoteNode(be)
     blk = Expr(
@@ -190,6 +191,7 @@ function backend_defines(be_type::Symbol, be::Symbol)
     end
     return blk
 end
+# COV_EXCL_STOP
 
 "extra init step for an extension"
 extension_init(::AbstractBackend) = nothing

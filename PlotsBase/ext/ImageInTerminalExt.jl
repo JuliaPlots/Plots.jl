@@ -3,6 +3,7 @@ module ImageInTerminalExt
 import ImageInTerminal
 import PlotsBase
 
+# COV_EXCL_START
 if ImageInTerminal.ENCODER_BACKEND[] ≡ :Sixel
     get!(ENV, "GKSwstype", "nul")  # disable `gr` output, we display in the terminal instead
     for be in (
@@ -26,5 +27,6 @@ if ImageInTerminal.ENCODER_BACKEND[] ≡ :Sixel
         end
     end
 end
+# COV_EXCL_STOP
 
 end

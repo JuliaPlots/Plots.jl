@@ -119,6 +119,7 @@ function diagnostics(io::IO = stdout)
     return nothing
 end
 
+# COV_EXCL_START
 macro precompile_backend(backend_package)
     abstract_backend = Symbol(backend_package, :Backend)
     return quote
@@ -191,3 +192,4 @@ macro precompile_backend(backend_package)
         end
     end |> esc
 end
+# COV_EXCL_STOP
