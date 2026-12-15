@@ -37,7 +37,7 @@ end
     end
     pl, pread = round_trip(() -> plot(plot(1:3), plot(3:-1:1); layout = (1, 2)))
     @test size(pread.layout) == (1, 2) && pread[2][1][:y] == 3:-1:1
-    for (x, f) in ((Date(2020):Day(1):Date(2020, 1, 3), dateformatter), (DateTime(2020):Hour(1):DateTime(2020, 1, 1, 2), datetimeformatter))
+    for (x, f) in ((Date(2020):Day(1):Date(2020, 1, 3), dateformatter), (DateTime(2020):Hour(1):DateTime(2020, 1, 1, 2), datetimeformatter), (Time(1):Hour(1):Time(3), timeformatter))
         @test round_trip(() -> plot(x, 1:3))[2][1][:xaxis][:formatter] ≡ f
     end
     pl, pread = round_trip(() -> scatter(1:3; markershape = Shape([(0, 0), (1, 0), (0, 1)])))
