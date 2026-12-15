@@ -2,7 +2,7 @@ module HDF5Ext
 
 import HDF5: HDF5, Group, Dataset
 
-import RecipesPipeline: RecipesPipeline, Surface, DefaultsDict, datetimeformatter
+import RecipesPipeline: RecipesPipeline, Surface, DefaultsDict, dateformatter, datetimeformatter, timeformatter
 import PlotUtils: PlotUtils, Colors
 import PlotUtils.ColorSchemes: ColorScheme
 import PlotUtils.Colors: Colorant
@@ -150,7 +150,9 @@ if length(HDF5PLOT_MAP_TELEM2STR) < 1
         "ARRAY" => Array,  # Array{Any} (because Array{T<:Union{Number, String}} natively supported by HDF5)
 
         # Sub-structure types:
+        "T_DATEFORMATTER" => typeof(dateformatter),
         "T_DATETIMEFORMATTER" => typeof(datetimeformatter),
+        "T_TIMEFORMATTER" => typeof(timeformatter),
 
         # Sub-structure types:
         "DEFAULTSDICT" => DefaultsDict,
@@ -195,6 +197,7 @@ _type_for_map(::Type{T}) where {T} = T # Catch-all
 _type_for_map(::Type{T}) where {T <: BoundingBox} = BoundingBox
 _type_for_map(::Type{T}) where {T <: ColorScheme} = ColorScheme
 _type_for_map(::Type{T}) where {T <: Surface} = Surface
+_type_for_map(::Type{T}) where {T <: Shape} = Shape
 
 # Read/write things like type name in attributes
 _write_datatype_attrs(ds::Union{Group, Dataset}, ::Type{T}) where {T} =
@@ -245,8 +248,11 @@ function _write_typed(grp::Group, name::String, v::Length)
     return _write_typeparam_attrs(grp[name], v)
 end
 
-_write_typed(grp::Group, name::String, v::typeof(datetimeformatter)) =
-    _write_datatype_attrs(set_value!(grp, name, string(v)), typeof(datetimeformatter))  # Just write something that helps reader
+for f in (dateformatter, datetimeformatter, timeformatter)
+    @eval _write_typed(grp::Group, name::String, v::typeof($f)) =
+        _write_datatype_attrs(set_value!(grp, name, string(v)), typeof($f))  # Just write something that helps reader
+    @eval _read(::Type{typeof($f)}, ds::Dataset) = $f
+end
 
 _write_typed(grp::Group, name::String, v::Array{T}) where {T <: Number} =
     (set_value!(grp, name, v); nothing)  # No need to _write_datatype_attr
@@ -398,7 +404,6 @@ function _read(::Type{Length}, ds::Dataset)
     v = HDF5.read(ds)
     return Length{TUNIT, typeof(v)}(v)
 end
-_read(::Type{typeof(datetimeformatter)}, ds::Dataset) = datetimeformatter
 
 # Helper functions for reading in complex data structures
 
