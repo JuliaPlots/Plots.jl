@@ -1133,4 +1133,4 @@ more details.
     xyz
 end
 
-@recipe f(g::AbstractGraph) = GraphPlot(get_source_destiny_weight(get_adjacency_list(g)))
+@recipe f(g::AbstractGraph) = GraphPlot((g,))

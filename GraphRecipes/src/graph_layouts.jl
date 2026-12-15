@@ -15,13 +15,14 @@ end
 
 function spectral_graph(
         adjmat::AbstractMatrix;
+        dim = 2,
         node_weights::AbstractVector = ones(size(adjmat, 1)),
         kw...,
     )
     positions =
-        NetworkLayout.spectral(adjmat; nodeweights = convert(Vector{Float64}, node_weights))
+        NetworkLayout.spectral(adjmat; dim, nodeweights = convert(Vector{Float64}, node_weights))
 
-    return points(3, positions)
+    return points(dim, positions)
 end
 
 spectral_graph(
