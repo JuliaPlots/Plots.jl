@@ -54,8 +54,6 @@
     @test !PlotsBase.ok(1, 2, NaN)
     @test PlotsBase.ok((1, 2, 3))
     @test !PlotsBase.ok((1, 2, NaN))
-    @test PlotsBase.nansplit([1, 2, NaN, 3, 4]) == [[1.0, 2.0], [3.0, 4.0]]
-    @test PlotsBase.nanvcat([1, NaN]) |> length == 4
 
     @test PlotsBase.Commons.inch2px(1) isa AbstractFloat
     @test PlotsBase.Commons.px2inch(1) isa AbstractFloat
@@ -153,11 +151,6 @@
     @test PlotsBase.Commons.get_attr_symbol(:x, :lims) ≡ :xlims
 
     @test contains(PlotsBase._document_argument(:bar_position), "bar_position")
-
-    @test PlotsBase.limsType((1, 1)) ≡ :limits
-    @test PlotsBase.limsType(:undefined) ≡ :invalid
-    @test PlotsBase.limsType(:auto) ≡ :auto
-    @test PlotsBase.limsType(NaN) ≡ :invalid
 
     @test PlotsBase.ticks_type([1, 2]) ≡ :ticks
     @test PlotsBase.ticks_type(["1", "2"]) ≡ :labels

@@ -314,10 +314,6 @@ end
 
 isijulia() = :IJulia in nameof.(collect(values(Base.loaded_modules)))
 
-limsType(lims::Tuple{<:Real, <:Real}) = :limits  # COV_EXCL_LINE
-limsType(lims::Symbol) = lims ≡ :auto ? :auto : :invalid
-limsType(lims) = :invalid  # COV_EXCL_LINE
-
 isautop(sp::Subplot) = sp[:projection_type] ≡ :auto
 isortho(sp::Subplot) = sp[:projection_type] ∈ (:ortho, :orthographic)
 ispersp(sp::Subplot) = sp[:projection_type] ∈ (:persp, :perspective)
@@ -328,27 +324,6 @@ recursive_merge(x::AbstractDict...) = merge(recursive_merge, x...)
 recursive_merge(x...) = x[end]
 
 nanappend!(a::AbstractVector, b) = (push!(a, NaN); append!(a, b); nothing)
-
-function nansplit(v::AVec)
-    vs = Vector{eltype(v)}[]
-    while true
-        if (idx = findfirst(isnan, v)) ≡ nothing
-            # no nans
-            push!(vs, v)
-            break
-        elseif idx > 1
-            push!(vs, v[1:(idx - 1)])
-        end
-        v = v[(idx + 1):end]
-    end
-    return vs
-end
-
-function nanvcat(vs::AVec)
-    v_out = zeros(0)
-    foreach(v -> nanappend!(v_out, v), vs)
-    return v_out
-end
 
 # compute one side of a fill range from a ribbon
 function make_fillrange_side(y::AVec, rib)
