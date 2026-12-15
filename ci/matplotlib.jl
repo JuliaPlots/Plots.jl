@@ -43,5 +43,6 @@ else
     ()
 end
 
-CondaPkg.PkgREPL.add([libgcc..., "matplotlib>=3.8"])  # "openssl>=3.4"
+# python 3.15 needs PythonCall 0.9.37, held back here by the JSON compat of PlotlyJS
+CondaPkg.PkgREPL.add([libgcc..., "matplotlib>=3.8", "python<3.15"])  # "openssl>=3.4"
 CondaPkg.status()
