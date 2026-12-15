@@ -864,6 +864,16 @@ with(:pgfplotsx) do
         @test guide_at(:y; yguide_font_valign = :bottom) == "0"
         @test guide_at(:y) == "0.5"
         @test guide_at(:x; xguide_font_halign = :right) == "1"
+
+        # `guide_position` moves a guide away from its tick labels, unless they are on that side
+        label_at(letter; kw...) = match(
+            Regex("$(letter)label style=\\{(.*?), font="),
+            sprint(show, MIME("application/x-tex"), plot(1:3; xguide = "x", yguide = "y", kw...)),
+        ).captures[1]
+        @test label_at(:x; xguide_position = :top) == "at={(0.5,1)},above"
+        @test label_at(:y; yguide_position = :right) == "at={(1,0.5)},below"
+        @test label_at(:x; xmirror = true, xguide_position = :bottom) == "at={(0.5,0)},below"
+        @test guide_at(:x; xmirror = true, xguide_position = :top) == "0.5"
     end
 
     @testset "Points far outside the limits (#685)" begin
