@@ -66,6 +66,9 @@ end
         @test sp[:yaxis][:grid] == sp[:yaxis][:showaxis] == y
         @test sp[:xaxis][:guide] == ""
     end
+    for (value, shown) in ((:yes, true), (:hide, false), ("no", false), (:x, true), (:y, false))
+        @test plot(1:5, xshowaxis = value)[1][:xaxis][:showaxis] ≡ shown
+    end
 end
 
 @testset "Magic axis" begin
