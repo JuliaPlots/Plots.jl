@@ -225,6 +225,13 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
+    @testset "Steps show their marker in the legend (#4928)" begin
+        traces = PlotsBase.plotly_series(plot(1:3; seriestype = :steppost, marker = :circle, label = "a"))
+        key = only(filter(t -> t[:showlegend], traces))
+        @test key[:mode] == "lines+markers" && key[:marker][:symbol] == "circle" && key[:x] == [nothing]
+        @test length(PlotsBase.plotly_series(plot(1:3; seriestype = :steppost))) == 1
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)
