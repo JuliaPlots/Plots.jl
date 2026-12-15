@@ -568,7 +568,9 @@
 ## Breaking changes
 - `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
   bars, whose `x` can be their edges, one longer: other lengths throw an `ArgumentError`, where GR drew a scatter with
-  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980)
+  the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980).
+  The series types of recipes are left to read their data their own way, as `boxplot` and `violin` take one category
+  for many values
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
   cut and a shorter one threw a `BoundsError` when drawing (#4077)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored

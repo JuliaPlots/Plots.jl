@@ -309,6 +309,8 @@ end
     violin(y, show_median = true)
     violin(y, quantiles = [0.1, 0.5, 0.9], linecolor = :white, linewidth = 3)
     violin(y, quantiles = 3, show_mean = true)
+    # one category for each column, as in the tutorial
+    @test show(devnull, violin(["a" "b"], rand(StableRNG(1337), 100, 2))) isa Nothing
 end
 
 @testset "violin df" begin
