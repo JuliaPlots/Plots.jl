@@ -51,24 +51,3 @@ function standalone_html_window(plt::AbstractPlot)
     # restore for other backends
     return _use_local_dependencies[] = old
 end
-
-# uses wkhtmltopdf/wkhtmltoimage: http://wkhtmltopdf.org/downloads.html
-html_to_png(html_fn, png_fn, w, h) = run(
-    `wkhtmltoimage -f png -q --width $w --height $h --disable-smart-width $html_fn $png_fn`,
-)
-
-function show_png_from_html(io::IO, plt::AbstractPlot)
-    # write html to a temporary file
-    html_fn = write_temp_html(plt)
-
-    # convert that html file to a temporary png file using wkhtmltoimage
-    png_fn = tempname(tmpdir_name()) * ".png"
-    w, h = plt.attr[:size]
-    html_to_png(html_fn, png_fn, w, h)
-
-    # now read that file data into io
-    write(io, readall(png_fn))
-    rm(html_fn)
-    rm(png_fn)
-    return nothing
-end
