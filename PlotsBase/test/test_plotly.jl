@@ -225,6 +225,13 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
+    @testset "Steps show their marker in the legend (#4928)" begin
+        traces = PlotsBase.plotly_series(plot(1:3; seriestype = :steppost, marker = :circle, label = "a"))
+        key = only(filter(t -> t[:showlegend], traces))
+        @test key[:mode] == "lines+markers" && key[:marker][:symbol] == "circle" && key[:x] == [nothing]
+        @test length(PlotsBase.plotly_series(plot(1:3; seriestype = :steppost))) == 1
+    end
+
     @testset "Legend order" begin
         function ranks(order)
             pl = plot(rand(2, 3), label = :auto, legend_order = order)
@@ -445,6 +452,12 @@ Sys.isunix() && with(:plotly) do
         for pl in (scatter(1:3; markershape = PlotsBase.Shape(:star5)), scatter3d(1:3, 1:3, 1:3; markershape = PlotsBase.Shape(:star5)))
             @test all(t -> t[:marker][:symbol] == "circle", PlotsBase.plotly_series(pl))
         end
+    end
+
+    @testset "Line markers take the marker color" begin
+        stroke(m) = first(PlotsBase.plotly_series(scatter(1:2; m, c = :red, msc = :black)))[:marker][:line][:color]
+        @test stroke(:vline) == stroke(:hline) == "rgba(255, 0, 0, 1.000)"
+        @test stroke(:circle) == "rgba(0, 0, 0, 1.000)"
     end
 
     @testset "markerstrokestyle is not supported (#4877)" begin
