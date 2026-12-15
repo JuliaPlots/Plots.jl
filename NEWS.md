@@ -439,8 +439,7 @@
 - UnicodePlots backend: histograms and bars are drawn in their series color, not in the default black outline that
   vanishes on dark terminals (#4509)
 - UnicodePlots backend: every series of a polar plot is drawn in one frame, in its color and with its label in the
-  legend, where only the last series was drawn, without its color, label or the title. A polar series type it cannot
-  draw, as `heatmap`, is left out with a warning, where it threw an error
+  legend, where only the last series was drawn, without its color, label or the title
 - GR backend: the room kept for text grows with `thickness_scaling` as the text does, where it was scaled by it a
   second time and squeezed the plot into a corner (#4094)
 - A plot saved as HTML states its encoding, so a browser no longer shows `±` as `Â±` in a large file (#4776)

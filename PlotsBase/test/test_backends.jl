@@ -75,11 +75,9 @@ end
 
         # every series of a polar plot is drawn, with its label, in one frame
         θ = range(0, 2π, 40)
-        pl = plot([θ θ], [fill(1, 40) fill(2, 40)]; proj = :polar, label = ["inner" "outer"])
+        pl = plot([θ θ], [fill(1, 40) fill(2, 40)]; proj = :polar, label = ["inner" "outer"], title = "ttl")
         str = sprint(show, MIME("text/plain"), pl)
-        @test occursin("inner", str) && occursin("outer", str)
-        pl = heatmap(θ, 1:5, rand(5, 40); proj = :polar)
-        @test (@test_logs (:warn, r"polar heatmap is not implemented") show(io, pl)) isa Nothing
+        @test all(s -> occursin(s, str), ("inner", "outer", "ttl"))
 
         pl = plot(map(plot, 1:3)..., layout = (2, 2))
         @test show(io, pl) isa Nothing

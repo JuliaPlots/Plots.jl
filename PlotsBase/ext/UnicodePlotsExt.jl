@@ -221,13 +221,6 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
             zoom = get(sp_kw, :zoom, 1),
             up = get(sp_kw, :up, :z),
         )
-        if ispolar(sp)  # the frame `UnicodePlots.polarplot` makes, for each series to be drawn in with `polarplot!`
-            x = y = [-ylim[2], ylim[2]]
-            kw = (;
-                kw..., xlim = x, ylim = y, xscale = :identity, yscale = :identity, xflip = false, yflip = false,
-                xticks = false, yticks = false, grid = false, border = :none, blend = false,
-            )
-        end
 
         o = UnicodePlots.Plot(x, y, plot_3d ? z : nothing, _canvas_map[canvas]; kw...)
         for series in series_list(sp)
@@ -286,19 +279,14 @@ function addUnicodeSeries!(
     end
 
     if ispolar(sp)
-        if st ∉ (:path, :scatter)
-            @maxlog_warn "PlotsBase(UnicodePlots): polar $st is not implemented"
-            return up
-        end
-        return UnicodePlots.polarplot!(
-            up,
-            x,
-            y;
+        pkw = (;
             rlim = (0, axis_limits(sp, :y)[2]),
             scatter = st ≡ :scatter,
-            color = up_color(st ≡ :scatter ? get_markercolor(series, 1) : get_linecolor(series, 1)),
+            color = up_color(get_linecolor(series, 1)),
             name = addlegend ? series[:label] : "",
         )
+        series ≡ first(series_list(sp)) || return UnicodePlots.polarplot!(up, x, y; pkw...)
+        return UnicodePlots.polarplot(x, y; kw.title, kw.width, kw.height, kw.compact, pkw...)
     end
 
     # special handling (src/interface)
