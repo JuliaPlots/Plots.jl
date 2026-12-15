@@ -193,6 +193,9 @@
   color
 - A `missing` in a `ribbon` or `fillrange` leaves a gap in the fill, as it does in the line, where it threw an error on
   every backend
+- A number in the tuple of `xerror`, `yerror` or `quiver` stands for every point, so `yerror = (0.1, 0.3)` and
+  `quiver = (1, 0.5)` draw, where they threw a `MethodError`, and `yerror = (lower, 0.5)` with a vector `lower` gives each
+  point its own lower error, where all took the first
 - Series annotations of `sticks` and the step series types label the given points, where they went around the points
   of the drawn path, and twice with markers. The GR backend draws no marker of size 0
 - Plots with units that threw: an axis without guide when `unitformat` is a function, `quiver` vectors with units,
