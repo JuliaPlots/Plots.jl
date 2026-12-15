@@ -7,8 +7,8 @@
 [gh-ci-img]: https://github.com/JuliaPlots/Plots.jl/workflows/ci/badge.svg?branch=master
 [gh-ci-url]: https://github.com/JuliaPlots/Plots.jl/actions?query=workflow%3Aci
 
-[pkgeval-img]: https://juliaci.github.io/NanosoldierReports/pkgeval_badges/P/Plots.svg
-[pkgeval-url]: https://juliaci.github.io/NanosoldierReports/pkgeval_badges/report.html
+[juliaperf-img]: https://perf.julialang.org/badges/pkgeval/Plots.svg
+[juliaperf-url]: https://perf.julialang.org/?tab=eco-pkgeval&pkg=Plots
 
 [gitter-img]: https://badges.gitter.im/tbreloff/Plots.jl.svg
 [gitter-url]: https://gitter.im/tbreloff/Plots.jl?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge
@@ -20,7 +20,7 @@
 [docs-dev-url]: https://docs.juliaplots.org/dev
 
 [![][gh-ci-img]][gh-ci-url]
-[![][pkgeval-img]][pkgeval-url]
+[![][juliaperf-img]][juliaperf-url]
 [![project chat](https://img.shields.io/badge/zulip-join_chat-brightgreen.svg)](https://julialang.zulipchat.com/#narrow/stream/236493-plots)
 [![][docs-stable-img]][docs-stable-url]
 [![][docs-dev-img]][docs-dev-url]
