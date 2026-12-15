@@ -265,53 +265,11 @@ const _all_grid_syms = [
 const _all_grid_attrs = [_all_grid_syms; string.(_all_grid_syms); nothing]
 hasgrid(arg::Nothing, letter) = false
 hasgrid(arg::Bool, letter) = arg
-function hasgrid(arg::Symbol, letter)
-    return if arg in _all_grid_syms
-        arg in (:all, :both, :on) || occursin(string(letter), string(arg))
-    else
-        @maxlog_warn "Unknown grid argument $arg; $(get_attr_symbol(letter, :grid)) was set to `true` instead."
-        true
-    end
-end
+hasgrid(arg::Symbol, letter) = arg in (:all, :both, :on, :yes, :show) || occursin(string(letter), string(arg))
 hasgrid(arg::AbstractString, letter) = hasgrid(Symbol(arg), letter)
 
-const _all_showaxis_syms = [
-    :x,
-    :y,
-    :z,
-    :xy,
-    :xz,
-    :yx,
-    :yz,
-    :zx,
-    :zy,
-    :xyz,
-    :xzy,
-    :yxz,
-    :yzx,
-    :zxy,
-    :zyx,
-    :all,
-    :both,
-    :on,
-    :yes,
-    :show,
-    :off,
-    :no,
-    :hide,
-]
 const _all_showaxis_attrs = [_all_grid_syms; string.(_all_grid_syms)]
-showaxis(arg::Nothing, letter) = false
-showaxis(arg::Bool, letter) = arg
-function showaxis(arg::Symbol, letter)
-    return if arg in _all_grid_syms
-        arg in (:all, :both, :on, :yes) || occursin(string(letter), string(arg))
-    else
-        @maxlog_warn "Unknown showaxis argument $arg; $(get_attr_symbol(letter, :showaxis)) was set to `true` instead."
-        true
-    end
-end
-showaxis(arg::AbstractString, letter) = hasgrid(Symbol(arg), letter)
+showaxis(arg, letter) = hasgrid(arg, letter)  # an axis is shown by the same values as its grid
 
 const _all_framestyles = [:box, :semi, :axes, :origin, :zerolines, :grid, :none]
 const _framestyle_aliases = Dict{Symbol, Symbol}(

@@ -59,6 +59,13 @@ end
     end
     @test plot(1:5, showaxis = :y)[1][:yaxis][:showaxis]
     @test !plot(1:5, showaxis = :y)[1][:xaxis][:showaxis]
+    # `grid` and `showaxis` take the same values
+    for (value, x, y) in ((:yes, true, true), (:show, true, true), ("y", false, true), (:hide, false, false))
+        sp = plot(1:5; grid = value, showaxis = value)[1]
+        @test sp[:xaxis][:grid] == sp[:xaxis][:showaxis] == x
+        @test sp[:yaxis][:grid] == sp[:yaxis][:showaxis] == y
+        @test sp[:xaxis][:guide] == ""
+    end
 end
 
 @testset "Magic axis" begin
