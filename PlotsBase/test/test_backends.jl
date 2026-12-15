@@ -179,6 +179,18 @@ end
     end
 end
 
+@testset "series annotations in shapes take the size of their text" begin
+    for be in (:gr, :pythonplot)
+        (be ≡ :gr || haskey(TEST_BACKENDS, :PythonPlot)) || continue
+        with(be) do
+            pl = scatter(1:3; series_annotations = (["a", "bb", "cccc"], Shape(:circle)))
+            @test sprint(show, MIME("image/png"), pl) isa String
+            @test pl[1][1][:markershape] isa Vector{Shape}
+            @test pl[1][1][:markersize][3] ≈ PlotsBase.to_pixels(first(PlotsBase.Annotations.text_size("cccc", 14)))
+        end
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
