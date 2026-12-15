@@ -106,14 +106,21 @@
   the other backends, where it was drawn in the stroke color, black by default
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
   `InexactError`
+- Gaston backend: a png is drawn by gnuplot's `pngcairo` terminal, which draws dashed lines, the transparency of
+  lines and `:pentagon` markers, where its `png` terminal drew them solid, opaque and as crosses
 - Gaston backend: a heatmap draws a cell around each value, where it filled the space between the values, one cell
   less in each direction
+- Gaston backend: a ribbon, or a `fillrange` of two bounds, fills between its bounds, where it filled between the line
+  and the straight line from its first point to its last
 - `ohlc` takes a vector of a concrete `OHLC` type, such as `OHLC.(o, h, l, c)` makes, where only `OHLC[...]` worked
 - GR and PGFPlotsX backends: the series annotations of a 3d plot are put at their points, where they were put at
   their `x` and `y` as in 2d
 - Gaston backend: a legend placed by `(x, y)` or by an angle, a scale gnuplot has no log for, `formatter = :none`
   and a surface of matrix `x` and `y` are drawn, and `mesh3d` without `connections` says they are needed, where
   they threw errors
+- Gaston backend: `linealpha`, `fillalpha` and `markeralpha` give gnuplot the transparency, where they gave it the
+  opacity, so an alpha of 1 hid a line and 0 drew it opaque, and `markeralpha = 1` drew open markers. A color keeps its
+  own alpha, and a marker with `markeralpha = 0` and a visible stroke is drawn open in its stroke color
 - An `OffsetArray` keeps its indices as x and y and its values go to the backend 1-based, so `plot`, `surface` and
   `contour` of an `OffsetMatrix` are drawn, where they threw an error on some backends
 - PGFPlotsX backend: images, and heatmaps given the edges of their cells, are drawn, where the LaTeX run failed on
@@ -130,6 +137,8 @@
   where it drew nothing (#4075)
 - PGFPlotsX backend: `quiver` takes a vector of tuples, a number or a function of the point, as on the other
   backends, and `quiver([x, y,] f)` draws its arrows, where it drew nothing
+- Gaston backend: `xrotation` and `yrotation` rotate the tick labels, which they left level, and a rotated x tick
+  label hangs from its tick, as on GR
 - PythonPlot backend: a `fillrange` of `Inf` or `-Inf` fills up to the top or down to the bottom of the plot area,
   where it drew nothing (#4075)
 - PythonPlot backend: a polar plot with negative radii leaves the series data as it is, and takes angles given as
@@ -154,6 +163,9 @@
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
+- Gaston backend: a png takes the `dpi` as on GR, where the text and lines grew on a canvas of the same size, and a
+  pdf or eps file is `size` points, as on GR, where it was `size` inches, as is the plot on a PostScript page. The
+  `dpi` no longer scales the text and lines of a vector file, as on GR
 - GR backend: a plot that throws while it is drawn no longer leaves GR printing to its file, where the svg, png or pdf
   drawn next came out empty
 - GraphRecipes: `method = :tree` puts the root on the side given by `root`, where `:bottom`, `:left` and `:right` were
@@ -167,6 +179,8 @@
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
 - Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
   (#3959)
+- Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, where they were drawn
+  in the stroke color, black by default
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - PGFPlotsX backend: points more than 10 axis spans outside the limits are left out, where pgfplots failed with
@@ -234,6 +248,8 @@
   they all took the first (#5278)
 - Plotly backend: the colorbar of `marker_z`, `line_z` and `fill_z` sits next to its subplot with its title and
   ticks, where Plotly put it at the right edge of the figure, one on top of the other in a layout (#4942)
+- Plotly backend: the step series types show their marker in the legend, as on GR, where it showed the line alone
+  (#4928)
 - GR backend: the margin on the right of a colorbar grows with its tick labels, which ran off the plot when wider than
   the fixed space kept for them, as on a wide plot or with long negative values (#4946)
 - GR backend: `arrow` draws the heads of a 3d path, and of a 3d `quiver`, which it left out (#4953)
@@ -383,6 +399,8 @@
   accepts any `AbstractDict` and is no longer changed, `method = :tree` and `:buchheim` draw `edgelabel`, and
   `TreePlot` plots a tree of one node (#5244, #5245, #5252, #5279, #5265, #5239)
 - `Date` ticks given as `xticks` are labeled with the date alone, as `2021-01-10`, rather than `2021-01-10T00:00:00` (#4323)
+- `xticks = 1`, and the same for the other axes and `colorbar_ticks`, draws one tick, where it threw an error on
+  every backend. A count below one draws none
 - `link = :all` (or `:x`, `:y`) no longer errors for plots that are themselves a plot nested in a plot (#2767)
 - `fillrange` takes `Date` and `DateTime` values, so `bar` of dates filled down to a date no longer errors (#4397)
 - `Shape(Any[], Any[])` makes an empty shape, where it ran into a `StackOverflowError` (#3578)
@@ -478,6 +496,8 @@
 - Plotly backend: the legend shows when any subplot has one, where the last subplot decided it for the whole plot
 - The axis limits of a quiver that the backend draws itself (PGFPlotsX, Gaston) reach the tips of the arrows, which
   were cut off
+- Gaston backend: each subplot has only its own settings, where gnuplot carried the annotations, grid, zero lines,
+  guides and the flat view of a heatmap of a subplot over to the ones drawn after it
 - Plotly backend: `legend = :outerright` puts the legend beside the plot, where it covered the right of it, and the
   outer legend positions use anchors plotly.js knows
 - PythonPlot backend: a log axis shows values below `1e-16` apart, they were squashed into its linear part (#4206)
