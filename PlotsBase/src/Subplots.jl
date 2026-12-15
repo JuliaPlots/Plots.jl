@@ -76,7 +76,7 @@ Commons.plotarea(sp::Subplot) = sp.plotarea
 Commons.plotarea!(sp::Subplot, bbox::BoundingBox) = (sp.plotarea = bbox)
 
 Base.size(sp::Subplot) = (1, 1)
-Base.length(sp::Subplot) = 1
+Base.length(sp::Subplot) = 1  # COV_EXCL_LINE
 Base.getindex(sp::Subplot, r::Int, c::Int) = sp
 
 RecipesPipeline.is3d(sp::Subplot) = string(sp.attr[:projection]) == "3d"

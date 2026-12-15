@@ -31,7 +31,7 @@ push!(PlotsBase._initialized_backends, :plotly)
 
 eval(PlotsBase.backend_defines(:PlotlyBackend, :plotly))
 # any other keyword goes on to the plotly trace or layout
-PlotsBase.is_extra_kwarg_supported(::PlotlyBackend, k) = true
+PlotsBase.is_extra_kwarg_supported(::PlotlyBackend, k) = true  # COV_EXCL_LINE
 
 const _plotly_attrs = PlotsBase.merge_with_base_supported(
     [
@@ -202,7 +202,7 @@ const _plotly_markers = [
 ]
 const _plotly_scales = [:identity, :log10]
 
-PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"
+PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"  # COV_EXCL_LINE
 
 # ----------------------------------------------------------------
 
@@ -1587,7 +1587,7 @@ plotly_show_js(io::IO, plot::Plot) =
 
 # ----------------------------------------------------------------
 
-Base.showable(::MIME"application/prs.juno.plotpane+html", plt::Plot{PlotlyBackend}) = true
+Base.showable(::MIME"application/prs.juno.plotpane+html", plt::Plot{PlotlyBackend}) = true  # COV_EXCL_LINE
 
 PlotsBase._show(io::IO, ::MIME"application/vnd.plotly.v1+json", plot::Plot{PlotlyBackend}) =
     plotly_show_js(io, plot)

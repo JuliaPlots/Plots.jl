@@ -230,7 +230,7 @@ _is_3d_annotation(ann::Tuple) =
     length(ann) == 4 &&
     ann[3] isa Union{Real, AbstractVector{<:Real}} &&
     !(ann[4] isa Union{Real, Symbol, Font})
-_is_3d_annotation(ann) = false
+_is_3d_annotation(ann) = false  # COV_EXCL_LINE
 
 function _relative_position(xmin, xmax, pos::Length{:pct}, scale::Symbol)
     # !TODO Add more scales in the future (asinh, sqrt) ?

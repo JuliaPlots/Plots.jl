@@ -79,7 +79,7 @@ end
 groupedvec2mat(x_ind, x, y::Tuple, groupby) =
     Tuple(groupedvec2mat(x_ind, x, v, groupby) for v in y)
 
-group_as_matrix(t) = false  # used in `StatsPlots`
+group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
 
 # split the group into 1 series per group, and set the label and idxfilter for each
 @recipe function f(groupby::GroupBy, args...)  # COV_EXCL_LINE

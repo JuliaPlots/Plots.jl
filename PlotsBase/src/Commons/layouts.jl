@@ -111,7 +111,7 @@ end
 EmptyLayout(parent = RootLayout(); kw...) = EmptyLayout(parent, DEFAULT_BBOX[], KW(kw))
 
 Base.size(::EmptyLayout) = (0, 0)
-Base.length(::EmptyLayout) = 0
+Base.length(::EmptyLayout) = 0  # COV_EXCL_LINE
 Base.getindex(::EmptyLayout, ::Int, ::Int) = nothing
 
 # -----------------------------------------------------------

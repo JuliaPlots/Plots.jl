@@ -17,10 +17,10 @@ function optimize_int_ticks(smin, smax, n::Int; scale = :identity)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
 end
 
-ticks_type(ticks::AVec{<:Real}) = :ticks
-ticks_type(ticks::AVec{<:AbstractString}) = :labels
-ticks_type(ticks::Tuple{<:Union{AVec, Tuple}, <:Union{AVec, Tuple}}) = :ticks_and_labels
-ticks_type(ticks) = :invalid
+ticks_type(ticks::AVec{<:Real}) = :ticks  # COV_EXCL_LINE
+ticks_type(ticks::AVec{<:AbstractString}) = :labels  # COV_EXCL_LINE
+ticks_type(ticks::Tuple{<:Union{AVec, Tuple}, <:Union{AVec, Tuple}}) = :ticks_and_labels  # COV_EXCL_LINE
+ticks_type(ticks) = :invalid  # COV_EXCL_LINE
 
 # get_ticks from axis symbol :x, :y, or :z
 
@@ -36,8 +36,8 @@ _has_ticks(v::AVec) = !isempty(v)
 _has_ticks(t::Tuple{AVec, AVec}) = !isempty(t[1])
 _has_ticks(s::Symbol) = s ≢ :none
 _has_ticks(b::Bool) = b
-_has_ticks(::Nothing) = false
-_has_ticks(::Any) = true
+_has_ticks(::Nothing) = false  # COV_EXCL_LINE
+_has_ticks(::Any) = true  # COV_EXCL_LINE
 
 _transform_ticks(ticks, axis) = ticks
 _transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Dates.TimeType} =

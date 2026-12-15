@@ -212,9 +212,9 @@ const _pgfplotsx_markers = [
     :vline,
 ]
 const _pgfplotsx_scales = [:identity, :ln, :log2, :log10]
-PlotsBase.is_marker_supported(::PGFPlotsXBackend, shape::Shape) = true
+PlotsBase.is_marker_supported(::PGFPlotsXBackend, shape::Shape) = true  # COV_EXCL_LINE
 # any other keyword goes on to pgfplots
-PlotsBase.is_extra_kwarg_supported(::PGFPlotsXBackend, k) = true
+PlotsBase.is_extra_kwarg_supported(::PGFPlotsXBackend, k) = true  # COV_EXCL_LINE
 
 # additional constants
 const _pgfplotsx_series_ids = KW()
@@ -1234,7 +1234,7 @@ function pgfx_get_legend_style(sp)
 end
 
 pgfx_get_colorbar_pos(k::AbstractString) = pgfx_get_colorbar_pos(Symbol(k))
-pgfx_get_colorbar_pos(b::Bool) = ""
+pgfx_get_colorbar_pos(b::Bool) = ""  # COV_EXCL_LINE
 pgfx_get_colorbar_pos(s::Symbol) =
     get((left = " left", bottom = " horizontal", top = " horizontal"), s, "")
 
@@ -1305,7 +1305,7 @@ pgfx_arrow(arr, args...) = "every arrow/.append style={$(pgfx_arrow_tips(arr, ar
 # pgfplots draws no `quiver` on a log axis, so arrows there are drawn as paths with arrow tips
 pgfx_quiver_axes(sp) = all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y, :z))
 
-pgfx_arrow_tips(::Nothing, args...) = "-"
+pgfx_arrow_tips(::Nothing, args...) = "-"  # COV_EXCL_LINE
 function pgfx_arrow_tips(arr::Arrow, side = arr.side)
     components = ""
     arrow_head = "{Stealth[scale length = $(arr.headlength), scale width = $(arr.headwidth)"

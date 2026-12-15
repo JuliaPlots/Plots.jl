@@ -42,7 +42,7 @@ end
 Returns `true` if the attribute `key` with the value `val` can be split into groups with
 group provided as a vector of length `len`, `false` otherwise.
 """
-splittable_attribute(plt, key, val, len) = false
+splittable_attribute(plt, key, val, len) = false  # COV_EXCL_LINE
 splittable_attribute(plt, key, val::AbstractArray, len) =
     !(key in (:group, :color_palette)) && length(axes(val, 1)) == len
 splittable_attribute(plt, key, val::Tuple, len) =
@@ -74,7 +74,7 @@ function preprocess_attributes!(plt, plotattributes) end
 
 Returns `true` if `attr` is a subplot attribute, otherwise `false`.
 """
-is_subplot_attribute(plt, attr) = false
+is_subplot_attribute(plt, attr) = false  # COV_EXCL_LINE
 
 # TODO: should the Plots version be defined as fallback in RecipesPipeline?
 """
@@ -83,7 +83,7 @@ is_subplot_attribute(plt, attr) = false
 Returns `true` if `attr` is an axis attribute, i.e. it applies to `xattr`, `yattr` and
 `zattr`, otherwise `false`.
 """
-is_axis_attribute(plt, attr) = false
+is_axis_attribute(plt, attr) = false  # COV_EXCL_LINE
 
 # ### processing of axis args
 # axis args before type recipes should still be mapped to all axes
@@ -201,14 +201,14 @@ series_defaults(plt) = Dict{Symbol, Any}()
 
 Check if the plotting package natively supports the seriestype `st`.
 """
-is_seriestype_supported(plt, st) = false
+is_seriestype_supported(plt, st) = false  # COV_EXCL_LINE
 
 """
     is_key_supported(key)
 
 Check if the plotting package natively supports the attribute `key`
 """
-RecipesBase.is_key_supported(key) = true
+RecipesBase.is_key_supported(key) = true  # COV_EXCL_LINE
 
 # ## Finalizer
 

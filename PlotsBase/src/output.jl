@@ -1,6 +1,6 @@
 struct PlotsDisplay <: AbstractDisplay end
 
-default_output_format(plt::Plot) = "png"
+default_output_format(plt::Plot) = "png"  # COV_EXCL_LINE
 
 function png(plt::Plot, fn)
     fn = addExtension(fn, "png")

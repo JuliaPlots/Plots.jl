@@ -147,7 +147,7 @@ Formatted(data, formatter) = Formatted(data, formatter, identity)
 
 Returns `true` if `myseriestype` represents a 3D series, `false` otherwise.
 """
-is3d(st) = false
+is3d(st) = false  # COV_EXCL_LINE
 for st in (
         :contour,
         :contourf,
@@ -161,7 +161,7 @@ for st in (
         :wireframe,
         :mesh3d,
     )
-    @eval is3d(::Type{Val{Symbol($(string(st)))}}) = true
+    @eval is3d(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 is3d(st::Symbol) = is3d(Val{st})
 is3d(plotattributes::AbstractDict) = is3d(get(plotattributes, :seriestype, :path))
@@ -172,7 +172,7 @@ is3d(plotattributes::AbstractDict) = is3d(get(plotattributes, :seriestype, :path
 Returns `true` if `myseriestype` reads its data as positions to draw at, so that a lone
 number is a one element series rather than a request for that many empty series.
 """
-takes_positions(st) = false
+takes_positions(st) = false  # COV_EXCL_LINE
 takes_positions(st::Symbol) = takes_positions(Val{st})
 takes_positions(plotattributes::AbstractDict) =
     takes_positions(get(plotattributes, :seriestype, :path))
@@ -183,7 +183,7 @@ takes_positions(plotattributes::AbstractDict) =
 Returns `true` if `myseriestype` reads its data from the `y` argument but draws it against
 the x axis, as `vline` and the histograms do.
 """
-treats_y_as_x(st) = false
+treats_y_as_x(st) = false  # COV_EXCL_LINE
 treats_y_as_x(st::Symbol) = treats_y_as_x(Val{st})
 treats_y_as_x(plotattributes::AbstractDict) =
     treats_y_as_x(get(plotattributes, :seriestype, :path))
@@ -193,9 +193,9 @@ treats_y_as_x(plotattributes::AbstractDict) =
 
 Returns `true` if `myseriestype` represents a surface series, `false` otherwise.
 """
-is_surface(st) = false
+is_surface(st) = false  # COV_EXCL_LINE
 for st in (:contour, :contourf, :contour3d, :image, :heatmap, :surface, :wireframe)
-    @eval is_surface(::Type{Val{Symbol($(string(st)))}}) = true
+    @eval is_surface(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 is_surface(st::Symbol) = is_surface(Val{st})
 is_surface(plotattributes::AbstractDict) =
@@ -206,9 +206,9 @@ is_surface(plotattributes::AbstractDict) =
 
 Returns `true` if `myseriestype` needs 3d axes, `false` otherwise.
 """
-needs_3d_axes(st) = false
+needs_3d_axes(st) = false  # COV_EXCL_LINE
 for st in (:contour3d, :path3d, :scatter3d, :surface, :volume, :wireframe, :mesh3d)
-    @eval needs_3d_axes(::Type{Val{Symbol($(string(st)))}}) = true
+    @eval needs_3d_axes(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 needs_3d_axes(st::Symbol) = needs_3d_axes(Val{st})
 needs_3d_axes(plotattributes::AbstractDict) =

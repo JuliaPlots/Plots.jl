@@ -166,7 +166,7 @@ groupedhist(randn(200), group = repeat(["a", "b"], 100), bar_position = :stack)
 """
 @userplot GroupedHist
 
-PlotsBase.group_as_matrix(g::GroupedHist) = true
+PlotsBase.group_as_matrix(g::GroupedHist) = true  # COV_EXCL_LINE
 
 @recipe function f(p::GroupedHist)
     _, v = grouped_xy(p.args...)

@@ -364,10 +364,6 @@ remove_aliases!(sym, plotattributes, graph_aliases) =
     end
 end
 
-# From Plots/src/utils.jl
-isnothing(x::Nothing) = true
-isnothing(x) = false
-
 # From Plots/src/Plots.jl
 ignorenan_extrema(x) = Base.extrema(x)
 # From Plots/src/utils.jl

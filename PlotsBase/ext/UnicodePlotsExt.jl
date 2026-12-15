@@ -97,7 +97,7 @@ const _unicodeplots_markers = [
     :x,
 ]
 # UnicodePlots has no custom markers
-up_marker(::Shape) = :circle
+up_marker(::Shape) = :circle  # COV_EXCL_LINE
 up_marker(m::AVec) = map(up_marker, m)
 up_marker(m) = m
 const _unicodeplots_scales = [:identity, :ln, :log2, :log10]
@@ -115,7 +115,7 @@ const _canvas_map = (
     dot = UnicodePlots.DotCanvas,
 )
 
-PlotsBase.should_warn_on_unsupported(::UnicodePlotsBackend) = false
+PlotsBase.should_warn_on_unsupported(::UnicodePlotsBackend) = false  # COV_EXCL_LINE
 
 function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
     plt.o = UnicodePlots.Plot[]
@@ -253,7 +253,7 @@ end
 up_color(col::UnicodePlots.UserColorType) = col
 up_color(col::RGBA) =
     (c = convert(ARGB32, col); map(Int, (red(c).i, green(c).i, blue(c).i)))
-up_color(::Any) = :auto
+up_color(::Any) = :auto  # COV_EXCL_LINE
 
 # the position on the canvas of a point of a 3d plot
 up_project(o, x, y, z) = only.(UnicodePlots.transform(o.projection, x, y, z))

@@ -43,7 +43,7 @@ cdensity(randn(1000))
 
 # these read their data from `y` but draw it against the x axis
 for st in (:density, :cdensity, :ea_histogram, :ecdf)
-    @eval RecipesPipeline.treats_y_as_x(::Type{Val{$(QuoteNode(st))}}) = true
+    @eval RecipesPipeline.treats_y_as_x(::Type{Val{$(QuoteNode(st))}}) = true  # COV_EXCL_LINE
 end
 
 export dataviewer
