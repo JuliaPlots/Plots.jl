@@ -16,13 +16,9 @@ mutable struct Segments{T}
     pts::Vector{T}
 end
 
-# Segments() = Segments{Float64}(zeros(0))
-
 Segments() = Segments(Float64)
 Segments(::Type{T}) where {T} = Segments(T[])
 Segments(p::Int) = Segments(NTuple{p, Float64}[])
-
-# Segments() = Segments(zeros(0))
 
 to_nan(::Type{Float64}) = NaN
 to_nan(::Type{NTuple{2, Float64}}) = (NaN, NaN)
@@ -35,12 +31,6 @@ Commons.coords(segs::Segments{NTuple{3, Float64}}) =
     (map(p -> p[1], segs.pts), map(p -> p[2], segs.pts), map(p -> p[3], segs.pts))
 
 function Base.push!(segments::Segments{T}, vs...) where {T}
-    isempty(segments.pts) || push!(segments.pts, to_nan(T))
-    foreach(v -> push!(segments.pts, convert(T, v)), vs)
-    return segments
-end
-
-function Base.push!(segments::Segments{T}, vs::AVec) where {T}
     isempty(segments.pts) || push!(segments.pts, to_nan(T))
     foreach(v -> push!(segments.pts, convert(T, v)), vs)
     return segments
@@ -317,7 +307,6 @@ function fakedata(rng::Random.AbstractRNG, sz...)
 end
 
 isijulia() = :IJulia in nameof.(collect(values(Base.loaded_modules)))
-isatom() = :Atom in nameof.(collect(values(Base.loaded_modules)))
 
 limsType(lims::Tuple{<:Real, <:Real}) = :limits
 limsType(lims::Symbol) = lims ≡ :auto ? :auto : :invalid
@@ -332,7 +321,6 @@ recursive_merge(x::AbstractDict...) = merge(recursive_merge, x...)
 # if values are not AbstractDicts, take the last definition (as does merge)
 recursive_merge(x...) = x[end]
 
-nanpush!(a::AbstractVector, b) = (push!(a, NaN); push!(a, b); nothing)
 nanappend!(a::AbstractVector, b) = (push!(a, NaN); append!(a, b); nothing)
 
 function nansplit(v::AVec)

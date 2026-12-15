@@ -292,41 +292,6 @@ function series_segments(series::Series, seriestype::Symbol = :path; check = fal
     return segments
 end
 
-function warn_on_attr_dim_mismatch(series, x, y, z, segments)
-    isempty(segments) && return
-    seg_range = UnitRange(
-        minimum(map(seg -> first(seg.range), segments)),
-        maximum(map(seg -> last(seg.range), segments)),
-    )
-    for attr in PlotsBase.Commons._segmenting_vector_attributes
-        if (v = get(series, attr, nothing)) isa PlotsBase.Commons.AVec &&
-                eachindex(v) != seg_range
-            @maxlog_warn "Indices $(eachindex(v)) of attribute `$attr` does not match data indices $seg_range."
-            if any(v -> !isnothing(v) && any(isnan, v), (x, y, z))
-                @info """Data contains NaNs or missing values, and indices of `$attr` vector do not match data indices.
-                If you intend elements of `$attr` to apply to individual NaN-separated segments in the data,
-                pass each segment in a separate vector instead, and use a row vector for `$attr`. Legend entries
-                may be suppressed by passing an empty label.
-                For example,
-                    plot([1:2,1:3], [[4,5],[3,4,5]], label=["y" ""], $attr=[1 2])
-                """
-            end
-        end
-    end
-    return
-end
-
-function warn_on_inconsistent_shape_attrs(series, x, y, z, r)
-    for attr in PlotsBase.Commons._segmenting_vector_attributes
-        v = get(series, attr, nothing)
-        if v isa PlotsBase.Commons.AVec && length(unique(v[r])) > 1
-            @maxlog_warn "Different values of `$attr` specified for different shape vertices. Only first one will be used."
-            break
-        end
-    end
-    return
-end
-
 PlotsBase.attr(series::Series, k::Symbol) = series.plotattributes[k]
 PlotsBase.attr!(series::Series, v, k::Symbol) = (series.plotattributes[k] = v)
 function PlotsBase.attr!(series::Series; kw...)
