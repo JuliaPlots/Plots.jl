@@ -11,8 +11,11 @@ const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
 
 # `(ticks, viewmin, viewmax)`: `n` ticks only fit the wider span `viewmin, viewmax`, which
 # `axis_limits` expands the limits to, else the outermost ticks are clipped
-optimize_int_ticks(smin, smax, n::Int; scale = :identity) =
-    optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+function optimize_int_ticks(smin, smax, n::Int; scale = :identity)
+    n > 1 && return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+    ticks, = optimize_ticks(smin, smax; scale)
+    return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
+end
 
 ticks_type(ticks::AVec{<:Real}) = :ticks
 ticks_type(ticks::AVec{<:AbstractString}) = :labels

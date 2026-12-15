@@ -913,12 +913,31 @@ end
     end
 end
 
+@testset "Gaston saves a png at the dpi and a vector image at the size of the plot" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(1:3; size = (400, 260), dpi = 200)
+        opts(term) = PlotsBase.get_backend_module(:Gaston)[1].gaston_saveopts(pl, term)
+        @test startswith(opts("png"), "size 800,520 ") && occursin("fontscale 2.0 ", opts("png"))
+        @test startswith(opts("pdfcairo"), "size $(400 / 72)in,$(260 / 72)in ") && occursin("fontscale 1 ", opts("pdfcairo"))
+    end
+end
+
 @testset "Gaston takes colorbar_ticks (#4658)" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
         z = reshape(range(0, 1; length = 9), 3, 3)
         @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
         @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+    end
+end
+
+@testset "Gaston fills a ribbon between its bounds" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
+        PlotsBase.prepare_output(pl)
+        fill = only(first(pl.o.axes).plots)
+        @test startswith(fill.plotline, "using 1:3:4 ")
+        @test [parse.(Float64, split(l)) for l in eachline(fill.datafile) if !isempty(l)] == [[1, 1, 0.5, 2], [2, 2, 1.5, 3], [3, 1, 0.5, 2]]
     end
 end
 
@@ -1043,6 +1062,20 @@ end
     end
 end
 
+@testset "Gaston rotates the tick labels by `rotation`" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function settings(; kw...)
+            pl = plot(1:5; kw...)
+            PlotsBase.prepare_output(pl)
+            return only(pl.o.axes).settings
+        end
+        @test occursin(r"set xtics in font '[^']*' right rotate by 45.0 ", settings(xrotation = 45))
+        @test occursin(r"set xtics in font '[^']*' left rotate by -45.0 ", settings(xrotation = -45))
+        @test occursin(r"set ytics in font '[^']*' center rotate by 30.0 ", settings(yrotation = 30))
+        @test occursin(r"set xtics in font '[^']*' right rotate by 30.0 ", settings(xtickfontrotation = 30))
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
@@ -1062,6 +1095,20 @@ end
     end
 end
 
+@testset "Gaston gives gnuplot the transparency of a color" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot([0, 1], [0 1 2; 1 2 3]; la = [1 0.2 0], c = :red)
+        PlotsBase.prepare_output(pl)
+        @test [match(r"lc rgbcolor '#(..)", p.plotline)[1] for p in first(pl.o.axes).plots] == ["00", "cc", "ff"]
+        pl = scatter(1:2; ma = 1)
+        PlotsBase.prepare_output(pl)
+        @test occursin("pt 7 ", only(first(pl.o.axes).plots).plotline)  # a filled circle
+        pl = scatter(1:2; ma = 0, msa = 1, msc = :red)
+        PlotsBase.prepare_output(pl)
+        @test occursin("pt 6 ps 0.8 lc rgbcolor '#00ff0000'", only(first(pl.o.axes).plots).plotline)  # an open red circle
+    end
+end
+
 @testset "Gaston legend positions, scales, tick labels and mesh3d" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
@@ -1073,6 +1120,14 @@ end
         pl = surface([1 2; 1 2], [1 1; 2 2], [1 2; 3 4])  # matrix x and y
         PlotsBase.prepare_output(pl)
         @test only(first(pl.o.axes).plots) isa Gaston.Plot
+    end
+end
+
+@testset "Gaston resets the settings of the plot before each subplot" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(plot(1:3; annotations = (2, 2, "A")), plot(1:3; grid = false))
+        PlotsBase.prepare_output(pl)
+        @test all(ax -> startswith(ax.settings, "reset; "), pl.o.axes)
     end
 end
 
