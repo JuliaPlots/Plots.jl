@@ -1071,8 +1071,6 @@ function convert_legend_value(val::Symbol)
             :inline,
         )
         val
-    elseif val ≡ :horizontal
-        -1
     else
         error("Invalid symbol for legend: $val")
     end

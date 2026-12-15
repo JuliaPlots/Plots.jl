@@ -107,6 +107,7 @@ end
         PlotsBase.legend_angle((20.0, :inner)) ==
         (20.0, :inner)
     @test PlotsBase.legend_angle((20.0, 10.0)) == (20.0, 10.0)
+    @test_throws ErrorException plot(1:3, legend = :horizontal)
 end
 
 @testset "axis letter" begin
