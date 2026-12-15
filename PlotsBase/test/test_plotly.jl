@@ -230,6 +230,8 @@ Sys.isunix() && with(:plotly) do
         key = only(filter(t -> t[:showlegend], traces))
         @test key[:mode] == "lines+markers" && key[:marker][:symbol] == "circle" && key[:x] == [nothing]
         @test length(PlotsBase.plotly_series(plot(1:3; seriestype = :steppost))) == 1
+        key = only(filter(t -> t[:showlegend], PlotsBase.plotly_series(plot(1:3; seriestype = :steppost, marker = :vline, c = :red, label = "a"))))
+        @test key[:marker][:line][:color] == "rgba(255, 0, 0, 1.000)"
     end
 
     @testset "Legend order" begin

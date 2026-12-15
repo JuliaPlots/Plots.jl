@@ -1413,12 +1413,13 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         plotattributes_outs[j][:showlegend] = false
         foreach(k -> haskey(key, k) && (key[k] = [nothing]), (:x, :y, :r, :theta))
         key[:mode] = "lines+markers"
+        mc = rgba_string(plot_color(get_markercolor(series, clims, 1), get_markeralpha(series, 1)))
         key[:marker] = KW(
             :symbol => get_plotly_marker(msh, string(msh)),
             :size => 2first(series[:markersize]),
-            :color => rgba_string(plot_color(get_markercolor(series, clims, 1), get_markeralpha(series, 1))),
+            :color => mc,
             :line => KW(
-                :color => rgba_string(plot_color(get_markerstrokecolor(series, 1), get_markerstrokealpha(series, 1))),
+                :color => msh in (:vline, :hline) ? mc : rgba_string(plot_color(get_markerstrokecolor(series, 1), get_markerstrokealpha(series, 1))),
                 :width => first(series[:markerstrokewidth]),
             ),
         )
