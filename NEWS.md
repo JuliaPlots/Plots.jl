@@ -179,8 +179,8 @@
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
 - Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
   (#3959)
-- Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, where they were drawn
-  in the stroke color, black by default
+- Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, also in the legend of a
+  step series, where they were drawn in the stroke color, black by default
 - `formatter = :latex` writes the same labels on every backend, as `$10^{-4}$` and `$1.0\times10^{-5}$`, where
   PythonPlot, Plotly, Gaston and UnicodePlots wrote `$10^-4$`, and GR and PGFPlotsX `$1.0\times10^{^{-5}}$`
 - PGFPlotsX backend: points more than 10 axis spans outside the limits are left out, where pgfplots failed with
