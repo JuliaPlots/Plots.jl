@@ -328,6 +328,9 @@
 - `grid = :yes` and `grid = :show` turn the grid on for every axis, and `showaxis = :show` shows every axis, where
   they turned them off, all but the y axis for `:yes`. A string given to `showaxis`, as `"x"`, is read as the symbol,
   where it set the guide of every axis
+- `xshowaxis`, `yshowaxis` and `zshowaxis` take the symbols and strings `showaxis` takes, alone or in a row with one
+  per subplot, as `xshowaxis = :hide`, where they made the plot fail with
+  `TypeError: non-boolean (Symbol) used in boolean context`
 - PythonPlot backend: a hatched fill takes one legend entry, where it used to push the entries after it out of
   step with their labels
 - GR backend: `legend_column` below `-1` falls back to one column with a warning, as `0` does
