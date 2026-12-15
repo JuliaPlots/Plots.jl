@@ -1389,7 +1389,8 @@ Commons.@attributes function error_style!(plotattributes::AKW)
 end
 
 # if we're passed a tuple of vectors, convert to a vector of tuples
-error_zipit(ebar) = istuple(ebar) ? collect(zip(ebar...)) : ebar
+# a number in the tuple stands for every point, where `zip` stopped at it after one
+error_zipit(ebar) = istuple(ebar) ? tuple.(ebar...) : ebar
 
 error_tuple(x) = x, x
 error_tuple(x::Tuple) = x
