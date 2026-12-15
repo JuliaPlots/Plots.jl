@@ -190,8 +190,6 @@
 - A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
   plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
 - PythonPlot backend: a 3d inset of the whole figure draws its colorbar, where it threw a `KeyError`
-- GR and PythonPlot backends: series annotations in shapes, as `series_annotations = (["a", "bb"], Shape(:circle))`,
-  draw their shapes around their text, where they threw an `UndefVarError`
 - Plots of degenerate data that threw: a PythonPlot colorbar of a single value or of NaN only, `pie` of zeros,
   dates or times with `missing`, which are now gaps, and `missing` in `marker_z`, `line_z` or `fill_z`, which gets no
   color
@@ -264,6 +262,8 @@
   took them from the values of the levels (#4950), and values below `clims` take the lowest color, as those above
   take the highest, where they were left blank (#5043)
 - GR backend: the grid and the ticks of a polar heatmap are drawn over it, where the heatmap hid them (#5759)
+- GR and PythonPlot backends: series annotations in shapes, as `series_annotations = (["a", "bb"], Shape(:circle))`,
+  draw their shapes around their text, where they threw an `UndefVarError`
 - GR backend: a legend without entries is left out, where an outer one took room from the plot area and one with
   `legend_column` above 1 drew an empty box, a line over the plot
 - PythonPlot backend: the axes of `twinx` and `twiny` line up with those of their subplot when a colorbar or the
