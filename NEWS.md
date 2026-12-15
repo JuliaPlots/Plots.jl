@@ -666,6 +666,8 @@
 - StatsPlots: `groupedhist` with `group` normalizes each group on its own, as `histogram` does, so with `normalize = true`
   each group has area 1, where the bars of all groups together summed to 1 whatever the bin width. `normalize = :pdf`,
   `:probability` and `:density` work with `group` too, they threw a `TypeError` (#5190)
+- `legend = :horizontal` throws, as any unknown legend position does, where it put the legend at an angle of -1°.
+  `legend_column = -1` puts the entries in one row
 
 ---
 
