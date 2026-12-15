@@ -152,24 +152,6 @@ function make_symmetric(A::AbstractMatrix)
     return A
 end
 
-function compute_laplacian(adjmat::AbstractMatrix, node_weights::AbstractVector)
-    n, m = size(adjmat)
-    @assert n == m == length(node_weights)
-
-    # scale the edge values by the product of node_weights, so that "heavier" nodes also form
-    # stronger connections
-    adjmat = adjmat .* sqrt(node_weights * node_weights')
-
-    # D is a diagonal matrix with the degrees (total weights for that node) on the diagonal
-    deg = vec(sum(adjmat; dims = 1)) - diag(adjmat)
-    D = diagm(0 => deg)
-
-    # Laplacian (L = D - adjmat)
-    L = eltype(adjmat)[i == j ? deg[i] : -adjmat[i, j] for i in 1:n, j in 1:n]
-
-    return L, D
-end
-
 import Graphs
 
 # TODO: so much wasteful conversion... do better
@@ -425,11 +407,6 @@ more details.
     end
 
     source, destiny, weights = get_source_destiny_weight(g.args...)
-    if !(eltype(source) <: Integer)
-        names = unique(sort(vcat(source, destiny)))
-        source = Int[findfirst(names, si) for si in source]
-        destiny = Int[findfirst(names, di) for di in destiny]
-    end
     names = map(s -> isnothing(s) || ismissing(s) ? "" : s, names)
     n = infer_size_from(source, destiny)
     display_n = trim ? n : nr  # number of displayed nodes
@@ -479,17 +456,7 @@ more details.
         xlims --> xl
         ylims --> yl
         aspect_ratio --> :equal
-    elseif all(axis_buffer .< 0) # equal axes
-        ahw = 1.2 * 0.5 * maximum(v -> maximum(v) - minimum(v), xyz)
-        xcenter = mean(extrema(x))
-        #xlims --> (xcenter-ahw, xcenter+ahw)
-        ycenter = mean(extrema(y))
-        #ylims --> (ycenter-ahw, ycenter+ahw)
-        if is3d
-            zcenter = mean(extrema(z))
-            #zlims --> (zcenter-ahw, zcenter+ahw)
-        end
-    else
+    elseif !all(axis_buffer .< 0)  # negative buffers leave the limits alone
         xlims = ignorenan_extrema(x)
         if method != :chorddiagram && numnothing > 0
             x .-= mean(x)
