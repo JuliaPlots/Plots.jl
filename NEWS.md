@@ -399,8 +399,8 @@
   accepts any `AbstractDict` and is no longer changed, `method = :tree` and `:buchheim` draw `edgelabel`, and
   `TreePlot` plots a tree of one node (#5244, #5245, #5252, #5279, #5265, #5239)
 - `Date` ticks given as `xticks` are labeled with the date alone, as `2021-01-10`, rather than `2021-01-10T00:00:00` (#4323)
-- `xticks = 1`, and the same for the other axes and `colorbar_ticks`, draws one tick, where it threw an error on
-  every backend. A count below one draws none
+- `xticks = 1`, and the same for the other axes and `colorbar_ticks`, draws one tick, the middle category on a
+  categorical axis, where it threw an error on every backend. A count below one draws none
 - `link = :all` (or `:x`, `:y`) no longer errors for plots that are themselves a plot nested in a plot (#2767)
 - `fillrange` takes `Date` and `DateTime` values, so `bar` of dates filled down to a date no longer errors (#4397)
 - `Shape(Any[], Any[])` makes an empty shape, where it ran into a `StackOverflowError` (#3578)
