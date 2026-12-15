@@ -120,12 +120,9 @@ function series_annotations_shapes!(series::Series, scaletype::Symbol = :pixels)
             # get the width and height of the string (in mm)
             sw, sh = text_size(str, anns.font.pointsize)
 
-            # how much to scale the base shape?
-            # note: it's a rough assumption that the shape fills the unit box [-1, -1, 1, 1],
-            #       so we scale the length-2 shape by 1/2 the total length
-            scalar = backend() == PyPlotBackend() ? 1.7 : 1.0
-            xscale = 0.5to_pixels(sw) * scalar
-            yscale = 0.5to_pixels(sh) * scalar
+            # a shape filling the unit box [-1, -1, 1, 1] spans the marker size, here that of the text
+            xscale = to_pixels(sw)
+            yscale = to_pixels(sh)
 
             # we save the size of the larger direction to the markersize list,
             # and then re-scale a copy of baseshape to match the w/h ratio

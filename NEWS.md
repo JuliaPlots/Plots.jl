@@ -190,6 +190,8 @@
 - A plot keeps the axis defaults it was made with, where a default changed afterwards changed its axes too, so that a
   plot made in `with(scalefonts = 2)` lost the size of its axis fonts once the block ended
 - PythonPlot backend: a 3d inset of the whole figure draws its colorbar, where it threw a `KeyError`
+- GR and PythonPlot backends: series annotations in shapes, as `series_annotations = (["a", "bb"], Shape(:circle))`,
+  draw their shapes around their text, where they threw an `UndefVarError`
 - Plots of degenerate data that threw: a PythonPlot colorbar of a single value or of NaN only, `pie` of zeros,
   dates or times with `missing`, which are now gaps, and `missing` in `marker_z`, `line_z` or `fill_z`, which gets no
   color
