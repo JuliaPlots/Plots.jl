@@ -108,6 +108,21 @@ surface(
 | :------------- | :---------------------------------- |
 | legend_hfactor | Vertical spacing factor for legends |
 | legend_wfactor | Multiplicative factor influencing the legend width |
+| `guide_distance` | Distance from the plot-area edge to both axis-title anchors on a 2D Cartesian plot. |
+| `xguide_distance`, `yguide_distance` | Override `guide_distance` for either axis, including top and right guides. |
+| `colorbar_title_distance` | Distance from the outer edge of the colorbar to its title anchor. |
+
+Set these distances to a nonnegative physical length or use `:auto` for GR's automatic placement.
+For example, this puts the axis titles at the top and right and sets their distances independently of the colorbar title.
+
+```julia
+using Plots
+using Plots.PlotsBase: mm
+
+scatter(1:5; marker_z=1:5, mirror=true, xlabel="Time", ylabel="Signal",
+        colorbar=true, colorbar_title="Intensity", extra_kwargs=Dict(:subplot => Dict(
+            :xguide_distance => 8mm, :yguide_distance => 10mm, :colorbar_title_distance => 12mm)))
+```
 
 #### Supported `:series` `:extra_kwargs`
 | Series Type              | Keyword        | Description                                                                                      |

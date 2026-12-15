@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- GR's subplot `extra_kwargs` can set physical distances for the x and y axis titles on any side
+  of a 2D Cartesian plot and for the colorbar title (#1988)
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
   PythonPlot drew it (#3031)
 - StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)
