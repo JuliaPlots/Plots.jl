@@ -335,11 +335,14 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
     x, y, z = series[:x], series[:y], series[:z]
     st = series[:seriestype]
     if !gsp.is3d && z ≡ nothing
+        # gnuplot leaves out an infinite bound, which fills up to the edge of the plot area
+        ymin, ymax = axis_limits(sp, :y)
+        edge(v) = v isa Real && isinf(v) ? (v > 0 ? ymax : ymin) : v
         for (n, seg) in enumerate(series_segments(series, st; check = true))
             i, rng = seg.attr_index, seg.range
             # a filled path takes the two bounds of its fill after the data, as `gaston_seriesconf!` reads them
             lo, hi = (fr = series[:fillrange]) isa Tuple ? fr : (y, fr)
-            cols = fr ≡ nothing || st ∉ (:path, :straightline) ? (_cycle(fr, rng),) : (_cycle(lo, rng), _cycle(hi, rng))
+            cols = fr ≡ nothing || st ∉ (:path, :straightline) ? (_cycle(fr, rng),) : (edge.(_cycle(lo, rng)), edge.(_cycle(hi, rng)))
             for sc in gaston_seriesconf!(sp, series, n == 1, i)
                 push!(gsp.plots, Gaston.Plot(x[rng], y[rng], cols..., sc))
             end

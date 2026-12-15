@@ -938,6 +938,12 @@ end
         fill = only(first(pl.o.axes).plots)
         @test startswith(fill.plotline, "using 1:3:4 ")
         @test [parse.(Float64, split(l)) for l in eachline(fill.datafile) if !isempty(l)] == [[1, 1, 0.5, 2], [2, 2, 1.5, 3], [3, 1, 0.5, 2]]
+
+        # an infinite bound fills up to the edge of the plot area (#4075)
+        pl = plot(1:3, [1, 2, 1]; fillrange = Inf)
+        PlotsBase.prepare_output(pl)
+        rows = [parse.(Float64, split(l)) for l in eachline(only(first(pl.o.axes).plots).datafile) if !isempty(l)]
+        @test all(r -> r[4] == last(PlotsBase.axis_limits(pl[1], :y)), rows)
     end
 end
 
