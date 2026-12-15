@@ -162,6 +162,8 @@
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
+- GraphRecipes: `method = :spectral` lays out a graph of three nodes or fewer in 2d, where it threw a `BoundsError`,
+  and `plot` of a `Graph` draws each edge once, as `graphplot` does, where it drew every edge twice
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)

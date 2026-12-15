@@ -213,6 +213,28 @@ end
             @test graphplot(g; method = :tree, root = :left, rng = StableRNG(seed)) isa PlotsBase.Plot
         end
     end
+
+    @testset "spectral layout in 2d and 3d" begin
+        for (n, dim) in ((3, 2), (4, 3))
+            x, y, z = GraphRecipes.spectral_graph(Matrix(adjacency_matrix(cycle_graph(n))); dim)
+            @test length(x) == n && (z ≡ nothing) == (dim == 2)
+        end
+        @test graphplot([0 1 1; 1 0 1; 1 1 0]; method = :spectral) isa PlotsBase.Plot
+    end
+
+    @testset "edge labels, self edges and 3d layouts" begin
+        A = [0 1 1; 1 0 1; 1 1 0]
+        labels = ["" "a" "b"; "a" "" "c"; "b" "c" ""]
+        for edgelabel in (labels, vec(labels))  # a matrix, or its entries in a vector
+            @test sort([ann[3].str for ann in graphplot(A; edgelabel)[1][:annotations]]) == ["a", "b", "c"]
+        end
+        @test length(plot(complete_graph(3))[1].series_list) == length(graphplot(complete_graph(3))[1].series_list)
+        pl = graphplot([[1, 2], [1]]; names = ["a", "b"], nodeshape = :circle, self_edge_size = 0.25)
+        @test show(devnull, MIME("image/png"), pl) isa Nothing
+        for method in (:spring, :sfdp)
+            @test graphplot(A; dim = 3, method)[1][1][:z] ≢ nothing
+        end
+    end
 end
 
 @testset "utils.jl" begin
