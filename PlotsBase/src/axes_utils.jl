@@ -113,7 +113,12 @@ Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter) =
 if isempty(dvals)
     optimal_ticks_and_labels(ticks, alims, scale, formatter)
 else
-    rng = round.(Int, range(1, stop = length(dvals), length = ticks))
+    n = length(dvals)
+    rng = if ticks > 1
+        round.(Int, range(1, stop = n, length = ticks))
+    else  # the middle category, or none
+        ticks == 1 ? [cld(n, 2)] : Int[]
+    end
     cvals[rng], discrete_labels(dvals[rng], formatter)
 end
 
