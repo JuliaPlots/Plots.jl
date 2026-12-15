@@ -108,6 +108,7 @@ jobs:
             cmd=(xvfb-run ${cmd[@]})
           fi
           echo ${cmd[@]}
+          # count the lines of every package of the repo that a test runs, not only those of the package tested
           ${cmd[@]} -e 'using Pkg
           Pkg.test([
             "RecipesBase",
@@ -117,7 +118,7 @@ jobs:
             "GraphRecipes",
             "StatsPlots",
             "Plots",
-          ]; coverage=true)'
+          ]; coverage = "@" * pwd())'
 
       - uses: julia-actions/julia-processcoverage@latest
         with:
