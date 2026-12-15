@@ -176,6 +176,15 @@ end
     bar!(dist, func = cdf, alpha = 0.3)
 end
 
+@testset "mixtures and vectors of distributions" begin
+    with(:gr) do
+        m = MixtureModel([Normal(0, 1), Normal(3, 1)])
+        @test length(plot(m)[1].series_list) == 2  # one per component
+        @test length(plot(m; components = false)[1].series_list) == 1
+        @test length(plot([Normal(), Poisson(3)])[1].series_list) == 2
+    end
+end
+
 @testset "ordinations" begin
     @testset "MDS" begin
         X = randn(StableRNG(1337), 4, 100)
@@ -226,6 +235,25 @@ end
         @test colordiff(c[1], e[1][1][:linecolor]) == 0.0
         @test colordiff(c[2], e[1][2][:linecolor]) == 0.0
         @test colordiff(c[3], e[1][3][:linecolor]) == 0.0
+    end
+
+    @testset "options" begin
+        y = reshape(1.0:50, 10, 5)
+        with(:gr) do
+            s = errorline(1:10, y; centertype = :median, errortype = :percentile, percentiles = [10, 90])[1][1]
+            @test s[:y] == vec(median(y; dims = 2))
+            @test [s[:fillrange][1][1], s[:fillrange][2][1]] ≈ percentile(y[1, :], [10, 90])
+            @test errorline(y)[1][1][:x] == 1:10
+            @test errorline(1:5, y)[1][1][:x] == 1:5  # y transposed to match x
+            sticks = errorline(1:10, y; errorstyle = :stick, secondarycolor = :red)[1].series_list
+            @test length(sticks) == 11 && sticks[2][:linecolor] == plot_color(:red)
+            @test length(errorline(1:10, y; errorstyle = :plume, numsecondarylines = 2)[1].series_list) == 3
+            @test length(errorline(1:10, cat(y, y; dims = 3); groupcolor = :red)[1].series_list) == 2
+            @test_throws "2 colors given for a matrix with 3 groups" errorline(1:10, cat(y, y, y; dims = 3); groupcolor = [:red, :blue])
+            @test_throws "Invalid error type" errorline(1:10, y; errortype = :foo)
+            @test_throws "Invalid error style" errorline(1:10, y; errorstyle = :foo)
+            @test_throws "Size of x and y do not match" errorline(1:3, y)
+        end
     end
 
     @testset "example" begin
@@ -344,6 +372,19 @@ end
         g = repeat(["Group 1", "Group 2"], inner = 5, outer = 2),
     )
     @df df groupedviolin(:x, :y; group = :g)
+end
+
+@testset "violin sides and numeric groups" begin
+    with(:gr) do
+        y = randn(StableRNG(1337), 100)
+        for (side, op) in ((:left, ≤), (:right, ≥))
+            sp = violin(y; side, show_median = true, quantiles = [0.25, 0.75])[1]
+            @test all(s -> all(x -> isnan(x) || op(x, 1), s[:x]), sp.series_list)  # on its side of the center
+        end
+        sp = groupedviolin(repeat([1, 2], inner = 20), y[1:40]; group = repeat(["g1", "g2"], 20))[1]
+        shapes = filter(s -> any(!isnan, s[:x]), sp.series_list)
+        @test [collect(extrema(filter(!isnan, s[:x]))) for s in shapes] ≈ [[0.62, 1.98], [1.02, 2.38]]
+    end
 end
 
 @testset "density" begin
@@ -465,6 +506,20 @@ end
         ys = filter(isfinite, boxplot(y; weights = w)[1][1][:y])
         @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
         @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
+    end
+end
+
+@testset "groupedboxplot / groupeddotplot" begin
+    with(:gr) do
+        g = ["g1", "g2", "g1", "g2"]
+        s1, s2 = groupeddotplot([1, 1, 2, 2], 1:4; group = g)[1].series_list
+        @test all(s1[:x] .< [1, 2]) && all(s2[:x] .> [1, 2])  # each group on its side of the category
+        boxes = filter(s -> s[:seriestype] ≡ :shape, groupedboxplot([1, 1, 2, 2], 1:4; group = g)[1].series_list)
+        @test [collect(extrema(filter(!isnan, b[:x]))) for b in boxes] ≈ [[0.62, 1.98], [1.02, 2.38]]
+        for f in (groupedboxplot, groupeddotplot)
+            @test f(["a", "a", "b", "b"], 1:4; group = g)[1][:xaxis][:ticks] == (0.5:1.0:1.5, ["a", "b"])
+        end
+        @test_logs (:warn, r"notch went outside hinges") boxplot([1, 2, 3, 4]; notch = true)
     end
 end
 
