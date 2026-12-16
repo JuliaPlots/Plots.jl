@@ -49,6 +49,7 @@ marginalscatter(randn(1000), randn(1000))
     end
 
     # these are common to both marginal scatter
+    aspect_ratio := :auto
     ticks := nothing
     xguide := ""
     yguide := ""

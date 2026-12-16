@@ -53,6 +53,7 @@ marginalhist(randn(1000), randn(1000))
     end
 
     # these are common to both marginal histograms
+    aspect_ratio := :auto
     ticks := nothing
     xguide := ""
     yguide := ""

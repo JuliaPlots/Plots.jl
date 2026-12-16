@@ -132,6 +132,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :marker_z,
         :legend_column,
         :legend_order,
+        :legend_markersize,
         :legend_font,
         :legend_title,
         :legend_title_font_color,
@@ -1057,12 +1058,15 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             # Preserve GR's native auto-tick appearance for the default path: `GR.axes` labels
             # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
             z_tick = 0.5GR.tick(z_min, z_max)
+            GR.savestate()
+            gr_set_font(colorbartickfont(sp), sp)
             # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
             if horizontal
                 GR.axes(z_tick, 0, z_min, x_out, 1, 0, gr_colorbar_tick_size[])
             else
                 GR.axes(0, z_tick, x_out, z_min, 0, 1, gr_colorbar_tick_size[])
             end
+            GR.restorestate()
         else
             ticks_vals, ticks_labels = get_colorbar_ticks(sp)
             if !isempty(ticks_vals)
@@ -1684,18 +1688,13 @@ function gr_add_legend(sp, leg, viewport_area)
                 msz = max(first(series[:markersize]), 0)
                 msh = gr_get_markershape.(msh)
                 msw = max(first(series[:markerstrokewidth]), 0)
-                mfac = 0.8 * lfps / (msz + 0.5 * msw + 1.0e-20)
-                gr_draw_marker(
-                    series,
-                    xpos - 2leg.base_factor,
-                    ypos,
-                    nothing,
-                    clims,
-                    1,
-                    min(max_markersize, mfac * msz),
-                    min(max_markersize, mfac * msw),
-                    _cycle(msh, 1),
-                )
+                if sp[:legend_markersize] ≡ :auto
+                    mfac = PlotsBase.legend_markersize(sp) / (msz + 0.5 * msw + 1.0e-20)
+                    msz, msw = min(max_markersize, mfac * msz), min(max_markersize, mfac * msw)
+                else
+                    msz = sp[:legend_markersize]  # a size given is not capped and keeps the stroke of the series
+                end
+                gr_draw_marker(series, xpos - 2leg.base_factor, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))

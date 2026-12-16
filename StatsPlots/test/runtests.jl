@@ -305,6 +305,10 @@ end
     pl = marginalhist(rand(rng, 100), rand(rng, 100))
     @test show(devnull, pl) isa Nothing
     @test first(xlims(pl[3])) == 0  # the right histogram lies along y
+    for f in (marginalhist, marginalscatter, marginalkde)
+        pl = f(randn(rng, 100), randn(rng, 100); aspect_ratio = 1)
+        @test [sp[:aspect_ratio] for sp in pl.subplots] == [:auto, 1, :auto]
+    end
 end
 
 @testset "marginalscatter" begin

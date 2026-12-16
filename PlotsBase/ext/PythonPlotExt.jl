@@ -177,6 +177,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :font_family_subplot,
         :legend_column,
         :legend_order,
+        :legend_markersize,
         :legend_font,
         :legend_title,
         :legend_title_font_color,
@@ -858,7 +859,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 extrakw...,
             )
         ) |> push_h
-        series[:contour_labels] ≡ true && ax.clabel(handle, handle.levels)
+        # the labels take the colors of the lines, which would hide them on the bands of a fill
+        labelcolors = series[:fillrange] ≡ nothing ? nothing : [_py_color(sp[:foreground_color_subplot])]
+        series[:contour_labels] ≡ true && ax.clabel(handle, handle.levels; colors = labelcolors)
 
         # contour fills
         series[:fillrange] ≢ nothing &&
@@ -1744,7 +1747,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
                 marker = marker,
-                markersize = _py_thickness_scale(plt, 0.8sp[:legend_font_size]),
+                markersize = _py_thickness_scale(plt, PlotsBase.legend_markersize(sp)),
                 markeredgecolor = filled ? _py_color(
                         single_color(get_markerstrokecolor(series)),
                         get_markerstrokealpha(series),
@@ -1752,9 +1755,10 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 markerfacecolor = mc,
                 markeredgewidth = _py_thickness_scale(
                     plt,
-                    0.8get_markerstrokewidth(series) * sp[:legend_font_size] /
-                        first(series[:markersize]),
-                ),   # retain the markersize/markerstroke ratio from the markers on the plot
+                    get_markerstrokewidth(series) * (
+                        sp[:legend_markersize] ≡ :auto ? 0.8sp[:legend_font_size] / first(series[:markersize]) : 1
+                    ),
+                ),   # retain the markersize/markerstroke ratio from the markers on the plot, unless the size is given
             ) |> push_h
         else
             first(series[:serieshandle]) |> push_h

@@ -7,6 +7,7 @@
     title_font::Font = font(11)
     column = 1
     order = :normal
+    markersize = :auto
 end :match = (
     :legend_font_family,
     :legend_font_color,
@@ -44,6 +45,9 @@ so :topleft exactly corresponds to (45, :inner) etc.
 
 If `leg` is a (::Real,::Real) tuple, keep it as is.
 """
+# the size of the markers in the legend keys, from the legend font unless given
+legend_markersize(sp) = (s = sp[:legend_markersize]) ≡ :auto ? 0.8sp[:legend_font_size] : s
+
 legend_angle(leg::Real) = (leg, :inner)
 legend_angle(leg::Tuple{S, T}) where {S <: Real, T <: Real} = leg
 legend_angle(leg::Tuple{S, Symbol}) where {S <: Real} = leg
