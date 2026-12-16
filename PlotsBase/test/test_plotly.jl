@@ -563,3 +563,20 @@ Sys.isunix() && with(:plotly) do
         # FIXME: how can we write a test checking that the html correctly draw a plotly plot ?
     end
 end
+
+@testset "Plotly native data, tick positions, legend coordinates and colorbar traces" begin
+    with(:plotly) do
+        x(pl) = first(PlotsBase.plotly_series(pl))[:x]
+        @test x(plot(["a", "b"], [1, 2]; xticks = :native)) == ["a", "b"]
+        @test x(plot(DateTime(2020):Hour(12):DateTime(2020, 1, 2), 1:3; xticks = :native)) ==
+            ["2020-01-01 00:00:00", "2020-01-01 12:00:00", "2020-01-02 00:00:00"]
+        pl = plot(1:3; xticks = [1, 2], label = "a", legend = (0.2, 0.8))
+        PlotsBase.prepare_output(pl)
+        layout = PlotsBase.plotly_layout(pl)
+        @test layout[:xaxis][:tickmode] == "array" && layout[:xaxis][:tickvals] == [1, 2]
+        @test layout[:legend][:xanchor] == "left" && layout[:legend][:x] < layout[:legend][:y]
+        # a series colored by its values gets an extra trace for its colorbar
+        @test length(PlotsBase.plotly_series(plot(1:3; line_z = 1:3))) == 3
+        @test length(PlotsBase.plotly_series(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 1))) == 2
+    end
+end

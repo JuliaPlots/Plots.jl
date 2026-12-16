@@ -1738,9 +1738,9 @@ end
 
 @nospecialize
 
-@recipe f(x::AVec, ohlc::AVec{NTuple{N, <:Number}}) where {N} = x, map(t -> OHLC(t...), ohlc)
+@recipe f(x::AVec, ohlc::AVec{<:NTuple{4, Number}}) = x, map(t -> OHLC(t...), ohlc)
 
-@recipe f(xyuv::AVec{NTuple}) =
+@recipe f(xyuv::AVec{<:NTuple}) =
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
@@ -1856,6 +1856,10 @@ abline!(args...; kw...) = abline!(current(), args...; kw...)
 @recipe function f(A::AbstractVecOrMat{Complex{T}}) where {T <: Number}  # COV_EXCL_LINE
     xguide --> "Re(x)"
     yguide --> "Im(x)"
+    # a histogram of complex numbers counts them over the complex plane
+    if get(plotattributes, :seriestype, :path) in (:histogram, :barhist, :stephist)
+        seriestype := :histogram2d
+    end
     real.(A), imag.(A)
 end
 

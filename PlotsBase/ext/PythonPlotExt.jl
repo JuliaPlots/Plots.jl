@@ -268,7 +268,7 @@ end
 _py_colormap(c) = _py_colormap(_as_gradient(c))
 
 _py_shading(c, z) = mpl.colors.LightSource(270, 45).shade(
-    z,
+    numpy.asarray(z),
     _py_colormap(c),
     vert_exag = 0.1,
     blend_mode = "soft",
@@ -792,8 +792,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw...,
         ) |> push_h
     elseif st ≡ :mesh3d
-        cns = series[:connections]
-        PlotsBase.mesh3d_check_connections(cns)
+        # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
+        cns = @something series[:connections] begin
+            tri = PythonCall.pyimport("matplotlib.tri").Triangulation(x, y).triangles
+            Tuple.(eachrow(PythonCall.pyconvert(Matrix{Int}, tri) .+ 1))
+        end
         # a face is a tuple of its corners, as matplotlib takes the length of a Julia
         # matrix for its number of corners and can't convert a vector of vectors
         polygons = if cns isa AbstractVector{<:AbstractVector{<:Integer}}
@@ -1155,7 +1158,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     get_locator_and_formatter(sp[:zaxis][:discrete_values])
                 # kw[:values] = eachindex(sp[:zaxis][:discrete_values])
                 kw[:values] = sp[:zaxis][:continuous_values]
-                kw[:boundaries] = vcat(0, kw[:values] + 0.5)
+                kw[:boundaries] = vcat(0, kw[:values] .+ 0.5)
                 cbar_series[:serieshandle][end]
             elseif any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
@@ -1220,7 +1223,9 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             )
 
             # cbar.formatter.set_useOffset(false)  # this for some reason does not work, must be a pyplot bug, instead this is a workaround:
-            cbar_scale ≡ :identity && cbar.formatter.set_powerlimits((-Inf, Inf))
+            if cbar_scale ≡ :identity && PythonCall.pyhasattr(cbar.formatter, "set_powerlimits")
+                cbar.formatter.set_powerlimits((-Inf, Inf))
+            end
             cbar.update_ticks()
 
             ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
@@ -1766,7 +1771,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
                 marker = marker,
-                markersize = _py_thickness_scale(plt, PlotsBase.legend_markersize(sp)),
+                markersize = _py_thickness_scale(plt, PlotsBase.legend_markersize(sp, series)),
                 markeredgecolor = filled ? _py_color(
                         single_color(get_markerstrokecolor(series)),
                         get_markerstrokealpha(series),
