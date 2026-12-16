@@ -88,6 +88,8 @@
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 
 ### Fixed
+- StatsPlots: `wand_bins` with `t_run = false` counts the points outside the grid in its end bins, where it threw an
+  `UndefVarError` for `lt`
 - `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
   number of points: two million points in 10 bins gave steps and 1000 bins of 100 points gave bars (#3400)
 - GR backend: a shape or box reaching zero or below on a log axis is drawn down to the bottom of the plot, where GR
