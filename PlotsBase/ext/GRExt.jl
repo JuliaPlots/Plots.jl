@@ -1474,7 +1474,6 @@ gr_colorbar_scale(series) = series[:subplot][:colorbar_scale]
 get_z_normalized(z, clims...) = isnan(z) ? 256 / 255 : remap(clamp(z, clims...), clims...)
 
 function gr_clims(sp, args...)
-    sp[:clims] ≡ :auto || return get_clims(sp)
     lo, hi = get_clims(sp, args...)
     if lo == hi
         if lo == 0

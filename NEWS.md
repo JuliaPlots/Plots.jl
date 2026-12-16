@@ -679,6 +679,9 @@
   `:probability` and `:density` work with `group` too, they threw a `TypeError` (#5190)
 - `legend = :horizontal` throws, as any unknown legend position does, where it put the legend at an angle of -1°.
   `legend_column = -1` puts the entries in one row
+- A series with `colorbar_entry = false` is colored by the range of its own values, whatever the `clims` of the
+  subplot, so it keeps colors of its own next to the series of the colorbar, where it was squeezed into those `clims`
+  (#1669, #2301). `clims` no longer reach such a series. PGFPlotsX has one color range per axis
 - The axis keywords given to `xaxis!`, `xgrid!` and their `y` and `z` versions set that axis only, so
   `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 

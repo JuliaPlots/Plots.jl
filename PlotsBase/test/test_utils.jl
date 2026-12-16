@@ -30,6 +30,11 @@
     @test nfound[] == 10
     @test PlotsBase.get_clims(pl[1]) == (1, 13)
     @test PlotsBase.get_clims(plot!(pl, clims = (0, 5))[1]) == (0, 5)
+    # a series left out of the colorbar keeps its own range, whatever the `clims` of the others (#1669, #2301)
+    pl = heatmap([1 2; 3 4] .+ 10; colorbar_entry = false)
+    heatmap!(pl, [1 2; 3 4] ./ 4; clims = (0, 1))
+    @test PlotsBase.get_clims(pl[1], pl[1][1]) == (11, 14)
+    @test PlotsBase.get_clims(pl[1], pl[1][2]) == (0, 1)
 
     @test (==)(
         PlotsBase.texmath2unicode(

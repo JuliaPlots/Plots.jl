@@ -42,7 +42,7 @@ function update_clims(sp::Subplot, op = process_clims(sp[:clims]))::Tuple{Float6
                 _update_clims(zmin, zmax, NaN, NaN)
             end
         else
-            update_clims(series, op)
+            update_clims(series)  # a series left out of the colorbar keeps its own range
         end
     end
     return sp[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
@@ -57,7 +57,7 @@ function update_clims(
     if series[:colorbar_entry]::Bool
         zmin, zmax = _update_clims(zmin, zmax, update_clims(series, op)...)
     else
-        update_clims(series, op)
+        update_clims(series)
     end
     return sp[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
 end
