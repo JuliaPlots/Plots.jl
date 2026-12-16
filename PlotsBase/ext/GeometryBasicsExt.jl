@@ -15,6 +15,7 @@ RecipesPipeline.unzip(points::AbstractVector{GeometryBasics.Point{N, T}}) where 
 # Lists of tuples and GeometryBasics.Points
 # -----------------------------------------
 @recipe f(v::AVec{<:GeometryBasics.Point}) = RecipesPipeline.unzip(v)
+@recipe f(vs::AVec{<:AVec{<:GeometryBasics.Point}}) = RecipesPipeline.unzip(RecipesPipeline.unzip.(vs))
 @recipe f(p::GeometryBasics.Point) = [p]  # Special case for 4-tuples in :ohlc series
 
 end
