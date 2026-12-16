@@ -155,6 +155,8 @@ function _update_subplot_periphery(sp::Subplot, anns::AVec)
     # handle legend/colorbar
     sp.attr[:legend_position] = Commons.convert_legend_value(sp.attr[:legend_position])
     sp.attr[:colorbar] = Commons.convert_legend_value(sp.attr[:colorbar])
+    (c = sp.attr[:legend_column]) isa Integer ||
+        throw(ArgumentError("`legend_column` takes a number of columns, `-1` for one row, got $(repr(c))"))
     if sp.attr[:colorbar] ≡ :legend
         sp.attr[:colorbar] = sp.attr[:legend_position]
     end
