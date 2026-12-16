@@ -559,6 +559,15 @@ end
     end
 end
 
+@testset "GR draws the guide of a 3d axis along it (#4413)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), surface(1:3, 1:3, (x, y) -> x + y; xguide = "a long x guide", xguidefontcolor = :red))
+        pts = [parse.(Float64, m.captures) for t in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg) for m in eachmatch(r"([\d.]+) ([\d.]+)", t.match)]
+        (x0, x1), (y0, y1) = extrema(first.(pts)), extrema(last.(pts))
+        @test y1 - y0 > 0.2(x1 - x0)  # slanted as the axis, where a level guide is as high as its letters
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))

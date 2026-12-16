@@ -2373,33 +2373,34 @@ function gr_label_axis_3d(sp, letter)
 
         GR.savestate()
         rotation = float(ax[:guide_font_rotation])
-        gr_set_font(
-            guidefont(ax),
-            sp,
-            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
-            valign = side_flipped ? :bottom : :top,
-            rotation = rotation + (letter ≡ :z ? 90 : 0),
-            # color = ax[:guide_font_color],
-        )
         ag = 0.5(amin + amax)
         ng = xor(ax[:mirror], swap_n) ? n1 : n0
         fg = xor(ax[:mirror], swap_f) ? famax : famin
         x, y = gr_w3tondc(sort_3d_axes(ag, ng, fg, letter)...)
+        angle = letter ≡ :z ? 90 : 0
         if letter in (:x, :y)
             h = gr_axis_height(sp, ax)
             x_offset = letter ≡ :x ? -h : h
             y_offset = -h
+            (x0, y0), (x1, y1) = map(a -> gr_w3tondc(sort_3d_axes(a, ng, fg, letter)...), (amin, amax))
+            θ = atand(y1 - y0, x1 - x0)
+            # the guide runs along its axis as projected, upright, but for an axis seen nearly end on
+            upright = mod(θ + 90, 180) - 90
+            abs(upright) < 60 && (angle = upright)
             if swap_n
-                (x0, y0), (x1, y1) = map(
-                    a -> gr_w3tondc(sort_3d_axes(a, ng, fg, letter)...),
-                    (amin, amax),
-                )
-                y_offset, x_offset = 2.2h .* sincosd(atand(y1 - y0, x1 - x0) - 90)
+                y_offset, x_offset = 2.2h .* sincosd(θ - 90)
             end
         else
             x_offset = -0.03 - gr_axis_width(sp, ax)
             y_offset = 0
         end
+        gr_set_font(
+            guidefont(ax),
+            sp,
+            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
+            valign = side_flipped ? :bottom : :top,
+            rotation = rotation + angle,
+        )
         sgn = side_flipped ? -1 : 1
         gr_text(x + sgn * x_offset, y + sgn * y_offset, PlotsBase.get_guide(ax))
         GR.restorestate()
