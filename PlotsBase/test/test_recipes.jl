@@ -50,6 +50,13 @@ end
     @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
 end
 
+@testset "histogram of complex numbers counts them over the complex plane (#4280)" begin
+    with(:gr) do
+        s = histogram([complex(sin(i), cos(2i)) for i in 1:500])[1][1]
+        @test s[:seriestype] ≡ :heatmap && sum(filter(!isnan, s[:z].surf)) == 500
+    end
+end
+
 @testset "histogram draws steps for many bins, whatever the number of points (#3400)" begin
     with(:gr) do
         st(y; kw...) = histogram(y; kw...)[1][1][:seriestype]

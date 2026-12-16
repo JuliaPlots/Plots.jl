@@ -108,6 +108,8 @@
   type recipe (#3475)
 
 ### Fixed
+- `histogram` of complex numbers counts them over the complex plane, as `histogram2d` of their real and imaginary
+  parts, where it counted the imaginary parts alone under axes named `Re(x)` and `Im(x)` (#4280)
 - A 3d annotation at quantities, as `(1u"m", 2u"s", 3u"kg", "label")`, goes at its point, where its third coordinate
   was taken for the label and the label for its font
 - GR backend: the guides of the x and y axes of a 3d plot run along their axes as projected, kept upright, where they
