@@ -588,6 +588,58 @@ end
     end
 end
 
+@testset "GR places legends and colorbar titles on each side" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        # the center of what is drawn in a color, in svg coordinates where y grows downwards
+        center(s, color) = begin
+            pts = [
+                parse.(Float64, m.captures) for t in eachmatch(Regex("<(?:path|polyline)[^>]*$color[^>]*>"), s)
+                    for m in eachmatch(r"([\d.]+)[ ,]([\d.]+)", t.match)
+            ]
+            sum(extrema(first.(pts))) / 2, sum(extrema(last.(pts))) / 2
+        end
+        legend(lp; kw...) = center(svg(plot(1:3; label = "a", legend = lp, legend_foreground_color = :blue, kw...)), "#0000ff")
+        (x45, y45), (x225, y225) = legend(45), legend(225)
+        @test x45 > x225 && y45 < y225
+        @test first(legend((0, :outer))) > first(legend(0))
+        @test first(legend((180, :outer))) < first(legend(180))
+        @test last(legend((90, :outer))) < last(legend(90))
+        @test last(legend((270, :outer))) > last(legend(270))
+
+        inline(; kw...) = center(svg(plot(1:3; label = "a", legend = :inline, legend_font_color = :red, kw...)), "#ff0000")
+        @test first(inline(ymirror = true)) < first(inline())
+
+        title(side) = center(svg(heatmap(rand(3, 3); colorbar = side, colorbar_title = "t", colorbar_titlefontcolor = :red, title = "p")), "#ff0000")
+        @test first(title(:left)) < first(title(:right))
+        @test last(title(:top)) < last(title(:bottom))
+
+        @test occursin("<pattern", svg(plot(1:3; fillrange = 0, fillstyle = :/)))
+        @test_throws DomainError svg(heatmap([0 1; 2 3]; colorbar_scale = :log10))
+    end
+end
+
+@testset "PythonPlot draws hexbins, 3d contours, native ticks and a vector of markers" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); first(pl[1][1][:serieshandle]))
+        pytype(h) = string(PythonPlot.pytype(h))
+        @test occursin("PolyCollection", pytype(drawn(plot(sin.(1:200), cos.(1:200); seriestype = :hexbin))))
+        r = -1:0.2:1
+        @test occursin("ContourSet", pytype(drawn(plot(r, r, (x, y) -> x * y; seriestype = :contour3d))))
+        pl = plot(1:3; ticks = :native)
+        drawn(pl)
+        @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        # only the first of the markers, a square of 5 vertices
+        @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
+    end
+end
+
+@testset "UnicodePlots refuses a nested layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
+    end
+end
+
 @testset "GR shows a plot inline in the terminal" begin
     with(:gr) do
         out = mktemp() do path, io
