@@ -86,6 +86,8 @@
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- `legend_markersize = :series` keeps the marker size of each series in its legend key, on GR and PythonPlot, so series
+  that differ only by their marker size can be told apart in the legend (#2655)
 
 ### Fixed
 - `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
