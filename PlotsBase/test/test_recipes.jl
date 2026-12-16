@@ -678,7 +678,9 @@ end
         @test sl[4][:linecolor] == sl[1][:linecolor]
         @test sl[5][:linecolor] == sl[2][:linecolor]
         @test sl[1][:linecolor] != sl[2][:linecolor]
-        pl = plot(randn(3, 2); label = ["a" "b"])
-        @test [s[:label] for s in pl.series_list] == ["a", "b"]
+        # with no primary series, each one still takes the next place
+        pl = plot(rand(5, 3); primary = false, color = [:red :green :blue], layout = 3)
+        @test [s[:subplot][:subplot_index] for s in pl.series_list] == 1:3
+        @test allunique(s[:linecolor] for s in pl.series_list)
     end
 end
