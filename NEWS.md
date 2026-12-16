@@ -340,8 +340,8 @@
 - PythonPlot backend: a hatched fill takes one legend entry, where it used to push the entries after it out of
   step with their labels
 - GR backend: `legend_column` below `-1` falls back to one column with a warning, as `0` does
-- GR backend: the legend keys and padding are sized by the legend font, so the legend box keeps its proportions
-  at any plot size and in layouts, where they grew with the width of the plot area (#3851)
+- GR backend: the legend keys and padding stop growing with the width of the plot area at a size set by the legend
+  font, where wide plots got overlong keys (#3851)
 - `xaxis = :red` and other axis colours no longer fail with ``UndefVarError: `handleColors!` not defined``
 - GR backend: the tick labels of a colorbar with automatic ticks take `colorbar_tick_font_size` and the rest of the
   colorbar tick font, where they took the font of the axis ticks, so larger axis tick labels pushed them off the plot

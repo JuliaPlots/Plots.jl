@@ -1844,7 +1844,8 @@ function gr_get_legend_geometry(vp, sp)
         (ceil(Int64, nseries / ncols) + has_title, ncols)
     end
 
-    base_factor = 1.4gr_point_mult(sp) * sp[:legend_font_size]  # sizes the legend box with its font
+    # scales with the plot area, up to what suits the legend font
+    base_factor = min(width(vp) / 45, 1.4gr_point_mult(sp) * sp[:legend_font_size])
 
     # legend box conventions ref(1)
     #  ______________________________
