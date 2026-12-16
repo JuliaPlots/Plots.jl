@@ -862,7 +862,7 @@ end
 # plotly triangulates the points itself, the other backends need the triangles
 function mesh3d_check_connections(cns)
     cns ≡ nothing &&
-        throw(ArgumentError("`mesh3d` needs the triangles as `connections` with this backend, only plotly finds them"))
+        throw(ArgumentError("`mesh3d` needs the triangles as `connections` with this backend, only GR, PythonPlot and plotly find them"))
     return nothing
 end
 

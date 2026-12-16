@@ -2810,17 +2810,18 @@ function gr_draw_surface(series, x, y, z, clims)
         gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
     elseif st ≡ :mesh3d
-        PlotsBase.mesh3d_check_connections(series[:connections])
-        if series[:connections] isa AbstractVector{<:AbstractVector{<:Integer}}
+        # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
+        connections = @something series[:connections] Tuple.(eachrow(last(GR.delaunay(x, y))))
+        if connections isa AbstractVector{<:AbstractVector{<:Integer}}
             # Combination of any polygon types
-            cns = map(cns -> [length(cns), cns...], series[:connections])
-        elseif series[:connections] isa AbstractVector{<:NTuple{N, Integer}} where {N}
+            cns = map(cns -> [length(cns), cns...], connections)
+        elseif connections isa AbstractVector{<:NTuple{N, Integer}} where {N}
             # Only N-gons - connections have to be 1-based (indexing)
-            N = length(series[:connections][1])
-            cns = map(cns -> [N, cns...], series[:connections])
-        elseif series[:connections] isa NTuple{3, <:AbstractVector{<:Integer}}
+            N = length(connections[1])
+            cns = map(cns -> [N, cns...], connections)
+        elseif connections isa NTuple{3, <:AbstractVector{<:Integer}}
             # Only triangles - connections have to be 0-based (indexing)
-            ci, cj, ck = series[:connections]
+            ci, cj, ck = connections
             if !(length(ci) == length(cj) == length(ck))
                 "Argument connections must consist of equally sized arrays." |>
                     ArgumentError |>
@@ -2828,7 +2829,7 @@ function gr_draw_surface(series, x, y, z, clims)
             end
             cns = map(i -> ([3, ci[i] + 1, cj[i] + 1, ck[i] + 1]), eachindex(ci))
         else
-            "Unsupported `:connections` type $(typeof(series[:connections])) for seriestype=$st" |>
+            "Unsupported `:connections` type $(typeof(connections)) for seriestype=$st" |>
                 ArgumentError |>
                 throw
         end
