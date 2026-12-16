@@ -801,3 +801,14 @@ end
     plot!(pl; yscale = :log10)
     @test all(l -> isfinite(l) && l > 0, lims(pl))
 end
+
+@testset "axis shorthands for a rotation, a formatter and a guide, and scale_lims! of the current plot" begin
+    pl = plot(1:3; xaxis = (30, x -> "v$x", "the guide"))
+    @test pl[1][:xaxis][:rotation] == 30
+    @test pl[1][:xaxis][:formatter](1) == "v1"
+    @test pl[1][:xaxis][:guide] == "the guide"
+    plot(1:3)
+    PlotsBase.scale_lims!(1.1)
+    @test all(xlims(PlotsBase.current()) .≈ (0.834, 3.166))
+    @test_throws "Unsupported type for extra keyword arguments" plot(1:3; extra_kwargs = 1)
+end
