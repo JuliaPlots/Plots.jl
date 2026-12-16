@@ -50,13 +50,13 @@ Base.append!(series::Series, args...) = extend_series!(series, args...)
 should_add_to_legend(series::Series) =
     series.plotattributes[:primary] &&
     series.plotattributes[:label] |> !isempty &&
+    !isfilledcontour(series) &&
     series.plotattributes[:seriestype] ∉ (
     :hexbin,
     :bins2d,
     :histogram2d,
     :hline,
     :vline,
-    :contour,
     :contourf,
     :contour3d,
     :surface,

@@ -141,8 +141,12 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         end
     end
 
-    # set label
-    plotattributes[:label] = Commons.label_to_string.(plotattributes[:label], globalIndex)
+    # set label, but for the lines of a contour, which the colorbar stands for unless they are given one
+    plotattributes[:label] = if stype ≡ :contour && plotattributes[:label] ≡ :auto
+        ""
+    else
+        Commons.label_to_string.(plotattributes[:label], globalIndex)
+    end
 
     Commons._replace_linewidth(plotattributes)
     return plotattributes
