@@ -85,6 +85,8 @@
   (#1099, #4261)
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
+- GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
+  the xy plane, as Plotly does, where it threw an error (#4692)
 - The lines of a `contour` given a `label` get a legend entry, in the color of their mean level when they are colored
   by their levels, on GR, PythonPlot, Plotly and PGFPlotsX. A contour without a `label` stays out of the legend, its
   colorbar standing for it (#4187)
@@ -92,14 +94,37 @@
 ### Fixed
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
+- GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
+  pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
   `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
   of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- `legend_markersize = :series` keeps the marker size of each series in its legend key, on GR and PythonPlot, so series
+  that differ only by their marker size can be told apart in the legend (#2655)
+- Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
+  as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
+  step off the categories (#3548)
+- `PlotsBase.formatter_ticks(formatter, amin, amax)` gives the ticks and labels for values from a type with that
+  formatter, as `Date`s get whole days, months or years, so a package can define a method for the formatter of its
+  type recipe (#3475)
 
 ### Fixed
+- `histogram` of complex numbers counts them over the complex plane, as `histogram2d` of their real and imaginary
+  parts, where it counted the imaginary parts alone under axes named `Re(x)` and `Im(x)` (#4280)
+- A 3d annotation at quantities, as `(1u"m", 2u"s", 3u"kg", "label")`, goes at its point, where its third coordinate
+  was taken for the label and the label for its font
+- GR backend: the guides of the x and y axes of a 3d plot run along their axes as projected, kept upright, where they
+  were level whatever the angle of the axis, but for an axis seen nearly end on (#4413)
+- StatsPlots: `wand_bins` with `t_run = false` counts the points outside the grid in its end bins, where it threw an
+  `UndefVarError` for `lt`
+- PythonPlot backend: a `surface` colored by `fill_z` and a `heatmap` of categories are drawn, where they threw
+- GR backend: `display_type = :inline` shows the plot in the terminal, where it threw an `UndefVarError` for `Base64`,
+  and draws it as `savefig` does, where the page cut its top off
+- `ohlc` takes a vector of tuples `(open, high, low, close)`, with or without `x`, where both threw as the recipes for
+  them were never reached
 - GR backend: `legend_title_font_halign` puts the legend title at the left or right of the legend box, where `:left`
   pushed it out on the right, and a title wider than the entries sets the width of the box, where it also left room
   for a legend key next to it (#3786)
@@ -667,6 +692,7 @@
   width, where it was thinner at the default size and thicker in larger plots (#5765)
 - GR backend: `aspect_ratio` in 3D sizes the axes box by the axis spans, for equal units as in PythonPlot and Plotly,
   where the box was always a cube (#5044)
+- Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
 - `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for

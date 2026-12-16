@@ -251,3 +251,18 @@ end
     @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(pl[2])
     @test PlotsBase.ylims(pl[1]) == PlotsBase.ylims(pl[2])
 end
+
+@testset "grid sizes from a count of plots, explicit widths and heights" begin
+    ps = [plot(1:2) for _ in 1:5]
+    @test size(plot(ps...; layout = (:, 2)).layout.grid) == (3, 2)
+    @test size(plot(ps...; layout = (2, :)).layout.grid) == (2, 3)
+    pl = plot(rand(3, 5); layout = (5, 2, 3))
+    @test length(pl.subplots) == 5 && size(pl.layout.grid) == (2, 3)
+    pl = plot(rand(3, 2); layout = @layout([a{0.3w} b]))
+    PlotsBase.prepare_output(pl)
+    @test [w.value for w in pl.layout.widths] ≈ [0.3, 0.7]
+    pl = plot(rand(3, 2); layout = @layout([a{0.3h}; b]))
+    PlotsBase.prepare_output(pl)
+    @test [h.value for h in pl.layout.heights] ≈ [0.3, 0.7]
+    @test_throws "Cannot reuse existing layout" plot(rand(3, 2); layout = pl.layout)
+end

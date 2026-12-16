@@ -272,7 +272,7 @@ function linbin(X, gpoints; t_run = true)
         end
 
         if !t_run
-            lt < 1 && (gcnts[1] += 1)
+            li < 1 && (gcnts[1] += 1)
             li ≥ M && (gcnts[M] += 1)
         end
     end
