@@ -467,7 +467,7 @@ end
 
 get_guide(axis::Axis) = if isnothing(axis[:guide])
     ""
-elseif isnothing(axis[:unit]) || axis[:unitformat] ≡ :nounit
+elseif isnothing(axis[:unit]) || axis[:unitformat] ≡ :nounit || isempty(string(axis[:unit]))
     axis[:guide]
 else
     unit = PlotsBase.backend_name(first(axis.sps).plt.backend) ≡ :pgfplotsx ? latex_unit(axis[:unit]) : string(axis[:unit])

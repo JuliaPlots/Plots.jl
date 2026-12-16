@@ -30,8 +30,17 @@ PlotsBase.Axes.latex_unit(u::AbstractDimensions) = latexstring(
         axis_unit(get(plotattributes, key, dimension(first(x))))
     end
     plotattributes[key] = u
-    ustrip.(Quantity(1.0, u), x)
+    unit = Quantity(1.0, u)
+    for k in (letter ≡ :y ? (:yerror, :ribbon, :fillrange) : (Symbol(letter, :error),))
+        v = get(plotattributes, k, nothing)
+        v isa Union{UnionAbstractQuantity, AbstractArray{<:UnionAbstractQuantity}} && (plotattributes[k] = ustrip.(unit, v))
+    end
+    ustrip.(unit, x)
 end
+
+strip_axis(axis, v) = ustrip.(Quantity(1.0, axis[:unit]), v)
+PlotsBase._transform_ticks(ticks::AbstractArray{<:UnionAbstractQuantity}, axis) = strip_axis(axis, ticks)
+PlotsBase.Axes.process_limits(lims::Tuple{<:UnionAbstractQuantity, <:UnionAbstractQuantity}, axis) = strip_axis(axis, lims)
 
 @recipe f(f::Function, x::T) where {T <: AVec{<:UnionAbstractQuantity}} = x, f.(x)
 @recipe f(x::T, f::Function) where {T <: AVec{<:UnionAbstractQuantity}} = x, f.(x)
