@@ -1057,12 +1057,15 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             # Preserve GR's native auto-tick appearance for the default path: `GR.axes` labels
             # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
             z_tick = 0.5GR.tick(z_min, z_max)
+            GR.savestate()
+            gr_set_font(colorbartickfont(sp), sp)
             # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
             if horizontal
                 GR.axes(z_tick, 0, z_min, x_out, 1, 0, gr_colorbar_tick_size[])
             else
                 GR.axes(0, z_tick, x_out, z_min, 0, 1, gr_colorbar_tick_size[])
             end
+            GR.restorestate()
         else
             ticks_vals, ticks_labels = get_colorbar_ticks(sp)
             if !isempty(ticks_vals)
