@@ -85,12 +85,23 @@
   (#1099, #4261)
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
+- The lines of a `contour` given a `label` get a legend entry, in the color of their mean level when they are colored
+  by their levels, on GR, PythonPlot, Plotly and PGFPlotsX. A contour without a `label` stays out of the legend, its
+  colorbar standing for it (#4187)
+
+### Fixed
+- PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
+  took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 
 ### Fixed
 - GR backend: `legend_title_font_halign` puts the legend title at the left or right of the legend box, where `:left`
   pushed it out on the right, and a title wider than the entries sets the width of the box, where it also left room
   for a legend key next to it (#3786)
+- `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
+  number of points: two million points in 10 bins gave steps and 1000 bins of 100 points gave bars (#3400)
+- GR backend: a shape or box reaching zero or below on a log axis is drawn down to the bottom of the plot, where GR
+  dropped its corners there and drew a slanted polygon, as `boxplot` of values around zero with `yscale = :log10` (#5445)
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
@@ -713,6 +724,9 @@
   `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 - The series of a `twinx` or `twiny` subplot carry on the color cycle of the subplot they twin, in its palette, as do
   `:auto` line styles and markers, where they started over at the first color of the default palette (#2417)
+- StatsPlots: `violin`, `boxplot` and `dotplot` given only `y` number their positions from 1 in each call, as matplotlib
+  does, so a `dotplot!` or `boxplot!` of the same data sits on the `violin`. A second `violin!` of `y` alone now
+  overlaps the first one, where it went to the next position (#4958)
 
 ---
 

@@ -591,6 +591,21 @@ end
     end
 end
 
+@testset "contour lines with a label of their own join the legend (#4187)" begin
+    with(:gr) do
+        r = -1:0.5:1
+        f(x, y) = x * y
+        series(; kw...) = contour(r, r, f; kw...)[1][1]
+        @test PlotsBase.should_add_to_legend(series(label = "line"))
+        @test !PlotsBase.should_add_to_legend(series())
+        @test !PlotsBase.should_add_to_legend(contourf(r, r, f; label = "fill")[1][1])
+        s = series(levels = [0.2], label = "line")
+        clims = PlotsBase.get_clims(s[:subplot], s)
+        @test PlotsBase.contour_key_color(s, clims) == get(s[:linecolor], 0.2, clims)
+        @test PlotsBase.contour_key_color(series(color = :red), clims) == RGBA(1, 0, 0, 1)
+    end
+end
+
 @testset "GR draws the contour lines of a grid that is not rectangular (#4405)" begin
     with(:gr) do
         x = [i / 4 for j in 0:4, i in 0:4]
@@ -641,6 +656,17 @@ end
         for c in (:red, RGBA(0, 0, 1, 0.5))
             @test sprint(show, MIME("image/png"), surface(rand(3, 4); fillcolor = c)) isa String
         end
+    end
+end
+
+@testset "GR keeps the corners of a shape reaching below a log axis (#5445)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        pl = plot(Shape([0, 2, 2, 0], [-1, -1, 5, 5]); yscale = :log10, ylims = (1, 10))
+        PlotsBase.prepare_output(pl)
+        x, y = GRExt.gr_clip_polygon([0, 2, 2, 0, 0], [-1, -1, 5, 5, -1], pl[1])
+        @test all(>(0), y) && minimum(y) < 1 && maximum(y) ≈ 5
+        @test extrema(x) == (0, 2)
     end
 end
 

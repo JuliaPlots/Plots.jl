@@ -513,6 +513,7 @@ const _suppress_warnings = Set{Symbol}(
         :subplot,
         :subplot_index,
         :series_plotindex,
+        :series_callindex,
         :series_index,
         :legend_markershape,
         :link,
@@ -531,6 +532,7 @@ const _suppress_warnings = Set{Symbol}(
 const _internal_attrs = [
     :plot_object,
     :series_plotindex,
+    :series_callindex,
     :series_index,
     :markershape_to_add,
     :letter,

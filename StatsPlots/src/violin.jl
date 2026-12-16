@@ -42,9 +42,9 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
     # if only y is provided, then x will be UnitRange 1:size(y,2)
     if typeof(x) <: AbstractRange
         x = if step(x) == first(x) == 1
-            plotattributes[:series_plotindex]
+            plotattributes[:series_callindex]
         else
-            [getindex(x, plotattributes[:series_plotindex])]
+            [getindex(x, plotattributes[:series_callindex])]
         end
     end
     xsegs, ysegs = PlotsBase.Segments(), PlotsBase.Segments()
