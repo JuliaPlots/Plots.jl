@@ -778,6 +778,7 @@ function main(args)
                 "GraphRecipes" => [
                     "Introduction" => "GraphRecipes/introduction.md",
                     "Examples" => "GraphRecipes/examples.md",
+                    "Gallery" => "GraphRecipes/gallery.md",
                     "Attributes" => "generated/graph_attributes.md",
                 ],
                 "UnitfulExt" => [
