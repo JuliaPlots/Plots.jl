@@ -1218,8 +1218,9 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             )
 
             # cbar.formatter.set_useOffset(false)  # this for some reason does not work, must be a pyplot bug, instead this is a workaround:
-            cbar_scale ≡ :identity && PythonCall.pyhasattr(cbar.formatter, "set_powerlimits") &&
+            if cbar_scale ≡ :identity && PythonCall.pyhasattr(cbar.formatter, "set_powerlimits")
                 cbar.formatter.set_powerlimits((-Inf, Inf))
+            end
             cbar.update_ticks()
 
             ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
