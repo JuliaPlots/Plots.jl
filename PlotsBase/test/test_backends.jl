@@ -399,6 +399,9 @@ end
         # a line caps the markers of its key unless their size is given
         line(; kw...) = last(radii(plot(1:2; marker = :circle, markersize = 20, label = "a", kw...)))
         @test line(legend_markersize = 20) ≈ r[3] && line() < r[3] / 2
+        # a size given keeps the stroke of the series
+        strokes = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* stroke-width=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), scatter(1:2; markersize = 4, label = "a", legend_markersize = 20)))]
+        @test allequal(strokes)
     end
 end
 
@@ -1159,13 +1162,14 @@ end
 
 @testset "PythonPlot sizes the legend markers by `legend_markersize` (#2655)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
-        function keysize(; kw...)
-            pl = scatter(1:2; label = "a", kw...)
+        function key(; kw...)
+            pl = scatter(1:2; label = "a", markersize = 4, markerstrokewidth = 2, kw...)
             PlotsBase.prepare_output(pl)
-            return PythonPlot.pyconvert(Float64, only(pl[1].o.get_legend().legend_handles).get_markersize())
+            h = only(pl[1].o.get_legend().legend_handles)
+            return PythonPlot.pyconvert(Float64, h.get_markersize()), PythonPlot.pyconvert(Float64, h.get_markeredgewidth())
         end
-        @test keysize(legend_markersize = 20) ≈ 20
-        @test keysize() ≈ 0.8 * 8  # from the legend font by default
+        @test all(key(legend_markersize = 20) .≈ (20, 2))  # a size given keeps the stroke of the series
+        @test all(key() .≈ (0.8 * 8, 2 * 0.8 * 8 / 4))  # from the legend font by default
     end
 end
 

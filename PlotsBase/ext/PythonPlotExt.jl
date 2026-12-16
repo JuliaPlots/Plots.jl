@@ -1753,9 +1753,10 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 markerfacecolor = mc,
                 markeredgewidth = _py_thickness_scale(
                     plt,
-                    get_markerstrokewidth(series) * PlotsBase.legend_markersize(sp) /
-                        first(series[:markersize]),
-                ),   # retain the markersize/markerstroke ratio from the markers on the plot
+                    get_markerstrokewidth(series) * (
+                        sp[:legend_markersize] ≡ :auto ? 0.8sp[:legend_font_size] / first(series[:markersize]) : 1
+                    ),
+                ),   # retain the markersize/markerstroke ratio from the markers on the plot, unless the size is given
             ) |> push_h
         else
             first(series[:serieshandle]) |> push_h
