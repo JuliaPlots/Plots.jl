@@ -45,8 +45,12 @@ so :topleft exactly corresponds to (45, :inner) etc.
 
 If `leg` is a (::Real,::Real) tuple, keep it as is.
 """
-# the size of the markers in the legend keys, from the legend font unless given
-legend_markersize(sp) = (s = sp[:legend_markersize]) ≡ :auto ? 0.8sp[:legend_font_size] : s
+# the size of the marker in the legend key of a series: from the legend font, that of the series, or the one given
+legend_markersize(sp, series) = if (s = sp[:legend_markersize]) ≡ :auto
+    0.8sp[:legend_font_size]
+else
+    s ≡ :series ? first(series[:markersize]) : s
+end
 
 legend_angle(leg::Real) = (leg, :inner)
 legend_angle(leg::Tuple{S, T}) where {S <: Real, T <: Real} = leg
@@ -123,6 +127,15 @@ Commons._initial_fontsizes[:legend_font_size] =
     _subplot_defaults[:legend_font_size]
 Commons._initial_fontsizes[:legend_title_font_size] =
     _subplot_defaults[:legend_title_font_size]
+
+# the color of the legend key of contour lines colored by their levels: that of their mean level, or of the middle of
+# the color limits when the levels are a count
+function contour_key_color(series, clims)
+    lc = series[:linecolor]
+    lc isa PlotUtils.ColorGradient || return lc
+    lv = series[:levels]
+    return get(lc, lv isa AbstractVector ? Statistics.mean(lv) : sum(clims) / 2, clims)
+end
 
 # the error bars added for the `xerror` and `yerror` of a series, which cross its legend key
 errorbar_series(series) = filter(series_list(series[:subplot])) do s

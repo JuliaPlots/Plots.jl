@@ -338,3 +338,16 @@ end
         @test show(devnull, pl) isa Nothing
     end
 end
+
+@testset "with shorthands and straight lines through two points" begin
+    with(:canvas) do
+        @test default(:xticks) ≡ nothing && default(:legend_position) ≡ :none
+    end
+    with(:leg, :grid) do
+        @test default(:legend) ≡ :best && default(:grid)
+    end
+    line(x, y) = PlotsBase.straightline_data(plot(x, y; seriestype = :straightline, xlims = (-1, 2), ylims = (-1, 2))[1][1])
+    @test line([0, 1], [0, 1]) == ([-4, 5], [-4, 5])
+    @test line([0, 1, NaN, 0, 1, NaN], [0, 1, NaN, 1, 0, NaN])[1][4:5] == [5, -4]
+    @test_throws "Two identical points" line([1, 1], [2, 2])
+end
