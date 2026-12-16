@@ -86,6 +86,9 @@
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
+  as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
+  step off the categories (#3548)
 
 ### Fixed
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
