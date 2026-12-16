@@ -423,6 +423,14 @@ end
     end
 end
 
+@testset "GR draws one legend for twins at the same position (#2417)" begin
+    with(:gr) do
+        pl = plot(1:2; label = "a", legend_background_color = :red)
+        plot!(twinx(pl), 2:3; label = "b", legend_background_color = :red)
+        @test count(r"fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl)) == 1
+    end
+end
+
 @testset "GR draws no legend without entries" begin
     with(:gr) do
         svg(; kw...) = replace(sprint(show, MIME("image/svg+xml"), plot(1:3; legend_background_color = :red, kw...)), r"clip\d+" => "clip")
@@ -1212,6 +1220,16 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "PythonPlot draws one legend for twins at the same position (#2417)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:2; label = "a")
+        plot!(twinx(pl), 2:3; label = "b")
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Any, pl[1].o.get_legend()) ≡ nothing
+        @test PythonPlot.pyconvert(Vector{String}, [t.get_text() for t in pl[2].o.get_legend().get_texts()]) == ["a", "b"]
     end
 end
 

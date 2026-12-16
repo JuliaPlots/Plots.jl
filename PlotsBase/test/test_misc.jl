@@ -110,6 +110,16 @@ end
     @test_throws ErrorException plot(1:3, legend = :horizontal)
 end
 
+@testset "Twins at the same legend position share one legend (#2417)" begin
+    labels(sp) = [s[:label] for s in PlotsBase.legend_series_list(sp)]
+    pl = plot(1:2; label = "a")
+    plot!(twinx(pl), 2:3; label = "b")
+    @test isempty(labels(pl[1])) && labels(pl[2]) == ["a", "b"]
+    pl = plot(1:2; label = "a", legend = :topleft)
+    plot!(twinx(pl), 2:3; label = "b", legend = :topright)
+    @test labels(pl[1]) == ["a"] && labels(pl[2]) == ["b"]
+end
+
 @testset "axis letter" begin
     # a custom type for dispacthing the axis-letter-testing recipe
     struct MyType <: Number

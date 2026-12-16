@@ -950,8 +950,9 @@ function d_point(x, y, lim, scale)
     isnan(d) && return 0.0
     return d
 end
+# how much the points crowd each corner: bottomleft, bottomright, topleft, topright
 # Function barrier because lims are type-unstable
-function _guess_best_legend_position(xl, yl, plt, weight = 100)
+function _legend_corner_scores(xl, yl, plt, weight = 100)
     scale = (maximum(xl) - minimum(xl), maximum(yl) - minimum(yl))
     u = zeros(4)  # faster than tuple
     # quadrants where the points will be tested
@@ -978,6 +979,10 @@ function _guess_best_legend_position(xl, yl, plt, weight = 100)
             end
         end
     end
+    return u
+end
+
+function _best_legend_corner(u)
     # return in the preferred order in case of draws
     ibest = findmin(u)[2]
     u[ibest] ≈ u[4] && return :topright
@@ -992,7 +997,9 @@ the ranges, and places the legend at the corner where the maximum distance to th
 """
 function _guess_best_legend_position(lp::Symbol, plt)
     lp ≡ :best || return lp
-    return _guess_best_legend_position(xlims(plt), ylims(plt), plt)
+    # a legend shared by twins keeps clear of the points of all of them, each in its own limits
+    sps = plt isa Subplot ? legend_group(plt) : (plt,)
+    return _best_legend_corner(sum(sp -> _legend_corner_scores(xlims(sp), ylims(sp), sp), sps))
 end
 
 _generate_doclist(attributes) =
