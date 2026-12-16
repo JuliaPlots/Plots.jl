@@ -24,7 +24,7 @@ using ..Ticks
 mutable struct Subplot{T <: AbstractBackend} <: AbstractLayout
     parent::AbstractLayout
     series_list::Vector{Series}  # arguments for each series
-    primary_series_count::Int    # Number of primary series in the series list
+    primary_series_count::Int    # Index of the last primary series, counted across twins
     minpad::Tuple                # leftpad, toppad, rightpad, bottompad
     bbox::BoundingBox            # the canvas area which is available to this subplot
     plotarea::BoundingBox        # the part where the data goes

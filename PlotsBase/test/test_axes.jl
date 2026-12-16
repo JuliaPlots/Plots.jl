@@ -350,6 +350,22 @@ end
     @test nticks(pl[1], :x) == nticks(single[1], :x)
 end
 
+@testset "Twins continue the color cycle of their subplot (#2417)" begin
+    indices(sp) = map(s -> s[:series_index], sp.series_list)
+    pl = plot(1:3)
+    plot!(twinx(pl), 3:-1:1)
+    plot!(pl[1], 1:3; yerror = 0.1)
+    plot!(pl[2], 1:3; series_index = 1)
+    @test indices(pl[1]) == [1, 3, 3] && indices(pl[2]) == [2, 1]
+    @test pl[2][1][:seriescolor] == cgrad(default(:palette))[2]
+    pl = plot(plot(1:3), plot(1:3))
+    plot!(pl[1], 1:3)
+    plot!(twinx(pl[2]), 1:3)
+    plot!(pl; inset = (1, bbox(0.1, 0.1, 0.3, 0.3)), subplot = 4)
+    plot!(pl[4], 1:3)
+    @test indices(pl[3]) == [2] && indices(pl[4]) == [1]
+end
+
 @testset "GR twins keep the plot area of their subplot (#5763)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
