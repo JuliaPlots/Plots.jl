@@ -652,13 +652,20 @@ function plotly_legendrank!(plotattributes_out::KW, series::Series)
     return nothing
 end
 
+# each subplot has a legend of its own, `legend`, `legend2`, ..., which its twins share
+plotly_legend_name(sp::Subplot) =
+    (i = (PlotsBase.istwin(sp) ? sp.parent : sp)[:subplot_index]) == 1 ? "legend" : "legend$i"
+
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
-    # plotly.js draws one legend for the whole plot: shown if a subplot has one, as the first of those sets it
-    sp[:legend_position] ≡ :none && return get!(plotattributes_out, :showlegend, false)
-    get(plotattributes_out, :showlegend, false) && return
+    get!(plotattributes_out, :showlegend, false)
+    name = Symbol(plotly_legend_name(sp))
+    (sp[:legend_position] ≡ :none || haskey(plotattributes_out, name)) && return
     plotattributes_out[:showlegend] = true
     legend_position = plotly_legend_pos(sp[:legend_position])
-    return plotattributes_out[:legend] = KW(
+    # the positions are on the paper, so put the legend in the plot area of its subplot
+    (x0, x1), (y0, y1) = plotly_domain(sp)
+    x, y = legend_position.coords
+    return plotattributes_out[name] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
         :borderwidth => 1,
@@ -667,8 +674,8 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
         :yanchor => legend_position.yanchor,
         :font => plotly_font(legendfont(sp)),
         :tracegroupgap => 0,
-        :x => legend_position.coords[1],
-        :y => legend_position.coords[2],
+        :x => x0 + x * (x1 - x0),
+        :y => y0 + y * (y1 - y0),
         :title => KW(
             :text => sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title]),
             :font => plotly_font(legendtitlefont(sp)),
@@ -1475,7 +1482,11 @@ end
 # get a list of dictionaries, each representing the series params
 function plotly_series(plt::Plot)
     isempty(plt.series_list) && return KW[]
-    return reduce(vcat, plotly_series(plt, series) for series in plt.series_list)
+    return mapreduce(vcat, plt.series_list) do series
+        traces = plotly_series(plt, series)
+        (name = plotly_legend_name(series[:subplot])) == "legend" || foreach(t -> t[:legend] = name, traces)
+        traces
+    end
 end
 
 # get json string for a list of dictionaries, each representing the series params

@@ -71,6 +71,9 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
+- Plotly backend: each subplot has a legend of its own, in its plot area, where plotly.js drew one legend for the
+  whole plot (#673). A twin adds its entries to the legend of its subplot. `plotly()` loads plotly.js 2.35.2, the
+  version PlotlyJS ships, where it loaded 2.3.0
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 
