@@ -108,6 +108,8 @@
   type recipe (#3475)
 
 ### Fixed
+- StatsPlots: `wand_bins` with `t_run = false` counts the points outside the grid in its end bins, where it threw an
+  `UndefVarError` for `lt`
 - PythonPlot backend: a `surface` colored by `fill_z` and a `heatmap` of categories are drawn, where they threw
 - GR backend: `display_type = :inline` shows the plot in the terminal, where it threw an `UndefVarError` for `Base64`,
   and draws it as `savefig` does, where the page cut its top off

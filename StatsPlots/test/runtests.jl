@@ -123,6 +123,9 @@ end
 @testset "histogram" begin
     data = randn(StableRNG(1337), 1_000)
     @test 0.2 < StatsPlots.wand_bins(data) < 0.4
+    # without truncation, points outside the grid count in its end bins
+    @test StatsPlots.linbin([-1.0, 0.5, 2.0], range(0, 1, length = 3); t_run = false) == [1, 1, 1]
+    @test StatsPlots.linbin([-1.0, 0.5, 2.0], range(0, 1, length = 3)) == [0, 1, 0]
 end
 
 @testset "distributions" begin
