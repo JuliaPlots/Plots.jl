@@ -335,6 +335,8 @@
   step with their labels
 - GR backend: `legend_column` below `-1` falls back to one column with a warning, as `0` does
 - `xaxis = :red` and other axis colours no longer fail with ``UndefVarError: `handleColors!` not defined``
+- The axis keywords given to `xaxis!`, `xgrid!` and their `y` and `z` versions set that axis only, so
+  `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 - `arrow` takes a row with one per series: `arrow = [true false]` draws an arrow on the first series
   alone, where the row used to be skipped with a warning and both series got one
 - A vector of vectors whose element type does not say so, such as `Any[y1, y2]`, goes through the

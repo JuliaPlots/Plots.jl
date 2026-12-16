@@ -439,6 +439,12 @@ plot3d!(args...; kw...) = plot!(args...; kw..., seriestype = :path3d)
 title!(plt::PlotOrSubplot, s::AbstractString; kw...) = plot!(plt; title = s, kw...)
 title!(s::AbstractString; kw...) = plot!(; title = s, kw...)
 
+# the axis keywords given to `xaxis!` or `xgrid!` set that axis only, as `formatter` for `xformatter`
+_axis_kw(letter, kw) = map(collect(kw)) do (k, v)
+    a = get(Commons._keyAliases, k, k)
+    a in Commons._all_axis_attrs ? Symbol(letter, a) => v : k => v
+end
+
 for letter in ("x", "y", "z")
     @eval begin
         """Add $($(letter))label to an existing plot"""
@@ -488,16 +494,16 @@ for letter in ("x", "y", "z")
 
         "Specify $($letter) axis attributes for an existing plot"
         $(Symbol(letter, :axis!))(args...; kw...) =
-            plot!(; $(Symbol(letter, :axis)) = args, kw...)
+            plot!(; $(Symbol(letter, :axis)) = args, _axis_kw($letter, kw)...)
         $(Symbol(letter, :axis!))(plt::PlotOrSubplot, args...; kw...) =
-            plot!(plt; $(Symbol(letter, :axis)) = args, kw...)
+            plot!(plt; $(Symbol(letter, :axis)) = args, _axis_kw($letter, kw)...)
         export $(Symbol(letter, :axis!))
 
         "Specify $($letter) grid attributes for an existing plot"
         $(Symbol(letter, :grid!))(args...; kw...) =
-            plot!(; $(Symbol(letter, :grid)) = args, kw...)
+            plot!(; $(Symbol(letter, :grid)) = args, _axis_kw($letter, kw)...)
         $(Symbol(letter, :grid!))(plt::PlotOrSubplot, args...; kw...) =
-            plot!(plt; $(Symbol(letter, :grid)) = args, kw...)
+            plot!(plt; $(Symbol(letter, :grid)) = args, _axis_kw($letter, kw)...)
         export $(Symbol(letter, :grid!))
 
         """
