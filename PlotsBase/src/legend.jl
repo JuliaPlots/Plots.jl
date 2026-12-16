@@ -124,6 +124,15 @@ Commons._initial_fontsizes[:legend_font_size] =
 Commons._initial_fontsizes[:legend_title_font_size] =
     _subplot_defaults[:legend_title_font_size]
 
+# the color of the legend key of contour lines colored by their levels: that of their mean level, or of the middle of
+# the color limits when the levels are a count
+function contour_key_color(series, clims)
+    lc = series[:linecolor]
+    lc isa PlotUtils.ColorGradient || return lc
+    lv = series[:levels]
+    return get(lc, lv isa AbstractVector ? Statistics.mean(lv) : sum(clims) / 2, clims)
+end
+
 # the error bars added for the `xerror` and `yerror` of a series, which cross its legend key
 errorbar_series(series) = filter(series_list(series[:subplot])) do s
     !s[:primary] && s[:series_plotindex] == series[:series_plotindex] && s[:markershape] in (:hline, :vline)

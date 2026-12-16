@@ -4,6 +4,7 @@ import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
 import Contour
+import Base64
 import GR
 
 using PlotsBase.Annotations
@@ -141,6 +142,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :legend_title_font_family,
         :legend_title_font_rotation,
         :legend_title_font_size,
+        :legend_title_font_halign,
         :legend_title_font_valign,
         :levels,
         :line,
@@ -705,9 +707,11 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
-    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, or
-    # another stroke style, are drawn as shapes
-    ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
+    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
+    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, as of
+    # `markercolor = :transparent`, or another stroke style, are drawn as shapes
+    ma = something(get_markeralpha(series, i), mc isa Colorant ? alpha(mc) : 1)
+    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     styled = _cycle(series[:markerstrokestyle], i) ≢ :solid
     if zi ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
@@ -720,10 +724,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
-    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth / gr_nominal_size(series) : 0)
     gr_set_bordercolor(msc)
-    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     gr_set_markercolor(mc)
     gr_set_transparency(mc, get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
@@ -1627,10 +1629,11 @@ function gr_add_legend(sp, leg, viewport_area)
         gr_set_line(1, :solid, sp[:legend_foreground_color], sp)
         GR.drawrect(xs..., ys...)  # drawing actual legend width here
         if (ttl = sp[:legend_title]) ≢ nothing
-            shift = legend_rows > 1 ? 0.5(legend_cols - 1) * leg.dx : 0 # shifting title to center if multi-column
-            gr_set_font(legendtitlefont(sp), sp)
+            font = legendtitlefont(sp)
+            gr_set_font(font, sp)
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
-            gr_text(xpos - leg.pad - leg.space + 0.5leg.textw + shift, ypos, string(ttl))
+            l, r = xpos - leg.span, xpos + (vertical || legend_rows != 1 ? leg.w : leg.textw)
+            gr_text(font.halign ≡ :left ? l : font.halign ≡ :right ? r : (l + r) / 2, ypos, string(ttl))
             if vertical || legend_rows != 1
                 legend_rows -= 1
                 ypos -= leg.dy
@@ -1651,7 +1654,8 @@ function gr_add_legend(sp, leg, viewport_area)
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
             clims = gr_clims(sp, series)
-            lc = get_linecolor(series, clims, 1, gr_colorbar_scale(series))
+            lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
+                get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
             ls = get_linestyle(series)
             la = get_linealpha(series)
@@ -1680,7 +1684,7 @@ function gr_add_legend(sp, leg, viewport_area)
             end
 
             max_markersize = Inf
-            if st in (:path, :straightline, :path3d)
+            if st in (:path, :straightline, :path3d, :contour)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
@@ -1827,7 +1831,7 @@ const gr_legend_marker_to_line_factor = Ref(2.0)
 
 function gr_get_legend_geometry(vp, sp)
     vertical = (legend_column = sp[:legend_column]) == 1
-    textw = texth = 0.0
+    textw = texth = titlew = 0.0
     has_title = false
     nseries = 0
     if sp[:legend_position] ≢ :none
@@ -1840,7 +1844,7 @@ function gr_get_legend_geometry(vp, sp)
             gr_set_font(legendtitlefont(sp), sp)
             (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(ttl)))
             texth = t - b
-            textw = r - l
+            titlew = r - l
         end
         gr_set_font(legendfont(sp), sp)
         for series in PlotsBase.legend_series_list(sp)
@@ -1863,6 +1867,8 @@ function gr_get_legend_geometry(vp, sp)
         vertical |= legend_column < 1  # `0` and below `-1` fall back to one column
         (ceil(Int64, nseries / ncols) + has_title, ncols)
     end
+    # a title in the row of the entries takes a cell, else it spans the box
+    (inline_title = !vertical && column_layout[1] == 1) && (textw = max(textw, titlew))
 
     # scales with the plot area, up to what suits the legend font
     base_factor = min(width(vp) / 45, 1.4gr_point_mult(sp) * sp[:legend_font_size])
@@ -1894,6 +1900,7 @@ function gr_get_legend_geometry(vp, sp)
 
     # NOTE: subtract `span_hspace`, since it joins labels in horizontal mode
     w = dx * column_layout[2] - space - !vertical * span_hspace
+    inline_title || (w = max(w, titlew - span))
     h = dy * column_layout[1]
 
     return (
@@ -2656,12 +2663,19 @@ function gr_draw_markers(
 end
 
 # GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
-# span, where the edges added are out of sight
+# span, where the edges added are out of sight. On a log axis it is cut in log space, where a value the axis can't
+# show lies below the limits, as GR drops such a point and the polygon loses its corner
 function gr_clip_polygon(x, y, sp)
-    all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y)) || return x, y
-    (xlo, xhi), (ylo, yhi) = map(l -> (a = axis_limits(sp, l); a .+ (-1, 1) .* (a[2] - a[1])), (:x, :y))
-    all(xi -> xlo ≤ xi ≤ xhi, x) && all(yi -> ylo ≤ yi ≤ yhi, y) && return x, y
-    pts = collect(zip(float.(x), float.(y)))
+    scales = sp[:xaxis][:scale], sp[:yaxis][:scale]
+    ispolar(sp) && any(in(_log_scales), scales) && return x, y  # already turned into cartesian coordinates
+    (xlo, xhi), (ylo, yhi) = map((:x, :y), scales) do l, s
+        a = RecipesPipeline.scale_func(s).(axis_limits(sp, l))
+        a .+ (-1, 1) .* (a[2] - a[1])
+    end
+    scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
+    xs, ys = scaled.(x, scales[1], xlo), scaled.(y, scales[2], ylo)
+    all(xi -> xlo ≤ xi ≤ xhi, xs) && all(yi -> ylo ≤ yi ≤ yhi, ys) && return x, y
+    pts = collect(zip(float.(xs), float.(ys)))
     for (k, lim, keep) in ((1, xlo, ≥), (1, xhi, ≤), (2, ylo, ≥), (2, yhi, ≤))
         clipped = empty(pts)
         for (i, p) in enumerate(pts)
@@ -2676,7 +2690,8 @@ function gr_clip_polygon(x, y, sp)
         pts = clipped
     end
     push!(pts, first(pts))
-    return first.(pts), last.(pts)
+    return RecipesPipeline.inverse_scale_func(scales[1]).(first.(pts)),
+        RecipesPipeline.inverse_scale_func(scales[2]).(last.(pts))
 end
 
 function gr_draw_shapes(series, clims)
@@ -2811,17 +2826,18 @@ function gr_draw_surface(series, x, y, z, clims)
         gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
     elseif st ≡ :mesh3d
-        PlotsBase.mesh3d_check_connections(series[:connections])
-        if series[:connections] isa AbstractVector{<:AbstractVector{<:Integer}}
+        # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
+        connections = @something series[:connections] Tuple.(eachrow(last(GR.delaunay(x, y))))
+        if connections isa AbstractVector{<:AbstractVector{<:Integer}}
             # Combination of any polygon types
-            cns = map(cns -> [length(cns), cns...], series[:connections])
-        elseif series[:connections] isa AbstractVector{<:NTuple{N, Integer}} where {N}
+            cns = map(cns -> [length(cns), cns...], connections)
+        elseif connections isa AbstractVector{<:NTuple{N, Integer}} where {N}
             # Only N-gons - connections have to be 1-based (indexing)
-            N = length(series[:connections][1])
-            cns = map(cns -> [N, cns...], series[:connections])
-        elseif series[:connections] isa NTuple{3, <:AbstractVector{<:Integer}}
+            N = length(connections[1])
+            cns = map(cns -> [N, cns...], connections)
+        elseif connections isa NTuple{3, <:AbstractVector{<:Integer}}
             # Only triangles - connections have to be 0-based (indexing)
-            ci, cj, ck = series[:connections]
+            ci, cj, ck = connections
             if !(length(ci) == length(cj) == length(ck))
                 "Argument connections must consist of equally sized arrays." |>
                     ArgumentError |>
@@ -2829,7 +2845,7 @@ function gr_draw_surface(series, x, y, z, clims)
             end
             cns = map(i -> ([3, ci[i] + 1, cj[i] + 1, ck[i] + 1]), eachindex(ci))
         else
-            "Unsupported `:connections` type $(typeof(series[:connections])) for seriestype=$st" |>
+            "Unsupported `:connections` type $(typeof(connections)) for seriestype=$st" |>
                 ArgumentError |>
                 throw
         end
@@ -2984,22 +3000,9 @@ end
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline
-        filepath = tempname() * ".pdf"
-        GR.emergencyclosegks()
-        withenv(
-            "GKS_FILEPATH" => filepath,
-            "GKS_ENCODING" => "utf8",
-            "GKSwstype" => "pdf",
-        ) do
-            gr_display(plt)
-        end
-        GR.emergencyclosegks()
-        println(
-            "\033]1337;File=inline=1;preserveAspectRatio=0:",
-            Base64.base64encode(open(read, filepath)),
-            "\a",
-        )
-        rm(filepath)
+        # an inline image in the terminal, as iTerm2 takes them
+        pdf = Base64.base64encode(show, MIME("application/pdf"), plt)
+        println("\033]1337;File=inline=1;preserveAspectRatio=0:", pdf, "\a")
     else
         withenv("GKS_ENCODING" => "utf8", "GKS_DOUBLE_BUF" => true) do
             gr_display(plt)
