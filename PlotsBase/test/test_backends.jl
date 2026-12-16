@@ -520,6 +520,19 @@ end
     end
 end
 
+@testset "GR sizes the legend key by the legend font, whatever the plot size (#3851)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        span(size; kw...) = begin
+            pl = plot(1:2; label = "a", size, kw...)
+            PlotsBase.prepare_output(pl)
+            maximum(size) * GRExt.gr_get_legend_geometry(GRExt.GRViewport(0.0, 1.0, 0.0, 1.0), pl[1]).span
+        end
+        @test span((400, 300)) ≈ span((1600, 400))
+        @test span((600, 400); legend_font_size = 16) ≈ 2span((600, 400))
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
