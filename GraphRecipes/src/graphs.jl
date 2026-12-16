@@ -125,7 +125,7 @@ get_adjacency_matrix(
 
 # -----------------------------------------------------
 
-get_adjacency_list(mat::AbstractMatrix) = get_adjacency_list(get_source_destiny_weight(mat))
+get_adjacency_list(mat::AbstractMatrix) = get_adjacency_list(get_source_destiny_weight(mat)...)
 
 function get_adjacency_list(
         source::AbstractVector{Int},

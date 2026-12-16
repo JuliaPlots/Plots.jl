@@ -342,3 +342,11 @@ cd(joinpath(@__DIR__, "..", "..", "assets", "GraphRecipes")) do
         @plottest julia_logo_pun() "readme_julia_logo_pun.png" popup = !isci() tol = itol()
     end
 end
+
+@testset "graph inputs and self edges on circles" begin
+    @test GraphRecipes.get_source_destiny_weight([0 1; 2 0]) == ([1, 2], [2, 1], [1, 2])
+    @test GraphRecipes.get_adjacency_list([0 1; 1 0]) == [[2], Int[]]  # one edge, undirected
+    @test_throws "same length" GraphRecipes.get_source_destiny_weight([1, 2], [1])
+    @test_throws "same length" GraphRecipes.get_source_destiny_weight([1, 2], [1, 2], [1])
+    @test length(graphplot([1 1; 1 0]; nodeshape = :circle, self_edge_size = 0.2).series_list) == 6
+end
