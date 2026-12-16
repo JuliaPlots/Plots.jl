@@ -792,8 +792,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw...,
         ) |> push_h
     elseif st ≡ :mesh3d
-        cns = series[:connections]
-        PlotsBase.mesh3d_check_connections(cns)
+        # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
+        cns = @something series[:connections] begin
+            tri = PythonCall.pyimport("matplotlib.tri").Triangulation(x, y).triangles
+            Tuple.(eachrow(PythonCall.pyconvert(Matrix{Int}, tri) .+ 1))
+        end
         # a face is a tuple of its corners, as matplotlib takes the length of a Julia
         # matrix for its number of corners and can't convert a vector of vectors
         polygons = if cns isa AbstractVector{<:AbstractVector{<:Integer}}

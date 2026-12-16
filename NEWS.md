@@ -85,6 +85,8 @@
   (#1099, #4261)
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
+- GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
+  the xy plane, as Plotly does, where it threw an error (#4692)
 - The lines of a `contour` given a `label` get a legend entry, in the color of their mean level when they are colored
   by their levels, on GR, PythonPlot, Plotly and PGFPlotsX. A contour without a `label` stays out of the legend, its
   colorbar standing for it (#4187)
