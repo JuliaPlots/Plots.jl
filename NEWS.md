@@ -71,6 +71,8 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
+- `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
+  PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 
 ### Fixed
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or

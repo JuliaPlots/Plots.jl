@@ -390,6 +390,18 @@ end
     end
 end
 
+@testset "GR sizes the legend markers by `legend_markersize` (#2655)" begin
+    with(:gr) do
+        radii(pl) = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* r=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        r = radii(scatter(1:2; markersize = 20, label = "a", legend_markersize = 20))
+        @test r[3] ≈ r[1] rtol = 0.05
+        @test last(radii(scatter(1:2; markersize = 20, label = "a"))) < r[3] / 2  # from the legend font by default
+        # a line caps the markers of its key unless their size is given
+        line(; kw...) = last(radii(plot(1:2; marker = :circle, markersize = 20, label = "a", kw...)))
+        @test line(legend_markersize = 20) ≈ r[3] && line() < r[3] / 2
+    end
+end
+
 @testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
     with(:gr) do
         pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
@@ -1142,6 +1154,18 @@ end
         PlotsBase.prepare_output(pl)
         edges = [PythonPlot.pyconvert(Vector{Float64}, h.get_markeredgecolor()) for h in pl[1].o.get_legend().legend_handles]
         @test edges == [[1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 0, 1]]
+    end
+end
+
+@testset "PythonPlot sizes the legend markers by `legend_markersize` (#2655)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function keysize(; kw...)
+            pl = scatter(1:2; label = "a", kw...)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Float64, only(pl[1].o.get_legend().legend_handles).get_markersize())
+        end
+        @test keysize(legend_markersize = 20) ≈ 20
+        @test keysize() ≈ 0.8 * 8  # from the legend font by default
     end
 end
 

@@ -177,6 +177,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :font_family_subplot,
         :legend_column,
         :legend_order,
+        :legend_markersize,
         :legend_font,
         :legend_title,
         :legend_title_font_color,
@@ -1744,7 +1745,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
                 marker = marker,
-                markersize = _py_thickness_scale(plt, 0.8sp[:legend_font_size]),
+                markersize = _py_thickness_scale(plt, PlotsBase.legend_markersize(sp)),
                 markeredgecolor = filled ? _py_color(
                         single_color(get_markerstrokecolor(series)),
                         get_markerstrokealpha(series),
@@ -1752,7 +1753,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 markerfacecolor = mc,
                 markeredgewidth = _py_thickness_scale(
                     plt,
-                    0.8get_markerstrokewidth(series) * sp[:legend_font_size] /
+                    get_markerstrokewidth(series) * PlotsBase.legend_markersize(sp) /
                         first(series[:markersize]),
                 ),   # retain the markersize/markerstroke ratio from the markers on the plot
             ) |> push_h
