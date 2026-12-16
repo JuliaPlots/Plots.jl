@@ -248,6 +248,11 @@ function _plot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     if !plt.init
         plt.o = Base.invokelatest(_create_backend_figure, plt)
 
+        # a grid size with a `:` fits the series in as many rows or columns as needed
+        if (l = plt.attr[:layout]) isa NTuple{2, Union{Integer, Colon}} && any(x -> x isa Colon, l)
+            n = count(kw -> get(kw, :primary, true) ≢ false, kw_list)
+            plt.attr[:layout] = (n, map(x -> x isa Colon ? -1 : x, l)...)
+        end
         # create the layout and subplots from the inputs
         plt.layout, plt.subplots, plt.spmap = build_layout(plt.attr)
         for (idx, sp) in enumerate(plt.subplots)

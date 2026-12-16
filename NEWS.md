@@ -92,6 +92,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
+  `MethodError` unless whole plots were put in the layout
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
   pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or

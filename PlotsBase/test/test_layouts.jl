@@ -17,6 +17,14 @@ end
     @test pl[4][:yaxis][:scale] ≡ :log10
 end
 
+@testset "a grid size with a `:` fits the series" begin
+    for (layout, grid) in (((2, :), (2, 3)), ((:, 2), (3, 2)))
+        pl = plot(rand(3, 5); layout)
+        @test size(pl.layout.grid) == grid && length(pl.subplots) == 5
+        @test all(sp -> length(sp.series_list) == 1, pl.subplots)
+    end
+end
+
 @testset "Plot title" begin
     pl = plot(
         rand(4, 8),
