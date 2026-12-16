@@ -50,6 +50,14 @@ end
     @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
 end
 
+@testset "histogram draws steps for many bins, whatever the number of points (#3400)" begin
+    with(:gr) do
+        st(y; kw...) = histogram(y; kw...)[1][1][:seriestype]
+        @test st(range(0, 1, length = 100); bins = 1000) ≡ :path
+        @test st(1.0:2_000_000; bins = 10) ≡ :shape
+    end
+end
+
 @testset "Shapes in 3d (#2845)" begin
     # a concave L, filled as triangles that cover it
     x, y = [0, 2, 2, 1, 1, 0], [0, 0, 1, 1, 2, 2]
