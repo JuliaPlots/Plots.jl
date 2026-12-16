@@ -98,6 +98,9 @@
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
+  as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
+  step off the categories (#3548)
 - `PlotsBase.formatter_ticks(formatter, amin, amax)` gives the ticks and labels for values from a type with that
   formatter, as `Date`s get whole days, months or years, so a package can define a method for the formatter of its
   type recipe (#3475)
