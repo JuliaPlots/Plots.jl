@@ -676,3 +676,23 @@ end
     @test size(plot(RecipesPipeline.Formatted(rand(3, 4), string, identity); seriestype = :surface)[1][1][:z]) == (3, 4)
     @test_throws "Couldn't process recipe args" plot(1:3, 1:3, 1:3, 1:3)
 end
+
+@testset "recipes for named bars, bin modes, step fills, 2d histograms, lenses and shapes" begin
+    with(:gr) do
+        pl = bar((A = 5, B = 8))
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.get_ticks(pl[1], pl[1][:xaxis]) == ([0.5, 1.5], ["A", "B"])
+        y = sin.(1:100)
+        @test all(bins -> !isempty(histogram(y; bins)[1][1][:x]), (:sqrt, :sturges, :rice, :scott))
+        @test isequal(histogram(y; bins = :wand)[1][1][:x], histogram(y)[1][1][:x])  # needs StatsPlots, falls back to `:auto`
+        @test_throws "Unknown auto-binning mode" histogram(y; bins = :nope)
+        @test last(plot(1:3, [1, 3, 2]; seriestype = :steppre, fillrange = (0, [1, 1, 1]))[1][1][:fillrange]) == ones(5)
+        @test plot(PlotsBase.StatsBase.fit(PlotsBase.StatsBase.Histogram, (rand(10), rand(10))))[1][1][:seriestype] ≡ :heatmap
+        pl = plot(1:10)
+        lens!(pl, [1, 2], [1, 2]; inset = (1, bbox(0.5, 0.5, 0.3, 0.3)), linestyle = :dash, linewidth = 2)
+        @test pl[1][2][:linestyle] ≡ :dash && pl[1][2][:linewidth] == 2
+        shapes = [Shape([0, 1, 1], [0, 0, 1]), Shape([2, 3, 3], [0, 0, 1])]
+        @test plot(shapes; fillcolor = [:red, :blue])[1][1][:fillcolor] == RGBA(1, 0, 0, 1)
+        @test length(plot(permutedims(shapes)).series_list) == 2
+    end
+end
