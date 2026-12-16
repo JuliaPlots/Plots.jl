@@ -50,6 +50,13 @@ end
     @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
 end
 
+@testset "histogram of complex numbers counts them over the complex plane (#4280)" begin
+    with(:gr) do
+        s = histogram([complex(sin(i), cos(2i)) for i in 1:500])[1][1]
+        @test s[:seriestype] ≡ :heatmap && sum(filter(!isnan, s[:z].surf)) == 500
+    end
+end
+
 @testset "histogram draws steps for many bins, whatever the number of points (#3400)" begin
     with(:gr) do
         st(y; kw...) = histogram(y; kw...)[1][1][:seriestype]
@@ -672,9 +679,10 @@ end
     end
 end
 
-@testset "histogram of complex numbers counts them over the complex plane (#4280)" begin
-    with(:gr) do
-        s = histogram([complex(sin(i), cos(2i)) for i in 1:500])[1][1]
-        @test s[:seriestype] ≡ :heatmap && sum(filter(!isnan, s[:z].surf)) == 500
-    end
+@testset "ohlc of tuples, with or without x" begin
+    o = [(1, 3, 0, 2), (2, 4, 1, 3)]
+    ref = plot([PlotsBase.OHLC(t...) for t in o])[1][1]
+    s = plot(o; seriestype = :ohlc)[1][1]
+    @test isequal(s[:x], ref[:x]) && isequal(s[:y], ref[:y])
+    @test isequal(plot([5, 6], o; seriestype = :ohlc)[1][1][:x], ref[:x] .+ 4)
 end

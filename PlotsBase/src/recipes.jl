@@ -1738,9 +1738,9 @@ end
 
 @nospecialize
 
-@recipe f(x::AVec, ohlc::AVec{NTuple{N, <:Number}}) where {N} = x, map(t -> OHLC(t...), ohlc)
+@recipe f(x::AVec, ohlc::AVec{<:NTuple{4, Number}}) = x, map(t -> OHLC(t...), ohlc)
 
-@recipe f(xyuv::AVec{NTuple}) =
+@recipe f(xyuv::AVec{<:NTuple}) =
     get(plotattributes, :seriestype, :path) ≡ :ohlc ? map(t -> OHLC(t...), xyuv) :
     RecipesPipeline.unzip(xyuv)
 
