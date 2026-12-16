@@ -26,6 +26,12 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "Axis line and tick widths (#1099, #4261)" begin
+        layout = PlotsBase.plotly_layout(plot(1:2; xborder_width = 2, tick_line_width = 3))
+        @test layout[:xaxis][:linewidth] == 2 && layout[:yaxis][:tickwidth] == 3
+        @test !haskey(layout[:yaxis], :linewidth)
+    end
+
     @testset "Annotation rotation (#3769)" begin
         pl = plot(rand(10))
         annotate!(pl, 5, 0.5, text("test", 10, rotation = 90))
@@ -208,6 +214,18 @@ Sys.isunix() && with(:plotly) do
         @test only(PlotsBase.plotly_series(scatter(1:3, 1:3; markersize = 1:3)))[:marker][:opacity] == 1
     end
 
+    @testset "Each subplot has a legend of its own, which its twins share (#673)" begin
+        pl = plot(plot(1:2; label = "a"), plot(1:2; label = "b"))
+        PlotsBase.prepare_output(pl)
+        l, s = PlotsBase.plotly_layout(pl), PlotsBase.plotly_series(pl)
+        @test !haskey(s[1], :legend) && s[2][:legend] == "legend2"
+        @test l[:legend][:x] ≤ PlotsBase.Plotly.plotly_domain(pl[1])[1][2] < l[:legend2][:x]
+        pl = plot(1:2; label = "a")
+        plot!(twinx(pl), 2:3; label = "b")
+        PlotsBase.prepare_output(pl)
+        @test !haskey(PlotsBase.plotly_layout(pl), :legend2) && !any(t -> haskey(t, :legend), PlotsBase.plotly_series(pl))
+    end
+
     @testset "Legend of a subplot that is not the last" begin
         l = PlotsBase.plotly_layout(plot(plot(1:2; label = "a", legend = :bottomleft), plot(1:2; legend = false)))
         @test l[:showlegend] && l[:legend][:xanchor] == "left"
@@ -216,9 +234,12 @@ Sys.isunix() && with(:plotly) do
 
     @testset "Outer legends sit outside the plot" begin
         for pos in (:outertop, :outerbottom, :outerleft, :outerright, :outertopleft, :outertopright, :outerbottomleft, :outerbottomright)
-            leg = PlotsBase.plotly_layout(plot(1:2; label = "a", legend = pos))[:legend]
+            pl = plot(1:2; label = "a", legend = pos)
+            PlotsBase.prepare_output(pl)
+            leg = PlotsBase.plotly_layout(pl)[:legend]
+            (x0, x1), _ = PlotsBase.Plotly.plotly_domain(pl[1])
             @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
-            @test leg[:xanchor] == (leg[:x] > 1 ? "left" : leg[:x] < 0 ? "right" : "center")
+            @test leg[:xanchor] == (leg[:x] > x1 ? "left" : leg[:x] < x0 ? "right" : "center")
         end
         # a legend placed by its angle
         @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"

@@ -98,6 +98,8 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :border_width,
+        :tick_line_width,
         :legend_position,
         :legend_title,
         :colorbar,
@@ -2157,9 +2159,11 @@ if axis[:minorgrid]
     func(coords(segments)...)
 end
 
+gr_axis_line_width(axis, k) = (w = axis[k]) ≡ :auto ? 1 : w
+
 gr_draw_spine(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
-    gr_set_line(1, :solid, axis[:foreground_color_border], sp)
+    gr_set_line(gr_axis_line_width(axis, :border_width), :solid, axis[:foreground_color_border], sp)
     gr_set_transparency(1.0)
     GR.setclip(0)
     func(coords(segments)...)
@@ -2170,7 +2174,7 @@ gr_draw_border(sp, axis, segments, func = gr_polyline) =
 if sp[:framestyle] in (:box, :semi)
     intensity = sp[:framestyle] ≡ :semi ? 0.5 : 1
     GR.setclip(0)
-    gr_set_line(intensity, :solid, axis[:foreground_color_border], sp)
+    gr_set_line(intensity * gr_axis_line_width(axis, :border_width), :solid, axis[:foreground_color_border], sp)
     gr_set_transparency(axis[:foreground_color_border], intensity)
     func(coords(segments)...)
     GR.setclip(1)
@@ -2178,14 +2182,15 @@ end
 
 gr_draw_ticks(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
+    w = gr_axis_line_width(axis, :tick_line_width)
     if sp[:framestyle] in (:zerolines, :grid)
-        gr_set_line(1, :solid, axis[:foreground_color_grid], sp)
+        gr_set_line(w, :solid, axis[:foreground_color_grid], sp)
         gr_set_transparency(
             axis[:foreground_color_grid],
             axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0,
         )
     else
-        gr_set_line(1, :solid, axis[:foreground_color_axis], sp)
+        gr_set_line(w, :solid, axis[:foreground_color_axis], sp)
     end
     GR.setclip(0)
     func(coords(segments)...)
