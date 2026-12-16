@@ -962,20 +962,25 @@ end
 
 @nospecialize
 
+_series_hist(plotattributes, y) = _make_hist(
+    tuple(y),
+    plotattributes[:bins],
+    normed = plotattributes[:normalize],
+    weights = plotattributes[:weights],
+    scales = (_scale(plotattributes, :x),),
+)
+
 @recipe function f(::Type{Val{:histogram}}, x, y, z)  # COV_EXCL_LINE
-    seriestype := length(y) > 1.0e6 ? :stephist : :barhist
+    h = _series_hist(plotattributes, y)
+    x := h.edges[1]
+    y := h.weights
+    seriestype := length(h.weights) > 400 ? :stepbins : :barbins  # too many bars to tell apart
     ()
 end
-@deps histogram barhist
+@deps histogram barbins
 
 @recipe function f(::Type{Val{:barhist}}, x, y, z)  # COV_EXCL_LINE
-    h = _make_hist(
-        tuple(y),
-        plotattributes[:bins],
-        normed = plotattributes[:normalize],
-        weights = plotattributes[:weights],
-        scales = (_scale(plotattributes, :x),),
-    )
+    h = _series_hist(plotattributes, y)
     x := h.edges[1]
     y := h.weights
     seriestype := :barbins
@@ -984,13 +989,7 @@ end
 @deps barhist barbins
 
 @recipe function f(::Type{Val{:stephist}}, x, y, z)  # COV_EXCL_LINE
-    h = _make_hist(
-        tuple(y),
-        plotattributes[:bins],
-        normed = plotattributes[:normalize],
-        weights = plotattributes[:weights],
-        scales = (_scale(plotattributes, :x),),
-    )
+    h = _series_hist(plotattributes, y)
     x := h.edges[1]
     y := h.weights
     seriestype := :stepbins

@@ -454,7 +454,18 @@ for letter in ("x", "y", "z")
             plot!(plt; $(Symbol(letter, :label)) = s, kw...)
         export $(Symbol(letter, :label!))
 
-        "Set $($letter)lims for an existing plot"
+        """
+            $($letter)lims!([plt], low, high; kw...)
+            $($letter)lims!([plt], (low, high); kw...)
+
+        Set the $($letter) limits of the current plot, or of `plt`.
+
+        # Examples
+        ```julia-repl
+        julia> plot(1:10)
+        julia> $($letter)lims!(0, 20)
+        ```
+        """
         $(Symbol(letter, :lims!))(lims::Tuple; kw...) =
             plot!(; $(Symbol(letter, :lims)) = lims, kw...)
         $(Symbol(letter, :lims!))(xmin::Real, xmax::Real; kw...) =
@@ -465,7 +476,23 @@ for letter in ("x", "y", "z")
             plot!(plt; $(Symbol(letter, :lims)) = (xmin, xmax), kw...)
         export $(Symbol(letter, :lims!))
 
-        "Set $($letter)ticks for an existing plot"
+        """
+            $($letter)ticks!([plt], ticks; kw...)
+            $($letter)ticks!([plt], ticks, labels; kw...)
+
+        Set the $($letter) ticks of the current plot, or of `plt`.
+
+        `ticks` takes the values of the `$($letter)ticks` attribute: the positions of the ticks, a tuple of positions
+        and labels, `:auto`, `:none` to hide them, or `:native` to let the backend place them. Given `labels`, a vector
+        of strings, the ticks at `ticks` are labelled with them.
+
+        # Examples
+        ```julia-repl
+        julia> plot(1:10)
+        julia> $($letter)ticks!(0:2:10)
+        julia> $($letter)ticks!([1, 5, 10], ["one", "five", "ten"])
+        ```
+        """
         $(Symbol(letter, :ticks!))(v::TicksArgs; kw...) =
             plot!(; $(Symbol(letter, :ticks)) = v, kw...)
         $(Symbol(letter, :ticks!))(
