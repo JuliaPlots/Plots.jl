@@ -123,6 +123,9 @@ end
 @testset "histogram" begin
     data = randn(StableRNG(1337), 1_000)
     @test 0.2 < StatsPlots.wand_bins(data) < 0.4
+    # without truncation, points outside the grid count in its end bins
+    @test StatsPlots.linbin([-1.0, 0.5, 2.0], range(0, 1, length = 3); t_run = false) == [1, 1, 1]
+    @test StatsPlots.linbin([-1.0, 0.5, 2.0], range(0, 1, length = 3)) == [0, 1, 0]
 end
 
 @testset "distributions" begin
@@ -504,6 +507,19 @@ end
         @test all(==(1), dotplot(x)[1][1][:x])
     end
 
+    # a dotplot or boxplot of the same data sits on the violin (#4958)
+    with(:gr) do
+        y = randn(StableRNG(1337), 30, 3)
+        center(s) = sum(extrema(filter(!isnan, s[:x]))) / 2
+        for data in (y[:, 1], y), pl in (dotplot!(violin(data), data; mode = :none), boxplot!(violin(data), data))
+            n = size(data, 2)
+            sl = filter(s -> s[:primary], pl.series_list)
+            @test center.(sl[1:n]) ≈ center.(sl[(n + 1):(2n)])
+        end
+        boxes = filter(s -> s[:seriestype] ≡ :shape, boxplot(y; primary = false).series_list)
+        @test center.(boxes) ≈ 1:3
+    end
+
     # weighted quartiles and median (#5514)
     with(:gr) do
         y, w = 1.0:10, [ones(9); 10]
@@ -853,4 +869,30 @@ end
     pl = @df t plot(:t0, Symbol("a b"))
     @test pl[1][1][:y] == t.a
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
+end
+
+@testset "2d density, equal area bins and wand scales" begin
+    x, y = sin.(1:50), cos.(1:50)
+    with(:gr) do
+        pl = plot(1:2)
+        density!(pl, x, y)
+        @test pl[1][2][:seriestype] ≡ :contour
+        density!(x, y)
+        @test length(pl.series_list) == 3
+        @test length(ea_histogram(x; bins = 5.0)[1][1][:x]) == length(ea_histogram(x; bins = 5)[1][1][:x])
+    end
+    @test_throws "cannot specify edge locations" ea_histogram(x; bins = [0, 1])
+    @test_throws "Only integer or symbol values" ea_histogram(x; bins = 2.5)
+    @test all(s -> StatsPlots.wand_bins(x, s) > 0, (:stdev, :iqr))
+end
+
+@testset "errorline percentiles with NaN, plumes, sticks and the shape of y" begin
+    y = [sin(i + j) for i in 1:10, j in 1:20]
+    y[3, 5] = NaN
+    with(:gr) do
+        @test !any(isnan, errorline(1:10, y; errortype = :percentile)[1][1][:y])
+        @test length(errorline(1:10, y; errorstyle = :plume, color_palette = :Set1_3).series_list) == 21
+        @test length(errorline(1:10, y; errorstyle = :stick, secondarycolor = :red).series_list) > 1
+    end
+    @test_throws "axes must be [x, repeat, group]" errorline(1:10, rand(4, 10, 2))
 end

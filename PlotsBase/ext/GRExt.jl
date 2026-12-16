@@ -4,6 +4,7 @@ import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
 import Contour
+import Base64
 import GR
 
 using PlotsBase.Annotations
@@ -141,6 +142,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :legend_title_font_family,
         :legend_title_font_rotation,
         :legend_title_font_size,
+        :legend_title_font_halign,
         :legend_title_font_valign,
         :levels,
         :line,
@@ -705,9 +707,11 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
-    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, or
-    # another stroke style, are drawn as shapes
-    ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
+    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
+    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, as of
+    # `markercolor = :transparent`, or another stroke style, are drawn as shapes
+    ma = something(get_markeralpha(series, i), mc isa Colorant ? alpha(mc) : 1)
+    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     styled = _cycle(series[:markerstrokestyle], i) ≢ :solid
     if zi ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
@@ -720,10 +724,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
-    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth / gr_nominal_size(series) : 0)
     gr_set_bordercolor(msc)
-    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     gr_set_markercolor(mc)
     gr_set_transparency(mc, get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
@@ -1627,10 +1629,11 @@ function gr_add_legend(sp, leg, viewport_area)
         gr_set_line(1, :solid, sp[:legend_foreground_color], sp)
         GR.drawrect(xs..., ys...)  # drawing actual legend width here
         if (ttl = sp[:legend_title]) ≢ nothing
-            shift = legend_rows > 1 ? 0.5(legend_cols - 1) * leg.dx : 0 # shifting title to center if multi-column
-            gr_set_font(legendtitlefont(sp), sp)
+            font = legendtitlefont(sp)
+            gr_set_font(font, sp)
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
-            gr_text(xpos - leg.pad - leg.space + 0.5leg.textw + shift, ypos, string(ttl))
+            l, r = xpos - leg.span, xpos + (vertical || legend_rows != 1 ? leg.w : leg.textw)
+            gr_text(font.halign ≡ :left ? l : font.halign ≡ :right ? r : (l + r) / 2, ypos, string(ttl))
             if vertical || legend_rows != 1
                 legend_rows -= 1
                 ypos -= leg.dy
@@ -1651,7 +1654,8 @@ function gr_add_legend(sp, leg, viewport_area)
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
             clims = gr_clims(sp, series)
-            lc = get_linecolor(series, clims, 1, gr_colorbar_scale(series))
+            lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
+                get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
             ls = get_linestyle(series)
             la = get_linealpha(series)
@@ -1680,7 +1684,7 @@ function gr_add_legend(sp, leg, viewport_area)
             end
 
             max_markersize = Inf
-            if st in (:path, :straightline, :path3d)
+            if st in (:path, :straightline, :path3d, :contour)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
@@ -1706,10 +1710,10 @@ function gr_add_legend(sp, leg, viewport_area)
                 msh = gr_get_markershape.(msh)
                 msw = max(first(series[:markerstrokewidth]), 0)
                 if sp[:legend_markersize] ≡ :auto
-                    mfac = PlotsBase.legend_markersize(sp) / (msz + 0.5 * msw + 1.0e-20)
+                    mfac = PlotsBase.legend_markersize(sp, series) / (msz + 0.5 * msw + 1.0e-20)
                     msz, msw = min(max_markersize, mfac * msz), min(max_markersize, mfac * msw)
                 else
-                    msz = sp[:legend_markersize]  # a size given is not capped and keeps the stroke of the series
+                    msz = PlotsBase.legend_markersize(sp, series)  # not capped and keeps the stroke of the series
                 end
                 gr_draw_marker(series, xpos - 2leg.base_factor, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
             end
@@ -1827,7 +1831,7 @@ const gr_legend_marker_to_line_factor = Ref(2.0)
 
 function gr_get_legend_geometry(vp, sp)
     vertical = (legend_column = sp[:legend_column]) == 1
-    textw = texth = 0.0
+    textw = texth = titlew = 0.0
     has_title = false
     nseries = 0
     if sp[:legend_position] ≢ :none
@@ -1840,7 +1844,7 @@ function gr_get_legend_geometry(vp, sp)
             gr_set_font(legendtitlefont(sp), sp)
             (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(ttl)))
             texth = t - b
-            textw = r - l
+            titlew = r - l
         end
         gr_set_font(legendfont(sp), sp)
         for series in PlotsBase.legend_series_list(sp)
@@ -1863,6 +1867,8 @@ function gr_get_legend_geometry(vp, sp)
         vertical |= legend_column < 1  # `0` and below `-1` fall back to one column
         (ceil(Int64, nseries / ncols) + has_title, ncols)
     end
+    # a title in the row of the entries takes a cell, else it spans the box
+    (inline_title = !vertical && column_layout[1] == 1) && (textw = max(textw, titlew))
 
     # scales with the plot area, up to what suits the legend font
     base_factor = min(width(vp) / 45, 1.4gr_point_mult(sp) * sp[:legend_font_size])
@@ -1894,6 +1900,7 @@ function gr_get_legend_geometry(vp, sp)
 
     # NOTE: subtract `span_hspace`, since it joins labels in horizontal mode
     w = dx * column_layout[2] - space - !vertical * span_hspace
+    inline_title || (w = max(w, titlew - span))
     h = dy * column_layout[1]
 
     return (
@@ -2373,33 +2380,36 @@ function gr_label_axis_3d(sp, letter)
 
         GR.savestate()
         rotation = float(ax[:guide_font_rotation])
-        gr_set_font(
-            guidefont(ax),
-            sp,
-            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
-            valign = side_flipped ? :bottom : :top,
-            rotation = rotation + (letter ≡ :z ? 90 : 0),
-            # color = ax[:guide_font_color],
-        )
         ag = 0.5(amin + amax)
         ng = xor(ax[:mirror], swap_n) ? n1 : n0
         fg = xor(ax[:mirror], swap_f) ? famax : famin
         x, y = gr_w3tondc(sort_3d_axes(ag, ng, fg, letter)...)
+        angle = letter ≡ :z ? 90 : 0
         if letter in (:x, :y)
             h = gr_axis_height(sp, ax)
             x_offset = letter ≡ :x ? -h : h
             y_offset = -h
+            (x0, y0), (x1, y1) = map(a -> gr_w3tondc(sort_3d_axes(a, ng, fg, letter)...), (amin, amax))
+            θ = atand(y1 - y0, x1 - x0)
+            # the guide runs along its axis as projected, upright, but for an axis seen nearly end on
+            upright = mod(θ + 90, 180) - 90
+            if abs(upright) < 60
+                angle = upright
+            end
             if swap_n
-                (x0, y0), (x1, y1) = map(
-                    a -> gr_w3tondc(sort_3d_axes(a, ng, fg, letter)...),
-                    (amin, amax),
-                )
-                y_offset, x_offset = 2.2h .* sincosd(atand(y1 - y0, x1 - x0) - 90)
+                y_offset, x_offset = 2.2h .* sincosd(θ - 90)
             end
         else
             x_offset = -0.03 - gr_axis_width(sp, ax)
             y_offset = 0
         end
+        gr_set_font(
+            guidefont(ax),
+            sp,
+            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
+            valign = side_flipped ? :bottom : :top,
+            rotation = rotation + angle,
+        )
         sgn = side_flipped ? -1 : 1
         gr_text(x + sgn * x_offset, y + sgn * y_offset, PlotsBase.get_guide(ax))
         GR.restorestate()
@@ -2819,17 +2829,18 @@ function gr_draw_surface(series, x, y, z, clims)
         gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
     elseif st ≡ :mesh3d
-        PlotsBase.mesh3d_check_connections(series[:connections])
-        if series[:connections] isa AbstractVector{<:AbstractVector{<:Integer}}
+        # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
+        connections = @something series[:connections] Tuple.(eachrow(last(GR.delaunay(x, y))))
+        if connections isa AbstractVector{<:AbstractVector{<:Integer}}
             # Combination of any polygon types
-            cns = map(cns -> [length(cns), cns...], series[:connections])
-        elseif series[:connections] isa AbstractVector{<:NTuple{N, Integer}} where {N}
+            cns = map(cns -> [length(cns), cns...], connections)
+        elseif connections isa AbstractVector{<:NTuple{N, Integer}} where {N}
             # Only N-gons - connections have to be 1-based (indexing)
-            N = length(series[:connections][1])
-            cns = map(cns -> [N, cns...], series[:connections])
-        elseif series[:connections] isa NTuple{3, <:AbstractVector{<:Integer}}
+            N = length(connections[1])
+            cns = map(cns -> [N, cns...], connections)
+        elseif connections isa NTuple{3, <:AbstractVector{<:Integer}}
             # Only triangles - connections have to be 0-based (indexing)
-            ci, cj, ck = series[:connections]
+            ci, cj, ck = connections
             if !(length(ci) == length(cj) == length(ck))
                 "Argument connections must consist of equally sized arrays." |>
                     ArgumentError |>
@@ -2837,7 +2848,7 @@ function gr_draw_surface(series, x, y, z, clims)
             end
             cns = map(i -> ([3, ci[i] + 1, cj[i] + 1, ck[i] + 1]), eachindex(ci))
         else
-            "Unsupported `:connections` type $(typeof(series[:connections])) for seriestype=$st" |>
+            "Unsupported `:connections` type $(typeof(connections)) for seriestype=$st" |>
                 ArgumentError |>
                 throw
         end
@@ -2992,22 +3003,9 @@ end
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline
-        filepath = tempname() * ".pdf"
-        GR.emergencyclosegks()
-        withenv(
-            "GKS_FILEPATH" => filepath,
-            "GKS_ENCODING" => "utf8",
-            "GKSwstype" => "pdf",
-        ) do
-            gr_display(plt)
-        end
-        GR.emergencyclosegks()
-        println(
-            "\033]1337;File=inline=1;preserveAspectRatio=0:",
-            Base64.base64encode(open(read, filepath)),
-            "\a",
-        )
-        rm(filepath)
+        # an inline image in the terminal, as iTerm2 takes them
+        pdf = Base64.base64encode(show, MIME("application/pdf"), plt)
+        println("\033]1337;File=inline=1;preserveAspectRatio=0:", pdf, "\a")
     else
         withenv("GKS_ENCODING" => "utf8", "GKS_DOUBLE_BUF" => true) do
             gr_display(plt)

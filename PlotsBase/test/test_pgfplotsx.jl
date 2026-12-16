@@ -943,3 +943,16 @@ with(:pgfplotsx) do
             "ylabel={\$\\mathrm{m}\\,\\mathrm{s}^{-2}\$}"
     end
 end
+
+@testset "PGFPlotsX plot titles, arrows, log surfaces, contour levels, fills and power labels" begin
+    with(:pgfplotsx) do
+        tex(args...; kw...) = String(last(create_plot(args...; kw...)))
+        @test occursin("{Big title}", tex(plot(1:3), plot(1:3); plot_title = "Big title"))
+        @test all(side -> occursin("Stealth", tex(1:3; arrow = arrow(:closed, side))), (:head, :tail, :both))
+        r = 1:3
+        @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
+        @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
+        @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
+        @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
+    end
+end

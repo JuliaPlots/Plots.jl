@@ -513,6 +513,7 @@ const _suppress_warnings = Set{Symbol}(
         :subplot,
         :subplot_index,
         :series_plotindex,
+        :series_callindex,
         :series_index,
         :legend_markershape,
         :link,
@@ -531,6 +532,7 @@ const _suppress_warnings = Set{Symbol}(
 const _internal_attrs = [
     :plot_object,
     :series_plotindex,
+    :series_callindex,
     :series_index,
     :markershape_to_add,
     :letter,
@@ -1302,13 +1304,6 @@ function _splitdef!(blk, key_dict)
                 defexpr = ei.args[2]  # defexpr
                 key_dict[var] = defexpr
                 blk.args[i] = lhs
-            elseif ei.head ≡ :(::) && ei.args[1] isa Symbol
-                # var::Typ
-                var = ei.args[1]
-                key_dict[var] = defexpr
-            elseif ei.head ≡ :block
-                # can arise with use of @static inside type decl
-                _kwdef!(ei, value_attrs, key_attrs)
             end
         end
     end
