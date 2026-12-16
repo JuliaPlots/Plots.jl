@@ -126,20 +126,26 @@ end
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
     # handle smoothing by adding a new series
     return if slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
-        x, y = kw[:x], kw[:y]
-        β, α = convert(Matrix{Float64}, [x ones(length(x))]) \ convert(Vector{Float64}, y)
-        sx = [ignorenan_minimum(x), ignorenan_maximum(x)]
-        sy = β .* sx .+ α
+        # fit in the coordinates of the axis scales, where the line is drawn straight
+        (fx, ix), (fy, iy) = map((:xscale, :yscale)) do k
+            scale_inverse_scale_func(get(kw, k, :identity))[1:2]
+        end
+        x, y = fx.(kw[:x]), fy.(kw[:y])
+        ok = isfinite.(x) .& isfinite.(y)
+        x, y = x[ok], y[ok]
+        β, α = [x ones(length(x))] \ y
+        sx = collect(extrema(x))
         push!(
             kw_list,
             merge(
                 copy(kw),
                 KW(
                     :seriestype => :path,
-                    :x => sx,
-                    :y => sy,
+                    :x => ix.(sx),
+                    :y => iy.(β .* sx .+ α),
                     :fillrange => nothing,
                     :marker_z => nothing,
+                    :markershape => :none,
                     :label => "",
                     :primary => false,
                 ),

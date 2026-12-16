@@ -92,6 +92,10 @@ end
     @test added(plot(y; smooth = [true false])) == [1]
     @test added(plot(y; smooth = [false true])) == [2]
     @test added(plot(y; smooth = true)) == [1, 2]
+    # the regression is fitted on the axis scales, y = x² is a line on log axes (#2227)
+    sm = plot([3, 4, 5, 6, 7], [9, 16, 25, 36, 49]; smooth = true, axis = :log)[1][2]
+    @test sm[:x] ≈ [3, 7] && sm[:y] ≈ [9, 49]
+    @test plot([1, 2, 3], [2, 4, 6]; smooth = true)[1][2][:y] ≈ [2, 6]
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
     @test added(plot(y; yerror = [0.5 1])) == [1, 2]

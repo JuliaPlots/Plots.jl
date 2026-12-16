@@ -341,6 +341,8 @@
   type recipes of its elements, so `Date`s and Unitful values with `missing` plot as they do in `[y1, y2]` (#5035)
 - `smooth` and the error bars take a row with one per series: `smooth = [true false]` no longer fails with
   a `TypeError`, and `yerror = [nothing 0.5]` draws error bars on the second series alone instead of failing
+- The `smooth` line is fitted on the scales of the axes, so it is a power law on log axes and stays straight there,
+  where it was a linear fit drawn as a chord (#2227). It no longer takes the markers of its series
 - `xlimits_modifiers` and the other lettered forms take a row with one per subplot, as in
   `ylimits_modifiers = [:symmetric :none]`, where the whole row used to be rejected as invalid
 - A recipe setting `link --> :x` no longer fails with `MethodError: no method matching iterate(::Symbol)`
