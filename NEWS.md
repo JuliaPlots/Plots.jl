@@ -85,8 +85,13 @@
   (#1099, #4261)
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
+- The lines of a `contour` given a `label` get a legend entry, in the color of their mean level when they are colored
+  by their levels, on GR, PythonPlot, Plotly and PGFPlotsX. A contour without a `label` stays out of the legend, its
+  colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
+  took the default matplotlib colormap
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR

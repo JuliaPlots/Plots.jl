@@ -974,7 +974,12 @@ end
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
     contour_opt = Options("labels" => opt[:contour_labels])
     # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
-    (lc = opt[:linecolor]) isa Colorant && push!(contour_opt, "draw color" => lc)
+    if (lc = opt[:linecolor]) isa Colorant
+        push!(contour_opt, "draw color" => lc)
+    else
+        key = PlotsBase.contour_key_color(series, get_clims(series[:subplot], series))
+        push!(series_opt, "legend image post style" => Options("draw" => key))
+    end
     push!(series_opt, "contour prepared" => contour_opt)
     push!(
         axis,
@@ -1412,13 +1417,13 @@ pgfx_font(fontsize::Nothing, thickness_scaling = 1, font = "\\selectfont") = cur
 
 pgfx_should_add_to_legend(series::Series) =
     series.plotattributes[:primary] &&
+    !isfilledcontour(series) &&
     series.plotattributes[:seriestype] ∉ (
     :hexbin,
     :bins2d,
     :histogram2d,
     :hline,
     :vline,
-    :contour,
     :contourf,
     :contour3d,
     :heatmap,

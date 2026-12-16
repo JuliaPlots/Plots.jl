@@ -1651,7 +1651,8 @@ function gr_add_legend(sp, leg, viewport_area)
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
             clims = gr_clims(sp, series)
-            lc = get_linecolor(series, clims, 1, gr_colorbar_scale(series))
+            lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
+                get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
             ls = get_linestyle(series)
             la = get_linealpha(series)
@@ -1680,7 +1681,7 @@ function gr_add_legend(sp, leg, viewport_area)
             end
 
             max_markersize = Inf
-            if st in (:path, :straightline, :path3d)
+            if st in (:path, :straightline, :path3d, :contour)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
