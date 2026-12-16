@@ -206,6 +206,18 @@ end
         @test plot(TreePlot(Leaf5239())) isa PlotsBase.Plot
     end
 
+    @testset "5287" begin
+        widths(; kw...) = [
+            maximum(s[:x]) - minimum(s[:x]) for s in graphplot(
+                    [0 1 1; 1 0 1; 1 1 0]; names = ["a", "bbbbbbbb", "cc"], nodeshape = :rect, curves = false, kw...,
+                )[1].series_list if s[:seriestype] ≡ :shape
+        ]
+        @test !allequal(widths())
+        w = widths(; fit_names = false)
+        @test all(≈(first(w)), w)
+        @test widths(; fit_names = false, nodesize = 0.2) ≈ 2w
+    end
+
     @testset "tree layout of a graph with a cycle" begin
         # the edges against the tree loop around, with more points than the others
         g = [0 1 1 0; 0 0 1 1; 0 0 0 1; 1 0 0 0]
