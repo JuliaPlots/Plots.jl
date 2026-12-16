@@ -93,6 +93,11 @@ function legend_ncols(sp, n)
     end
 end
 
+# the error bars added for the `xerror` and `yerror` of a series, which cross its legend key
+errorbar_series(series) = filter(series_list(series[:subplot])) do s
+    !s[:primary] && s[:series_plotindex] == series[:series_plotindex] && s[:markershape] in (:hline, :vline)
+end
+
 """
     legend_series_list(sp)
 

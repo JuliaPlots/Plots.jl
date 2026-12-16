@@ -405,6 +405,13 @@ end
     end
 end
 
+@testset "GR draws the error bars of a series in its legend key (#2360)" begin
+    with(:gr) do
+        reds(label) = count("stroke:#ff0000", sprint(show, MIME("image/svg+xml"), plot(1:3; yerror = 0.1, msc = :red, label)))
+        @test reds("a") == reds("") + 3  # the bar and its caps
+    end
+end
+
 @testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
     with(:gr) do
         pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
@@ -1222,6 +1229,16 @@ end
         ndivs(axis) = PythonPlot.pyconvert(Any, axis.get_minor_locator().ndivs)
         @test ndivs(pl[1].o.xaxis) == 2
         @test ndivs(pl[1].o.yaxis) == 4
+    end
+end
+
+@testset "PythonPlot draws the error bars of a series in its legend key (#2360)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; yerror = 0.1, msc = :red, label = "a", marker = :circle)
+        PlotsBase.prepare_output(pl)
+        bar = first(pl[1].o.get_legend().legend_handles)
+        @test PythonPlot.pyconvert(String, bar.get_marker()) == "|"
+        @test PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(bar.get_color())) == [1, 0, 0, 1]
     end
 end
 

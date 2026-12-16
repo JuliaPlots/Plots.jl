@@ -1730,7 +1730,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             )
             # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
             filled = PythonPlot.pyconvert(Bool, mpl.markers.MarkerStyle(marker).is_filled())
-            PythonPlot.pyplot.Line2D(
+            key = PythonPlot.pyplot.Line2D(
                 (0, 1),
                 (0, 0),
                 color = _py_color(
@@ -1759,7 +1759,20 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                         sp[:legend_markersize] ≡ :auto ? 0.8sp[:legend_font_size] / first(series[:markersize]) : 1
                     ),
                 ),   # retain the markersize/markerstroke ratio from the markers on the plot, unless the size is given
-            ) |> push_h
+            )
+            # the error bars cross the key under the marker
+            bars = map(PlotsBase.errorbar_series(series)) do es
+                PythonPlot.pyplot.Line2D(
+                    (0, 1),
+                    (0, 0);
+                    linestyle = "None",
+                    marker = es[:markershape] ≡ :hline ? "|" : "_",
+                    markersize = _py_thickness_scale(plt, 1.5sp[:legend_font_size]),
+                    markeredgewidth = _py_thickness_scale(plt, get_linewidth(es)),
+                    color = _py_color(single_color(get_linecolor(es)), get_linealpha(es)),
+                )
+            end
+            (isempty(bars) ? key : PythonCall.pytuple((bars..., key))) |> push_h
         else
             first(series[:serieshandle]) |> push_h
         end
