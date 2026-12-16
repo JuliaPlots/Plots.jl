@@ -663,3 +663,16 @@ end
         @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
     end
 end
+
+@testset "user recipes for a number, tuples and named tuples" begin
+    @test length(plot(3).series_list) == length(plot(3; seriestype = :scatter3d).series_list) == 3
+    s = plot((1, 2))[1][1]
+    @test (s[:x], s[:y]) == ([1], [2])
+    sp = plot([(a = 1, b = 2), (a = 2, b = 3)])[1]
+    @test (sp[:xaxis][:guide], sp[:yaxis][:guide], sp[1][:y]) == ("a", "b", [2, 3])
+    sp = plot([(a = 1, b = 2, c = 3), (a = 2, b = 3, c = 4)])[1]
+    @test (sp[:zaxis][:guide], sp[1][:z]) == ("c", [3, 4])
+    @test extrema(plot(sin; xlims = (0, 1))[1][1][:x]) == (0, 1)
+    @test size(plot(RecipesPipeline.Formatted(rand(3, 4), string, identity); seriestype = :surface)[1][1][:z]) == (3, 4)
+    @test_throws "Couldn't process recipe args" plot(1:3, 1:3, 1:3, 1:3)
+end
