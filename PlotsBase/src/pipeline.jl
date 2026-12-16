@@ -61,10 +61,8 @@ function RecipesPipeline.process_userrecipe!(plt::Plot, kw_list, kw)
     # add the plot index
     plt.n += 1
     kw[:series_plotindex] = plt.n
-    # the place of the series in the call, which row attributes cycle over: a primary series takes the place after the
-    # last primary one, so that the series added along it shift no row attribute
-    i = get(kw, :primary, true) ≢ false ? findlast(s -> get(s, :primary, true) ≢ false, kw_list) : lastindex(kw_list)
-    kw[:series_callindex] = something(i, 0) > 0 ? kw_list[i][:series_callindex] + 1 : 1
+    # the place of the series in its call, as `series_idx` gives it, for the series recipes
+    kw[:series_callindex] = plt.n - (isempty(kw_list) ? plt.n : kw_list[1][:series_plotindex]) + 1
 
     push!(kw_list, kw)
     _add_errorbar_kw(kw_list, kw)
