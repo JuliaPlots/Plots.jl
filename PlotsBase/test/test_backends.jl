@@ -559,6 +559,37 @@ end
     end
 end
 
+@testset "GR places legends and colorbar titles on each side" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        # the center of what is drawn in a color, in svg coordinates where y grows downwards
+        center(s, color) = begin
+            pts = [
+                parse.(Float64, m.captures) for t in eachmatch(Regex("<(?:path|polyline)[^>]*$color[^>]*>"), s)
+                    for m in eachmatch(r"([\d.]+)[ ,]([\d.]+)", t.match)
+            ]
+            sum(extrema(first.(pts))) / 2, sum(extrema(last.(pts))) / 2
+        end
+        legend(lp; kw...) = center(svg(plot(1:3; label = "a", legend = lp, legend_foreground_color = :blue, kw...)), "#0000ff")
+        (x45, y45), (x225, y225) = legend(45), legend(225)
+        @test x45 > x225 && y45 < y225
+        @test first(legend((0, :outer))) > first(legend(0))
+        @test first(legend((180, :outer))) < first(legend(180))
+        @test last(legend((90, :outer))) < last(legend(90))
+        @test last(legend((270, :outer))) > last(legend(270))
+
+        inline(; kw...) = center(svg(plot(1:3; label = "a", legend = :inline, legend_font_color = :red, kw...)), "#ff0000")
+        @test first(inline(ymirror = true)) < first(inline())
+
+        title(side) = center(svg(heatmap(rand(3, 3); colorbar = side, colorbar_title = "t", colorbar_titlefontcolor = :red, title = "p")), "#ff0000")
+        @test first(title(:left)) < first(title(:right))
+        @test last(title(:top)) < last(title(:bottom))
+
+        @test occursin("<pattern", svg(plot(1:3; fillrange = 0, fillstyle = :/)))
+        @test_throws DomainError svg(heatmap([0 1; 2 3]; colorbar_scale = :log10))
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
