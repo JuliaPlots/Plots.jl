@@ -50,6 +50,14 @@ end
     @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
 end
 
+@testset "histogram draws steps for many bins, whatever the number of points (#3400)" begin
+    with(:gr) do
+        st(y; kw...) = histogram(y; kw...)[1][1][:seriestype]
+        @test st(range(0, 1, length = 100); bins = 1000) ≡ :path
+        @test st(1.0:2_000_000; bins = 10) ≡ :shape
+    end
+end
+
 @testset "A vector of point vectors is one series per vector (#4001)" begin
     xs, ys = [[0.0, 1.0, 1.0], [2.0, 3.0, 3.0]], [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]]
     for polys in (
