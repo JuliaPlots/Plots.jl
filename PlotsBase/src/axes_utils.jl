@@ -21,6 +21,22 @@ typed_formatter(formatter::Function, type::Formatted) =
     formatter ≡ type.formatter ? formatter : TypedFormatter(formatter, type)
 typed_formatter(formatter, type) = formatter
 
+"""
+    formatter_ticks(formatter, amin, amax)
+
+The ticks and labels between `amin` and `amax` on a linear axis whose values come from a type with the `formatter`
+of its type recipe, or `nothing` to place them as for numbers. A package defines a method for the formatter of its
+type to start the ticks at round values of it, as `Date`s get whole days, months or years.
+"""
+formatter_ticks(formatter, amin, amax) = nothing
+# `optimize_datetime_ticks` takes the values of `DateTime`s, which are 864e5 times those of `Date`s
+function formatter_ticks(::typeof(RecipesPipeline.dateformatter), amin, amax)
+    ticks, labels = optimize_datetime_ticks(864.0e5 * amin, 864.0e5 * amax; k_min = 2, k_max = 4)
+    return ticks / 864.0e5, labels
+end
+formatter_ticks(::typeof(RecipesPipeline.datetimeformatter), amin, amax) =
+    optimize_datetime_ticks(amin, amax; k_min = 2, k_max = 4)
+
 function optimal_ticks_and_labels(ticks, alims, scale, formatter)
     amin, amax = alims
     typeformatter = formatter isa TypedFormatter ? formatter.type.formatter : formatter
@@ -28,31 +44,9 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
     # scale the limits
     sf, invsf, noop = scale_inverse_scale_func(scale)
 
-    # If the axis input was a Date or DateTime use a special logic to find
-    # "round" Date(Time)s as ticks
-    # This bypasses the rest of optimal_ticks_and_labels, because
-    # optimize_datetime_ticks returns ticks AND labels: the label format (Date
-    # or DateTime) is chosen based on the time span between amin and amax
-    # rather than on the input format
-    # TODO: maybe: non-trivial scale (:ln, :log2, :log10) for date/datetime
-
-    if ticks ≡ nothing && noop
-        if typeformatter == RecipesPipeline.dateformatter
-            # optimize_datetime_ticks returns ticks and labels(!) based on
-            # integers/floats corresponding to the DateTime type. Thus, the axes
-            # limits, which resulted from converting the Date type to integers,
-            # are converted to 'DateTime integers' (actually floats) before
-            # being passed to optimize_datetime_ticks.
-            # (convert(Int, convert(DateTime, convert(Date, i))) == 87600000*i)
-            ticks, labels =
-                optimize_datetime_ticks(864.0e5 * amin, 864.0e5 * amax; k_min = 2, k_max = 4)
-            # Now the ticks are converted back to floats corresponding to Dates.
-            ticks /= 864.0e5
-        elseif typeformatter == RecipesPipeline.datetimeformatter
-            ticks, labels = optimize_datetime_ticks(amin, amax; k_min = 2, k_max = 4)
-        end
-        ticks ≡ nothing ||
-            return ticks, formatter isa TypedFormatter ? get_labels(formatter, ticks, scale) : labels
+    if ticks ≡ nothing && noop && (tl = formatter_ticks(typeformatter, amin, amax)) ≢ nothing
+        ticks, labels = tl
+        return ticks, formatter isa TypedFormatter ? get_labels(formatter, ticks, scale) : labels
     end
 
     # a colorbar of data that is all NaN has no limits to put ticks in
