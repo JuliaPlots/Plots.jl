@@ -74,6 +74,9 @@
 - Plotly backend: each subplot has a legend of its own, in its plot area, where plotly.js drew one legend for the
   whole plot (#673). A twin adds its entries to the legend of its subplot. `plotly()` loads plotly.js 2.35.2, the
   version PlotlyJS ships, where it loaded 2.3.0
+- `border_width` and `tick_line_width` set the width of the axis lines, with the frame on their sides, and of the tick
+  marks, per axis as `xborder_width`, on GR, PythonPlot, Plotly and PGFPlotsX. `:auto` keeps the backend default
+  (#1099, #4261)
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 

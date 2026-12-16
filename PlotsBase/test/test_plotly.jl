@@ -26,6 +26,12 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "Axis line and tick widths (#1099, #4261)" begin
+        layout = PlotsBase.plotly_layout(plot(1:2; xborder_width = 2, tick_line_width = 3))
+        @test layout[:xaxis][:linewidth] == 2 && layout[:yaxis][:tickwidth] == 3
+        @test !haskey(layout[:yaxis], :linewidth)
+    end
+
     @testset "Annotation rotation (#3769)" begin
         pl = plot(rand(10))
         annotate!(pl, 5, 0.5, text("test", 10, rotation = 90))

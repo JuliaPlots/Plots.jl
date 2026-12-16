@@ -438,6 +438,13 @@ with(:pgfplotsx) do
         @test !haskey(first(get_pgf_axes(plot(1:3))).options.dict, "unit vector ratio")
     end
 
+    @testset "Axis line and tick widths (#1099, #4261)" begin
+        axis = first(get_pgf_axes(plot(1:2; border_width = 2, tick_line_width = 3)))
+        @test axis["x axis line style"]["line width"] == 2
+        @test axis["y tick style"]["line width"] == 3
+        @test !haskey(first(get_pgf_axes(plot(1:2)))["y tick style"].dict, "line width")
+    end
+
     @testset "Colorbar style" begin
         pl = heatmap(
             rand(10, 10);

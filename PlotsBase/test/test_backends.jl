@@ -390,6 +390,14 @@ end
     end
 end
 
+@testset "GR sets the widths of the axis lines and ticks (#1099, #4261)" begin
+    with(:gr) do
+        widths(; kw...) = [parse(Float64, m[1]) for m in eachmatch(r"stroke=\"#ff0000\"[^>]* stroke-width=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), plot(1:2; foreground_color_border = :red, foreground_color_axis = :red, kw...)))]
+        w = unique(widths())
+        @test unique(widths(border_width = 3, tick_line_width = 3)) ≈ 3w
+    end
+end
+
 @testset "GR sizes the legend markers by `legend_markersize` (#2655)" begin
     with(:gr) do
         radii(pl) = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* r=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
@@ -1186,6 +1194,18 @@ end
         PlotsBase.prepare_output(pl)
         edges = [PythonPlot.pyconvert(Vector{Float64}, h.get_markeredgecolor()) for h in pl[1].o.get_legend().legend_handles]
         @test edges == [[1, 0, 0, 1], [0, 0, 1, 1], [0, 0, 0, 1]]
+    end
+end
+
+@testset "PythonPlot sets the widths of the axis lines and ticks (#1099, #4261)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:2; xborder_width = 2, tick_line_width = 3)
+        PlotsBase.prepare_output(pl)
+        width(x) = PythonPlot.pyconvert(Float64, x)
+        @test width(pl[1].o.spines["bottom"].get_linewidth()) == 2
+        @test width(pl[1].o.spines["left"].get_linewidth()) ≠ 2
+        @test width(pl[1].o.yaxis.get_major_ticks()[0].tick1line.get_markeredgewidth()) == 3
+        @test (PlotsBase.prepare_output(plot(1:2; proj = :polar, border_width = 2)); true)  # polar axes have other spines
     end
 end
 
