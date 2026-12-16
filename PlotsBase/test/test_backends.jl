@@ -605,6 +605,12 @@ end
     end
 end
 
+@testset "UnicodePlots refuses a nested layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
