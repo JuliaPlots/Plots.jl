@@ -1551,6 +1551,12 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     # the extents are in pixels of the dpi, the margins are not
     margins = [sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin]]
 
+    # the title goes over the top axis of a twin, which matplotlib doesn't know of
+    if !PlotsBase.istwin(sp)
+        above(bb) = ispos(width(bb)) && ispos(height(bb)) ? max(0mm, top(plotbb) - top(bb)) : 0mm
+        lift = maximum(s -> above(_py_bbox_axis(s.o, :x)), PlotsBase.twins(sp)[2:end]; init = 0mm)
+        ax._set_title_offset_trans(PythonCall.pyconvert(Float64, mpl.rcParams["axes.titlepad"]) + lift / px * 72 / sp.plt[:dpi])
+    end
     for bb in (_py_bbox_axis(ax, :x), _py_bbox_axis(ax, :y), _py_bbox_title(ax))
         expand_padding!(padding, bb, plotbb)
     end

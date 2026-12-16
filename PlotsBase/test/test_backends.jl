@@ -643,6 +643,16 @@ end
     end
 end
 
+@testset "PythonPlot puts the title over the top axis of a twin" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        ext = Base.get_extension(PlotsBase, :PythonPlotExt)
+        pl = plot(1:3; title = "t", title_loc = :left)
+        plot!(twiny(pl), 1:3; xguide = "x2")
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.bottom(ext._py_bbox_title(pl[1].o)) ≤ PlotsBase.top(ext._py_bbox_axis(pl[2].o, :x))
+    end
+end
+
 @testset "PythonPlot lets matplotlib place a `:best` legend (#4725)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         function loc(; kw...)
