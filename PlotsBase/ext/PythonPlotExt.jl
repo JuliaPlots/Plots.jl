@@ -562,7 +562,7 @@ end
 const _py_line_series = :path, :path3d, :steppre, :stepmid, :steppost, :straightline
 const _py_marker_series =
     :path, :scatter, :path3d, :scatter3d, :steppre, :stepmid, :steppost, :bar
-const _py_legend_series = :path, :straightline, :scatter, :steppre, :stepmid, :steppost
+const _py_legend_series = :path, :straightline, :scatter, :steppre, :stepmid, :steppost, :contour
 
 function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # plotattributes = series.plotattributes
@@ -792,8 +792,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw...,
         ) |> push_h
     elseif st ≡ :mesh3d
-        cns = series[:connections]
-        PlotsBase.mesh3d_check_connections(cns)
+        # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
+        cns = @something series[:connections] begin
+            tri = PythonCall.pyimport("matplotlib.tri").Triangulation(x, y).triangles
+            Tuple.(eachrow(PythonCall.pyconvert(Matrix{Int}, tri) .+ 1))
+        end
         # a face is a tuple of its corners, as matplotlib takes the length of a Julia
         # matrix for its number of corners and can't convert a vector of vectors
         polygons = if cns isa AbstractVector{<:AbstractVector{<:Integer}}
@@ -846,8 +849,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         end
         if typeof(series[:linecolor]) <: AbstractArray
             extrakw[:colors] = _py_color.(series[:linecolor])
+        elseif (cmap = _py_linecolormap(series)) ≢ nothing
+            extrakw[:cmap] = cmap
         else
-            extrakw[:cmap] = _py_linecolormap(series)
+            extrakw[:colors] = [_py_color(series[:linecolor], get_linealpha(series))]
         end
         (
             handle = ax.contour(
@@ -1750,7 +1755,10 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 (0, 1),
                 (0, 0),
                 color = _py_color(
-                    single_color(get_linecolor(series, clims)),
+                    single_color(
+                        series[:seriestype] ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
+                            get_linecolor(series, clims)
+                    ),
                     get_linealpha(series),
                 ),
                 linewidth = _py_thickness_scale(

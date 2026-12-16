@@ -227,7 +227,7 @@ end
 
 @testset "GR takes the alpha of a marker color (#3144)" begin
     with(:gr) do
-        opacities(pl) = [m[1] for m in eachmatch(r"<circle[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        opacities(pl) = [m[1] for m in eachmatch(r"<(?:circle|path)[^>]* fill=\"#ff0000\"[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
         colors = [RGBA(1, 0, 0, 0), RGBA(1, 0, 0, 0.3), RGBA(1, 0, 0, 1)]
         @test opacities(scatter(1:3; color = colors, legend = false)) == ["0", "0.3", "1"]
         @test all(==("0.5"), opacities(scatter(1:3; color = colors, markeralpha = 0.5, legend = false)))
@@ -521,6 +521,13 @@ end
     end
 end
 
+@testset "GR draws the stroke of a marker without fill (#4616)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), scatter(1:5; markercolor = :transparent, markerstrokecolor = :red))
+        @test count(r"stroke:#ff0000;[^\"]*stroke-opacity:1|stroke=\"#ff0000\" stroke-opacity=\"1\"", svg) == 5
+    end
+end
+
 @testset "GR draws `markerstrokestyle` (#4877)" begin
     with(:gr) do
         dashes(style) = count("dasharray", sprint(show, MIME("image/svg+xml"), scatter(1:2; markerstrokestyle = style)))
@@ -556,6 +563,28 @@ end
     end
 end
 
+@testset "GR aligns the legend title in the legend box (#3786)" begin
+    with(:gr) do
+        xs(tag) = [parse(Float64, m[1]) for m in eachmatch(r"([\d.]+)[ ,][\d.]+", tag)]
+        gaps(title, halign) = begin
+            svg = sprint(
+                show, MIME("image/svg+xml"), plot(
+                    [0 0]; labels = ["a long label" "b"], legend_title = title, legend_title_font_halign = halign,
+                    legend_title_font_color = :red, legend_foreground_color = :blue,
+                )
+            )
+            l, r = extrema(xs(match(r"<polyline[^>]*#0000ff[^>]*>", svg).match))
+            tl, tr = extrema(Iterators.flatten(xs(m.match) for m in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg)))
+            tl - l, r - tr
+        end
+        (ll, lr), (rl, rr) = gaps("t", :left), gaps("t", :right)
+        @test 0 < ll < lr && 0 < rr < rl
+        @test ≈(gaps("t", :hcenter)...; rtol = 0.05)
+        # a title wider than the entries sets the width of the box
+        @test sum(gaps("a much wider legend title", :hcenter)) < (ll + lr) / 4
+    end
+end
+
 @testset "GR legend keys stop growing with the plot at a size set by the legend font (#3851)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -570,6 +599,70 @@ end
     end
 end
 
+@testset "GR places legends and colorbar titles on each side" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        # the center of what is drawn in a color, in svg coordinates where y grows downwards
+        center(s, color) = begin
+            pts = [
+                parse.(Float64, m.captures) for t in eachmatch(Regex("<(?:path|polyline)[^>]*$color[^>]*>"), s)
+                    for m in eachmatch(r"([\d.]+)[ ,]([\d.]+)", t.match)
+            ]
+            sum(extrema(first.(pts))) / 2, sum(extrema(last.(pts))) / 2
+        end
+        legend(lp; kw...) = center(svg(plot(1:3; label = "a", legend = lp, legend_foreground_color = :blue, kw...)), "#0000ff")
+        (x45, y45), (x225, y225) = legend(45), legend(225)
+        @test x45 > x225 && y45 < y225
+        @test first(legend((0, :outer))) > first(legend(0))
+        @test first(legend((180, :outer))) < first(legend(180))
+        @test last(legend((90, :outer))) < last(legend(90))
+        @test last(legend((270, :outer))) > last(legend(270))
+
+        inline(; kw...) = center(svg(plot(1:3; label = "a", legend = :inline, legend_font_color = :red, kw...)), "#ff0000")
+        @test first(inline(ymirror = true)) < first(inline())
+
+        title(side) = center(svg(heatmap(rand(3, 3); colorbar = side, colorbar_title = "t", colorbar_titlefontcolor = :red, title = "p")), "#ff0000")
+        @test first(title(:left)) < first(title(:right))
+        @test last(title(:top)) < last(title(:bottom))
+
+        @test occursin("<pattern", svg(plot(1:3; fillrange = 0, fillstyle = :/)))
+        @test_throws DomainError svg(heatmap([0 1; 2 3]; colorbar_scale = :log10))
+    end
+end
+
+@testset "PythonPlot draws hexbins, 3d contours, native ticks and a vector of markers" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); first(pl[1][1][:serieshandle]))
+        pytype(h) = string(PythonPlot.pytype(h))
+        @test occursin("PolyCollection", pytype(drawn(plot(sin.(1:200), cos.(1:200); seriestype = :hexbin))))
+        r = -1:0.2:1
+        @test occursin("ContourSet", pytype(drawn(plot(r, r, (x, y) -> x * y; seriestype = :contour3d))))
+        pl = plot(1:3; ticks = :native)
+        drawn(pl)
+        @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        # only the first of the markers, a square of 5 vertices
+        @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
+    end
+end
+
+@testset "UnicodePlots refuses a nested layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
+    end
+end
+
+@testset "GR shows a plot inline in the terminal" begin
+    with(:gr) do
+        out = mktemp() do path, io
+            redirect_stdout(() -> PlotsBase._display(plot(1:3; display_type = :inline)), io)
+            flush(io)
+            read(path, String)
+        end
+        @test startswith(out, "\e]1337;File=inline=1;")
+        @test startswith(String(PlotsBase.Base64.base64decode(match(r":([^:]+)\a", out)[1])), "%PDF")
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
@@ -577,6 +670,21 @@ end
         @test occursin("<image", svg(rand(Float32, 8, 8, 8)))
         @test occursin("<image", svg(rand(1:5, 8, 8, 8)))
         @test occursin("<image", svg(rand(8, 8, 8), 1:8, 1:8, 1:8))
+    end
+end
+
+@testset "contour lines with a label of their own join the legend (#4187)" begin
+    with(:gr) do
+        r = -1:0.5:1
+        f(x, y) = x * y
+        series(; kw...) = contour(r, r, f; kw...)[1][1]
+        @test PlotsBase.should_add_to_legend(series(label = "line"))
+        @test !PlotsBase.should_add_to_legend(series())
+        @test !PlotsBase.should_add_to_legend(contourf(r, r, f; label = "fill")[1][1])
+        s = series(levels = [0.2], label = "line")
+        clims = PlotsBase.get_clims(s[:subplot], s)
+        @test PlotsBase.contour_key_color(s, clims) == get(s[:linecolor], 0.2, clims)
+        @test PlotsBase.contour_key_color(series(color = :red), clims) == RGBA(1, 0, 0, 1)
     end
 end
 
