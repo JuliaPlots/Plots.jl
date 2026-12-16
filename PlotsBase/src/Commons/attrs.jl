@@ -1302,13 +1302,6 @@ function _splitdef!(blk, key_dict)
                 defexpr = ei.args[2]  # defexpr
                 key_dict[var] = defexpr
                 blk.args[i] = lhs
-            elseif ei.head ≡ :(::) && ei.args[1] isa Symbol
-                # var::Typ
-                var = ei.args[1]
-                key_dict[var] = defexpr
-            elseif ei.head ≡ :block
-                # can arise with use of @static inside type decl
-                _kwdef!(ei, value_attrs, key_attrs)
             end
         end
     end
