@@ -869,3 +869,14 @@ end
     @test_throws "Only integer or symbol values" ea_histogram(x; bins = 2.5)
     @test all(s -> StatsPlots.wand_bins(x, s) > 0, (:stdev, :iqr))
 end
+
+@testset "errorline percentiles with NaN, plumes, sticks and the shape of y" begin
+    y = [sin(i + j) for i in 1:10, j in 1:20]
+    y[3, 5] = NaN
+    with(:gr) do
+        @test !any(isnan, errorline(1:10, y; errortype = :percentile)[1][1][:y])
+        @test length(errorline(1:10, y; errorstyle = :plume, color_palette = :Set1_3).series_list) == 21
+        @test length(errorline(1:10, y; errorstyle = :stick, secondarycolor = :red).series_list) > 1
+    end
+    @test_throws "axes must be [x, repeat, group]" errorline(1:10, rand(4, 10, 2))
+end
