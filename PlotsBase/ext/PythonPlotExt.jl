@@ -562,7 +562,7 @@ end
 const _py_line_series = :path, :path3d, :steppre, :stepmid, :steppost, :straightline
 const _py_marker_series =
     :path, :scatter, :path3d, :scatter3d, :steppre, :stepmid, :steppost, :bar
-const _py_legend_series = :path, :straightline, :scatter, :steppre, :stepmid, :steppost
+const _py_legend_series = :path, :straightline, :scatter, :steppre, :stepmid, :steppost, :contour
 
 function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # plotattributes = series.plotattributes
@@ -846,8 +846,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         end
         if typeof(series[:linecolor]) <: AbstractArray
             extrakw[:colors] = _py_color.(series[:linecolor])
+        elseif (cmap = _py_linecolormap(series)) ≢ nothing
+            extrakw[:cmap] = cmap
         else
-            extrakw[:cmap] = _py_linecolormap(series)
+            extrakw[:colors] = [_py_color(series[:linecolor], get_linealpha(series))]
         end
         (
             handle = ax.contour(
@@ -1748,7 +1750,10 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 (0, 1),
                 (0, 0),
                 color = _py_color(
-                    single_color(get_linecolor(series, clims)),
+                    single_color(
+                        series[:seriestype] ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
+                            get_linecolor(series, clims)
+                    ),
                     get_linealpha(series),
                 ),
                 linewidth = _py_thickness_scale(

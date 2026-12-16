@@ -61,6 +61,8 @@ function RecipesPipeline.process_userrecipe!(plt::Plot, kw_list, kw)
     # add the plot index
     plt.n += 1
     kw[:series_plotindex] = plt.n
+    # the place of the series in its call, as `series_idx` gives it, for the series recipes
+    kw[:series_callindex] = plt.n - (isempty(kw_list) ? plt.n : kw_list[1][:series_plotindex]) + 1
 
     push!(kw_list, kw)
     _add_errorbar_kw(kw_list, kw)

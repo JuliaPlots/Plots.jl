@@ -21,6 +21,7 @@ with(:pgfplotsx) do
         _, output = create_plot(1:5; size = (560, 360))
         axis_size(key) = Regex("(?:\\[|, )" * key * "=\\{[^}]+\\}")
         tex = String(output)
+        @test !occursin("tight background", tex)
         @test occursin(axis_size("width"), tex)
         @test occursin(axis_size("height"), tex)
 
@@ -47,7 +48,7 @@ with(:pgfplotsx) do
             1:5;
             extra_kwargs = Dict(
                 :plot => Dict(
-                    :omit => :tight_background,
+                    :omit => :show_background_rectangle,
                     :add => raw"\coordinate (extra) at (0,0);",
                 ),
                 :subplot => Dict(:omit => ["width", "not an option"], "width" => "5cm"),
@@ -59,8 +60,8 @@ with(:pgfplotsx) do
         picture = only(filter(l -> startswith(l, raw"\begin{tikzpicture}"), lines))
         axis = only(filter(l -> startswith(l, raw"\begin{axis}"), lines))
         series = only(filter(l -> startswith(lstrip(l), raw"\addplot["), lines))
-        @test !occursin("tight background", picture)
-        @test occursin("show background rectangle", picture)
+        @test !occursin("show background rectangle", picture)
+        @test occursin("background rectangle/.style", picture)
         @test occursin(raw"\coordinate (extra) at (0,0);", tex)
         @test !occursin(axis_size("width"), axis)
         @test occursin(axis_size("height"), axis)
