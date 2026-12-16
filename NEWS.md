@@ -672,6 +672,8 @@
   `:probability` and `:density` work with `group` too, they threw a `TypeError` (#5190)
 - `legend = :horizontal` throws, as any unknown legend position does, where it put the legend at an angle of -1°.
   `legend_column = -1` puts the entries in one row
+- The axis keywords given to `xaxis!`, `xgrid!` and their `y` and `z` versions set that axis only, so
+  `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 
 ---
 
