@@ -103,6 +103,7 @@ end
     end
     pl = plot([1 1; 2 4; 3 9; 4 16]; layout = 2, xscale = [:identity :log10], yscale = [:identity :log10], smooth = true)
     @test pl[1][2][:y] ≈ [1, 4] && pl[2][2][:y] ≈ [1, 16]
+    @test_throws "2d data only" plot3d(1:5, 1:5, 1:5; smooth = true)
     @test plot([1, 2, 3], [2, 4, 6]; smooth = true)[1][2][:y] ≈ [2, 6]
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
