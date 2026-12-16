@@ -96,6 +96,9 @@
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- `PlotsBase.formatter_ticks(formatter, amin, amax)` gives the ticks and labels for values from a type with that
+  formatter, as `Date`s get whole days, months or years, so a package can define a method for the formatter of its
+  type recipe (#3475)
 
 ### Fixed
 - `ohlc` takes a vector of tuples `(open, high, low, close)`, with or without `x`, where both threw as the recipes for
