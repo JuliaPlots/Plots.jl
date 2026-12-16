@@ -155,6 +155,7 @@ macro precompile_backend(backend_package)
                             pl = current()
                             show(devnull, pl)
                             if backend_name() ≡ :plotlyjs
+                                show(PipeBuffer(), MIME"text/html"(), pl)
                                 return  # FIXME: precompilation hang
                             end
                             if backend_name() ≡ :pgfplotsx
