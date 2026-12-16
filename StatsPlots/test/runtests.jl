@@ -513,6 +513,8 @@ end
             sl = filter(s -> s[:primary], pl.series_list)
             @test center.(sl[1:n]) ≈ center.(sl[(n + 1):(2n)])
         end
+        boxes = filter(s -> s[:seriestype] ≡ :shape, boxplot(y; primary = false).series_list)
+        @test center.(boxes) ≈ 1:3
     end
 
     # weighted quartiles and median (#5514)
