@@ -1161,6 +1161,7 @@ end
         @test width(pl[1].o.spines["bottom"].get_linewidth()) == 2
         @test width(pl[1].o.spines["left"].get_linewidth()) ≠ 2
         @test width(pl[1].o.yaxis.get_major_ticks()[0].tick1line.get_markeredgewidth()) == 3
+        @test (PlotsBase.prepare_output(plot(1:2; proj = :polar, border_width = 2)); true)  # polar axes have other spines
     end
 end
 

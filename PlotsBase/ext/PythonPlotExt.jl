@@ -1061,8 +1061,10 @@ _py_set_spine_color(spines::Dict, color) =
 
 function _py_set_axis_colors(sp, ax, a::Axis)
     _py_set_spine_color(ax.spines, _py_color(a[:foreground_color_border]))
-    if (w = a[:border_width]) ≢ :auto && a[:letter] ≢ :z
-        foreach(loc -> ax.spines[loc].set_linewidth(_py_thickness_scale(sp.plt, w)), a[:letter] ≡ :x ? ("bottom", "top") : ("left", "right"))
+    if (w = a[:border_width]) ≢ :auto
+        sides = a[:letter] ≡ :x ? ("bottom", "top") : a[:letter] ≡ :y ? ("left", "right") : ()
+        # polar axes have other spines
+        foreach(loc -> string(loc) in sides && ax.spines[loc].set_linewidth(_py_thickness_scale(sp.plt, w)), ax.spines)
     end
     axis_sym = get_attr_symbol(a[:letter], :axis)
     return if hasproperty(ax, axis_sym)
