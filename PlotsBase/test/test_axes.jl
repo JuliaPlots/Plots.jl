@@ -809,3 +809,20 @@ end
     @test ticks((s[1:5:11], ["a", "b", "c"])) == ([0.5, 5.5, 10.5], ["a", "b", "c"])
     @test_throws ArgumentError ticks(["1999"])
 end
+
+@testset "reversed limits flip the axis (#3160)" begin
+    lf(pl, l) = (PlotsBase.axis_limits(pl[1], l), pl[1][Symbol(l, :axis)][:flip])
+    ref = plot(1:10; xlims = (1, 10), xflip = true)
+    for pl in (plot(1:10; xlims = (10, 1)), plot(1:10; xlims = [10, 1]), plot(1:10; xlims = (10, 1), xflip = true))
+        @test lf(pl, :x) == lf(ref, :x)
+    end
+    @test lf(plot(1:10, 1:10, 1:10; zlims = (10, 1)), :z) == ((1, 10), true)
+    pl = plot(1:10)
+    ylims!(pl, 8, 2)
+    @test lf(pl, :y) == ((2, 8), true)
+    pl = plot(rand(10, 2); layout = 2, xlims = [(10, 1) (1, 10)])
+    @test [sp[:xaxis][:flip] for sp in pl.subplots] == [true, false]
+    @test [PlotsBase.axis_limits(sp, :x) for sp in pl.subplots] == [(1, 10), (1, 10)]
+    @test !lf(plot(1:10; xlims = (5, -Inf)), :x)[2]
+    @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
+end

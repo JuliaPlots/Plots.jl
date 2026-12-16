@@ -141,8 +141,12 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         end
     end
 
-    # set label
-    plotattributes[:label] = Commons.label_to_string.(plotattributes[:label], globalIndex)
+    # set label, but for the lines of a contour, which the colorbar stands for unless they are given one
+    plotattributes[:label] = if stype ≡ :contour && plotattributes[:label] ≡ :auto
+        ""
+    else
+        Commons.label_to_string.(plotattributes[:label], globalIndex)
+    end
 
     Commons._replace_linewidth(plotattributes)
     return plotattributes
@@ -862,7 +866,7 @@ end
 # plotly triangulates the points itself, the other backends need the triangles
 function mesh3d_check_connections(cns)
     cns ≡ nothing &&
-        throw(ArgumentError("`mesh3d` needs the triangles as `connections` with this backend, only plotly finds them"))
+        throw(ArgumentError("`mesh3d` needs the triangles as `connections` with this backend, only GR, PythonPlot and plotly find them"))
     return nothing
 end
 
