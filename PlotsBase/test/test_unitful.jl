@@ -505,3 +505,11 @@ if Sys.islinux() && Sys.which("pdflatex") ≢ nothing
         end
     end
 end
+
+@testset "annotations at quantities, in 2d and 3d" begin
+    pl = plot([1, 2]u"m", [1, 2]u"s"; annotations = (1.5u"m", 1.5u"s", "a"))
+    @test PlotsBase.locate_annotation(pl[1], only(pl[1][:annotations])...)[1:2] == (1.5, 1.5)
+    pl = plot([1, 2]u"m", [1, 2]u"s", [1, 2]u"kg"; seriestype = :path3d, annotations = (1.5u"m", 1.5u"s", 1500u"g", "a"))
+    x, y, z, label = PlotsBase.locate_annotation(pl[1], only(pl[1][:annotations])...)
+    @test (x, y, z, label.str) == (1.5, 1.5, 1.5, "a")
+end

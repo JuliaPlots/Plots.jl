@@ -228,7 +228,7 @@ process_annotation(sp::Subplot, ann) = _process_annotation(
 
 _is_3d_annotation(ann::Tuple) =
     length(ann) == 4 &&
-    ann[3] isa Union{Real, AbstractVector{<:Real}} &&
+    ann[3] isa Union{Number, AbstractVector{<:Number}} &&
     !(ann[4] isa Union{Real, Symbol, Font})
 _is_3d_annotation(ann) = false  # COV_EXCL_LINE
 
