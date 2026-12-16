@@ -268,7 +268,7 @@ end
 _py_colormap(c) = _py_colormap(_as_gradient(c))
 
 _py_shading(c, z) = mpl.colors.LightSource(270, 45).shade(
-    z,
+    numpy.asarray(z),
     _py_colormap(c),
     vert_exag = 0.1,
     blend_mode = "soft",
@@ -1153,7 +1153,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     get_locator_and_formatter(sp[:zaxis][:discrete_values])
                 # kw[:values] = eachindex(sp[:zaxis][:discrete_values])
                 kw[:values] = sp[:zaxis][:continuous_values]
-                kw[:boundaries] = vcat(0, kw[:values] + 0.5)
+                kw[:boundaries] = vcat(0, kw[:values] .+ 0.5)
                 cbar_series[:serieshandle][end]
             elseif any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
@@ -1218,7 +1218,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             )
 
             # cbar.formatter.set_useOffset(false)  # this for some reason does not work, must be a pyplot bug, instead this is a workaround:
-            cbar_scale ≡ :identity && cbar.formatter.set_powerlimits((-Inf, Inf))
+            cbar_scale ≡ :identity && PythonCall.pyhasattr(cbar.formatter, "set_powerlimits") &&
+                cbar.formatter.set_powerlimits((-Inf, Inf))
             cbar.update_ticks()
 
             ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
