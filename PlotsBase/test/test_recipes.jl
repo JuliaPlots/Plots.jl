@@ -50,6 +50,14 @@ end
     @test histogram(1:10; nbins = 5)[1][1][:bins] == 5
 end
 
+@testset "histogram draws steps for many bins, whatever the number of points (#3400)" begin
+    with(:gr) do
+        st(y; kw...) = histogram(y; kw...)[1][1][:seriestype]
+        @test st(range(0, 1, length = 100); bins = 1000) ≡ :path
+        @test st(1.0:2_000_000; bins = 10) ≡ :shape
+    end
+end
+
 @testset "A vector of point vectors is one series per vector (#4001)" begin
     xs, ys = [[0.0, 1.0, 1.0], [2.0, 3.0, 3.0]], [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]]
     for polys in (
@@ -695,4 +703,12 @@ end
         @test plot(shapes; fillcolor = [:red, :blue])[1][1][:fillcolor] == RGBA(1, 0, 0, 1)
         @test length(plot(permutedims(shapes)).series_list) == 2
     end
+end
+
+@testset "ohlc of tuples, with or without x" begin
+    o = [(1, 3, 0, 2), (2, 4, 1, 3)]
+    ref = plot([PlotsBase.OHLC(t...) for t in o])[1][1]
+    s = plot(o; seriestype = :ohlc)[1][1]
+    @test isequal(s[:x], ref[:x]) && isequal(s[:y], ref[:y])
+    @test isequal(plot([5, 6], o; seriestype = :ohlc)[1][1][:x], ref[:x] .+ 4)
 end

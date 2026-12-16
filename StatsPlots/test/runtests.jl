@@ -504,6 +504,19 @@ end
         @test all(==(1), dotplot(x)[1][1][:x])
     end
 
+    # a dotplot or boxplot of the same data sits on the violin (#4958)
+    with(:gr) do
+        y = randn(StableRNG(1337), 30, 3)
+        center(s) = sum(extrema(filter(!isnan, s[:x]))) / 2
+        for data in (y[:, 1], y), pl in (dotplot!(violin(data), data; mode = :none), boxplot!(violin(data), data))
+            n = size(data, 2)
+            sl = filter(s -> s[:primary], pl.series_list)
+            @test center.(sl[1:n]) ≈ center.(sl[(n + 1):(2n)])
+        end
+        boxes = filter(s -> s[:seriestype] ≡ :shape, boxplot(y; primary = false).series_list)
+        @test center.(boxes) ≈ 1:3
+    end
+
     # weighted quartiles and median (#5514)
     with(:gr) do
         y, w = 1.0:10, [ones(9); 10]
