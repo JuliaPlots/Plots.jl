@@ -811,4 +811,7 @@ end
     PlotsBase.scale_lims!(1.1)
     @test all(xlims(PlotsBase.current()) .≈ (0.834, 3.166))
     @test_throws "Unsupported type for extra keyword arguments" plot(1:3; extra_kwargs = 1)
+    # a heatmap of categories places them on the z axis
+    sp = heatmap(["a" "b"; "b" "c"])[1]
+    @test sp[1][:z].surf == [0.5 1.5; 1.5 2.5] && sp[:zaxis][:discrete_values] == ["a", "b", "c"]
 end
