@@ -421,6 +421,11 @@ end
         # a size given keeps the stroke of the series
         strokes = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* stroke-width=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), scatter(1:2; markersize = 4, label = "a", legend_markersize = 20)))]
         @test allequal(strokes)
+        # `:series` keeps the size of each series, so the keys tell them apart
+        key_radii(lms) = radii(scatter([NaN NaN], [NaN NaN]; markersize = [10 5], label = ["a" "b"], legend_markersize = lms))
+        ra, rb = key_radii(:series)
+        @test ra ≈ 2rb rtol = 0.05
+        @test ≈(key_radii(:auto)...; rtol = 0.1)
     end
 end
 
@@ -1389,6 +1394,7 @@ end
             return PythonPlot.pyconvert(Float64, h.get_markersize()), PythonPlot.pyconvert(Float64, h.get_markeredgewidth())
         end
         @test all(key(legend_markersize = 20) .≈ (20, 2))  # a size given keeps the stroke of the series
+        @test all(key(legend_markersize = :series) .≈ (4, 2))
         @test all(key() .≈ (0.8 * 8, 2 * 0.8 * 8 / 4))  # from the legend font by default
     end
 end

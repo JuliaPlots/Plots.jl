@@ -1771,7 +1771,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
                 marker = marker,
-                markersize = _py_thickness_scale(plt, PlotsBase.legend_markersize(sp)),
+                markersize = _py_thickness_scale(plt, PlotsBase.legend_markersize(sp, series)),
                 markeredgecolor = filled ? _py_color(
                         single_color(get_markerstrokecolor(series)),
                         get_markerstrokealpha(series),
