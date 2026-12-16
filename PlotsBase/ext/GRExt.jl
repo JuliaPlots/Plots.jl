@@ -1687,6 +1687,20 @@ function gr_add_legend(sp, leg, viewport_area)
                 lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
             end
 
+            # the error bars cross the key under the marker, with caps as on the plot
+            for es in PlotsBase.errorbar_series(series)
+                gr_set_line((lfps / 8) * clamp(get_linewidth(es), min_lw, max_lw), :solid, get_linecolor(es), sp)
+                gr_set_transparency(get_linecolor(es), get_linealpha(es))
+                x0, c = xpos - 2leg.base_factor, 0.5leg.base_factor
+                if es[:markershape] ≡ :hline
+                    GR.polyline([x0, x0], ypos .+ [bot, top])
+                    foreach(y -> GR.polyline(x0 .+ [-c, c], [ypos + y, ypos + y]), (bot, top))
+                else
+                    GR.polyline(x0 .+ [-3c, 3c], [ypos, ypos])
+                    foreach(x -> GR.polyline([x0 + x, x0 + x], ypos .+ [-0.5top, 0.5top]), (-3c, 3c))
+                end
+            end
+
             if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
                 msz = max(first(series[:markersize]), 0)
                 msh = gr_get_markershape.(msh)
