@@ -555,6 +555,12 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
+    lims = get(kw, :lims, nothing)
+    if lims isa Union{NTuple{2, Real}, AbstractVector{<:Real}} && length(lims) == 2 && all(isfinite, lims) && >(lims...)
+        kw[:lims] = (lims[2], lims[1])
+        kw[:flip] = true
+    end
+
     # update the axis
     scale = axis[:scale]
     PlotsBase.attr!(axis; kw...)
