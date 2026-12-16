@@ -608,6 +608,17 @@ end
     end
 end
 
+@testset "GR keeps the corners of a shape reaching below a log axis (#5445)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        pl = plot(Shape([0, 2, 2, 0], [-1, -1, 5, 5]); yscale = :log10, ylims = (1, 10))
+        PlotsBase.prepare_output(pl)
+        x, y = GRExt.gr_clip_polygon([0, 2, 2, 0, 0], [-1, -1, 5, 5, -1], pl[1])
+        @test all(>(0), y) && minimum(y) < 1 && maximum(y) ≈ 5
+        @test extrema(x) == (0, 2)
+    end
+end
+
 @testset "GR draws a surface on log axes (#4969)" begin
     with(:gr) do
         png(pl) = sprint(show, MIME("image/png"), pl)

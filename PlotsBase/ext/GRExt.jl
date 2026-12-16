@@ -2655,12 +2655,19 @@ function gr_draw_markers(
 end
 
 # GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
-# span, where the edges added are out of sight
+# span, where the edges added are out of sight. On a log axis it is cut in log space, where a value the axis can't
+# show lies below the limits, as GR drops such a point and the polygon loses its corner
 function gr_clip_polygon(x, y, sp)
-    all(l -> sp[get_attr_symbol(l, :axis)][:scale] ≡ :identity, (:x, :y)) || return x, y
-    (xlo, xhi), (ylo, yhi) = map(l -> (a = axis_limits(sp, l); a .+ (-1, 1) .* (a[2] - a[1])), (:x, :y))
-    all(xi -> xlo ≤ xi ≤ xhi, x) && all(yi -> ylo ≤ yi ≤ yhi, y) && return x, y
-    pts = collect(zip(float.(x), float.(y)))
+    scales = sp[:xaxis][:scale], sp[:yaxis][:scale]
+    ispolar(sp) && any(in(_log_scales), scales) && return x, y  # already turned into cartesian coordinates
+    (xlo, xhi), (ylo, yhi) = map((:x, :y), scales) do l, s
+        a = RecipesPipeline.scale_func(s).(axis_limits(sp, l))
+        a .+ (-1, 1) .* (a[2] - a[1])
+    end
+    scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
+    xs, ys = scaled.(x, scales[1], xlo), scaled.(y, scales[2], ylo)
+    all(xi -> xlo ≤ xi ≤ xhi, xs) && all(yi -> ylo ≤ yi ≤ yhi, ys) && return x, y
+    pts = collect(zip(float.(xs), float.(ys)))
     for (k, lim, keep) in ((1, xlo, ≥), (1, xhi, ≤), (2, ylo, ≥), (2, yhi, ≤))
         clipped = empty(pts)
         for (i, p) in enumerate(pts)
@@ -2675,7 +2682,8 @@ function gr_clip_polygon(x, y, sp)
         pts = clipped
     end
     push!(pts, first(pts))
-    return first.(pts), last.(pts)
+    return RecipesPipeline.inverse_scale_func(scales[1]).(first.(pts)),
+        RecipesPipeline.inverse_scale_func(scales[2]).(last.(pts))
 end
 
 function gr_draw_shapes(series, clims)
