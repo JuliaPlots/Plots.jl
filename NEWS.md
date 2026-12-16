@@ -108,6 +108,8 @@
   type recipe (#3475)
 
 ### Fixed
+- GR backend: the guides of the x and y axes of a 3d plot run along their axes as projected, kept upright, where they
+  were level whatever the angle of the axis, but for an axis seen nearly end on (#4413)
 - StatsPlots: `wand_bins` with `t_run = false` counts the points outside the grid in its end bins, where it threw an
   `UndefVarError` for `lt`
 - PythonPlot backend: a `surface` colored by `fill_z` and a `heatmap` of categories are drawn, where they threw
