@@ -706,9 +706,11 @@ end
 # draw ONE symbol marker
 function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
-    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, or
-    # another stroke style, are drawn as shapes
-    ma, msa = something(get_markeralpha(series, i), 1), something(get_markerstrokealpha(series, i), 1)
+    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
+    # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, as of
+    # `markercolor = :transparent`, or another stroke style, are drawn as shapes
+    ma = something(get_markeralpha(series, i), mc isa Colorant ? alpha(mc) : 1)
+    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     styled = _cycle(series[:markerstrokestyle], i) ≢ :solid
     if zi ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
@@ -721,10 +723,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
-    msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     GR.setborderwidth(msa > 0 || shape in (:+, :x, :cross, :xcross, :vline, :hline) ? strokewidth / gr_nominal_size(series) : 0)
     gr_set_bordercolor(msc)
-    mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     gr_set_markercolor(mc)
     gr_set_transparency(mc, get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
