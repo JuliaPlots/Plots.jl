@@ -106,6 +106,7 @@
   type recipe (#3475)
 
 ### Fixed
+- PythonPlot backend: a `surface` colored by `fill_z` and a `heatmap` of categories are drawn, where they threw
 - GR backend: `display_type = :inline` shows the plot in the terminal, where it threw an `UndefVarError` for `Base64`,
   and draws it as `savefig` does, where the page cut its top off
 - `ohlc` takes a vector of tuples `(open, high, low, close)`, with or without `x`, where both threw as the recipes for

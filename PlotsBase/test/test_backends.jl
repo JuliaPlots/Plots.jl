@@ -191,6 +191,17 @@ end
     end
 end
 
+@testset "PythonPlot draws a surface colored by fill_z and a heatmap of categories" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        r = 1:5
+        pl = surface(r, r, (x, y) -> x + y; fill_z = [x for x in r, y in r])
+        show(IOBuffer(), MIME("image/png"), pl)
+        colors = PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
+        @test size(colors, 1) == 16 && !allequal(eachrow(colors))
+        @test show(IOBuffer(), MIME("image/png"), heatmap(["a" "b"; "b" "c"])) ≡ nothing
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
