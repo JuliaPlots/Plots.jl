@@ -761,6 +761,16 @@ end
         @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
     end
 end
+@testset "GR colors a series left out of the colorbar by its own range (#1669)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        pl = heatmap([1 2; 3 4] .+ 10; colorbar_entry = false)
+        heatmap!(pl, [1 2; 3 4] ./ 4; clims = (0, 1))
+        @test GRExt.gr_clims(pl[1], pl[1][1]) == (11, 14)
+        @test GRExt.gr_clims(pl[1], pl[1][2]) == (0, 1)
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
