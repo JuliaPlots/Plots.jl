@@ -90,6 +90,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
+  `MethodError` unless whole plots were put in the layout
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
   `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
   of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
