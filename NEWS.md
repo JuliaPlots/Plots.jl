@@ -106,6 +106,8 @@
   type recipe (#3475)
 
 ### Fixed
+- GR backend: `display_type = :inline` shows the plot in the terminal, where it threw an `UndefVarError` for `Base64`,
+  and draws it as `savefig` does, where the page cut its top off
 - `ohlc` takes a vector of tuples `(open, high, low, close)`, with or without `x`, where both threw as the recipes for
   them were never reached
 - GR backend: `legend_title_font_halign` puts the legend title at the left or right of the legend box, where `:left`

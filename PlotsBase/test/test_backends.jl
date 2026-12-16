@@ -588,6 +588,18 @@ end
     end
 end
 
+@testset "GR shows a plot inline in the terminal" begin
+    with(:gr) do
+        out = mktemp() do path, io
+            redirect_stdout(() -> PlotsBase._display(plot(1:3; display_type = :inline)), io)
+            flush(io)
+            read(path, String)
+        end
+        @test startswith(out, "\e]1337;File=inline=1;")
+        @test startswith(String(PlotsBase.Base64.base64decode(match(r":([^:]+)\a", out)[1])), "%PDF")
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
