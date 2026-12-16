@@ -112,6 +112,7 @@ else
         "shorthands",
         "recipes",
         "unitful",
+        "dynamicquantities",
         "hdf5plots",
         "pgfplotsx",
         "plotly",
