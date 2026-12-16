@@ -671,3 +671,10 @@ end
         @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
     end
 end
+
+@testset "histogram of complex numbers counts them over the complex plane (#4280)" begin
+    with(:gr) do
+        s = histogram([complex(sin(i), cos(2i)) for i in 1:500])[1][1]
+        @test s[:seriestype] ≡ :heatmap && sum(filter(!isnan, s[:z].surf)) == 500
+    end
+end

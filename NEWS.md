@@ -88,6 +88,8 @@
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 
 ### Fixed
+- `histogram` of complex numbers counts them over the complex plane, as `histogram2d` of their real and imaginary
+  parts, where it counted the imaginary parts alone under axes named `Re(x)` and `Im(x)` (#4280)
 - `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
   number of points: two million points in 10 bins gave steps and 1000 bins of 100 points gave bars (#3400)
 - GR backend: a shape or box reaching zero or below on a log axis is drawn down to the bottom of the plot, where GR
