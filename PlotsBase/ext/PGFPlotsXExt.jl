@@ -439,7 +439,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "point meta max" => cbar_max,
                 "point meta min" => cbar_min,
                 "legend cell align" => "left",
-                "legend columns" => pgfx_legend_col(sp[:legend_column]),
+                "legend columns" => sp[:legend_column],
                 "title" => sp[:title],
                 "title style" => Options(
                     pgfx_get_title_pos(sp[:titlelocation])...,
@@ -1389,9 +1389,6 @@ function pgfx_linestyle(linewidth::Real, color, α = 1, linestyle = :solid)
         pgfx_get_linestyle(linestyle) => nothing,
     )
 end
-
-pgfx_legend_col(s::Symbol) = s ≡ :horizontal ? -1 : 1
-pgfx_legend_col(n) = n
 
 function pgfx_linestyle(plotattributes, i = 1)
     lw = pgfx_thickness_scaling(plotattributes) * get_linewidth(plotattributes, i)

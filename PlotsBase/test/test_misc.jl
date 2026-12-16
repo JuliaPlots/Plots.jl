@@ -424,6 +424,7 @@ with(:gr) do
         @test (@test_logs (:warn, r"larger than") ncols(9)) == 5
         @test (@test_logs (:warn, r"undefined behaviour") ncols(0)) == 1
         @test (@test_logs (:warn, r"undefined behaviour") ncols(-3)) == 1
+        @test_throws r"`-1` for one row" plot(1:2; legend_column = :horizontal)
         @test_logs (:warn, r"undefined behaviour") png(
             plot(rand(2, 3); legend_column = -3, label = :auto),
             tempname(),
