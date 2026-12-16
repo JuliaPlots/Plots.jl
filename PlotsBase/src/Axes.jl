@@ -555,6 +555,12 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
+    lims = process_limits(get(kw, :lims, nothing), axis)
+    if lims isa Tuple{Real, Real} && all(isfinite, lims) && lims[1] > lims[2]
+        kw[:lims] = reverse(lims)
+        kw[:flip] = true
+    end
+
     # update the axis
     scale = axis[:scale]
     PlotsBase.attr!(axis; kw...)
