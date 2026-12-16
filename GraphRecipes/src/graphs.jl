@@ -251,6 +251,7 @@ curvature_scalar = 0.05
 root = :top
 node_weights = nothing
 names = []
+fit_names = true  # size each node to fit its name, else all nodes have size `nodesize`
 fontsize = 7
 nodeshape = :hexagon
 nodesize = 0.1
@@ -297,6 +298,7 @@ more details.
         root = :top,
         node_weights = nothing,
         names = [],
+        fit_names = true,
         fontsize = 7,
         nodeshape = :hexagon,
         nodesize = 0.1,
@@ -491,7 +493,7 @@ more details.
             node_weight =
                 isnothing(node_weights) ? 1 :
                 (10 + 100node_weights[i] / sum(node_weights)) / 50
-            xextent, yextent = if isempty(names)
+            xextent, yextent = if isempty(names) || !fit_names
                 [
                     x[i] .+ [-0.5nodesize * node_weight, 0.5nodesize * node_weight],
                     y[i] .+ [-0.5nodesize * node_weight, 0.5nodesize * node_weight],
