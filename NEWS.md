@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- Arrays of DynamicQuantities.jl quantities plot with their unit in the axis guide, as Unitful ones do. `yunit = us"km"`
+  picks the unit of an axis, and the series added to it are converted, or throw for another dimension (#5067)
 - GR's subplot `extra_kwargs` can set physical distances for the x and y axis titles on any side
   of a 2D Cartesian plot and for the colorbar title (#1988)
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
