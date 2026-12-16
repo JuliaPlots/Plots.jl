@@ -545,6 +545,28 @@ end
     end
 end
 
+@testset "GR aligns the legend title in the legend box (#3786)" begin
+    with(:gr) do
+        xs(tag) = [parse(Float64, m[1]) for m in eachmatch(r"([\d.]+)[ ,][\d.]+", tag)]
+        gaps(title, halign) = begin
+            svg = sprint(
+                show, MIME("image/svg+xml"), plot(
+                    [0 0]; labels = ["a long label" "b"], legend_title = title, legend_title_font_halign = halign,
+                    legend_title_font_color = :red, legend_foreground_color = :blue,
+                )
+            )
+            l, r = extrema(xs(match(r"<polyline[^>]*#0000ff[^>]*>", svg).match))
+            tl, tr = extrema(Iterators.flatten(xs(m.match) for m in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg)))
+            tl - l, r - tr
+        end
+        (ll, lr), (rl, rr) = gaps("t", :left), gaps("t", :right)
+        @test 0 < ll < lr && 0 < rr < rl
+        @test ≈(gaps("t", :hcenter)...; rtol = 0.05)
+        # a title wider than the entries sets the width of the box
+        @test sum(gaps("a much wider legend title", :hcenter)) < (ll + lr) / 4
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))

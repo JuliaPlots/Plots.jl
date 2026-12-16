@@ -141,6 +141,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :legend_title_font_family,
         :legend_title_font_rotation,
         :legend_title_font_size,
+        :legend_title_font_halign,
         :legend_title_font_valign,
         :levels,
         :line,
@@ -1627,10 +1628,11 @@ function gr_add_legend(sp, leg, viewport_area)
         gr_set_line(1, :solid, sp[:legend_foreground_color], sp)
         GR.drawrect(xs..., ys...)  # drawing actual legend width here
         if (ttl = sp[:legend_title]) ≢ nothing
-            shift = legend_rows > 1 ? 0.5(legend_cols - 1) * leg.dx : 0 # shifting title to center if multi-column
-            gr_set_font(legendtitlefont(sp), sp)
+            font = legendtitlefont(sp)
+            gr_set_font(font, sp)
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
-            gr_text(xpos - leg.pad - leg.space + 0.5leg.textw + shift, ypos, string(ttl))
+            l, r = xpos - leg.span, xpos + (vertical || legend_rows != 1 ? leg.w : leg.textw)
+            gr_text(font.halign ≡ :left ? l : font.halign ≡ :right ? r : (l + r) / 2, ypos, string(ttl))
             if vertical || legend_rows != 1
                 legend_rows -= 1
                 ypos -= leg.dy
@@ -1827,7 +1829,7 @@ const gr_legend_marker_to_line_factor = Ref(2.0)
 
 function gr_get_legend_geometry(vp, sp)
     vertical = (legend_column = sp[:legend_column]) == 1
-    textw = texth = 0.0
+    textw = texth = titlew = 0.0
     has_title = false
     nseries = 0
     if sp[:legend_position] ≢ :none
@@ -1840,7 +1842,7 @@ function gr_get_legend_geometry(vp, sp)
             gr_set_font(legendtitlefont(sp), sp)
             (l, r), (b, t) = extrema.(gr_inqtext(0, 0, string(ttl)))
             texth = t - b
-            textw = r - l
+            titlew = r - l
         end
         gr_set_font(legendfont(sp), sp)
         for series in PlotsBase.legend_series_list(sp)
@@ -1863,6 +1865,8 @@ function gr_get_legend_geometry(vp, sp)
         vertical |= legend_column < 1  # `0` and below `-1` fall back to one column
         (ceil(Int64, nseries / ncols) + has_title, ncols)
     end
+    # a title in the row of the entries takes a cell, else it spans the box
+    (inline_title = !vertical && column_layout[1] == 1) && (textw = max(textw, titlew))
 
     base_factor = width(vp) / 45  # determines legend box base width (arbitrarily based on `width`)
 
@@ -1893,6 +1897,7 @@ function gr_get_legend_geometry(vp, sp)
 
     # NOTE: subtract `span_hspace`, since it joins labels in horizontal mode
     w = dx * column_layout[2] - space - !vertical * span_hspace
+    inline_title || (w = max(w, titlew - span))
     h = dy * column_layout[1]
 
     return (

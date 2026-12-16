@@ -87,6 +87,9 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 
 ### Fixed
+- GR backend: `legend_title_font_halign` puts the legend title at the left or right of the legend box, where `:left`
+  pushed it out on the right, and a title wider than the entries sets the width of the box, where it also left room
+  for a legend key next to it (#3786)
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
