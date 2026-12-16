@@ -1274,6 +1274,7 @@ export lens!
     empty!(plotattributes)
 
     series_plotindex := backup[:series_plotindex]
+    series_callindex := backup[:series_callindex]
     seriestype := :path
     primary := false
     linecolor := get(backup, :linecolor, :lightgray)

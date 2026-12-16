@@ -648,3 +648,37 @@ end
         @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
     end
 end
+
+struct PrimaryBlocks end
+@recipe function f(::PrimaryBlocks)
+    layout --> 2
+    subplot := 1
+    @series begin
+        linecolor := [1 2]
+        label := ["1" "2"]
+        randn(3, 2)
+    end
+    @series begin
+        primary := false
+        [1]
+    end
+    subplot := 2
+    @series begin
+        linecolor := [1 2]
+        label := ["1" "2"]
+        randn(3, 2)
+    end
+end
+
+@testset "series with primary := false do not shift the cycling (#4108)" begin
+    with(:gr) do
+        pl = plot(PrimaryBlocks())
+        sl = pl.series_list
+        @test [s[:label] for s in sl] == ["1", "2", "", "1", "2"]
+        @test sl[4][:linecolor] == sl[1][:linecolor]
+        @test sl[5][:linecolor] == sl[2][:linecolor]
+        @test sl[1][:linecolor] != sl[2][:linecolor]
+        pl = plot(randn(3, 2); label = ["a" "b"])
+        @test [s[:label] for s in pl.series_list] == ["a", "b"]
+    end
+end

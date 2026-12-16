@@ -61,6 +61,8 @@ function RecipesPipeline.process_userrecipe!(plt::Plot, kw_list, kw)
     # add the plot index
     plt.n += 1
     kw[:series_plotindex] = plt.n
+    # counts the primary series of the call, so that a series added along another one shifts no row attribute
+    kw[:series_callindex] = (isempty(kw_list) ? 0 : last(kw_list)[:series_callindex]) + (get(kw, :primary, true) ≢ false)
 
     push!(kw_list, kw)
     _add_errorbar_kw(kw_list, kw)
@@ -108,7 +110,7 @@ function _add_errorbar_kw(kw_list::Vector{KW}, kw::AKW)
     return if st ∉ errors
         for esym in errors
             # a row gives each series its own, so ask about this series' one
-            if slice_arg(get(kw, esym, nothing), series_idx(kw_list, kw)) ≢ nothing
+            if slice_arg(get(kw, esym, nothing), series_idx(kw)) ≢ nothing
                 # we make a copy of the KW and apply an errorbar recipe
                 errkw = copy(kw)
                 errkw[:seriestype] = esym
@@ -125,7 +127,7 @@ end
 
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
     # handle smoothing by adding a new series, fitted by its recipe once its axes are known
-    return if slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    return if slice_arg(get(kw, :smooth, false), series_idx(kw))
         push!(
             kw_list,
             merge(
@@ -293,7 +295,7 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
         )
         sp = get_subplot(
             plt,
-            _cycle(sps ≡ :auto ? plt.subplots : plt.subplots[sps], series_idx(kw_list, kw)),
+            _cycle(sps ≡ :auto ? plt.subplots : plt.subplots[sps], series_idx(kw)),
         )
         kw[:subplot] = sp
 
@@ -303,14 +305,14 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
             if Commons.is_subplot_attrs(k) || Commons.is_axis_attrs(k)
                 v = pop!(kw, k)
                 if sps isa AbstractArray && v isa AbstractArray && length(v) == length(sps)
-                    v = v[series_idx(kw_list, kw)]
+                    v = v[series_idx(kw)]
                 end
                 attr[k] = v
             end
             if Commons.is_axis_attr_noletter(k)
                 v = pop!(kw, k)
                 if sps isa AbstractArray && v isa AbstractArray && length(v) == length(sps)
-                    v = v[series_idx(kw_list, kw)]
+                    v = v[series_idx(kw)]
                 end
                 for letter in (:x, :y, :z)
                     attr[get_attr_symbol(letter, k)] = v
@@ -341,8 +343,7 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     return nothing
 end
 
-series_idx(kw_list::AVec{KW}, kw::AKW) =
-    Int(kw[:series_plotindex]) - Int(kw_list[1][:series_plotindex]) + 1
+series_idx(kw::AKW) = max(1, kw[:series_callindex])
 
 function _add_plot_title!(plt)
     plot_title = plt[:plot_title]
@@ -387,7 +388,7 @@ function RecipesPipeline.slice_series_attributes!(plt::Plot, kw_list, kw)
     sp::Subplot = kw[:subplot]
     # in series attributes given as vector with one element per series,
     # select the value for current series
-    _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw))
+    _slice_series_attrs!(kw, plt, sp, series_idx(kw))
     return nothing
 end
 

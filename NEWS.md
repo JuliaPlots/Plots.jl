@@ -641,6 +641,8 @@
   width, where it was thinner at the default size and thicker in larger plots (#5765)
 - GR backend: `aspect_ratio` in 3D sizes the axes box by the axis spans, for equal units as in PythonPlot and Plotly,
   where the box was always a cube (#5044)
+- A series with `primary := false` in a recipe no longer shifts the cycling of the row attributes, such as `label` and
+  `linecolor`, of the series after it (#4108)
 
 ## Breaking changes
 - `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
