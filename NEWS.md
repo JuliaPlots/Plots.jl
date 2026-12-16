@@ -89,6 +89,8 @@
   LaTeX output failed on the gradient (part of #3480)
 - RecipesPipeline: a `DefaultsDict` iterates without collecting its keys first, so it allocates nothing, where
   iterating over 200 attributes allocated 48 kB, and is about 70 times faster (#4437)
+- PlotlyJS backend: its HTML output is precompiled, so the first plot shown in a notebook or browser takes about
+  0.3 s, where it took 2.7 s (#357)
 - StatsPlots: `marginalkde` builds the interpolation of the 2D density once, where it built it for each point to
   set the contour levels: 20000 points take 0.02 s, where they took 19 s (#5383)
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
