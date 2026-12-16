@@ -95,6 +95,9 @@
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 
 ### Fixed
+- GR backend: `legend_title_font_halign` puts the legend title at the left or right of the legend box, where `:left`
+  pushed it out on the right, and a title wider than the entries sets the width of the box, where it also left room
+  for a legend key next to it (#3786)
 - `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
   number of points: two million points in 10 bins gave steps and 1000 bins of 100 points gave bars (#3400)
 - GR backend: a shape or box reaching zero or below on a log axis is drawn down to the bottom of the plot, where GR
