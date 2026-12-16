@@ -124,22 +124,17 @@ function _add_errorbar_kw(kw_list::Vector{KW}, kw::AKW)
 end
 
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
-    # handle smoothing by adding a new series
+    # handle smoothing by adding a new series, fitted by its recipe once its axes are known
     return if slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
-        x, y = kw[:x], kw[:y]
-        β, α = convert(Matrix{Float64}, [x ones(length(x))]) \ convert(Vector{Float64}, y)
-        sx = [ignorenan_minimum(x), ignorenan_maximum(x)]
-        sy = β .* sx .+ α
         push!(
             kw_list,
             merge(
                 copy(kw),
                 KW(
-                    :seriestype => :path,
-                    :x => sx,
-                    :y => sy,
+                    :seriestype => :smooth,
                     :fillrange => nothing,
                     :marker_z => nothing,
+                    :markershape => :none,
                     :label => "",
                     :primary => false,
                 ),
