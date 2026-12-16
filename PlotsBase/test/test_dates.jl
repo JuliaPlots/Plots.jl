@@ -66,3 +66,11 @@ end
     xs = plot(x, 1:3)[1][1][:x]
     @test isnan(xs[2]) && xs[[1, 3]] == Dates.value.(x[[1, 3]])
 end
+
+weeks(x) = "week $(round(Int, x))"
+PlotsBase.formatter_ticks(::typeof(weeks), amin, amax) = (t = ceil(amin):2:amax; (collect(t), weeks.(t)))
+@testset "a formatter can give the ticks of its type (#3475)" begin
+    pl = plot(1:10; xformatter = weeks)
+    PlotsBase.prepare_output(pl)
+    @test PlotsBase.get_ticks(pl[1], pl[1][:xaxis]) == (1:2:9, ["week 1", "week 3", "week 5", "week 7", "week 9"])
+end

@@ -86,6 +86,9 @@
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- `PlotsBase.formatter_ticks(formatter, amin, amax)` gives the ticks and labels for values from a type with that
+  formatter, as `Date`s get whole days, months or years, so a package can define a method for the formatter of its
+  type recipe (#3475)
 
 ### Fixed
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
