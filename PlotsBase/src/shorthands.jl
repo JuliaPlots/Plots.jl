@@ -442,7 +442,7 @@ title!(s::AbstractString; kw...) = plot!(; title = s, kw...)
 # the axis keywords given to `xaxis!` or `xgrid!` set that axis only, as `formatter` for `xformatter`
 _axis_kw(letter, kw) = map(collect(kw)) do (k, v)
     a = get(Commons._keyAliases, k, k)
-    a in Commons._all_axis_attrs ? Symbol(letter, a) => v : k => v
+    a in Commons._all_axis_attrs && a ∉ Commons._all_plot_attrs ? Symbol(letter, a) => v : k => v  # `link` is the plot's
 end
 
 for letter in ("x", "y", "z")
