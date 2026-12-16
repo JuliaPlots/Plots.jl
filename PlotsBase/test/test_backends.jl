@@ -407,8 +407,10 @@ end
 
 @testset "GR draws the error bars of a series in its legend key (#2360)" begin
     with(:gr) do
-        reds(label) = count("stroke:#ff0000", sprint(show, MIME("image/svg+xml"), plot(1:3; yerror = 0.1, msc = :red, label)))
-        @test reds("a") == reds("") + 3  # the bar and its caps
+        reds(label; kw...) = count("stroke:#ff0000", sprint(show, MIME("image/svg+xml"), plot(1:3; msc = :red, label, kw...)))
+        for err in (:yerror, :xerror)
+            @test reds("a"; err => 0.1) == reds(""; err => 0.1) + 3  # the bar and its caps
+        end
     end
 end
 
