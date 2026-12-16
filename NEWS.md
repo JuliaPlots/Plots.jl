@@ -90,6 +90,8 @@
 ### Fixed
 - `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
   number of points: two million points in 10 bins gave steps and 1000 bins of 100 points gave bars (#3400)
+- GR backend: a shape or box reaching zero or below on a log axis is drawn down to the bottom of the plot, where GR
+  dropped its corners there and drew a slanted polygon, as `boxplot` of values around zero with `yscale = :log10` (#5445)
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
