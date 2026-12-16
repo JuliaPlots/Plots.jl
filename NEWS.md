@@ -641,7 +641,7 @@
   width, where it was thinner at the default size and thicker in larger plots (#5765)
 - GR backend: `aspect_ratio` in 3D sizes the axes box by the axis spans, for equal units as in PythonPlot and Plotly,
   where the box was always a cube (#5044)
-- Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160)
+- Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
 - `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
