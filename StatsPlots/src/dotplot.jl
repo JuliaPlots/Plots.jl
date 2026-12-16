@@ -5,9 +5,9 @@
     # if only y is provided, then x will be UnitRange 1:size(y, 2)
     if typeof(x) <: AbstractRange
         if step(x) == first(x) == 1
-            x = plotattributes[:series_plotindex]
+            x = plotattributes[:series_callindex]
         else
-            x = [getindex(x, plotattributes[:series_plotindex])]
+            x = [getindex(x, plotattributes[:series_callindex])]
         end
     end
 

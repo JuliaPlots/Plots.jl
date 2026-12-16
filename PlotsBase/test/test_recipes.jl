@@ -671,3 +671,11 @@ end
         @test filter(!isnan, s[:line_z]) == [1, 1, 2, 2, 3, 3]
     end
 end
+
+@testset "ohlc of tuples, with or without x" begin
+    o = [(1, 3, 0, 2), (2, 4, 1, 3)]
+    ref = plot([PlotsBase.OHLC(t...) for t in o])[1][1]
+    s = plot(o; seriestype = :ohlc)[1][1]
+    @test isequal(s[:x], ref[:x]) && isequal(s[:y], ref[:y])
+    @test isequal(plot([5, 6], o; seriestype = :ohlc)[1][1][:x], ref[:x] .+ 4)
+end
