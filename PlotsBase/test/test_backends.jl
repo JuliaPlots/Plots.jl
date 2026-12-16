@@ -590,6 +590,21 @@ end
     end
 end
 
+@testset "PythonPlot draws hexbins, 3d contours, native ticks and a vector of markers" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); first(pl[1][1][:serieshandle]))
+        pytype(h) = string(PythonPlot.pytype(h))
+        @test occursin("PolyCollection", pytype(drawn(plot(sin.(1:200), cos.(1:200); seriestype = :hexbin))))
+        r = -1:0.2:1
+        @test occursin("ContourSet", pytype(drawn(plot(r, r, (x, y) -> x * y; seriestype = :contour3d))))
+        pl = plot(1:3; ticks = :native)
+        drawn(pl)
+        @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        # only the first of the markers, a square of 5 vertices
+        @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
