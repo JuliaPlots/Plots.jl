@@ -132,6 +132,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :marker_z,
         :legend_column,
         :legend_order,
+        :legend_markersize,
         :legend_font,
         :legend_title,
         :legend_title_font_color,
@@ -1685,18 +1686,13 @@ function gr_add_legend(sp, leg, viewport_area)
                 msz = max(first(series[:markersize]), 0)
                 msh = gr_get_markershape.(msh)
                 msw = max(first(series[:markerstrokewidth]), 0)
-                mfac = 0.8 * lfps / (msz + 0.5 * msw + 1.0e-20)
-                gr_draw_marker(
-                    series,
-                    xpos - 2leg.base_factor,
-                    ypos,
-                    nothing,
-                    clims,
-                    1,
-                    min(max_markersize, mfac * msz),
-                    min(max_markersize, mfac * msw),
-                    _cycle(msh, 1),
-                )
+                if sp[:legend_markersize] ≡ :auto
+                    mfac = PlotsBase.legend_markersize(sp) / (msz + 0.5 * msw + 1.0e-20)
+                    msz, msw = min(max_markersize, mfac * msz), min(max_markersize, mfac * msw)
+                else
+                    msz = sp[:legend_markersize]  # a size given is not capped and keeps the stroke of the series
+                end
+                gr_draw_marker(series, xpos - 2leg.base_factor, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))
