@@ -7,7 +7,7 @@ const HDF5 = PlotsBase.get_backend_module(:HDF5)[1].HDF5
 
     x = 1:10
     pl = plot(x, x .^ 2)  # create some plot
-    PlotsBase.hdf5plot_write(pl, fname)
+    PlotsBase.hdf5plot_write(fname)
 
     # read back file
     gr()  # choose some fast backend likely to work in test environment
