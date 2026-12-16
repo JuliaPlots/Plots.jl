@@ -4,6 +4,7 @@ import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
 
 import NaNMath
 import Contour
+import Base64
 import GR
 
 using PlotsBase.Annotations
@@ -2984,22 +2985,9 @@ end
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline
-        filepath = tempname() * ".pdf"
-        GR.emergencyclosegks()
-        withenv(
-            "GKS_FILEPATH" => filepath,
-            "GKS_ENCODING" => "utf8",
-            "GKSwstype" => "pdf",
-        ) do
-            gr_display(plt)
-        end
-        GR.emergencyclosegks()
-        println(
-            "\033]1337;File=inline=1;preserveAspectRatio=0:",
-            Base64.base64encode(open(read, filepath)),
-            "\a",
-        )
-        rm(filepath)
+        # an inline image in the terminal, as iTerm2 takes them
+        pdf = Base64.base64encode(show, MIME("application/pdf"), plt)
+        println("\033]1337;File=inline=1;preserveAspectRatio=0:", pdf, "\a")
     else
         withenv("GKS_ENCODING" => "utf8", "GKS_DOUBLE_BUF" => true) do
             gr_display(plt)
