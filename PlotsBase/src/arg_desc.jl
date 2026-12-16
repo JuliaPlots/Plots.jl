@@ -206,6 +206,8 @@ const _arg_desc = KW(
     :minorgridstyle => (Symbol, "Style of the minor grid lines. Choose from $(Commons._all_styles)."),
     :minorgridlinewidth => (Real, "Width of the minor grid lines (in pixels)."),
     :tick_direction => (Symbol, "Direction of the ticks. Choose from (`:in`, `:out`, `:none`)."),
+    :border_width => (Union{Real, Symbol}, "Width of the axis line and of the frame on its sides (in pixels). `:auto` keeps the backend default."),
+    :tick_line_width => (Union{Real, Symbol}, "Width of the tick marks (in pixels). `:auto` keeps the backend default."),
     :showaxis => (Union{Bool, Symbol, AStr}, "Show the axis. `true`, `false`, `:show`, `:hide`, `:yes`, `:no`, `:x`, `:y`, `:z`, `:xy`, ..., `:all`, `:off`."),
     :limits_modifiers => (
         Union{Symbol, NamedTuple, Tuple}, """
