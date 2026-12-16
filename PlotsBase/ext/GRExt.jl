@@ -2386,7 +2386,9 @@ function gr_label_axis_3d(sp, letter)
             θ = atand(y1 - y0, x1 - x0)
             # the guide runs along its axis as projected, upright, but for an axis seen nearly end on
             upright = mod(θ + 90, 180) - 90
-            abs(upright) < 60 && (angle = upright)
+            if abs(upright) < 60
+                angle = upright
+            end
             if swap_n
                 y_offset, x_offset = 2.2h .* sincosd(θ - 90)
             end
