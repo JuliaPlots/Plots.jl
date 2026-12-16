@@ -257,4 +257,5 @@ end
     @test scatter(1:3, 4:6; marker_z = 1:3)[1][1][:marker_z] == 1:3
     pl = scatter(1:3, [4, 6, 5]; marker_z = 1:3, smooth = true)
     @test pl[1][2][:marker_z] ≡ nothing
+    @test pl[1][2][:markershape] ≡ :none
 end

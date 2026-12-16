@@ -398,6 +398,21 @@ end
     end
 end
 
+@testset "GR sizes the legend markers by `legend_markersize` (#2655)" begin
+    with(:gr) do
+        radii(pl) = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* r=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        r = radii(scatter(1:2; markersize = 20, label = "a", legend_markersize = 20))
+        @test r[3] ≈ r[1] rtol = 0.05
+        @test last(radii(scatter(1:2; markersize = 20, label = "a"))) < r[3] / 2  # from the legend font by default
+        # a line caps the markers of its key unless their size is given
+        line(; kw...) = last(radii(plot(1:2; marker = :circle, markersize = 20, label = "a", kw...)))
+        @test line(legend_markersize = 20) ≈ r[3] && line() < r[3] / 2
+        # a size given keeps the stroke of the series
+        strokes = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* stroke-width=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), scatter(1:2; markersize = 4, label = "a", legend_markersize = 20)))]
+        @test allequal(strokes)
+    end
+end
+
 @testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
     with(:gr) do
         pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
@@ -769,6 +784,22 @@ end
         @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
     end
 end
+@testset "GR draws the colorbar tick labels in their own font (#4413)" begin
+    with(:gr) do
+        function img(; kw...)
+            fn = tempname() * ".png"
+            png(heatmap(0:4, 0:4, (x, y) -> 2.5x + y / 4; size = (560, 520), c = [:yellow, :orange], kw...), fn)
+            return map(c -> Gray(c) < 0.5, FileIO.load(fn))
+        end
+        # the labels keep `colorbar_tick_font_size`, so larger axis ticks don't push them off the canvas
+        labels_end(dark) = findlast(j -> any(view(dark, :, j)), axes(dark, 2))
+        @test labels_end(img(tickfontsize = 12)) == labels_end(img()) < 560
+        # with a light colormap, only the tick labels are dark on the right of the plot
+        label_rows(dark) = count(i -> any(view(dark, i, 480:size(dark, 2))), axes(dark, 1))
+        @test label_rows(img(colorbar_tick_font_size = 12)) > label_rows(img())
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -1162,6 +1193,32 @@ end
         @test width(pl[1].o.spines["left"].get_linewidth()) ≠ 2
         @test width(pl[1].o.yaxis.get_major_ticks()[0].tick1line.get_markeredgewidth()) == 3
         @test (PlotsBase.prepare_output(plot(1:2; proj = :polar, border_width = 2)); true)  # polar axes have other spines
+    end
+end
+
+@testset "PythonPlot sizes the legend markers by `legend_markersize` (#2655)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function key(; kw...)
+            pl = scatter(1:2; label = "a", markersize = 4, markerstrokewidth = 2, kw...)
+            PlotsBase.prepare_output(pl)
+            h = only(pl[1].o.get_legend().legend_handles)
+            return PythonPlot.pyconvert(Float64, h.get_markersize()), PythonPlot.pyconvert(Float64, h.get_markeredgewidth())
+        end
+        @test all(key(legend_markersize = 20) .≈ (20, 2))  # a size given keeps the stroke of the series
+        @test all(key() .≈ (0.8 * 8, 2 * 0.8 * 8 / 4))  # from the legend font by default
+    end
+end
+
+@testset "PythonPlot labels a filled contour in the foreground color (#4888)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        z = [x + y for x in 1:10, y in 1:10]
+        pl = contourf(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
+        PlotsBase.prepare_output(pl)
+        colors = [PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) for t in pl[1].o.texts]
+        @test !isempty(colors) && all(==([1, 0, 0, 1]), colors)
+        pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
+        PlotsBase.prepare_output(pl)
+        @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
     end
 end
 

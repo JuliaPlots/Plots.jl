@@ -109,6 +109,7 @@ const _arg_desc = KW(
         Show the legend ? Can also be a (x,y) tuple or Symbol (legend position) or angle (angle,in-out) tuple. Bottom left corner of legend is placed at (x,y).
         Choose from (`:none`, `:best`, `:inline`, `:inside`, `:legend`) or any valid combination of `:(outer ?)(top/bottom ?)(right/left ?)`, i.e.: `:top`, `:topright`, `:outerleft`, `:outerbottomright` ... (note: only some may be supported in each backend).""",
     ),
+    :legend_markersize => (Union{Real, Symbol}, "Size of the markers in the legend keys, in the units of `markersize`. `:auto` sizes them from `legend_font_size`."),
     :legend_column => (Integer, "Number of columns in the legend, filled row by row. `-1` puts every entry in one row (horizontal legend)."),
     :legend_order => (Union{Symbol, AVec{<:Integer}}, "Order of the legend entries: `:normal` follows the series and `:reversed` goes from the last to the first, which suits a stack such as `areaplot` whose first series is at the bottom. A permutation of the entries such as `[3, 1, 2]` gives any other order (not supported by pgfplotsx)."),
     :legend_title_font => (Font, "Font of the legend title."),
