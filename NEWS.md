@@ -108,6 +108,8 @@
   type recipe (#3475)
 
 ### Fixed
+- A 3d annotation at quantities, as `(1u"m", 2u"s", 3u"kg", "label")`, goes at its point, where its third coordinate
+  was taken for the label and the label for its font
 - GR backend: the guides of the x and y axes of a 3d plot run along their axes as projected, kept upright, where they
   were level whatever the angle of the axis, but for an axis seen nearly end on (#4413)
 - StatsPlots: `wand_bins` with `t_run = false` counts the points outside the grid in its end bins, where it threw an
