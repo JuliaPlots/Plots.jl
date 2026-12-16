@@ -604,6 +604,23 @@ end
     end
 end
 
+@testset "GR fits rotated legend labels in the legend box (#3938)" begin
+    with(:gr) do
+        pl = plot(
+            1:3; label = "a rather long label", legend = :outerleft, legend_font_rotation = 90,
+            legend_font_color = :red, legend_foreground_color = :blue,
+        )
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        extents(c) = begin
+            p = [parse.(Float64, m.captures) for t in eachmatch(Regex("<(?:path|polyline)[^>]*$c[^>]*>"), svg) for m in eachmatch(r"([\d.]+)[ ,]([\d.]+)", t.match)]
+            extrema(first.(p)), extrema(last.(p))
+        end
+        ((bx0, bx1), (by0, by1)), ((tx0, tx1), (ty0, ty1)) = extents("#0000ff"), extents("#ff0000")
+        @test bx0 < tx0 < tx1 < bx1 && by0 < ty0 < ty1 < by1
+        @test by0 > 0  # inside the canvas
+    end
+end
+
 @testset "GR draws the guide of a 3d axis along it (#4413)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), surface(1:3, 1:3, (x, y) -> x + y; xguide = "a long x guide", xguidefontcolor = :red))

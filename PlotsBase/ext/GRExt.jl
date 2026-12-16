@@ -1623,7 +1623,7 @@ function gr_add_legend(sp, leg, viewport_area)
         # |
         # o ----- xmax
         xs = xpos - leg.pad - leg.span, xpos + leg.w + leg.pad
-        ys = ypos - leg.h, ypos + leg.dy
+        ys = ypos - leg.bottom, ypos + leg.top
         # xmin, xmax, ymin, ymax
         GR.fillrect(xs..., ys...)  # allocating white space for actual legend width here
         gr_set_line(1, :solid, sp[:legend_foreground_color], sp)
@@ -1641,9 +1641,11 @@ function gr_add_legend(sp, leg, viewport_area)
                 xpos += leg.dx
             end
         end
-        gr_set_font(legendfont(sp), sp; halign = :left, valign = :center)
+        # a rotated label is centered in the room measured for it
+        rotated = !iszero(sp[:legend_font_rotation])
+        gr_set_font(legendfont(sp), sp; halign = rotated ? :hcenter : :left, valign = :center)
 
-        lft, rgt, bot, top = -leg.space - leg.span, -leg.space, -0.4leg.dy, 0.4leg.dy
+        lft, rgt, bot, top = -leg.space - leg.span, -leg.space, -0.4leg.pady, 0.4leg.pady
         lfps = sp[:legend_font_size]
 
         min_lw = DEFAULT_LINEWIDTH[] / gr_lw_clamp_factor[]
@@ -1719,7 +1721,7 @@ function gr_add_legend(sp, leg, viewport_area)
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))
-            gr_text(xpos, ypos, string(series[:label]))
+            gr_text(xpos + rotated * 0.5leg.textw, ypos, string(series[:label]))
             if vertical
                 ypos -= leg.dy
             else
@@ -1791,19 +1793,19 @@ function gr_legend_pos(sp::Subplot, leg, vp)
     end
     ypos = if occursin("bottom", leg_str)
         vp.ymin + if lp ≡ :outerbottom
-            -leg.yoffset - leg.dy - gr_axes_side_extent(sp, :x, :bottom)
+            -leg.yoffset - leg.top - gr_axes_side_extent(sp, :x, :bottom)
         else
-            leg.yoffset + leg.h
+            leg.yoffset + leg.bottom
         end
     elseif occursin("top", leg_str)  # default / best
         vp.ymax + if lp ≡ :outertop
-            leg.yoffset + leg.h + gr_axes_side_extent(sp, :x, :top)
+            leg.yoffset + leg.bottom + gr_axes_side_extent(sp, :x, :top)
         else
-            -leg.yoffset - leg.dy
+            -leg.yoffset - leg.top
         end
     else
         # adding min y to shift legend pos to correct graph (#2377)
-        vp.ymin + 0.5height(vp) + 0.5leg.h - leg.yoffset
+        vp.ymin + 0.5height(vp) + 0.5(leg.bottom - leg.top + leg.pady) - leg.yoffset
     end
     return xpos, ypos
 end
@@ -1816,13 +1818,13 @@ function gr_legend_pos(theta::Real, leg, vp; axisclearance = nothing)
         # rectangle where the anchor can legally be
         xmin = vp.xmin + leg.xoffset + leg.pad + leg.span
         xmax = vp.xmax - leg.xoffset - leg.pad - leg.textw
-        ymin = vp.ymin + leg.yoffset + leg.h
-        ymax = vp.ymax - leg.yoffset - leg.dy
+        ymin = vp.ymin + leg.yoffset + leg.bottom
+        ymax = vp.ymax - leg.yoffset - leg.top
     else  # outer
         xmin = vp.xmin - leg.xoffset - leg.pad - leg.textw - axisclearance[1]
         xmax = vp.xmax + leg.xoffset + leg.pad + leg.span + axisclearance[2]
-        ymin = vp.ymin - leg.yoffset - leg.dy - axisclearance[3]
-        ymax = vp.ymax + leg.yoffset + leg.h + axisclearance[4]
+        ymin = vp.ymin - leg.yoffset - leg.top - axisclearance[3]
+        ymax = vp.ymax + leg.yoffset + leg.bottom + axisclearance[4]
     end
     return PlotsBase.legend_pos_from_angle(theta, xmin, xcenter(vp), xmax, ymin, ycenter(vp), ymax)
 end
@@ -1831,7 +1833,7 @@ const gr_legend_marker_to_line_factor = Ref(2.0)
 
 function gr_get_legend_geometry(vp, sp)
     vertical = (legend_column = sp[:legend_column]) == 1
-    textw = texth = titlew = 0.0
+    textw = texth = titlew = lineh = 0.0
     has_title = false
     nseries = 0
     if sp[:legend_position] ≢ :none
@@ -1855,6 +1857,10 @@ function gr_get_legend_geometry(vp, sp)
             textw = max(textw, r - l)  # holds text width right now
             nseries += 1
         end
+        # rotated labels make the rows as high as they are long, the box pads them by a line of the font
+        gr_set_font(legendfont(sp), sp; rotation = 0)
+        _, (b, t) = extrema.(gr_inqtext(0, 0, "Ag"))
+        lineh = t - b
         GR.setscale(GR.OPTION_X_LOG)
         GR.selntran(1)
         GR.restorestate()
@@ -1887,6 +1893,7 @@ function gr_get_legend_geometry(vp, sp)
     # increment between each legend entry
     ekw = sp[:extra_kwargs]
     dy = texth * get(ekw, :legend_hfactor, 1)
+    pady = iszero(sp[:legend_font_rotation]) ? dy : lineh * get(ekw, :legend_hfactor, 1)
     span_hspace = span + pad  # part of the horizontal increment
     dx = (textw + (vertical ? 0 : span_hspace)) * get(ekw, :legend_wfactor, 1)
 
@@ -1894,7 +1901,7 @@ function gr_get_legend_geometry(vp, sp)
     # We are trying to get markers to not be larger than half the line length.
     # 1 / leg.dy translates base_factor to line length units (important in the context of size kwarg)
     # gr_legend_marker_to_line_factor is an empirical constant to translate between line length unit and marker size unit
-    base_markersize = gr_legend_marker_to_line_factor[] * span / dy  # NOTE: arbitrarily based on horizontal measures !
+    base_markersize = gr_legend_marker_to_line_factor[] * span / pady  # NOTE: arbitrarily based on horizontal measures !
 
     entries = has_title + nseries  # number of legend entries
 
@@ -1902,6 +1909,8 @@ function gr_get_legend_geometry(vp, sp)
     w = dx * column_layout[2] - space - !vertical * span_hspace
     inline_title || (w = max(w, titlew - span))
     h = dy * column_layout[1]
+    # the box spans from `bottom` below the first row to `top` above it
+    top, bottom = 0.5(dy + pady), h - 0.5(dy - pady)
 
     return (
         yoffset = height(vp) / 30,
@@ -1918,9 +1927,12 @@ function gr_get_legend_geometry(vp, sp)
         span,
         pad,
         dy,
+        pady,
         dx,
         w,
         h,
+        top,
+        bottom,
     )
 end
 
@@ -1939,7 +1951,7 @@ function gr_update_viewport_legend!(vp, sp, leg)
     end
     if occursin("outer", leg_str)
         xoff = leg.xoffset + leg.w + leg.pad + leg.span + leg.pad
-        yoff = leg.yoffset + leg.h + leg.dy
+        yoff = leg.yoffset + leg.bottom + leg.top
         if occursin("right", leg_str)
             vp.xmax -= xoff
         elseif occursin("left", leg_str)
@@ -2422,7 +2434,9 @@ if (title = sp[:title]) |> !isempty
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
     # an outer top legend sits between the plot area and the title, also one its twins share
     (s = last(PlotsBase.legend_group(sp))) ≢ sp && (leg = gr_get_legend_geometry(vp_plt, s))
-    sp[:legend_position] ≡ :outertop && leg.entries > 0 && (title_gap_ndc += leg.yoffset + leg.h + leg.dy)
+    if sp[:legend_position] ≡ :outertop && leg.entries > 0
+        title_gap_ndc += leg.yoffset + leg.bottom + leg.top
+    end
     # and so does a top colorbar, with its title
     if hascolorbar(sp) && gr_cbar_side(sp) ≡ :top
         cbar_title = gr_colorbar_title(sp)
