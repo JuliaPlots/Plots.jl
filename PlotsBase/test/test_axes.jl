@@ -802,6 +802,20 @@ end
     @test all(l -> isfinite(l) && l > 0, lims(pl))
 end
 
+@testset "axis shorthands for a rotation, a formatter and a guide, and scale_lims! of the current plot" begin
+    pl = plot(1:3; xaxis = (30, x -> "v$x", "the guide"))
+    @test pl[1][:xaxis][:rotation] == 30
+    @test pl[1][:xaxis][:formatter](1) == "v1"
+    @test pl[1][:xaxis][:guide] == "the guide"
+    plot(1:3)
+    PlotsBase.scale_lims!(1.1)
+    @test all(xlims(PlotsBase.current()) .≈ (0.834, 3.166))
+    @test_throws "Unsupported type for extra keyword arguments" plot(1:3; extra_kwargs = 1)
+    # a heatmap of categories places them on the z axis
+    sp = heatmap(["a" "b"; "b" "c"])[1]
+    @test sp[1][:z].surf == [0.5 1.5; 1.5 2.5] && sp[:zaxis][:discrete_values] == ["a", "b", "c"]
+end
+
 @testset "ticks given as categories go at their positions (#3548)" begin
     s = string.(2000:2010)
     ticks(t) = (pl = plot(s, 1:11; xticks = t); PlotsBase.prepare_output(pl); PlotsBase.get_ticks(pl[1], pl[1][:xaxis]))

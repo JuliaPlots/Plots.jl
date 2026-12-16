@@ -867,3 +867,29 @@ end
     @test pl[1][1][:y] == t.a
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end
+
+@testset "2d density, equal area bins and wand scales" begin
+    x, y = sin.(1:50), cos.(1:50)
+    with(:gr) do
+        pl = plot(1:2)
+        density!(pl, x, y)
+        @test pl[1][2][:seriestype] ≡ :contour
+        density!(x, y)
+        @test length(pl.series_list) == 3
+        @test length(ea_histogram(x; bins = 5.0)[1][1][:x]) == length(ea_histogram(x; bins = 5)[1][1][:x])
+    end
+    @test_throws "cannot specify edge locations" ea_histogram(x; bins = [0, 1])
+    @test_throws "Only integer or symbol values" ea_histogram(x; bins = 2.5)
+    @test all(s -> StatsPlots.wand_bins(x, s) > 0, (:stdev, :iqr))
+end
+
+@testset "errorline percentiles with NaN, plumes, sticks and the shape of y" begin
+    y = [sin(i + j) for i in 1:10, j in 1:20]
+    y[3, 5] = NaN
+    with(:gr) do
+        @test !any(isnan, errorline(1:10, y; errortype = :percentile)[1][1][:y])
+        @test length(errorline(1:10, y; errorstyle = :plume, color_palette = :Set1_3).series_list) == 21
+        @test length(errorline(1:10, y; errorstyle = :stick, secondarycolor = :red).series_list) > 1
+    end
+    @test_throws "axes must be [x, repeat, group]" errorline(1:10, rand(4, 10, 2))
+end
