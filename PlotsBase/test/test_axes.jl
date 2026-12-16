@@ -352,12 +352,13 @@ end
 
 @testset "Twins continue the color cycle of their subplot (#2417)" begin
     indices(sp) = map(s -> s[:series_index], sp.series_list)
-    pl = plot(1:3)
+    pl = plot(1:3; palette = :Set1_3)
     plot!(twinx(pl), 3:-1:1)
-    plot!(pl[1], 1:3; yerror = 0.1)
+    plot!(pl[1], 1:3; primary = false)
+    plot!(pl[1], 1:3)
     plot!(pl[2], 1:3; series_index = 1)
-    @test indices(pl[1]) == [1, 3, 3] && indices(pl[2]) == [2, 1]
-    @test pl[2][1][:seriescolor] == cgrad(default(:palette))[2]
+    @test indices(pl[1]) == [1, 1, 3] && indices(pl[2]) == [2, 1]
+    @test pl[2][1][:seriescolor] == RGBA{Float64}(pl[1][:color_palette][2])
     pl = plot(plot(1:3), plot(1:3))
     plot!(pl[1], 1:3)
     plot!(twinx(pl[2]), 1:3)
