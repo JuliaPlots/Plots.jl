@@ -75,20 +75,21 @@ end
         @test d == [3, 2, 4, 3]
         @test all(w .≈ 1)
 
+        # `num_edges_nodes` is set for these tests only, so it goes without a warning
         with_logger(ConsoleLogger(stderr, Logging.Debug)) do
-            pl = graphplot(g)
+            pl = graphplot(g; warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (2, 7)
 
             add_edge!(g, 6, 7)
             @test g.ne == 3
-            pl = graphplot(g)
+            pl = graphplot(g; warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (3, 7)
 
             # old behavior (see issue), can be recovered using `trim=true`
             g = SimpleGraph(7)
             add_edge!(g, 2, 3)
             add_edge!(g, 3, 4)
-            pl = graphplot(g; trim = true)
+            pl = graphplot(g; trim = true, warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (2, 4)
         end
     end
@@ -341,4 +342,12 @@ cd(joinpath(@__DIR__, "..", "..", "assets", "GraphRecipes")) do
     @testset "README" begin
         @plottest julia_logo_pun() "readme_julia_logo_pun.png" popup = !isci() tol = itol()
     end
+end
+
+@testset "graph inputs and self edges on circles" begin
+    @test GraphRecipes.get_source_destiny_weight([0 1; 2 0]) == ([1, 2], [2, 1], [1, 2])
+    @test GraphRecipes.get_adjacency_list([0 1; 1 0]) == [[2], Int[]]  # one edge, undirected
+    @test_throws "same length" GraphRecipes.get_source_destiny_weight([1, 2], [1])
+    @test_throws "same length" GraphRecipes.get_source_destiny_weight([1, 2], [1, 2], [1])
+    @test length(graphplot([1 1; 1 0]; nodeshape = :circle, self_edge_size = 0.2).series_list) == 6
 end

@@ -191,6 +191,17 @@ end
     end
 end
 
+@testset "PythonPlot draws a surface colored by fill_z and a heatmap of categories" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        r = 1:5
+        pl = surface(r, r, (x, y) -> x + y; fill_z = [x for x in r, y in r])
+        show(IOBuffer(), MIME("image/png"), pl)
+        colors = PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
+        @test size(colors, 1) == 16 && !allequal(eachrow(colors))
+        @test show(IOBuffer(), MIME("image/png"), heatmap(["a" "b"; "b" "c"])) ≡ nothing
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -410,6 +421,11 @@ end
         # a size given keeps the stroke of the series
         strokes = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* stroke-width=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), scatter(1:2; markersize = 4, label = "a", legend_markersize = 20)))]
         @test allequal(strokes)
+        # `:series` keeps the size of each series, so the keys tell them apart
+        key_radii(lms) = radii(scatter([NaN NaN], [NaN NaN]; markersize = [10 5], label = ["a" "b"], legend_markersize = lms))
+        ra, rb = key_radii(:series)
+        @test ra ≈ 2rb rtol = 0.05
+        @test ≈(key_radii(:auto)...; rtol = 0.1)
     end
 end
 
@@ -594,6 +610,70 @@ end
         pts = [parse.(Float64, m.captures) for t in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg) for m in eachmatch(r"([\d.]+) ([\d.]+)", t.match)]
         (x0, x1), (y0, y1) = extrema(first.(pts)), extrema(last.(pts))
         @test y1 - y0 > 0.2(x1 - x0)  # slanted as the axis, where a level guide is as high as its letters
+    end
+end
+
+@testset "GR places legends and colorbar titles on each side" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        # the center of what is drawn in a color, in svg coordinates where y grows downwards
+        center(s, color) = begin
+            pts = [
+                parse.(Float64, m.captures) for t in eachmatch(Regex("<(?:path|polyline)[^>]*$color[^>]*>"), s)
+                    for m in eachmatch(r"([\d.]+)[ ,]([\d.]+)", t.match)
+            ]
+            sum(extrema(first.(pts))) / 2, sum(extrema(last.(pts))) / 2
+        end
+        legend(lp; kw...) = center(svg(plot(1:3; label = "a", legend = lp, legend_foreground_color = :blue, kw...)), "#0000ff")
+        (x45, y45), (x225, y225) = legend(45), legend(225)
+        @test x45 > x225 && y45 < y225
+        @test first(legend((0, :outer))) > first(legend(0))
+        @test first(legend((180, :outer))) < first(legend(180))
+        @test last(legend((90, :outer))) < last(legend(90))
+        @test last(legend((270, :outer))) > last(legend(270))
+
+        inline(; kw...) = center(svg(plot(1:3; label = "a", legend = :inline, legend_font_color = :red, kw...)), "#ff0000")
+        @test first(inline(ymirror = true)) < first(inline())
+
+        title(side) = center(svg(heatmap(rand(3, 3); colorbar = side, colorbar_title = "t", colorbar_titlefontcolor = :red, title = "p")), "#ff0000")
+        @test first(title(:left)) < first(title(:right))
+        @test last(title(:top)) < last(title(:bottom))
+
+        @test occursin("<pattern", svg(plot(1:3; fillrange = 0, fillstyle = :/)))
+        @test_throws DomainError svg(heatmap([0 1; 2 3]; colorbar_scale = :log10))
+    end
+end
+
+@testset "PythonPlot draws hexbins, 3d contours, native ticks and a vector of markers" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); first(pl[1][1][:serieshandle]))
+        pytype(h) = string(PythonPlot.pytype(h))
+        @test occursin("PolyCollection", pytype(drawn(plot(sin.(1:200), cos.(1:200); seriestype = :hexbin))))
+        r = -1:0.2:1
+        @test occursin("ContourSet", pytype(drawn(plot(r, r, (x, y) -> x * y; seriestype = :contour3d))))
+        pl = plot(1:3; ticks = :native)
+        drawn(pl)
+        @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        # only the first of the markers, a square of 5 vertices
+        @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
+    end
+end
+
+@testset "UnicodePlots refuses a nested layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
+    end
+end
+
+@testset "GR shows a plot inline in the terminal" begin
+    with(:gr) do
+        out = mktemp() do path, io
+            redirect_stdout(() -> PlotsBase._display(plot(1:3; display_type = :inline)), io)
+            flush(io)
+            read(path, String)
+        end
+        @test startswith(out, "\e]1337;File=inline=1;")
+        @test startswith(String(PlotsBase.Base64.base64decode(match(r":([^:]+)\a", out)[1])), "%PDF")
     end
 end
 
@@ -1323,6 +1403,7 @@ end
             return PythonPlot.pyconvert(Float64, h.get_markersize()), PythonPlot.pyconvert(Float64, h.get_markeredgewidth())
         end
         @test all(key(legend_markersize = 20) .≈ (20, 2))  # a size given keeps the stroke of the series
+        @test all(key(legend_markersize = :series) .≈ (4, 2))
         @test all(key() .≈ (0.8 * 8, 2 * 0.8 * 8 / 4))  # from the legend font by default
     end
 end

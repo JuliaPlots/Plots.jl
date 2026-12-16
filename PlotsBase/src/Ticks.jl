@@ -42,7 +42,10 @@ _has_ticks(::Any) = true  # COV_EXCL_LINE
 _transform_ticks(ticks, axis) = ticks
 _transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Dates.TimeType} =
     Dates.value.(ticks)
-_transform_ticks(ticks::NTuple{2, Any}, axis) = (_transform_ticks(ticks[1], axis), ticks[2])
+function _transform_ticks(ticks::NTuple{2, Any}, axis)
+    t = _transform_ticks(ticks[1], axis)
+    return (t isa Tuple ? first(t) : t, ticks[2])
+end
 
 function num_minor_intervals(axis, step = nothing)
     n_ticks = axis[:minorticks]
