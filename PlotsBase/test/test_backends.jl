@@ -776,6 +776,22 @@ end
         @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
     end
 end
+@testset "GR draws the colorbar tick labels in their own font (#4413)" begin
+    with(:gr) do
+        function img(; kw...)
+            fn = tempname() * ".png"
+            png(heatmap(0:4, 0:4, (x, y) -> 2.5x + y / 4; size = (560, 520), c = [:yellow, :orange], kw...), fn)
+            return map(c -> Gray(c) < 0.5, FileIO.load(fn))
+        end
+        # the labels keep `colorbar_tick_font_size`, so larger axis ticks don't push them off the canvas
+        labels_end(dark) = findlast(j -> any(view(dark, :, j)), axes(dark, 2))
+        @test labels_end(img(tickfontsize = 12)) == labels_end(img()) < 560
+        # with a light colormap, only the tick labels are dark on the right of the plot
+        label_rows(dark) = count(i -> any(view(dark, i, 480:size(dark, 2))), axes(dark, 1))
+        @test label_rows(img(colorbar_tick_font_size = 12)) > label_rows(img())
+    end
+end
+
 @testset "GR colors a surface by its clims (#3289)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
