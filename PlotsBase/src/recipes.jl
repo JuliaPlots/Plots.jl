@@ -1478,6 +1478,21 @@ end
 end
 @deps zerror path
 
+# the line of `smooth`, a linear fit on the scales of the axes, so it is drawn straight
+@recipe function f(::Type{Val{:smooth}}, x, y, z)  # COV_EXCL_LINE
+    sp = plotattributes[:subplot]
+    (fx, ix), (fy, iy) = map(l -> scale_inverse_scale_func(sp[get_attr_symbol(l, :axis)][:scale])[1:2], (:x, :y))
+    sx, sy = fx.(x), fy.(y)
+    ok = isfinite.(sx) .& isfinite.(sy)
+    β, α = [sx[ok] ones(count(ok))] \ sy[ok]
+    ends = collect(extrema(sx[ok]))
+    seriestype := :path
+    x := ix.(ends)
+    y := iy.(β .* ends .+ α)
+    ()
+end
+@deps smooth path
+
 @specialize
 
 # TODO: move quiver to PlotRecipes

@@ -95,6 +95,12 @@ end
     # the regression is fitted on the axis scales, y = x² is a line on log axes (#2227)
     sm = plot([3, 4, 5, 6, 7], [9, 16, 25, 36, 49]; smooth = true, axis = :log)[1][2]
     @test sm[:x] ≈ [3, 7] && sm[:y] ≈ [9, 49]
+    for pl in (plot([3, 4, 5, 6, 7], [9, 16, 25, 36, 49]; smooth = true, xscale = :log, yscale = :log),
+            scatter!(plot([3, 7], [9, 49]; axis = :log), [3, 4, 5, 6, 7], [9, 16, 25, 36, 49]; smooth = true))
+        @test pl[1][end][:y] ≈ [9, 49]
+    end
+    pl = plot([1 1; 2 4; 3 9; 4 16]; layout = 2, xscale = [:identity :log10], yscale = [:identity :log10], smooth = true)
+    @test pl[1][2][:y] ≈ [1, 4] && pl[2][2][:y] ≈ [1, 16]
     @test plot([1, 2, 3], [2, 4, 6]; smooth = true)[1][2][:y] ≈ [2, 6]
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
