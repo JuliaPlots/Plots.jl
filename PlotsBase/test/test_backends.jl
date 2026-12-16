@@ -390,6 +390,14 @@ end
     end
 end
 
+@testset "GR sets the widths of the axis lines and ticks (#1099, #4261)" begin
+    with(:gr) do
+        widths(; kw...) = [parse(Float64, m[1]) for m in eachmatch(r"stroke=\"#ff0000\"[^>]* stroke-width=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), plot(1:2; foreground_color_border = :red, foreground_color_axis = :red, kw...)))]
+        w = unique(widths())
+        @test unique(widths(border_width = 3, tick_line_width = 3)) ≈ 3w
+    end
+end
+
 @testset "GR sizes the legend markers by `legend_markersize` (#2655)" begin
     with(:gr) do
         radii(pl) = [parse(Float64, m[1]) for m in eachmatch(r"<circle[^>]* r=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
@@ -429,6 +437,14 @@ end
     with(:gr) do
         fills(la) = count(r"<path[^>]*fill=\"#808080\"", sprint(show, MIME("image/svg+xml"), plot(1:3; ribbon = 1, color = :gray, linealpha = la, label = "r")))
         @test fills(0) == fills(1) + 1
+    end
+end
+
+@testset "GR draws one legend for twins at the same position (#2417)" begin
+    with(:gr) do
+        pl = plot(1:2; label = "a", legend_background_color = :red)
+        plot!(twinx(pl), 2:3; label = "b", legend_background_color = :red)
+        @test count(r"fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl)) == 1
     end
 end
 
@@ -1198,6 +1214,18 @@ end
     end
 end
 
+@testset "PythonPlot sets the widths of the axis lines and ticks (#1099, #4261)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:2; xborder_width = 2, tick_line_width = 3)
+        PlotsBase.prepare_output(pl)
+        width(x) = PythonPlot.pyconvert(Float64, x)
+        @test width(pl[1].o.spines["bottom"].get_linewidth()) == 2
+        @test width(pl[1].o.spines["left"].get_linewidth()) ≠ 2
+        @test width(pl[1].o.yaxis.get_major_ticks()[0].tick1line.get_markeredgewidth()) == 3
+        @test (PlotsBase.prepare_output(plot(1:2; proj = :polar, border_width = 2)); true)  # polar axes have other spines
+    end
+end
+
 @testset "PythonPlot sizes the legend markers by `legend_markersize` (#2655)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         function key(; kw...)
@@ -1221,6 +1249,16 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "PythonPlot draws one legend for twins at the same position (#2417)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:2; label = "a")
+        plot!(twinx(pl), 2:3; label = "b")
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(Any, pl[1].o.get_legend()) ≡ nothing
+        @test PythonPlot.pyconvert(Vector{String}, [t.get_text() for t in pl[2].o.get_legend().get_texts()]) == ["a", "b"]
     end
 end
 

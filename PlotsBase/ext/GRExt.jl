@@ -98,6 +98,8 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :border_width,
+        :tick_line_width,
         :legend_position,
         :legend_title,
         :colorbar,
@@ -1507,7 +1509,8 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     end
     vp = gr_update_viewport_cbar!(gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas), sp)
     leg = gr_get_legend_geometry(vp, sp)
-    gr_update_viewport_legend!(vp, sp, leg)
+    # the legend of a twin, or one it shares, takes room from the plot area they share
+    foreach(s -> gr_update_viewport_legend!(vp, s, s ≡ sp ? leg : gr_get_legend_geometry(vp, s)), PlotsBase.twins(sp))
     gr_update_viewport_ratio!(vp, sp)
     align && gr_align_linked!(vp, sp, w, h, vp_canvas)
     return vp, leg
@@ -1741,6 +1744,10 @@ function gr_axis_side_extent(sp, axis, side)
     return gr_axis_extent(sp, axis, isx ? last : first, ticks, guide)
 end
 
+# the extent of the axes on a side of the plot area, those of the twins included
+gr_axes_side_extent(sp, letter, side) =
+    maximum(s -> gr_axis_side_extent(s, s[get_attr_symbol(letter, :axis)], side), PlotsBase.twins(sp))
+
 function gr_legend_pos(sp::Subplot, leg, vp)
     xaxis, yaxis = sp[:xaxis], sp[:yaxis]
     if (lp = sp[:legend_position]) isa Real
@@ -1748,10 +1755,10 @@ function gr_legend_pos(sp::Subplot, leg, vp)
     elseif lp isa Tuple{<:Real, Symbol}
         axisclearance = if lp[2] ≡ :outer
             [
-                gr_axis_side_extent(sp, yaxis, :left),
-                gr_axis_side_extent(sp, yaxis, :right),
-                gr_axis_side_extent(sp, xaxis, :bottom),
-                gr_axis_side_extent(sp, xaxis, :top),
+                gr_axes_side_extent(sp, :y, :left),
+                gr_axes_side_extent(sp, :y, :right),
+                gr_axes_side_extent(sp, :x, :bottom),
+                gr_axes_side_extent(sp, :x, :top),
             ]
         else
             nothing
@@ -1765,13 +1772,13 @@ function gr_legend_pos(sp::Subplot, leg, vp)
 
     xpos = if occursin("left", leg_str)
         vp.xmin + if occursin("outer", leg_str)
-            -leg.pad - leg.w - leg.xoffset - gr_axis_side_extent(sp, yaxis, :left)
+            -leg.pad - leg.w - leg.xoffset - gr_axes_side_extent(sp, :y, :left)
         else
             leg.pad + leg.span + leg.xoffset
         end
     elseif occursin("right", leg_str)  # default / best
         vp.xmax + if occursin("outer", leg_str)  # per github.com/jheinen/GR.jl/blob/master/src/jlgr.jl#L525
-            leg.pad + leg.span + leg.xoffset + gr_axis_side_extent(sp, yaxis, :right)
+            leg.pad + leg.span + leg.xoffset + gr_axes_side_extent(sp, :y, :right)
         else
             -leg.pad - leg.w - leg.xoffset
         end
@@ -1780,13 +1787,13 @@ function gr_legend_pos(sp::Subplot, leg, vp)
     end
     ypos = if occursin("bottom", leg_str)
         vp.ymin + if lp ≡ :outerbottom
-            -leg.yoffset - leg.dy - gr_axis_side_extent(sp, xaxis, :bottom)
+            -leg.yoffset - leg.dy - gr_axes_side_extent(sp, :x, :bottom)
         else
             leg.yoffset + leg.h
         end
     elseif occursin("top", leg_str)  # default / best
         vp.ymax + if lp ≡ :outertop
-            leg.yoffset + leg.h + gr_axis_side_extent(sp, xaxis, :top)
+            leg.yoffset + leg.h + gr_axes_side_extent(sp, :x, :top)
         else
             -leg.yoffset - leg.dy
         end
@@ -1836,8 +1843,7 @@ function gr_get_legend_geometry(vp, sp)
             textw = r - l
         end
         gr_set_font(legendfont(sp), sp)
-        for series in series_list(sp)
-            should_add_to_legend(series) || continue
+        for series in PlotsBase.legend_series_list(sp)
             label = string(series[:label])
             (l, r), (b, t) = extrema.(gr_inqtext(0, 0, label))
             # the box of a math text fits its ink, with no room between the lines as in plain text
@@ -1929,11 +1935,11 @@ function gr_update_viewport_legend!(vp, sp, leg)
         if occursin("right", leg_str)
             vp.xmax -= xoff
         elseif occursin("left", leg_str)
-            vp.xmin += xoff + gr_axis_side_extent(sp, yaxis, :left)
+            vp.xmin += xoff + gr_axes_side_extent(sp, :y, :left)
         elseif occursin("top", leg_str)
             vp.ymax -= yoff
         elseif occursin("bot", leg_str)  # NOTE: matches `bottom` or `bot`
-            vp.ymin += yoff + gr_axis_side_extent(sp, xaxis, :bottom)
+            vp.ymin += yoff + gr_axes_side_extent(sp, :x, :bottom)
         end
     end
     if lp ≡ :inline
@@ -2167,9 +2173,11 @@ if axis[:minorgrid]
     func(coords(segments)...)
 end
 
+gr_axis_line_width(axis, k) = (w = axis[k]) ≡ :auto ? 1 : w
+
 gr_draw_spine(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
-    gr_set_line(1, :solid, axis[:foreground_color_border], sp)
+    gr_set_line(gr_axis_line_width(axis, :border_width), :solid, axis[:foreground_color_border], sp)
     gr_set_transparency(1.0)
     GR.setclip(0)
     func(coords(segments)...)
@@ -2180,7 +2188,7 @@ gr_draw_border(sp, axis, segments, func = gr_polyline) =
 if sp[:framestyle] in (:box, :semi)
     intensity = sp[:framestyle] ≡ :semi ? 0.5 : 1
     GR.setclip(0)
-    gr_set_line(intensity, :solid, axis[:foreground_color_border], sp)
+    gr_set_line(intensity * gr_axis_line_width(axis, :border_width), :solid, axis[:foreground_color_border], sp)
     gr_set_transparency(axis[:foreground_color_border], intensity)
     func(coords(segments)...)
     GR.setclip(1)
@@ -2188,14 +2196,15 @@ end
 
 gr_draw_ticks(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
+    w = gr_axis_line_width(axis, :tick_line_width)
     if sp[:framestyle] in (:zerolines, :grid)
-        gr_set_line(1, :solid, axis[:foreground_color_grid], sp)
+        gr_set_line(w, :solid, axis[:foreground_color_grid], sp)
         gr_set_transparency(
             axis[:foreground_color_grid],
             axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0,
         )
     else
-        gr_set_line(1, :solid, axis[:foreground_color_axis], sp)
+        gr_set_line(w, :solid, axis[:foreground_color_axis], sp)
     end
     GR.setclip(0)
     func(coords(segments)...)
@@ -2400,7 +2409,8 @@ gr_add_title(sp, vp_plt, vp_sp, leg) =
 if (title = sp[:title]) |> !isempty
     GR.savestate()
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
-    # an outer top legend sits between the plot area and the title
+    # an outer top legend sits between the plot area and the title, also one its twins share
+    (s = last(PlotsBase.legend_group(sp))) ≢ sp && (leg = gr_get_legend_geometry(vp_plt, s))
     sp[:legend_position] ≡ :outertop && leg.entries > 0 && (title_gap_ndc += leg.yoffset + leg.h + leg.dy)
     # and so does a top colorbar, with its title
     if hascolorbar(sp) && gr_cbar_side(sp) ≡ :top

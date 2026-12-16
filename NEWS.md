@@ -72,6 +72,15 @@
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 - GR and PythonPlot draw the error bars of a series across its legend key, in their color and width (#2360)
+- A subplot and its twins at the same `legend_position` share one legend with the series of all of them, on GR and
+  PythonPlot, where each drew its own, the twin's over the other one or on the other side (#2417). An outer legend
+  keeps clear of the axes of all twins. PGFPlotsX and Gaston keep one legend per twin
+- Plotly backend: each subplot has a legend of its own, in its plot area, where plotly.js drew one legend for the
+  whole plot (#673). A twin adds its entries to the legend of its subplot. `plotly()` loads plotly.js 2.35.2, the
+  version PlotlyJS ships, where it loaded 2.3.0
+- `border_width` and `tick_line_width` set the width of the axis lines, with the frame on their sides, and of the tick
+  marks, per axis as `xborder_width`, on GR, PythonPlot, Plotly and PGFPlotsX. `:auto` keeps the backend default
+  (#1099, #4261)
 - `legend_markersize` sets the size of the markers in the legend keys, in the units of `markersize`, on GR and
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 
@@ -685,6 +694,8 @@
   (#1669, #2301). `clims` no longer reach such a series. PGFPlotsX has one color range per axis
 - The axis keywords given to `xaxis!`, `xgrid!` and their `y` and `z` versions set that axis only, so
   `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
+- The series of a `twinx` or `twiny` subplot carry on the color cycle of the subplot they twin, in its palette, as do
+  `:auto` line styles and markers, where they started over at the first color of the default palette (#2417)
 
 ---
 

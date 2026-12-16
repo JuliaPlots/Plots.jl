@@ -1162,7 +1162,6 @@ const _examples = PlotExample[
                 sin.(x);
                 xaxis = "common X label",
                 yaxis = "Y label 1",
-                color = :red,
                 title = "twinx",
                 kw...,
             )
@@ -1173,7 +1172,6 @@ const _examples = PlotExample[
                 cos.(x);
                 xaxis = "X label 1",
                 yaxis = "common Y label",
-                color = :red,
                 title = "twiny",
                 kw...,
             )

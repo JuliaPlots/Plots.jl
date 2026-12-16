@@ -479,6 +479,8 @@ const _axis_defaults = KW(
     :minorgridstyle => :solid,
     :minorgridlinewidth => 0.5,
     :tick_direction => :in,
+    :border_width => :auto,
+    :tick_line_width => :auto,
     :minorticks => :auto,
     :minorgrid => false,
     :showaxis => true,
@@ -1201,11 +1203,11 @@ else
 end
 label_to_string(label, series_plotindex) = string(label)  # Fallback to string promotion
 
-_series_index(plotattributes, sp) =
+_series_index(plotattributes, sp, group = (sp,)) =
 if haskey(plotattributes, :series_index)
     plotattributes[:series_index]::Int
 elseif get(plotattributes, :primary, true)
-    plotattributes[:series_index] = sp.primary_series_count += 1
+    plotattributes[:series_index] = sp.primary_series_count = maximum(s -> s.primary_series_count, group) + 1
 else
     plotattributes[:series_index] = sp.primary_series_count
 end

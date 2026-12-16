@@ -101,6 +101,8 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :border_width,
+        :tick_line_width,
         :legend_position,
         :legend_title,
         :colorbar,
@@ -1638,8 +1640,10 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         opt,
         "scaled $(letter) ticks" => "false",
         "$(letter)label" => PlotsBase.get_guide(axis),
-        "$(letter) tick style" =>
+        "$(letter) tick style" => merge(
             Options("color" => color(tick_color), "opacity" => alpha(tick_color)),
+            (w = axis[:tick_line_width]) ≡ :auto ? Options() : Options("line width" => pgfx_thickness_scaling(sp) * w),
+        ),
         "$(letter) tick label style" => Options(
             "color" => color(tick_color),
             "opacity" => alpha(tick_color),
@@ -1840,7 +1844,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "{draw opacity = 0}"
         else
             ls = pgfx_linestyle(
-                pgfx_thickness_scaling(sp),
+                pgfx_thickness_scaling(sp) * ((w = axis[:border_width]) ≡ :auto ? 1 : w),
                 axis[:foreground_color_border],
                 1,
             )

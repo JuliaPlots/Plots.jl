@@ -93,14 +93,20 @@ function legend_ncols(sp, n)
     end
 end
 
+# a subplot and its twins asking for the same legend position share one legend, drawn with the last of them
+legend_group(sp) = filter(s -> s[:legend_position] == sp[:legend_position], twins(sp))
+
 """
     legend_series_list(sp)
 
 The series in the legend of `sp`, in the order of `sp[:legend_order]`: `:normal`, `:reversed`,
-or a permutation of the entries such as `[3, 1, 2]`.
+or a permutation of the entries such as `[3, 1, 2]`. A subplot and its twins at the same `legend_position` share
+one legend, which lists the series of all of them and is drawn with the last twin.
 """
 function legend_series_list(sp)
-    series = filter(should_add_to_legend, series_list(sp))
+    group = legend_group(sp)
+    sp ≡ last(group) || return Series[]
+    series = filter(should_add_to_legend, mapreduce(series_list, vcat, group))
     (order = sp[:legend_order]) ≡ :normal && return series
     order ≡ :reversed && return reverse(series)
     order isa AVec{<:Integer} && length(order) == length(series) && isperm(order) &&
