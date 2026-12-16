@@ -90,6 +90,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
+  pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
   `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
   of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
