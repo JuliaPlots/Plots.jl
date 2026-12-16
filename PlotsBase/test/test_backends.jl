@@ -216,7 +216,7 @@ end
 
 @testset "GR takes the alpha of a marker color (#3144)" begin
     with(:gr) do
-        opacities(pl) = [m[1] for m in eachmatch(r"<circle[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
+        opacities(pl) = [m[1] for m in eachmatch(r"<(?:circle|path)[^>]* fill=\"#ff0000\"[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
         colors = [RGBA(1, 0, 0, 0), RGBA(1, 0, 0, 0.3), RGBA(1, 0, 0, 1)]
         @test opacities(scatter(1:3; color = colors, legend = false)) == ["0", "0.3", "1"]
         @test all(==("0.5"), opacities(scatter(1:3; color = colors, markeralpha = 0.5, legend = false)))
@@ -507,6 +507,13 @@ end
             sum(last.(Tuple.(hot))) / length(hot)
         end
         @test cols[1] < cols[2]
+    end
+end
+
+@testset "GR draws the stroke of a marker without fill (#4616)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), scatter(1:5; markercolor = :transparent, markerstrokecolor = :red))
+        @test count(r"stroke:#ff0000;[^\"]*stroke-opacity:1|stroke=\"#ff0000\" stroke-opacity=\"1\"", svg) == 5
     end
 end
 

@@ -87,6 +87,9 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 
 ### Fixed
+- GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
+  `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
+  of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
