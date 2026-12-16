@@ -92,6 +92,13 @@
 ### Fixed
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
+- GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+
+### Fixed
+- `histogram` draws steps instead of bars when it has more than 400 bins, too many to tell apart, where it went by the
+  number of points: two million points in 10 bins gave steps and 1000 bins of 100 points gave bars (#3400)
+- GR backend: a shape or box reaching zero or below on a log axis is drawn down to the bottom of the plot, where GR
+  dropped its corners there and drew a slanted polygon, as `boxplot` of values around zero with `yscale = :log10` (#5445)
 - `default()` and `theme` reset the legend attributes with the others, where they kept what the last theme or
   `default` call had set: the legend of the `:default` theme stayed white on white after `theme(:dark)`
 - GR and PythonPlot backends: `markerstrokestyle` dashes the stroke of the markers, which they ignored, in 2D on GR
@@ -102,6 +109,8 @@
 - A recipe keyword named like an attribute alias, as `nbins`, takes the value given for it, where the alias was
   renamed to its attribute before the recipe ran and the keyword kept its default. It also takes a value given
   under the attribute's own name, as `bins` (#4427)
+- `plot` of a vector of vectors of points or tuples draws one series per inner vector, where it drew one series per
+  point or threw (#4001)
 - PGFPlotsX backend: `mesh3d` with `fill_z` colors each face by its value, as GR, PythonPlot and Plotly do, where the
   LaTeX output failed on the gradient (part of #3480)
 - RecipesPipeline: a `DefaultsDict` iterates without collecting its keys first, so it allocates nothing, where
@@ -110,6 +119,8 @@
   0.3 s, where it took 2.7 s (#357)
 - StatsPlots: `marginalkde` builds the interpolation of the 2D density once, where it built it for each point to
   set the contour levels: 20000 points take 0.02 s, where they took 19 s (#5383)
+- PGFPlotsX backend: the picture keeps a small frame of background around the plot, where it was cropped at the
+  outermost labels
 - PGFPlotsX backend: a surface with `NaN`s leaves a hole there, where the LaTeX run failed
 - Plotly backend: the series annotations of a 3d plot are placed in its scene, where they were placed on the paper by
   their `x` and `y`
@@ -360,6 +371,8 @@
 - PythonPlot backend: a hatched fill takes one legend entry, where it used to push the entries after it out of
   step with their labels
 - GR backend: `legend_column` below `-1` falls back to one column with a warning, as `0` does
+- GR backend: the legend keys and padding stop growing with the width of the plot area at a size set by the legend
+  font, where wide plots got overlong keys (#3851)
 - `xaxis = :red` and other axis colours no longer fail with ``UndefVarError: `handleColors!` not defined``
 - GR backend: the tick labels of a colorbar with automatic ticks take `colorbar_tick_font_size` and the rest of the
   colorbar tick font, where they took the font of the axis ticks, so larger axis tick labels pushed them off the plot
@@ -708,6 +721,9 @@
   `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 - The series of a `twinx` or `twiny` subplot carry on the color cycle of the subplot they twin, in its palette, as do
   `:auto` line styles and markers, where they started over at the first color of the default palette (#2417)
+- StatsPlots: `violin`, `boxplot` and `dotplot` given only `y` number their positions from 1 in each call, as matplotlib
+  does, so a `dotplot!` or `boxplot!` of the same data sits on the `violin`. A second `violin!` of `y` alone now
+  overlaps the first one, where it went to the next position (#4958)
 
 ---
 
