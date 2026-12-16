@@ -435,6 +435,7 @@ function twin(sp, letter)
     oax[:grid] = false
     oax[:mirror] = true
     twin_sp[:background_color_inside] = RGBA{Float64}(0, 0, 0, 0)
+    twin_sp[:color_palette] = sp[:color_palette]
     link_axes!(sp[get_attr_symbol(letter, :axis)], tax)
     return twin_sp
 end

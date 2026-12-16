@@ -51,7 +51,7 @@ float_extended_type(x::AbstractArray{Real}) = Float64
 function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     pkg = plt.backend
     globalIndex = plotattributes[:series_plotindex]
-    plotIndex = Commons._series_index(plotattributes, sp)
+    plotIndex = Commons._series_index(plotattributes, sp, twins(sp))
 
     Commons.aliases_and_autopick(
         plotattributes,

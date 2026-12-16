@@ -693,6 +693,8 @@
   (#1669, #2301). `clims` no longer reach such a series. PGFPlotsX has one color range per axis
 - The axis keywords given to `xaxis!`, `xgrid!` and their `y` and `z` versions set that axis only, so
   `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
+- The series of a `twinx` or `twiny` subplot carry on the color cycle of the subplot they twin, in its palette, as do
+  `:auto` line styles and markers, where they started over at the first color of the default palette (#2417)
 
 ---
 
