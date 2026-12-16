@@ -259,3 +259,17 @@ end
     @test pl[1][2][:marker_z] ≡ nothing
     @test pl[1][2][:markershape] ≡ :none
 end
+
+@testset "line, fill and legend shorthands" begin
+    @test plot(1:3; line = arrow())[1][1][:arrow] isa PlotsBase.Arrow
+    @test plot(1:3; line = :arrow)[1][1][:arrow] isa PlotsBase.Arrow
+    @test plot(1:3; line = (:auto, 2))[1][1][:linewidth] == 2
+    @test plot(1:3; fill = sin)[1][1][:fillrange] ≈ sin.(1:3)
+    @test plot(1:3; fill = (0, 0.3))[1][1][:fillalpha] == 0.3
+    @test plot(1:3; legend = :yes)[1][:legend_position] ≡ :best
+    @test plot(1:3; legend = (:yes, :no))[1][:legend_position] == (:best, :none)
+    @test scatter(1:3; marker_z = 1:3, markercolor = palette(:tab10), markeralpha = 0.5)[1][1][:markercolor] isa
+        PlotsBase.PlotUtils.CategoricalColorGradient
+    @test_throws "unsupported symbol foo" plot(1:3; label = :foo)
+    @test_throws "Unknown key" default(:foo_unknown_key, 1)
+end
