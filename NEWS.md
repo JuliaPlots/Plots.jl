@@ -313,6 +313,8 @@
   start at 0, the bars no longer run into the ends of their axis and log scales work (#5009, #4949)
 - StatsPlots: the side histograms of `marginalhist` and `cornerplot` lie along y again, where they stood
   upright since `orientation` was removed (#5007)
+- StatsPlots: `aspect_ratio` given to `marginalhist`, `marginalscatter` or `marginalkde` sets that of the main plot
+  only, where it squeezed the marginal plots too and left the figure unreadable (#5541)
 - Histograms on a log axis are binned evenly in the log, as in `histogram(x; xscale = :log10)`, where the bins
   used to be linear and a 1D histogram lost its axes. Values the axis cannot show are left out like NaNs, and
   a NaN with `weights` no longer throws
@@ -333,6 +335,8 @@
 - `xshowaxis`, `yshowaxis` and `zshowaxis` take the symbols and strings `showaxis` takes, alone or in a row with one
   per subplot, as `xshowaxis = :hide`, where they made the plot fail with
   `TypeError: non-boolean (Symbol) used in boolean context`
+- PythonPlot backend: the `contour_labels` of a filled contour are drawn in the foreground color, where they took the
+  color of their band and could not be seen (#4888)
 - PythonPlot backend: a hatched fill takes one legend entry, where it used to push the entries after it out of
   step with their labels
 - GR backend: `legend_column` below `-1` falls back to one column with a warning, as `0` does
@@ -343,6 +347,8 @@
   type recipes of its elements, so `Date`s and Unitful values with `missing` plot as they do in `[y1, y2]` (#5035)
 - `smooth` and the error bars take a row with one per series: `smooth = [true false]` no longer fails with
   a `TypeError`, and `yerror = [nothing 0.5]` draws error bars on the second series alone instead of failing
+- The `smooth` line is fitted on the scales of the axes, so it is a power law on log axes and stays straight there,
+  where it was a linear fit drawn as a chord (#2227). It no longer takes the markers of its series
 - `xlimits_modifiers` and the other lettered forms take a row with one per subplot, as in
   `ylimits_modifiers = [:symmetric :none]`, where the whole row used to be rejected as invalid
 - A recipe setting `link --> :x` no longer fails with `MethodError: no method matching iterate(::Symbol)`
@@ -670,6 +676,8 @@
   `:probability` and `:density` work with `group` too, they threw a `TypeError` (#5190)
 - `legend = :horizontal` throws, as any unknown legend position does, where it put the legend at an angle of -1°.
   `legend_column = -1` puts the entries in one row
+- The axis keywords given to `xaxis!`, `xgrid!` and their `y` and `z` versions set that axis only, so
+  `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 
 ---
 

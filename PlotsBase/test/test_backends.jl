@@ -1173,6 +1173,19 @@ end
     end
 end
 
+@testset "PythonPlot labels a filled contour in the foreground color (#4888)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        z = [x + y for x in 1:10, y in 1:10]
+        pl = contourf(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
+        PlotsBase.prepare_output(pl)
+        colors = [PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) for t in pl[1].o.texts]
+        @test !isempty(colors) && all(==([1, 0, 0, 1]), colors)
+        pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
+        PlotsBase.prepare_output(pl)
+        @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
 @testset "PythonPlot keeps the minor ticks of the x axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:4; minorgrid = true, xminorticks = 1, yminorticks = 3)
