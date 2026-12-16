@@ -714,6 +714,9 @@
   `xaxis!(formatter = f)` sets `xformatter`, where it set the formatter of every axis (#2768)
 - The series of a `twinx` or `twiny` subplot carry on the color cycle of the subplot they twin, in its palette, as do
   `:auto` line styles and markers, where they started over at the first color of the default palette (#2417)
+- StatsPlots: `violin`, `boxplot` and `dotplot` given only `y` number their positions from 1 in each call, as matplotlib
+  does, so a `dotplot!` or `boxplot!` of the same data sits on the `violin`. A second `violin!` of `y` alone now
+  overlaps the first one, where it went to the next position (#4958)
 
 ---
 
