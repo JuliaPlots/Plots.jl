@@ -106,6 +106,8 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :grid,
         :gridalpha,
         :gridlinewidth,
+        :border_width,
+        :tick_line_width,
         :legend,
         :colorbar,
         :colorbar_title,
@@ -346,6 +348,8 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :mirror => framestyle ≡ :box,
         :showticklabels => axis[:showaxis],
     )
+    axis[:border_width] ≡ :auto || (ax[:linewidth] = axis[:border_width])
+    axis[:tick_line_width] ≡ :auto || (ax[:tickwidth] = axis[:tick_line_width])
     anchor ≡ nothing || (ax[:anchor] = anchor)
     domain ≡ nothing || (ax[:domain] = domain)
     axis[:mirror] && !RecipesPipeline.is3d(sp) && (ax[:side] = letter ≡ :x ? "top" : "right")

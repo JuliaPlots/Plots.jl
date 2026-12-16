@@ -145,6 +145,8 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :border_width,
+        :tick_line_width,
         :legend_position,
         :legend_title,
         :colorbar,
@@ -1059,6 +1061,9 @@ _py_set_spine_color(spines::Dict, color) =
 
 function _py_set_axis_colors(sp, ax, a::Axis)
     _py_set_spine_color(ax.spines, _py_color(a[:foreground_color_border]))
+    if (w = a[:border_width]) ≢ :auto && a[:letter] ≢ :z
+        foreach(loc -> ax.spines[loc].set_linewidth(_py_thickness_scale(sp.plt, w)), a[:letter] ≡ :x ? ("bottom", "top") : ("left", "right"))
+    end
     axis_sym = get_attr_symbol(a[:letter], :axis)
     return if hasproperty(ax, axis_sym)
         tickcolor =
@@ -1387,7 +1392,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 pyaxis.set_tick_params(
                     direction = axis[:tick_direction] ≡ :out ? "out" : "in",
                     labelrotation = axis[:rotation],
-                    width = _py_thickness_scale(plt, intensity),
+                    width = _py_thickness_scale(plt, (w = axis[:tick_line_width]) ≡ :auto ? intensity : w),
                     length = axis[:tick_direction] ≡ :none ? 0 :
                         length_factor * _py_thickness_scale(plt, intensity),
                 )
@@ -1437,11 +1442,12 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                         subs = 1:n_minor_intervals,
                     )
                 end |> pyaxis.set_minor_locator
-                pyaxis.set_tick_params(
+                pyaxis.set_tick_params(;
                     which = "minor",
                     direction = axis[:tick_direction] ≡ :out ? "out" : "in",
                     length = axis[:tick_direction] ≡ :none ? 0 :
                         0.5length_factor * _py_thickness_scale(plt, intensity),
+                    ((w = axis[:tick_line_width]) ≡ :auto ? (;) : (; width = _py_thickness_scale(plt, w)))...,
                 )
             end
 
