@@ -2430,7 +2430,9 @@ if (title = sp[:title]) |> !isempty
     title_gap_ndc = sp[:title_gap] / gr_unit(sp)
     # an outer top legend sits between the plot area and the title, also one its twins share
     (s = last(PlotsBase.legend_group(sp))) ≢ sp && (leg = gr_get_legend_geometry(vp_plt, s))
-    sp[:legend_position] ≡ :outertop && leg.entries > 0 && (title_gap_ndc += leg.yoffset + leg.bottom + leg.top)
+    if sp[:legend_position] ≡ :outertop && leg.entries > 0
+        title_gap_ndc += leg.yoffset + leg.bottom + leg.top
+    end
     # and so does a top colorbar, with its title
     if hascolorbar(sp) && gr_cbar_side(sp) ≡ :top
         cbar_title = gr_colorbar_title(sp)
