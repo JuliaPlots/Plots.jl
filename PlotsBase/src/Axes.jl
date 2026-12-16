@@ -555,6 +555,12 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
+    lims = get(kw, :lims, nothing)
+    if lims isa Union{NTuple{2, Real}, AbstractVector{<:Real}} && length(lims) == 2 && all(isfinite, lims) && >(lims...)
+        kw[:lims] = (lims[2], lims[1])
+        kw[:flip] = true
+    end
+
     # update the axis
     scale = axis[:scale]
     PlotsBase.attr!(axis; kw...)
@@ -578,6 +584,17 @@ function _update_axis_colors(axis::Axis)
     color_or_nothing!(axis.plotattributes, :foreground_color_grid)
     color_or_nothing!(axis.plotattributes, :foreground_color_minor_grid)
     return nothing
+end
+
+# on a categorical axis, ticks given as its categories go at their positions, labelled with them
+function Ticks._transform_ticks(ticks::AbstractVector{<:AbstractString}, axis::Axis)
+    dmap = axis[:discrete_map]
+    isempty(dmap) && return ticks
+    positions = map(ticks) do t
+        haskey(dmap, t) || throw(ArgumentError("$(axis[:letter])ticks: $(repr(t)) is not a category of the axis"))
+        axis[:continuous_values][dmap[t]]
+    end
+    return positions, ticks
 end
 
 """

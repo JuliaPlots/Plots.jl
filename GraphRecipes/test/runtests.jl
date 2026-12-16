@@ -75,20 +75,21 @@ end
         @test d == [3, 2, 4, 3]
         @test all(w .≈ 1)
 
+        # `num_edges_nodes` is set for these tests only, so it goes without a warning
         with_logger(ConsoleLogger(stderr, Logging.Debug)) do
-            pl = graphplot(g)
+            pl = graphplot(g; warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (2, 7)
 
             add_edge!(g, 6, 7)
             @test g.ne == 3
-            pl = graphplot(g)
+            pl = graphplot(g; warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (3, 7)
 
             # old behavior (see issue), can be recovered using `trim=true`
             g = SimpleGraph(7)
             add_edge!(g, 2, 3)
             add_edge!(g, 3, 4)
-            pl = graphplot(g; trim = true)
+            pl = graphplot(g; trim = true, warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (2, 4)
         end
     end
