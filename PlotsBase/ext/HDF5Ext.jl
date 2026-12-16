@@ -251,7 +251,7 @@ end
 for f in (dateformatter, datetimeformatter, timeformatter)
     @eval _write_typed(grp::Group, name::String, v::typeof($f)) =
         _write_datatype_attrs(set_value!(grp, name, string(v)), typeof($f))  # Just write something that helps reader
-    @eval _read(::Type{typeof($f)}, ds::Dataset) = $f
+    @eval _read(::Type{typeof($f)}, ds::Dataset) = $f  # COV_EXCL_LINE
 end
 
 _write_typed(grp::Group, name::String, v::Array{T}) where {T <: Number} =
@@ -473,13 +473,6 @@ function _read(::Type{GridLayout}, grp::Group)
     attr = KW() # TODO support attr: _read_typed(grp, "attr")
 
     return GridLayout(parent, minpad, bbox, grid, widths, heights, attr)
-end
-# Defaults depends on context. So: user must constructs with defaults, then read.
-function _read(::Type{DefaultsDict}, grp::Group)
-    # User should set DefaultsDict.defaults to one of:
-    #    _plot_defaults, _subplot_defaults, _axis_defaults, _series_defaults
-    path = HDF5.name(ds)
-    return @maxlog_warn "Cannot yet read DefaultsDict using _read_typed():\n    $path\nCannot fully reconstruct plot."
 end
 
 # 1st arg appears to be ref to subplots. Seems to work without it.
