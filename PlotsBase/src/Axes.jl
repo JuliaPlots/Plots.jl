@@ -582,7 +582,8 @@ end
 
 # on a categorical axis, ticks given as its categories go at their positions, labelled with them
 function Ticks._transform_ticks(ticks::AbstractVector{<:AbstractString}, axis::Axis)
-    (dmap = axis[:discrete_map]) |> isempty && return ticks
+    dmap = axis[:discrete_map]
+    isempty(dmap) && return ticks
     positions = map(ticks) do t
         haskey(dmap, t) || throw(ArgumentError("$(axis[:letter])ticks: $(repr(t)) is not a category of the axis"))
         axis[:continuous_values][dmap[t]]
