@@ -555,9 +555,9 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
-    lims = process_limits(get(kw, :lims, nothing), axis)
-    if lims isa Tuple{Real, Real} && all(isfinite, lims) && lims[1] > lims[2]
-        kw[:lims] = reverse(lims)
+    lims = get(kw, :lims, nothing)
+    if lims isa Union{NTuple{2, Real}, AbstractVector{<:Real}} && length(lims) == 2 && all(isfinite, lims) && >(lims...)
+        kw[:lims] = (lims[2], lims[1])
         kw[:flip] = true
     end
 
