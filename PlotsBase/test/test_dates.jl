@@ -74,3 +74,4 @@ PlotsBase.formatter_ticks(::typeof(weeks), amin, amax) = (t = ceil(amin):2:amax;
     PlotsBase.prepare_output(pl)
     @test PlotsBase.get_ticks(pl[1], pl[1][:xaxis]) == (1:2:9, ["week 1", "week 3", "week 5", "week 7", "week 9"])
 end
+Base.delete_method(which(PlotsBase.formatter_ticks, (typeof(weeks), Any, Any)))
