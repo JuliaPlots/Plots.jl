@@ -67,6 +67,7 @@ marginalkde(randn(1000), randn(1000))
         (collect(k.x), collect(k.y), k.density')
     end
 
+    aspect_ratio := :auto
     ticks := nothing
     xguide := ""
     yguide := ""
