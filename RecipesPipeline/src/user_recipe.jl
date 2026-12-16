@@ -312,6 +312,7 @@ end
 
 # list of tuples
 @recipe f(v::AVec{<:Tuple}) = unzip(v)
+@recipe f(vs::AVec{<:AVec{<:Tuple}}) = unzip(unzip.(vs))
 @recipe f(tup::Tuple) = [tup]
 
 # list of NamedTuples
