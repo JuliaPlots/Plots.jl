@@ -24,8 +24,8 @@
 [![Codecov](https://codecov.io/gh/JuliaPlots/Plots.jl/branch/v2/graph/badge.svg)](
   https://codecov.io/gh/JuliaPlots/Plots.jl/tree/v2
 )
-[![Plots DL](https://img.shields.io/badge/dynamic/json?url=http%3A%2F%2Fjuliapkgstats.com%2Fapi%2Fv1%2Fmonthly_downloads%2FPlots&query=total_requests&suffix=%2Fmonth&label=Downloads)](
- https://juliapkgstats.com/pkg/Plots
+[![Plots DL](https://perf.julialang.org/badges/downloads/Plots.svg)](
+  https://perf.julialang.org/package/Plots
 )
 
 This is the DOI for all Versions, please follow the link to get the DOI for a specific version:<br>
