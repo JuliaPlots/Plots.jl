@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
+  as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
+  conversion (#2717)
 - GR backend: `legend_rotation` turns the legend keys by that angle in degrees, their markers staying upright, so
   with `legend_font_rotation = 90` an entry runs up the side of the plot (#3938)
 - Arrays of DynamicQuantities.jl quantities plot with their unit in the axis guide, as Unitful ones do. `yunit = us"km"`
@@ -97,6 +100,11 @@
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only
+- A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
+  `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
+- PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
+  own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
+  where they broke the LaTeX output (#2925)
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)

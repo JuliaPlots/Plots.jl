@@ -122,6 +122,8 @@ const TICK_LABEL_BACKEND = ScopedValue{Union{Nothing, AbstractBackend}}(nothing)
 get_labels(formatter::Symbol, scaled_ticks, scale) =
 if formatter in (:auto, :plain, :scientific, :engineering)
     map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, formatter))
+elseif formatter ≡ :si
+    map(si_label ∘ scale_inverse_scale_func(scale)[2], scaled_ticks)
 elseif formatter ≡ :latex
     map(
         l -> string("\$", replace(l, '×' => "\\times"), "\$"),
@@ -129,6 +131,18 @@ elseif formatter ≡ :latex
     )
 elseif formatter ≡ :none
     String[]
+else
+    throw(ArgumentError("Unknown formatter `:$formatter`, choose from `:auto`, `:plain`, `:scientific`, `:engineering`, `:si`, `:latex` and `:none`, or give a function"))
+end
+
+const _si_prefixes = ("y", "z", "a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E", "Z", "Y")
+
+# a value with the SI prefix of its thousands, as `500µ` or `1.5k`
+function si_label(v)
+    v = round(v; sigdigits = 12)
+    (iszero(v) || !isfinite(v)) && return only(Showoff.showoff([v], :plain))
+    k = clamp(floor(Int, log10(abs(v)) / 3), -8, 8)
+    return only(Showoff.showoff([round(v / exp10(3k); sigdigits = 12)], :plain)) * _si_prefixes[k + 9]
 end
 
 function get_labels(formatter::Function, scaled_ticks, scale)
