@@ -7,6 +7,12 @@
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
   `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
   such paths and of steps with markers, where they showed the line alone (#2523)
+- `subplot = (2, 3)` puts a series in the subplot of row 2 and column 3 of a grid layout, as `subplot = 6` does in a
+  `layout = (2, 3)` (#2231)
+- `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
+  `marker_palette = [:circle, :rect, :utriangle]` (#1509)
+- `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn
+  before the line, where the fill stayed along the old x axis (#2702)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
@@ -105,6 +111,10 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
+  `with(:grid)` set them all to the value of `grid`
+- A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
+  a scatter without a shape still gets circles (#994)
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
   legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where

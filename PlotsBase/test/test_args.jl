@@ -124,6 +124,27 @@ end
     @test swapped((; kw...) -> histogram(10 .^ range(0, 3, length = 100); xscale = :log10, kw...))
 end
 
+@testset "Permuted fill" begin
+    # the fill of a permuted path is a shape between the line and its fillrange, #2702
+    x, y = 1:4, [1.0, 3.0, 2.0, 4.0]
+    fill, line = plot(x, y; ribbon = (0.5, 1), permute = (:x, :y))[1].series_list
+    @test fill[:seriestype] ≡ :shape && !fill[:primary] && fill[:linewidth] == 0 && fill[:fillrange] ≡ nothing
+    @test fill[:x] == [y .- 0.5; reverse(y .+ 1)] && fill[:y] == [x; reverse(x)]
+    @test line[:seriestype] ≡ :path && line[:fillrange] ≡ nothing && line[:x] == y && line[:y] == x
+    @test fill[:fillcolor] == line[:linecolor] && fill[:fillalpha] == 0.5
+
+    fill, line = plot(x, y; fillrange = 0, permute = (:y, :x))[1].series_list
+    @test fill[:x] == [y; zeros(4)] && fill[:y] == [x; reverse(x)]
+    @test line[:fillrange] ≡ nothing
+
+    fill, line = plot(1:5, [1.0, 2, NaN, 4, 5]; ribbon = 1, permute = (:x, :y))[1].series_list
+    @test count(isnan, fill[:x]) == 1 && count(isnan, fill[:y]) == 1
+
+    # other permutations and series without a fill are left alone
+    @test length(plot(x, y; ribbon = 1, permute = (:x, :z))[1].series_list) == 1
+    @test length(plot(x, y; permute = (:x, :y))[1].series_list) == 1
+end
+
 @testset "@add_attributes" begin
     Font = PlotsBase.Font
     PlotsBase.@add_attributes subplot struct Legend
@@ -283,6 +304,19 @@ end
     @test marks[:seriestype] ≡ :scatter && marks[:x] == x[1:5:21] && !marks[:primary]
     @test plot(x, x; marker = :circle, markevery = [1, 21]).series_list[2][:y] == [0, 1]
     @test length(plot(x, x; markevery = 5).series_list) == 1  # nothing to mark
+end
+
+@testset "markershape = :auto cycles through marker_palette (#1509)" begin
+    shapes(pl) = [s[:markershape] for s in pl.series_list]
+    @test shapes(plot(rand(3, 3); markershape = :auto, marker_palette = [:rect, :utriangle])) == [:rect, :utriangle, :rect]
+    @test shapes(plot(rand(3, 2); markershape = :auto)) == [:circle, :rect]
+end
+
+@testset "a scatter without markers (#994)" begin
+    @test scatter(1:3; markershape = :none)[1][1][:markershape] ≡ :none
+    @test scatter(1:3; marker = :none)[1][1][:markershape] ≡ :none
+    @test scatter(1:3)[1][1][:markershape] ≡ :circle
+    @test scatter(1:3; m = 10)[1][1][:markershape] ≡ :circle
 end
 
 @testset "arguments that are not understood are skipped with a warning" begin
