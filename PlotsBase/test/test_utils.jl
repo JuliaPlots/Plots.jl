@@ -351,3 +351,32 @@ end
     @test line([0, 1, NaN, 0, 1, NaN], [0, 1, NaN, 1, 0, NaN])[1][4:5] == [5, -4]
     @test_throws "Two identical points" line([1, 1], [2, 2])
 end
+
+@testset "temporary directory, paragraph wrapping and framestyle aliases" begin
+    withenv("PLOTSBASE_TMPDIR" => "/some/dir") do
+        @test PlotsBase.tmpdir_name() == "/some/dir"
+    end
+    withenv("PLOTSBASE_TMPDIR" => nothing) do
+        @test PlotsBase.tmpdir_name() == tempdir()
+    end
+    fmt = PlotsBase._fmt_paragraph
+    @test fmt("aaaaaaaaaaaaaaaaaaaa"; fillwidth = 15, leadingspaces = 2) == "\n  aaaaaaaaaaaaaaaaaaaa"
+    @test fmt("a aaaaaaaaaaaaaaaaaaaa"; fillwidth = 15, leadingspaces = 2) == "a \n  aaaaaaaaaaaaaaaaaaaa"
+    @test plot(1:3; framestyle = :frame)[1][:framestyle] ≡ :box
+end
+
+@testset "the contour lines of a contour plot are not in the legend unless labeled" begin
+    @test contour(1:3, 1:3, rand(3, 3)).series_list[1][:label] == ""
+    @test contour(1:3, 1:3, rand(3, 3); label = "c").series_list[1][:label] == "c"
+end
+
+@testset "tick and guide fonts of all axes" begin
+    pl = plot(1:3; tickfont = (7, :red), guidefont = 9)
+    @test pl[1][:xaxis][:tick_font_size] == pl[1][:yaxis][:tick_font_size] == 7
+    @test pl[1][:xaxis][:guide_font_size] == pl[1][:yaxis][:guide_font_size] == 9
+end
+
+@testset "markerstrokecolor = :auto takes the color of the marker" begin
+    pl = scatter(1:3; markerstrokecolor = :auto, markercolor = :red)
+    @test pl[1][1][:markerstrokecolor] == pl[1][1][:markercolor]
+end
