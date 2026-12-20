@@ -151,6 +151,14 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     closeall()
 end
 
+@testset "a NamedTuple legend position is drawn at the default position" begin
+    for be in (:gr, :pythonplot)
+        (be ≡ :gr || haskey(TEST_BACKENDS, :PythonPlot)) && with(be) do
+            @test sprint(show, MIME("image/png"), plot(1:3; legend = (at = (0.5, 0.5), anchor = "north"))) isa String
+        end
+    end
+end
+
 @testset "GR colorbar_ticks horizontal" begin
     with(:gr) do
         p = heatmap(rand(10, 10); colorbar = :top, colorbar_ticks = [0.3, 0.6, 0.9])

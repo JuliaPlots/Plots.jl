@@ -161,6 +161,8 @@ with(:pgfplotsx) do
         # a legend placed by its angle
         leg = first(get_pgf_axes(plot(1:2; label = "a", legend = (0, :outer)))).options["legend style"]
         @test leg["anchor"] == "west"
+        leg = first(get_pgf_axes(plot(1:2; label = "a", legend = (at = (0.5, 0.5), anchor = "north")))).options["legend style"]
+        @test leg["anchor"] == "north"
     end
 
     @testset "Surface with NaN" begin
