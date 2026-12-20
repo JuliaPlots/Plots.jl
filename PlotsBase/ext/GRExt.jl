@@ -169,6 +169,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :tick_direction,
         :camera,
         :contour_labels,
+        :interpolate,
         :connections,
         :axis,
         :thickness_scaling,
@@ -2549,9 +2550,13 @@ function gr_add_series(sp, series)
         GR.gr3.clear()
         GR.gr3.volume(convert(Array{Float64, 3}, y.v), 0)
     elseif st ≡ :heatmap
-        # `z` is already transposed, so we need to reverse before passing its size.
-        x, y =
-            PlotsBase.heatmap_edges(x, xscale, y, yscale, reverse(size(z)), ispolar(series))
+        if series[:interpolate] && !ispolar(series) && x isa AVec
+            x, y, z = gr_interpolated_heatmap(x, xscale, y, yscale, z)
+        else
+            # `z` is already transposed, so we need to reverse before passing its size.
+            x, y =
+                PlotsBase.heatmap_edges(x, xscale, y, yscale, reverse(size(z)), ispolar(series))
+        end
         gr_draw_heatmap(series, x, y, z, clims)
     elseif st ≡ :image
         gr_draw_image(series, x, y, z, clims)
@@ -2915,6 +2920,14 @@ function gr_z_normalized_log_scaled(scale, z, clims)
         ),
     )
     return z_log, get_z_normalized.(z_log, loglims...)
+end
+
+# GR has no shading between points, so an `interpolate`d heatmap is sampled on cells fine enough to look smooth
+function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
+    X, Y, Z = PlotsBase.heatmap_interpolation_grid(x, xscale, y, yscale, permutedims(z))
+    xe, ye = range(first(X), last(X), n + 1), range(first(Y), last(Y), n + 1)
+    mids(e) = collect(e[1:(end - 1)] .+ step(e) / 2)
+    return xe, ye, permutedims(reshape(GR.interp2(X, Y, Z, mids(xe), mids(ye), 1), n, n))
 end
 
 function gr_draw_heatmap(series, x, y, z, clims)
