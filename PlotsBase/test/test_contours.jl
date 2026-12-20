@@ -142,5 +142,10 @@ end
         # the colorbar keeps to the levels
         lims = drawn(-1:0.5:1)[:cbar_handle].ax.get_ylim()
         @test PythonPlot.pyconvert(Tuple{Float64, Float64}, lims) == (-1, 1)
+        # a number of levels spreads over given `clims`, as on GR
+        pl = contourf(1:10, 1:10, z; clims = (-1, 1))
+        PlotsBase.prepare_output(pl)
+        handle = last(pl[1][1][:serieshandle])
+        @test PythonPlot.pyconvert(Vector{Float64}, handle.levels)[[1, end]] == [-1, 1] && string(handle.extend) == "both"
     end
 end
