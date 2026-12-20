@@ -133,10 +133,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         Commons.ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     end
 
-    # scatter plots don't have a line, but must have a shape
+    # scatter plots don't have a line, and have a shape unless `markershape = :none` is given
     if plotattributes[:seriestype] in (:scatter, :scatterbins, :scatterhist, :scatter3d)
         plotattributes[:linewidth] = 0
-        if plotattributes[:markershape] ≡ :none
+        if plotattributes[:markershape] ≡ :none && !is_explicit(plotattributes, :markershape)
             plotattributes[:markershape] = :circle
         end
     end
@@ -585,11 +585,6 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
     if haskey(plotattributes, :markershape)
         plotattributes[:markershape] =
             Commons._replace_markershape(plotattributes[:markershape])
-        if plotattributes[:markershape] ≡ :none &&
-                get(plotattributes, :seriestype, :path) in
-                (:scatter, :scatterbins, :scatterhist, :scatter3d) #the default should be :auto, not :none, so that :none can be set explicitly and would be respected
-            plotattributes[:markershape] = :circle
-        end
     elseif anymarker
         plotattributes[:markershape_to_add] = :circle  # add it after _apply_recipe
     end

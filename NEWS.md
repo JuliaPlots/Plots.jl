@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
+  a scatter without a shape still gets circles (#994)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only

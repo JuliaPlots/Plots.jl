@@ -273,3 +273,10 @@ end
     @test_throws "unsupported symbol foo" plot(1:3; label = :foo)
     @test_throws "Unknown key" default(:foo_unknown_key, 1)
 end
+
+@testset "a scatter without markers (#994)" begin
+    @test scatter(1:3; markershape = :none)[1][1][:markershape] ≡ :none
+    @test scatter(1:3; marker = :none)[1][1][:markershape] ≡ :none
+    @test scatter(1:3)[1][1][:markershape] ≡ :circle
+    @test scatter(1:3; m = 10)[1][1][:markershape] ≡ :circle
+end
