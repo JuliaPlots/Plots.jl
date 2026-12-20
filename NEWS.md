@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
+  `marker_palette = [:circle, :rect, :utriangle]` (#1509)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its

@@ -273,3 +273,9 @@ end
     @test_throws "unsupported symbol foo" plot(1:3; label = :foo)
     @test_throws "Unknown key" default(:foo_unknown_key, 1)
 end
+
+@testset "markershape = :auto cycles through marker_palette (#1509)" begin
+    shapes(pl) = [s[:markershape] for s in pl.series_list]
+    @test shapes(plot(rand(3, 3); markershape = :auto, marker_palette = [:rect, :utriangle])) == [:rect, :utriangle, :rect]
+    @test shapes(plot(rand(3, 2); markershape = :auto)) == [:circle, :rect]
+end
