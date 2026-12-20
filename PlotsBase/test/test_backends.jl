@@ -1734,3 +1734,20 @@ end
         end
     end
 end
+
+@testset "PythonPlot draws log colorbar scales, hatched shapes, a right title and contours of given colors" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pc(T, x) = PythonPlot.pyconvert(T, x)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+        handle(pl) = only(pl[1][1][:serieshandle])
+        pl = drawn(heatmap(rand(3, 3) .+ 1; colorbar_scale = :log10))
+        @test pc(String, handle(pl).norm.__class__.__name__) == "LogNorm"
+        pl = drawn(plot(PlotsBase.Shape([0, 1, 1], [0, 0, 1]); fillstyle = :/))
+        @test "/" in [pc(Any, p.get_hatch()) for p in pl[1].o.patches]
+        @test pc(String, drawn(plot(1:3; title = "t", titlelocation = :right))[1].o._right_title.get_text()) == "t"
+        edges = pc(Matrix{Float64}, handle(drawn(contour(rand(5, 5); linecolor = [:red, :blue]))).get_edgecolor())
+        @test edges[1:2, :] == [1 0 0 1; 0 0 1 1]
+        # a surface with its contours on the three planes
+        @test length(drawn(surface(1:5, 1:5, rand(5, 5); contours = true))[1][1][:serieshandle]) == 4
+    end
+end
