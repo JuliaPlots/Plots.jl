@@ -993,16 +993,21 @@ end
 function pgfx_add_series!(::Val{:quiver}, axis, series_opt, series, series_func, opt)
     if (quiver = opt[:quiver]) ≢ nothing
         x, y, z = opt[:x], opt[:y], opt[:z]
+        pts = z ≡ nothing ? (x, y) : (x, y, z)
+        # arrows with an end that isn't finite are left out, as on the other backends
+        arrows = filter(i -> all(v -> isfinite(v[i]), (pts..., quiver...)), eachindex(x))
         # as drawn by the quiver recipe on other backends
         arw = opt[:arrow] isa Arrow ? opt[:arrow] : arrow()
-        if !pgfx_quiver_axes(series[:subplot])
+        # an arrow for each plot where pgfplots can't draw a quiver, or the arrows have a color or width of their own
+        if !pgfx_quiver_axes(series[:subplot]) || DataSeries.has_attribute_segments(series)
             z ≡ nothing || pgfx_axis!(axis.options, series[:subplot], :z)
             push!(series_opt, pgfx_arrow_tips(arw) => nothing)
-            for i in eachindex(x)
-                ends = map((p, d) -> [p[i], p[i] + d[i]], z ≡ nothing ? (x, y) : (x, y, z), quiver)
-                push!(axis, series_func(merge(series_opt, Options("forget plot" => nothing)), PGFPlotsX.Coordinates(ends...)))
+            for i in arrows
+                ends = map((p, d) -> [p[i], p[i] + d[i]], pts, quiver)
+                arrow_opt = merge(series_opt, pgfx_linestyle(opt, i), Options("forget plot" => nothing))
+                push!(axis, series_func(arrow_opt, PGFPlotsX.Coordinates(ends...)))
             end
-            isempty(x) || delete!(axis.contents[end].options, "forget plot")
+            isempty(arrows) || delete!(axis.contents[end].options, "forget plot")
             return pgfx_add_legend!(axis, series, opt)
         end
         push!(
@@ -1016,9 +1021,9 @@ function pgfx_add_series!(::Val{:quiver}, axis, series_opt, series, series_func,
         table = if z ≢ nothing
             push!(series_opt["quiver"], "w" => "\\thisrow{w}")
             pgfx_axis!(axis.options, series[:subplot], :z)
-            [:x => x, :y => y, :z => z, :u => quiver[1], :v => quiver[2], :w => quiver[3]]
+            [:x => x[arrows], :y => y[arrows], :z => z[arrows], :u => quiver[1][arrows], :v => quiver[2][arrows], :w => quiver[3][arrows]]
         else
-            [:x => x, :y => y, :u => quiver[1], :v => quiver[2]]
+            [:x => x[arrows], :y => y[arrows], :u => quiver[1][arrows], :v => quiver[2][arrows]]
         end
         pgfx_add_legend!(push!(axis, series_func(series_opt, Table(table))), series, opt)
     end

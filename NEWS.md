@@ -94,6 +94,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
+  own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
+  where they broke the LaTeX output (#2925)
 - A plot with a twin or an inset, put in a layout, keeps each of them once, where they were added again for every
   subplot of the plot, so the legend shared by twins listed the entries of the twin twice
 - PythonPlot backend: `contourf` with `levels` fills the values beyond its outer levels with the end colors, as GR

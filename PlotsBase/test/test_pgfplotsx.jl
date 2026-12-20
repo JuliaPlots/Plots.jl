@@ -607,6 +607,11 @@ with(:pgfplotsx) do
         pl = plot(1:3, 1:3; quiver = ([1, 1, 1], [1, 1, 1]), seriestype = :quiver, xscale = :log10)
         @test length(plots(pl)) == 3 && all(tips, plots(pl))
         @test tips(only(plots(plot([1, 10, 100], [1, 3, 2]; arrow = true, yscale = :log10))))
+        # arrows with a color of their own, and one that isn't finite left out (#2925)
+        pl = plot(1:3, 1:3; quiver = ([1, NaN, 1], [1, 1, 1]), seriestype = :quiver, line_z = [1, 2, 3], c = cgrad([:red, :blue]))
+        @test [p["color"] for p in plots(pl)] == [RGBA(1, 0, 0, 1), RGBA(0, 0, 1, 1)]
+        pl = plot(1:3, 1:3; quiver = ([1, NaN, 1], [1, 1, 1]), seriestype = :quiver)
+        @test size(only(plots(pl)).data.content.data, 1) == 2
     end
 
     @testset "Annotations" begin
