@@ -346,6 +346,12 @@ end
     with(:leg, :grid) do
         @test default(:legend) ≡ :best && default(:grid)
     end
+    default(ygrid = false)
+    with(:canvas) do
+        @test !default(:xgrid) && !default(:ygrid)
+    end
+    @test default(:xgrid) && !default(:ygrid)
+    default(ygrid = true)
     line(x, y) = PlotsBase.straightline_data(plot(x, y; seriestype = :straightline, xlims = (-1, 2), ylims = (-1, 2))[1][1])
     @test line([0, 1], [0, 1]) == ([-4, 5], [-4, 5])
     @test line([0, 1, NaN, 0, 1, NaN], [0, 1, NaN, 1, 0, NaN])[1][4:5] == [5, -4]
