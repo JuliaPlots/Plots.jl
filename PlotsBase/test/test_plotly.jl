@@ -58,6 +58,12 @@ Sys.isunix() && with(:plotly) do
         @test (head[:ax], head[:ay], head[:x], head[:y]) == (2, 2, 3, 3)
         @test (tail[:ax], tail[:ay], tail[:x], tail[:y]) == (2, 2, 1, 1)
         @test only(arrows(plot(plot(1:2; arrow = true), plot(1:2))))[:axref] == "x"
+        # each head takes the color of the segment it ends
+        red, blue = "rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"
+        anns = arrows(quiver([1, 2], [1, 1]; quiver = ([1, 1], [1, 1]), line_z = [1, 2], c = cgrad([:red, :blue])))
+        @test [a[:arrowcolor] for a in anns] == [red, blue]
+        head, tail = arrows(plot(1:3; arrow = :both, line_z = [1, 3, 3], c = cgrad([:red, :blue])))
+        @test head[:arrowcolor] == blue && tail[:arrowcolor] == red
     end
 
     @testset "Contours" begin

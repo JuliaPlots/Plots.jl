@@ -94,6 +94,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
+  segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
+  `quiver` were left out, and GR drew a head at the end of each segment (#2925)
 - A `shape` in 3d given a vector, as `fill_z` or `fillcolor`, takes a value of it for each polygon, as in 2d, where its
   triangles took one each, so the polygons came out in several colors or the plot threw a `BoundsError`
 - GR, PythonPlot and PGFPlotsX backends: `mesh3d` and `shape3d` with a gradient color, as `c = :viridis`, take one

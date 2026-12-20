@@ -59,7 +59,7 @@ else
 end
 
 # allow for do-block notation which gets called on every valid start/end pair which
-# we need to draw an arrow
+# we need to draw an arrow, with the index of its end
 function add_arrows(func::Function, x::AVec, y::AVec)
     for i in 2:length(x)
         xyprev = (x[i - 1], y[i - 1])
@@ -67,7 +67,7 @@ function add_arrows(func::Function, x::AVec, y::AVec)
         if ok(xyprev) && ok(xy)
             if i == length(x) || !ok(x[i + 1], y[i + 1])
                 # add the arrow from xyprev to xy
-                func(xyprev, xy)
+                func(xyprev, xy, i)
             end
         end
     end
