@@ -169,7 +169,7 @@ function plot!(
     for (idx, sp) in enumerate(plt.subplots)
         _initialize_subplot(plt, sp)
         serieslist = series_list(sp)
-        append!(plt.inset_subplots, sp.plt.inset_subplots)
+        union!(plt.inset_subplots, sp.plt.inset_subplots)  # the subplots of one plot bring the same insets
         sp.plt = plt
         sp.attr[:subplot_index] = idx
         for series in serieslist

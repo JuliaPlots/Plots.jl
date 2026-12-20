@@ -94,6 +94,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A plot with a twin or an inset, put in a layout, keeps each of them once, where they were added again for every
+  subplot of the plot, so the legend shared by twins listed the entries of the twin twice
 - PythonPlot backend: `contourf` with `levels` fills the values beyond its outer levels with the end colors, as GR
   does, where they were left blank as `NaN` values are, and its colorbar ends in a point on each side with such values.
   Colorbar ticks beyond the bar are left out, where they widened it with blank space (#2266)
