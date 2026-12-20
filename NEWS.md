@@ -4,8 +4,10 @@
 ## Unreleased
 
 ### Features
+- `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
+  with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
-  edges, on GR, PythonPlot, PGFPlotsX and Plotly (#2857)
+  edges, on GR, PythonPlot, PGFPlotsX and Plotly, also on log axes (#2857)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
 - `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
   as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
@@ -102,6 +104,13 @@
 ### Fixed
 - PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
   where only the head at its end was drawn
+- A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
+  the ticks, where it only set the ticks (#2687)
+- PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
+  `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
+  different sizes, where it took one size only
+- PGFPlotsX backend: `contourf` with a number of `levels` spreads them over `clims`, as GR does, where pgfplots spread
+  them over the data and failed in LaTeX on those beyond `clims`
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and

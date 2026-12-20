@@ -1385,7 +1385,9 @@ Commons.@attributes function error_style!(plotattributes::AKW)
 
     seriestype := :path
     markerstrokecolor --> msc
-    markercolor --> msc
+    # the caps are markers in the color of the bars
+    markercolor := msc
+    (capsize = plotattributes[:errorbar_capsize]) ≡ :auto || (plotattributes[:markersize] = capsize)
     linecolor := msc
     linewidth --> plotattributes[:markerstrokewidth]
     series_annotations := nothing

@@ -403,6 +403,9 @@ end
     xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(z))
     @test (first(xe), last(xe), first(ye), last(ye)) == (0.5, 3.5, 0.5, 2.5)
     @test zq[1, 1] ≈ 1 && zq[end, end] ≈ 6 && all(v -> 1 ≤ v ≤ 6, zq)
+    # sampled evenly on a log axis, where even steps in the data crowd the first decades into a sample
+    xe, _, _ = GRExt.gr_interpolated_heatmap([1, 10, 100], :log10, 1:2, :identity, permutedims(z))
+    @test diff(log10.(xe)) ≈ fill(3 / 400, 400)
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)

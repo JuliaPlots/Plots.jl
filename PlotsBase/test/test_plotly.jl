@@ -536,6 +536,10 @@ Sys.isunix() && with(:plotly) do
         @test first.(cs(cgrad(:viridis, 3; categorical = true))) ≈ [0, 1 / 3, 1 / 3, 2 / 3, 2 / 3, 1]
     end
 
+    @testset "Error bars without caps (#2156)" begin
+        @test all(s -> s[:mode] == "lines", PlotsBase.plotly_series(plot(1:3; xerror = 0.3, errorbar_capsize = 0)))
+    end
+
     @testset "Heatmap given the edges of its cells" begin
         s = only(PlotsBase.plotly_series(heatmap(0:3, 0:2, rand(2, 3))))
         @test s[:x] == 0:3 && s[:y] == 0:2
@@ -550,6 +554,9 @@ Sys.isunix() && with(:plotly) do
         mesh(c) = PlotsBase.plotly_series(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = c))
         @test_throws "equally sized arrays" mesh(([0], [1, 2], [2]))
         @test_throws "has to be either" mesh("x")
+        # a color for each polygon, given to its triangles
+        s = only(PlotsBase.plotly_series(mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)], fillcolor = [:red, :blue])))
+        @test s[:facecolor] == ["rgba(255, 0, 0, 1.000)", "rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"]
     end
 
     @testset "z values color a surface, or get a colorbar series" begin

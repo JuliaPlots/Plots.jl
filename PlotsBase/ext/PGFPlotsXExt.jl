@@ -931,7 +931,7 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
             ArgumentError |>
             throw
     end
-    fill = if opt[:fill_z] ≡ nothing
+    fill = if opt[:fill_z] ≡ nothing && !(opt[:fillcolor] isa AVec)
         ("patch table" => join(ptable .* "\\\\", "\n        "), "fill" => single_color(opt[:fillcolor]))
     else
         # a color for each face, after a header, as pgfplots takes a first row that isn't numeric for one
@@ -973,11 +973,8 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
         "patch type" => "bilinear",
         "shader" => "flat",
     )
-    if (levels = opt[:levels]) isa Number
-        push!(series_opt["contour filled"], "number" => levels)
-    elseif levels isa AVec
-        push!(series_opt["contour filled"], "levels" => levels)
-    end
+    # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
+    push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
