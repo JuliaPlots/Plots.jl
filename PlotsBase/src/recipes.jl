@@ -1648,7 +1648,9 @@ end
     seriestype --> :shape
     # one series of the shapes, apart by NaN, where a row or a column of an attribute gives each shape its value
     for attr in union(_segmenting_array_attributes, _segmenting_vector_attributes)
-        (v = get(plotattributes, attr, nothing)) isa AMat && size(v, 1) == 1 && (plotattributes[attr] = vec(v))
+        if (v = get(plotattributes, attr, nothing)) isa AMat && size(v, 1) == 1
+            plotattributes[attr] = vec(v)
+        end
     end
     x, y = coords(shapes)
     join(vs) = reduce((a, b) -> vcat(a, NaN, b), vs)
