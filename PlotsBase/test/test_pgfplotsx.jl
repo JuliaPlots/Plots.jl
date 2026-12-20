@@ -188,6 +188,11 @@ with(:pgfplotsx) do
         @test unique(table.content.data[:, 2]) ≈ [sqrt(10), sqrt(1000)]
     end
 
+    @testset "Heatmap colored between the centers of its cells (#2857)" begin
+        opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap([1 2 3; 4 5 6]; interpolate = true))).contents)).options
+        @test haskey(opt, "surf") && opt["shader"] == "interp" && opt["mesh/rows"] == 5
+    end
+
     @testset "mesh3d of polygons" begin
         pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)])
         table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["patch table"]
