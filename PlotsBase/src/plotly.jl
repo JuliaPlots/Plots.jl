@@ -611,15 +611,15 @@ function plotly_layout(plt::Plot)
             yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
             for series in series_list(sp)
                 (a = series[:arrow]) isa PlotsBase.Arrow || continue
-                color = rgba_string(
-                    plot_color(get_linecolor(series, 1), get_linealpha(series, 1)),
-                )
+                clims = get_clims(sp, series)
                 # plotly takes "x" but not "x1" as `axref`
                 xr, yr = string("x", x_idx == 1 ? "" : x_idx), string("y", y_idx == 1 ? "" : y_idx)
                 x, y = series[:x], series[:y]
                 for (side, xs, ys) in ((:head, x, y), (:tail, reverse(x), reverse(y)))
                     a.side in (side, :both) || continue
-                    PlotsBase.add_arrows(xs, ys) do (x0, y0), (x1, y1)
+                    PlotsBase.add_arrows(xs, ys) do (x0, y0), (x1, y1), i
+                        # the head takes the color of the segment it ends
+                        k = side ≡ :head ? i - 1 : length(x) + 1 - i
                         ann = KW(
                             :x => xscale(x1), :y => yscale(y1),
                             :ax => xscale(x0), :ay => yscale(y0),
@@ -627,7 +627,7 @@ function plotly_layout(plt::Plot)
                             :text => "", :showarrow => true, :arrowhead => 2,
                             :arrowsize => (a.headlength + a.headwidth) / 2,
                             :arrowwidth => get_linewidth(series, 1),
-                            :arrowcolor => color,
+                            :arrowcolor => rgba_string(plot_color(get_linecolor(series, clims, k), get_linealpha(series, k))),
                         )
                         push!(plotattributes_out[:annotations], ann)
                     end
