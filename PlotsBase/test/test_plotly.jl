@@ -541,6 +541,11 @@ Sys.isunix() && with(:plotly) do
         @test s[:x] == 0:3 && s[:y] == 0:2
     end
 
+    @testset "Heatmap colored between the centers of its cells (#2857)" begin
+        @test only(PlotsBase.plotly_series(heatmap(rand(2, 3); interpolate = true)))[:zsmooth] == "best"
+        @test !haskey(only(PlotsBase.plotly_series(heatmap(rand(2, 3)))), :zsmooth)
+    end
+
     @testset "mesh3d connections that do not fit" begin
         mesh(c) = PlotsBase.plotly_series(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = c))
         @test_throws "equally sized arrays" mesh(([0], [1, 2], [2]))

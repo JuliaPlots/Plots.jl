@@ -386,6 +386,21 @@ end
     end
 end
 
+@testset "Heatmap colored between the centers of its cells (#2857)" begin
+    z = [1.0 2 3; 4 5 6]
+    X, Y, Z = PlotsBase.heatmap_interpolation_grid(1:3, :identity, 1:2, :identity, z)
+    @test X == [0.5, 1, 2, 3, 3.5] && Y == [0.5, 1, 2, 2.5] && Z == z[[1, 1, 2, 2], [1, 1, 2, 3, 3]]
+    GRExt = Base.get_extension(PlotsBase, :GRExt)
+    xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(z))
+    @test (first(xe), last(xe), first(ye), last(ye)) == (0.5, 3.5, 0.5, 2.5)
+    @test zq[1, 1] ≈ 1 && zq[end, end] ≈ 6 && all(v -> 1 ≤ v ≤ 6, zq)
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(z; interpolate = true)
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (4, 5)
+    end
+end
+
 @testset "GR keeps the line style under an arrow (#4852)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot([0, 1], [0, 1]; arrow = true, ls = :dash, legend = false))
