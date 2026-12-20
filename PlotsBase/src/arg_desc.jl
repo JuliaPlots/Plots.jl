@@ -53,6 +53,7 @@ const _arg_desc = KW(
     :show_empty_bins => (Bool, "Whether empty bins in a 2D histogram are colored as 0 (true), or transparent (the default)."),
     :contours => (Bool, "Add contours to the side-grids of 3D plots?  Used in surface/wireframe."),
     :contour_labels => (Bool, "Show labels at the contour lines ?"),
+    :interpolate => (Bool, "Colors a heatmap linearly between the centers of its cells, rather than each cell in one color."),
     :subplot => (Union{Integer, Subplot}, "The subplot that this series belongs to."),
     :series_annotations => (Union{AVec, AStr, PlotText}, "These are annotations which are mapped to data points/positions."),
     :primary => (Bool, "Does this count as a 'real series'? For example, you could have a path (primary), and a scatter (secondary) as two separate series, maybe with different data (see `sticks` recipe for an example). The secondary series will get the same color, etc as the primary."),

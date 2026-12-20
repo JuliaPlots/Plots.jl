@@ -157,6 +157,7 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :tick_direction,
         :camera,
         :contour_labels,
+        :interpolate,
         :connections,
         :xformatter,
         :xshowaxis,
@@ -933,6 +934,7 @@ function plotly_series(plt::Plot, series::Series)
         y = PlotsBase.heatmap_edges(y, sp[:yaxis][:scale])
         plotattributes_out[:type] = "heatmap"
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
+        series[:interpolate] && (plotattributes_out[:zsmooth] = "best")
         if (scale = sp[:colorbar_scale]) ∈ _log_scales
             z_log, loglims = plotly_z_log_scaled(scale, z, clims)
             plotattributes_out[:z] = z_log

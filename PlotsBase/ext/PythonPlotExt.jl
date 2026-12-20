@@ -205,6 +205,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :tick_direction,
         :camera,
         :contour_labels,
+        :interpolate,
         :connections,
     ]
 )
@@ -777,9 +778,15 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             aspect,
         ) |> push_h
     elseif st ≡ :heatmap
-        x, y = PlotsBase.heatmap_edges(x, xaxis[:scale], y, yaxis[:scale], size(z))
-        expand_extrema!(xaxis, x)
-        expand_extrema!(yaxis, y)
+        xe, ye = PlotsBase.heatmap_edges(x, xaxis[:scale], y, yaxis[:scale], size(z))
+        expand_extrema!(xaxis, xe)
+        expand_extrema!(yaxis, ye)
+        if series[:interpolate] && x isa AVec
+            x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
+            extrakw[:shading] = "gouraud"
+        else
+            x, y = xe, ye
+        end
         ax.pcolormesh(
             x,
             y,
