@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
+  where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
   the ticks, where it only set the ticks (#2687)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a

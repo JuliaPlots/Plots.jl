@@ -383,6 +383,15 @@ end
         pl = quiver([0, 1], [0, 0]; quiver = ([1, 1], [1, 1]), line_z = [1, 2], c = cgrad([:red, :blue]))
         show(IOBuffer(), MIME("image/png"), pl)
         @test [PythonPlot.pyconvert(Vector{Float64}, t.arrow_patch.get_facecolor()) for t in pl[1].o.texts] == [[1, 0, 0, 1], [0, 0, 1, 1]]
+        # the tail head is drawn at the start of the path
+        for (side, n) in ((:head, 1), (:tail, 1), (:both, 2))
+            pl = plot([0, 1, 2], [0, 1, 0]; arrow = side)
+            show(IOBuffer(), MIME("image/png"), pl)
+            @test length(pl[1].o.texts) == n
+        end
+        pl = plot([0, 1, 2], [0, 1, 0]; arrow = :tail, line_z = [1, 2, 3], c = cgrad([:red, :blue]), colorbar = false)
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(Vector{Float64}, only(pl[1].o.texts).arrow_patch.get_facecolor()) == [1, 0, 0, 1]
     end
 end
 
