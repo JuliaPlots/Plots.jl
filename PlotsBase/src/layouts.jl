@@ -362,23 +362,31 @@ function link_axes!(axes::Axis...)
     return
 end
 
-# figure out which subplots to link
-function link_subplots(a::AbstractArray{AbstractLayout}, axissym::Symbol)
-    subplots = []
-    for l in a
-        while l isa GridLayout && size(l) == (1, 1)
-            l = l[1, 1]
-        end
-        l isa Subplot && push!(subplots, l)
+# the subplot or grid in a cell, through the grids of one cell that composing plots wraps them in
+function unwrap_cell(l)
+    while l isa GridLayout && size(l) == (1, 1)
+        l = l[1, 1]
     end
-    return subplots
+    return l
 end
 
-# for some vector or matrix of layouts, filter only the Subplots and link those axes
-function link_axes!(a::AbstractArray{AbstractLayout}, axissym::Symbol)
-    subplots = link_subplots(a, axissym)
-    axes = [sp.attr[axissym] for sp in subplots]
-    return length(axes) > 0 && link_axes!(axes...)
+leaf_subplots(l::Subplot) = [l]
+leaf_subplots(l::GridLayout) = mapreduce(leaf_subplots, vcat, l.grid; init = Subplot[])
+leaf_subplots(l::AbstractLayout) = Subplot[]
+
+# link the axes of the subplots in a row (`:yaxis`) or column (`:xaxis`) of cells. Grids of the same shape filling
+# it, as plots with layouts of their own put side by side, have their rows or columns linked across one another
+function link_axes!(cells::AbstractVector{AbstractLayout}, axissym::Symbol)
+    cells = map(unwrap_cell, cells)
+    if length(cells) > 1 && all(l -> l isa GridLayout, cells) && allequal(size.(cells))
+        dim = axissym ≡ :yaxis ? 1 : 2
+        for k in axes(first(cells).grid, dim)
+            link_axes!(mapreduce(l -> vec(selectdim(l.grid, dim, k)), vcat, cells), axissym)
+        end
+        return
+    end
+    axs = [sp.attr[axissym] for sp in cells if sp isa Subplot]
+    return isempty(axs) || link_axes!(axs...)
 end
 
 # don't do anything for most layout types
@@ -393,17 +401,9 @@ function link_axes!(layout::GridLayout, link::Symbol)
     link in (:y, :both) && for r in 1:nr
         link_axes!(layout.grid[r, :], :yaxis)
     end
-    link ≡ :square && if (sps = filter(l -> isa(l, Subplot), layout.grid)) |> !isempty
-        base_axis = sps[1][:xaxis]
-        for sp in sps
-            link_axes!(base_axis, sp[:xaxis])
-            link_axes!(base_axis, sp[:yaxis])
-        end
-    end
-    if link ≡ :all
-        link_axes!(layout.grid, :xaxis)
-        link_axes!(layout.grid, :yaxis)
-    end
+    sps = leaf_subplots(layout)
+    link ≡ :square && !isempty(sps) && link_axes!(map(sp -> sp[:xaxis], sps)..., map(sp -> sp[:yaxis], sps)...)
+    link ≡ :all && !isempty(sps) && foreach(a -> link_axes!(map(sp -> sp[a], sps)...), (:xaxis, :yaxis))
     return foreach(l -> link_axes!(l, link), layout.grid)
 end
 

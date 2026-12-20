@@ -2625,8 +2625,12 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
         gr_set_transparency(lc, get_linealpha(series, i))
         lw > 0 || continue
         arrow = series[:arrow] isa Arrow ? series[:arrow] : Arrow(:none, :simple, 1.0, 1.0)
-        arrowside, arrowstyle, arrowsize =
-            arrow.side, arrow.style, (arrow.headlength + arrow.headwidth) / 2
+        arrowstyle, arrowsize = arrow.style, (arrow.headlength + arrow.headwidth) / 2
+        # a path split for its attributes draws its arrows at its ends only
+        goes_on(k) = checkbounds(Bool, x, k) && ok(x[k], y[k], is3d ? z[k] : 0)
+        head = arrow.side in (:head, :both) && !goes_on(last(rng) + 1)
+        tail = arrow.side in (:tail, :both) && !goes_on(first(rng) - 1)
+        arrowside = head && tail ? :both : head ? :head : tail ? :tail : :none
         if is3d
             GR.polyline3d(x[rng], y[rng], z[rng])
             # `GR.drawarrow` is 2d, so it takes the path as projected onto the canvas, where
@@ -2875,9 +2879,9 @@ function gr_draw_surface(series, x, y, z, clims)
                 throw
         end
         fillalpha = get_fillalpha(series)
-        facecolor = map(i -> set_RGBA_alpha(fillalpha, get_fillcolor(series, clims, i, gr_colorbar_scale(series))), eachindex(cns))
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
-        GR.setbordercolorind(gr_getcolorind(get_linecolor(series)))
+        gr_set_bordercolor(get_linecolor(series))
         GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
     else
         throw(ArgumentError("Not handled !"))

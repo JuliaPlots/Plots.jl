@@ -372,6 +372,20 @@ end
         @test any(p -> occursin(last(split(path)), p), setdiff(points(arrow = true), [path]))
     end
 end
+@testset "Arrows of a path colored by line_z (#2925)" begin
+    with(:gr) do
+        svg(; kw...) = sprint(show, MIME("image/svg+xml"), plot([0, 1, 2], [0, 1, 0]; legend = false, colorbar = false, kw...))
+        heads(; kw...) = count("<polyline", svg(; arrow = true, kw...)) - count("<polyline", svg(; kw...))
+        # a head at the end of the path, not at the end of each segment
+        @test heads(line_z = [1, 2, 3]) == heads()
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = quiver([0, 1], [0, 0]; quiver = ([1, 1], [1, 1]), line_z = [1, 2], c = cgrad([:red, :blue]))
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test [PythonPlot.pyconvert(Vector{Float64}, t.arrow_patch.get_facecolor()) for t in pl[1].o.texts] == [[1, 0, 0, 1], [0, 0, 1, 1]]
+    end
+end
+
 @testset "GR keeps the line style under an arrow (#4852)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot([0, 1], [0, 1]; arrow = true, ls = :dash, legend = false))
