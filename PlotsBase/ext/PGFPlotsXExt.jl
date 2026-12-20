@@ -324,7 +324,7 @@ end
 curly(obj) = "{$(string(obj))}"
 
 # anything other than `Function`, `:plain` or `:latex` should map to `:latex` formatter instead
-latex_formatter(formatter::Symbol) = formatter in (:plain, :latex) ? formatter : :latex
+latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si) ? formatter : :latex
 latex_formatter(formatter::Function) = formatter
 
 # values outside of the domain of a scale (`log` of a non-positive number) are handed over as
@@ -525,9 +525,11 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                             sp[:colorbar_ticks] ∉ (:auto, :native, true) ||
                             sp[:colorbar_formatter] ≢ :auto
                     )
+                    # without the common factor pgfplots would add to the labels it no longer writes
                     push!(
                         colorbar_style,
                         "$(letter)ticklabels" => curly(join(cbar_labels, ',')),
+                        "scaled $(letter) ticks" => false,
                     )
                 end
 
@@ -1736,7 +1738,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             vals
         end
         tick_labels = if axis[:showaxis]
-            if is_log_scale && axis[:ticks] ≡ :auto
+            if is_log_scale && axis[:ticks] ≡ :auto && axis[:formatter] ≢ :si
                 labels = wrap_power_labels(labs)
                 if (lab = first(labels)) isa LaTeXString || pgfx_is_inline_math(lab)
                     join(labels, ',')

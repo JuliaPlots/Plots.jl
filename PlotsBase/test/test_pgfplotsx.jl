@@ -498,6 +498,11 @@ with(:pgfplotsx) do
             get_pgf_axes(heatmap(rand(10, 10); colorbar_formatter = x -> "test")),
         )["colorbar style"]
         @test occursin("test", style["yticklabels"])
+        # SI prefixes, without the common factor pgfplots adds to small values or in math mode
+        style = first(get_pgf_axes(heatmap(1.0e-6 .* [1 2; 3 4]; colorbar_formatter = :si)))["colorbar style"]
+        @test occursin("µ", style["yticklabels"]) && !style["scaled y ticks"]
+        axis = first(get_pgf_axes(plot(1:3, [1.0e-6, 1.0e-3, 1]; yscale = :log10, yformatter = :si)))
+        @test axis["yticklabels"] == "{1µ,10µ,100µ,1m,10m,100m,1}"
 
         # a log colorbar scale maps the colors, not only the labels
         z = reshape(collect(0.01:0.01:1), 10, 10)
