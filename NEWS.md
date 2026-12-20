@@ -100,6 +100,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
+  the ticks, where it only set the ticks (#2687)
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
