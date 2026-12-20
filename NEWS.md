@@ -94,6 +94,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
+  `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
+  different sizes, where it took one size only
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)
