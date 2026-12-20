@@ -871,17 +871,24 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         series[:contour_labels] ≡ true && ax.clabel(handle, handle.levels; colors = labelcolors)
 
         # contour fills
-        series[:fillrange] ≢ nothing &&
+        if series[:fillrange] ≢ nothing
+            # fill beyond the outer levels with the end colors, as GR does
+            if isvector(levels)
+                below = ignorenan_minimum(z) < minimum(levels)
+                above = ignorenan_maximum(z) > maximum(levels)
+                extrakw[:extend] = below && above ? "both" : below ? "min" : above ? "max" : "neither"
+            end
             ax.contourf(
-            x,
-            y,
-            z,
-            levelargs...;
-            zorder = zorder + 0.5,
-            label,
-            alpha,
-            extrakw...,
-        ) |> push_h
+                x,
+                y,
+                z,
+                levelargs...;
+                zorder = zorder + 0.5,
+                label,
+                alpha,
+                extrakw...,
+            ) |> push_h
+        end
     elseif st ∈ (:surface, :wireframe)
         if z isa AbstractMatrix
             if !ismatrix(x) || !ismatrix(y)
@@ -1235,6 +1242,12 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 yaxis, cbar.ax.yaxis, :y  # colorbar inherits from y axis
             end
             _py_set_scale(cbar.ax, sp, sp[:colorbar_scale], ticks_letter)
+            if ticks isa NTuple{2, AVec}
+                # matplotlib widens the bar with blank space for ticks beyond its levels
+                lo, hi = PythonCall.pyconvert(Tuple, getproperty(cbar.ax, get_axis(ticks_letter, :lim))())
+                keep = lo .≤ first(ticks) .≤ hi
+                ticks = first(ticks)[keep], last(ticks)[keep]
+            end
             sp[:colorbar_ticks] ≡ :native || _py_set_ticks(sp, cbar.ax, ticks, ticks_letter)
 
             for lab in cbar_axis.get_ticklabels()

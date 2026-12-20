@@ -127,3 +127,20 @@ end
         @test all(f -> f(px) < 0.1, (red, green, blue))
     end
 end
+
+@testset "PythonPlot contourf beyond the outer levels (#2266)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        z = repeat(range(-2, 2, length = 10)', 10)
+        function drawn(levels)
+            pl = contourf(1:10, 1:10, z; levels)
+            PlotsBase.prepare_output(pl)
+            return pl[1]
+        end
+        for (levels, extend) in ((-1:0.5:1, "both"), (-1:0.5:2, "min"), (-2:0.5:1, "max"), (-2:0.5:2, "neither"))
+            @test string(last(drawn(levels)[1][:serieshandle]).extend) == extend
+        end
+        # the colorbar keeps to the levels
+        lims = drawn(-1:0.5:1)[:cbar_handle].ax.get_ylim()
+        @test PythonPlot.pyconvert(Tuple{Float64, Float64}, lims) == (-1, 1)
+    end
+end
