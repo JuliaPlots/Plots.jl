@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
+  legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
   matplotlib got an array of colors rather than numbers and threw
 - PythonPlot backend: `contour` and `contourf` with `clims` and a number of `levels` spread them over `clims`, as GR

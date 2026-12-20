@@ -1429,6 +1429,10 @@ end
         # `colorbar = :legend` follows the legend
         @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :bottom)[1]) ≡ :bottom
         @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :best)[1]) ≡ :right
+        # but stays when the legend is hidden (#2756)
+        sp = heatmap(rand(5, 5); legend = false)[1]
+        @test PlotsBase.hascolorbar(sp) && GRExt.gr_cbar_side(sp) ≡ :right
+        @test !PlotsBase.hascolorbar(heatmap(rand(5, 5); legend = false, colorbar = false)[1])
 
         io = IOContext(IOBuffer(), :color => true)
         z = exp.(10rand(10, 10))
