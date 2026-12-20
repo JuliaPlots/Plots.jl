@@ -133,17 +133,17 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         Commons.ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     end
 
-    # scatter plots don't have a line, but must have a shape
+    # scatter plots don't have a line, and have a shape unless `markershape = :none` is given
     if plotattributes[:seriestype] in (:scatter, :scatterbins, :scatterhist, :scatter3d)
         plotattributes[:linewidth] = 0
-        if plotattributes[:markershape] ≡ :none
+        if plotattributes[:markershape] ≡ :none && !is_explicit(plotattributes, :markershape)
             plotattributes[:markershape] = :circle
         end
     end
 
     # set label, but for the lines of a contour, which the colorbar stands for unless they are given one
     plotattributes[:label] = if stype ≡ :contour && plotattributes[:label] ≡ :auto
-        ""
+        ""  # COV_EXCL_LINE
     else
         Commons.label_to_string.(plotattributes[:label], globalIndex)
     end
@@ -585,11 +585,6 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
     if haskey(plotattributes, :markershape)
         plotattributes[:markershape] =
             Commons._replace_markershape(plotattributes[:markershape])
-        if plotattributes[:markershape] ≡ :none &&
-                get(plotattributes, :seriestype, :path) in
-                (:scatter, :scatterbins, :scatterhist, :scatter3d) #the default should be :auto, not :none, so that :none can be set explicitly and would be respected
-            plotattributes[:markershape] = :circle
-        end
     elseif anymarker
         plotattributes[:markershape_to_add] = :circle  # add it after _apply_recipe
     end
@@ -659,12 +654,6 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
         new_defs[:legend_position] = false
     end
 
-    # dict to store old and new keyword args for anything that changes
-    old_defs = KW()
-    for k in keys(new_defs)
-        old_defs[k] = default(k)
-    end
-
     # save the backend
     old_backend = backend_name()
 
@@ -683,16 +672,18 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
 
         k = :legend
         if arg in (k, :leg)
-            old_defs[k] = default(k)
             new_defs[k] = true
         end
 
         k = :grid
         if arg == k
-            old_defs[k] = default(k)
             new_defs[k] = true
         end
     end
+
+    # `grid` stands for the per axis `xgrid`, `ygrid`..., which are the ones to save and restore
+    preprocess_attributes!(new_defs)
+    old_defs = KW(k => default(k) for k in keys(new_defs))
 
     # now set all those defaults
     default(; new_defs...)

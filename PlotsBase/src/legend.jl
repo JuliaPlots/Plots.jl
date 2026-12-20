@@ -56,6 +56,7 @@ end
 legend_angle(leg::Real) = (leg, :inner)
 legend_angle(leg::Tuple{S, T}) where {S <: Real, T <: Real} = leg
 legend_angle(leg::Tuple{S, Symbol}) where {S <: Real} = leg
+legend_angle(::NamedTuple) = (45, :inner)
 legend_angle(leg::Symbol) = get(
     (
         topleft = (135, :inner),

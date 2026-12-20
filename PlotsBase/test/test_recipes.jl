@@ -734,3 +734,41 @@ end
     @test isequal(s[:x], ref[:x]) && isequal(s[:y], ref[:y])
     @test isequal(plot([5, 6], o; seriestype = :ohlc)[1][1][:x], ref[:x] .+ 4)
 end
+
+@testset "a series type is not supported when a series type it builds on is not" begin
+    PlotsBase.series_recipe_dependencies(:needs_nothing, :no_such_type)
+    try
+        @test PlotsBase.seriestype_supported(PlotsBase.backend(), :needs_nothing) ≡ :no
+        @test PlotsBase.seriestype_supported(PlotsBase.backend(), :histogram) ≡ :recipe
+    finally
+        delete!(PlotsBase._series_recipe_deps, :needs_nothing)
+    end
+end
+
+@testset "markers on sticks in 3d take the z values and the color of the points" begin
+    points, stick = plot(1:3, 1:3, 1:3; seriestype = :sticks, marker = :circle, marker_z = 1:3).series_list
+    @test points[:seriestype] ≡ :scatter3d && points[:z] == 1:3
+    @test stick[:line_z] == repeat(1:3, inner = 3)
+    @test length(plot(1:3, 1:3, 1:3; seriestype = :sticks, series_annotations = ["a", "b", "c"]).series_list) == 2
+end
+
+@testset "step bins path" begin
+    path = PlotsBase._stepbins_path
+    @test_throws "1 longer" path(0.0:3.0, [1.0, 2.0], 0.0, :identity, :identity)
+    x, y = path(0.0:3.0, [1.0, NaN, 2.0], 0.0, :identity, :identity)
+    @test isequal(x, [0, 0, 1, 1, NaN, 2, 2, 3, 3]) && isequal(y, [0, 1, 1, 0, NaN, 0, 2, 2, 0])
+    x, y = path([0.0, 1.0, 10.0], [1.0, 2.0], 0.0, :log10, :identity)  # a log axis starts at 1e-3 for 0
+    @test x == [1.0e-3, 1.0e-3, 1, 1, 10, 10] && y == [0, 1, 1, 2, 2, 0]
+end
+
+@testset "error bars in 3d stay positive on log axes" begin
+    pos(s, k) = minimum(filter(!isnan, s[k]))
+    @test all(>(0), pos(s, :x) for s in plot(1:3, 1:3, 1:3; xerror = 1:3, xscale = :log10).series_list)
+    @test all(>(0), pos(s, :y) for s in plot(1:3, 1:3, 1:3; yerror = 1:3, yscale = :log10).series_list)
+    @test all(>(0), pos(s, :z) for s in plot(1:3, 1:3, 1:3; zerror = 1:3, zscale = :log10).series_list)
+end
+
+@testset "error bars with markerstrokecolor = :auto take the color of the line" begin
+    pl = plot(1:3; yerror = 1, markerstrokecolor = :auto, linecolor = :red)
+    @test pl.series_list[2][:markerstrokecolor] == RGBA(1, 0, 0, 1)
+end

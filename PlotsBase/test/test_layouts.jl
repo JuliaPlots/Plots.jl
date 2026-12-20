@@ -287,3 +287,25 @@ end
     @test length(PlotsBase.twins(c[2])) == 2
     @test string.(getindex.(PlotsBase.legend_series_list(c[3]), :label)) == ["a", "b"]
 end
+
+@testset "Subplots keep 5% of the width of the plot when their padding takes up all of it" begin
+    mm = PlotsBase.mm
+    pl = plot(1:3; left_margin = 40mm, right_margin = 40mm, size = (100, 100))
+    PlotsBase.prepare_output(pl)
+    width(bb) = PlotsBase.Commons.width(bb).value
+    @test width(PlotsBase.plotarea(pl[1])) ≈ 0.05width(PlotsBase.bbox(pl[1]))
+end
+
+@testset "blank lengths need room in the layout" begin
+    pct = PlotsBase.pct
+    @test PlotsBase.recompute_lengths([0pct, 0.5pct, 0pct]) == [0.25pct, 0.5pct, 0.25pct]
+    @test_throws "Not enough length left" PlotsBase.recompute_lengths([0pct, 0pct, 1pct])
+end
+
+@testset "a nested grid of plots takes the width and height it was given" begin
+    pct = PlotsBase.pct
+    pl = plot(plot(1), plot(2), plot(3); layout = @layout([a grid(1, 2){0.3w}]))
+    @test pl.layout.widths[2] == 0.3pct
+    pl = plot(plot(1), plot(2), plot(3); layout = @layout([a; grid(1, 2){0.3h}]))
+    @test pl.layout.heights[2] == 0.3pct
+end
