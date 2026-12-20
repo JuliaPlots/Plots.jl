@@ -858,3 +858,9 @@ end
     @test !lf(plot(1:10; xlims = (5, -Inf)), :x)[2]
     @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
 end
+
+@testset "polar plots of categories put the angles on the ticks" begin
+    pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
+    ticks = PlotsBase.get_ticks(pl[1], :x)
+    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315)
+end
