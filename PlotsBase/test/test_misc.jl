@@ -359,12 +359,17 @@ with(:gr) do
         # github.com/JuliaPlots/Plots.jl/issues/4692: without them, the triangles of the points seen from above
         svg = sprint(show, MIME("image/svg+xml"), mesh3d(x, y, z; fillcolor = :blue))
         @test count("fill=\"#0000ff\"", svg) == 2
+        svg = sprint(show, MIME("image/svg+xml"), mesh3d(x, y, z; c = cgrad([:red, :blue])))
+        @test count("fill=\"#ff0000\"", svg) == 2
         @test_throws "equally sized" show(IOBuffer(), MIME("image/png"), mesh3d(x, y, z; connections = ([0], [1, 2], [2])))
         @test_throws "Unsupported `:connections` type" show(IOBuffer(), MIME("image/png"), mesh3d(x, y, z; connections = 1))
         haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
             pl = mesh3d(x, y, z)
             show(IOBuffer(), MIME("image/png"), pl)
             @test length(only(pl[1][1][:serieshandle]).get_paths()) == 2
+            pl = mesh3d(x, y, z; c = cgrad([:red, :blue]))
+            show(IOBuffer(), MIME("image/png"), pl)
+            @test allequal(eachrow(PythonPlot.pyconvert(Matrix{Float64}, only(pl[1][1][:serieshandle]).get_facecolor())))
         end
 
         # github.com/JuliaPlots/Plots.jl/pull/3835#issue-1002117649

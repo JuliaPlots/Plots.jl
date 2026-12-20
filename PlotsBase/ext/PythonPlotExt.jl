@@ -654,19 +654,19 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             else
                 arrowprops = Dict(
                     "arrowstyle" => "simple,head_length=$(a.headlength),head_width=$(a.headwidth)",
-                    "edgecolor" => edgecolor,
-                    "facecolor" => edgecolor,
                     "linewidth" => linewidth,
                     "linestyle" => linestyle,
                     "shrinkA" => 0,
                     "shrinkB" => 0,
                 )
-                add_arrows(x, y) do xyprev, xy
+                add_arrows(x, y) do xyprev, xy, i
+                    # the head takes the color of the segment it ends
+                    c = _py_color(single_color(get_linecolor(series, clims, i - 1, cbar_scale)), get_linealpha(series, i - 1))
                     ax.annotate(
                         "";
                         xytext = (0.001xyprev[1] + 0.999xy[1], 0.001xyprev[2] + 0.999xy[2]),
                         zorder = 999,
-                        arrowprops,
+                        arrowprops = merge(arrowprops, Dict("edgecolor" => c, "facecolor" => c)),
                         xy,
                     )
                 end
@@ -818,7 +818,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             polygons;
             linewidths,
             edgecolors,
-            facecolors = _py_color(map(i -> get_fillcolor(series, clims, i), eachindex(polygons))),
+            facecolors = _py_color(map(i -> single_color(get_fillcolor(series, clims, i)), eachindex(polygons))),
             zorder,
             alpha,
         ) |>

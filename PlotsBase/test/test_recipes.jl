@@ -90,6 +90,12 @@ end
     sts = [s[:seriestype] for s in pl[1].series_list]
     @test :mesh3d in sts && :path3d in sts
     @test length(only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:connections]) == 2
+    # a value for each polygon, shared by its triangles
+    xs, ys = [0, 1, 1, 0, NaN, 2, 3, 3], [0, 0, 1, 1, NaN, 0, 0, 1]
+    pl = plot(xs, ys, zeros(8); seriestype = :shape, fill_z = [1, 2])
+    @test only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:fill_z] == [1, 1, 2]
+    pl = plot(xs, ys, zeros(8); seriestype = :shape, fillcolor = [:red, :blue])
+    @test only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:fillcolor] == PlotsBase.plot_color.([:red, :red, :blue])
     # with no polygon to fill, only the outline is drawn
     pl = plot([0, 1], [0, 1], [0, 1]; seriestype = :shape)
     @test [s[:seriestype] for s in pl[1].series_list] == [:path3d]
@@ -161,6 +167,11 @@ end
     @test bars(plot(1:3; yerror = (0.1, 0.3))) ≈ [0.9, 1.3, 1.9, 2.3, 2.9, 3.3]
     @test bars(plot(1:3; yerror = ([0.1, 0.2, 0.3], 0.5))) ≈ [0.9, 1.5, 1.8, 2.5, 2.7, 3.5]
     @test isequal(quiver(1:3, 1:3; quiver = (1, 0.5))[1][1][:y], quiver(1:3, 1:3; quiver = (ones(3), fill(0.5, 3)))[1][1][:y])
+    # a `missing` error leaves its point without a bar, and a `missing` among strings is a gap, not a category (#1706)
+    @test bars(plot(1:3; yerror = [0.1, missing, 0.3])) ≈ [0.9, 1.1, 2.7, 3.3]
+    @test bars(plot(1:3; yerror = ([0.1, missing, 0.3], 0.5))) ≈ [0.9, 1.5, 2.7, 3.5]
+    pl = scatter(["a", missing, "c"], [1, 2, 3])
+    @test pl[1][:xaxis][:discrete_values] == ["a", "c"] && isnan(pl[1][1][:x][2])
 end
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457

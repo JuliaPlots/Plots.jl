@@ -1209,7 +1209,7 @@ function polygon_triangles(x, y, z)
 end
 
 @recipe function f(::Type{Val{:shape3d}}, x, y, z)  # COV_EXCL_LINE
-    tris = (map(t -> t .+ (first(r) - 1), polygon_triangles(x[r], y[r], z[r])) for r in DataSeries.iter_segments(x, y, z))
+    tris = [map(t -> t .+ (first(r) - 1), polygon_triangles(x[r], y[r], z[r])) for r in DataSeries.iter_segments(x, y, z)]
     connections = reduce(vcat, tris; init = NTuple{3, Int}[])
     if isempty(connections)
         seriestype := :path3d
@@ -1219,6 +1219,11 @@ end
             seriestype := :path3d
             primary := false
             x, y, z
+        end
+        # a vector gives each polygon a value, as for a shape in 2d, which its triangles share
+        for attr in (_segmenting_vector_attributes..., :fill_z)
+            (v = get(plotattributes, attr, nothing)) isa AVec || continue
+            plotattributes[attr] = [_cycle(v, k) for (k, t) in enumerate(tris) for _ in t]
         end
         seriestype := :mesh3d
         connections := connections
@@ -1402,7 +1407,9 @@ function error_coords(errorbar, errordata, otherdata...)
             odi = _cycle(odj, i)
             nanappend!(od[j], [odi, odi])
         end
-        e1, e2 = error_tuple(_cycle(errorbar, i))
+        e = error_tuple(_cycle(errorbar, i))
+        # a `missing` error leaves the point without a bar
+        e1, e2 = any(ismissing, e) ? (NaN, NaN) : e
         nanappend!(ed, [edi - e1, edi + e2])
     end
     return (ed, od...)

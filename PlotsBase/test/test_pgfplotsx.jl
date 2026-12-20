@@ -194,6 +194,12 @@ with(:pgfplotsx) do
         @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
     end
 
+    @testset "mesh3d with a gradient color" begin
+        pl = mesh3d([0, 1, 1, 0], [0, 0, 1, 1], zeros(4); connections = [(1, 2, 3), (1, 3, 4)], c = cgrad([:red, :blue]))
+        opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test opt["fill"] isa PlotsBase.Colorant && opt["faceted color"] isa PlotsBase.Colorant
+    end
+
     @testset "mesh3d colored face by face (#3480)" begin
         pl = mesh3d(
             [0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5);
@@ -492,6 +498,11 @@ with(:pgfplotsx) do
             get_pgf_axes(heatmap(rand(10, 10); colorbar_formatter = x -> "test")),
         )["colorbar style"]
         @test occursin("test", style["yticklabels"])
+        # SI prefixes, without the common factor pgfplots adds to small values or in math mode
+        style = first(get_pgf_axes(heatmap(1.0e-6 .* [1 2; 3 4]; colorbar_formatter = :si)))["colorbar style"]
+        @test occursin("µ", style["yticklabels"]) && !style["scaled y ticks"]
+        axis = first(get_pgf_axes(plot(1:3, [1.0e-6, 1.0e-3, 1]; yscale = :log10, yformatter = :si)))
+        @test axis["yticklabels"] == "{1µ,10µ,100µ,1m,10m,100m,1}"
 
         # a log colorbar scale maps the colors, not only the labels
         z = reshape(collect(0.01:0.01:1), 10, 10)
@@ -607,6 +618,11 @@ with(:pgfplotsx) do
         pl = plot(1:3, 1:3; quiver = ([1, 1, 1], [1, 1, 1]), seriestype = :quiver, xscale = :log10)
         @test length(plots(pl)) == 3 && all(tips, plots(pl))
         @test tips(only(plots(plot([1, 10, 100], [1, 3, 2]; arrow = true, yscale = :log10))))
+        # arrows with a color of their own, and one that isn't finite left out (#2925)
+        pl = plot(1:3, 1:3; quiver = ([1, NaN, 1], [1, 1, 1]), seriestype = :quiver, line_z = [1, 2, 3], c = cgrad([:red, :blue]))
+        @test [p["color"] for p in plots(pl)] == [RGBA(1, 0, 0, 1), RGBA(0, 0, 1, 1)]
+        pl = plot(1:3, 1:3; quiver = ([1, NaN, 1], [1, 1, 1]), seriestype = :quiver)
+        @test size(only(plots(pl)).data.content.data, 1) == 2
     end
 
     @testset "Annotations" begin
