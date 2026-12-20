@@ -250,6 +250,13 @@ end
     pl = plot(map(i -> plot(plot(i .* (1:3)); title = "$i"), 1:2)..., link = :all)
     @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(pl[2])
     @test PlotsBase.ylims(pl[1]) == PlotsBase.ylims(pl[2])
+
+    # plots with layouts of the same shape side by side link across their rows (#4934)
+    nested(link) = plot(plot(plot([1, 2]), plot([3, 4]); layout = (2, 1)), plot(plot([-1, -2]), plot([3, 9]); layout = (2, 1)); link)
+    lims(pl) = map(PlotsBase.ylims, pl.subplots)
+    l = lims(nested(:y))
+    @test l[1] == l[3] && l[2] == l[4] && l[1] != l[2]
+    @test allequal(lims(nested(:all)))
 end
 
 @testset "grid sizes from a count of plots, explicit widths and heights" begin

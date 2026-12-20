@@ -94,6 +94,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
+  `:both` link the rows or columns of side by side layouts of the same shape, where only the subplots of the outer
+  layout were linked (#4934)
 - A plot with a twin or an inset, put in a layout, keeps each of them once, where they were added again for every
   subplot of the plot, so the legend shared by twins listed the entries of the twin twice
 - PythonPlot backend: `contourf` with `levels` fills the values beyond its outer levels with the end colors, as GR
