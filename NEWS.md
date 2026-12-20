@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `subplot = (2, 3)` puts a series in the subplot of row 2 and column 3 of a grid layout, as `subplot = 6` does in a
+  `layout = (2, 3)` (#2231)
 - `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
   `marker_palette = [:circle, :rect, :utriangle]` (#1509)
 - `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn

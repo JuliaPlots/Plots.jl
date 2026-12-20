@@ -288,6 +288,18 @@ end
     @test string.(getindex.(PlotsBase.legend_series_list(c[3]), :label)) == ["a", "b"]
 end
 
+@testset "a subplot given by its row and column in the grid (#2231)" begin
+    pl = plot(layout = (2, 3))
+    plot!(pl, 1:3; subplot = (2, 1), title = "a")
+    @test length(pl[4].series_list) == 1 && pl[4][:title] == "a"
+    @test [length(sp.series_list) for sp in plot(rand(3, 2); layout = (2, 3), subplot = (1, 2)).subplots] == [0, 2, 0, 0, 0, 0]
+    # below a plot title, and in a plot made of plots
+    pl = plot(plot(1:2), plot(1:3), plot(1:4), plot(1:5); layout = (2, 2), plot_title = "t")
+    plot!(pl, 1:3; subplot = (2, 1))
+    @test length(pl[3].series_list) == 2
+    @test_throws BoundsError plot!(pl, 1:3; subplot = (3, 1))
+end
+
 @testset "Subplots keep 5% of the width of the plot when their padding takes up all of it" begin
     mm = PlotsBase.mm
     pl = plot(1:3; left_margin = 40mm, right_margin = 40mm, size = (100, 100))
