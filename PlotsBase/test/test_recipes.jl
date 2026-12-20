@@ -722,7 +722,12 @@ end
         lens!(pl, [1, 2], [1, 2]; inset = (1, bbox(0.5, 0.5, 0.3, 0.3)), linestyle = :dash, linewidth = 2)
         @test pl[1][2][:linestyle] ≡ :dash && pl[1][2][:linewidth] == 2
         shapes = [Shape([0, 1, 1], [0, 0, 1]), Shape([2, 3, 3], [0, 0, 1])]
-        @test plot(shapes; fillcolor = [:red, :blue])[1][1][:fillcolor] == RGBA(1, 0, 0, 1)
+        # one series, each shape taking its value of a row or column (#3384)
+        for fc in ([:red, :blue], [:red :blue])
+            pl = plot(shapes; fillcolor = fc)
+            @test length(pl.series_list) == 1 && pl[1][1][:fillcolor] == [RGBA(1, 0, 0, 1), RGBA(0, 0, 1, 1)]
+        end
+        @test isequal(plot(shapes)[1][1][:x], [0, 1, 1, NaN, 2, 3, 3])
         @test length(plot(permutedims(shapes)).series_list) == 2
     end
 end

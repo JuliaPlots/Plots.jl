@@ -742,6 +742,9 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
+  shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
+  attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)
 - `x`, `y` and `z` given as vectors have to be of the same length, as their values pair up point by point, but for
   bars, whose `x` can be their edges, one longer: other lengths throw an `ArgumentError`, where GR drew a scatter with
   the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980).
