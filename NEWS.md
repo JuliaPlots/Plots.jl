@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn
+  before the line, where the fill stayed along the old x axis (#2702)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
   edges, on GR, PythonPlot, PGFPlotsX and Plotly (#2857)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
