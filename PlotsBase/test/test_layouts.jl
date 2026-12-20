@@ -274,4 +274,5 @@ end
     c = plot(plot(1:3), pl)
     @test length(c.inset_subplots) == 2
     @test length(PlotsBase.twins(c[2])) == 2
+    @test string.(getindex.(PlotsBase.legend_series_list(c[3]), :label)) == ["a", "b"]
 end
