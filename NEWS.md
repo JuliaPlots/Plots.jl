@@ -92,6 +92,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A plot with a twin or an inset, put in a layout, keeps each of them once, where they were added again for every
+  subplot of the plot, so the legend shared by twins listed the entries of the twin twice
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and

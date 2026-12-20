@@ -266,3 +266,12 @@ end
     @test [h.value for h in pl.layout.heights] ≈ [0.3, 0.7]
     @test_throws "Cannot reuse existing layout" plot(rand(3, 2); layout = pl.layout)
 end
+
+@testset "a plot with a twin or an inset keeps them once in a layout" begin
+    pl = plot(1:3; label = "a")
+    plot!(twinx(pl), 3:-1:1; label = "b")
+    plot!(pl, 1:3; inset = bbox(0.1, 0.1, 0.3, 0.3), subplot = 3)
+    c = plot(plot(1:3), pl)
+    @test length(c.inset_subplots) == 2
+    @test length(PlotsBase.twins(c[2])) == 2
+end
