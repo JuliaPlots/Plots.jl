@@ -187,6 +187,17 @@ Base.empty!(plt::Plot) = foreach(sp -> empty!(sp.series_list), plt.subplots)
 Commons.get_subplot(::Plot, sp::Subplot) = sp
 Commons.get_subplot(plt::Plot, i::Integer) = plt.subplots[i]
 Commons.get_subplot(plt::Plot, k) = plt.spmap[k]
+
+# the subplot in row `i` and column `j` of the layout, below the plot title if there is one
+function Commons.get_subplot(plt::Plot, (i, j)::NTuple{2, Integer})
+    layout = plt[:plot_titleindex] == 0 ? plt.layout : plt.layout[2, 1]
+    sp = layout[i, j]
+    while sp isa GridLayout && size(sp) == (1, 1)  # a plot put in a layout
+        sp = sp[1, 1]
+    end
+    sp isa Subplot || throw(ArgumentError("the layout has no single subplot in row $i and column $j"))
+    return sp
+end
 Commons.series_list(plt::Plot) = plt.series_list
 
 Commons.get_ticks(plt::Plot, s::Symbol) = map(sp -> get_ticks(sp, s), plt.subplots)

@@ -55,7 +55,7 @@ const _arg_desc = KW(
     :contours => (Bool, "Add contours to the side-grids of 3D plots?  Used in surface/wireframe."),
     :contour_labels => (Bool, "Show labels at the contour lines ?"),
     :interpolate => (Bool, "Colors a heatmap linearly between the centers of its cells, rather than each cell in one color."),
-    :subplot => (Union{Integer, Subplot}, "The subplot that this series belongs to."),
+    :subplot => (Union{Integer, NTuple{2, Integer}, Subplot}, "The subplot that this series belongs to, as an index or the row and column of a grid layout."),
     :series_annotations => (Union{AVec, AStr, PlotText}, "These are annotations which are mapped to data points/positions."),
     :primary => (Bool, "Does this count as a 'real series'? For example, you could have a path (primary), and a scatter (secondary) as two separate series, maybe with different data (see `sticks` recipe for an example). The secondary series will get the same color, etc as the primary."),
     :hover => (AVec{AStr}, "Text to display when hovering over each data point."),
@@ -105,6 +105,7 @@ const _arg_desc = KW(
     :foreground_color_subplot => (ColorType, "Base foreground color of the subplot (`:match` matches `:foreground_color`)."),
     :legend_foreground_color => (ColorType, "Foreground color of the legend (`:match` matches `:foreground_color_subplot`)."),
     :foreground_color_title => (ColorType, "Color of subplot title (`:match` matches `:foreground_color_subplot`)."),
+    :marker_palette => (Union{AVec{Symbol}, Symbol}, "The marker shapes `markershape = :auto` cycles through, `:auto` for all the shapes the backend draws."),
     :color_palette => (Union{AVec{ColorType}, Symbol}, "Iterable (cycle through) or color gradient (generate list from gradient) or `:auto` (generate a color list using `Colors.distiguishable_colors` and custom seed colors chosen to contrast with the background). The color palette is a color list from which series colors are automatically chosen."),
     :legend_position => (
         Union{Bool, NTuple{2, Real}, Symbol}, """
