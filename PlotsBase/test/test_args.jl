@@ -268,6 +268,8 @@ end
     @test plot(1:3; fill = (0, 0.3))[1][1][:fillalpha] == 0.3
     @test plot(1:3; legend = :yes)[1][:legend_position] ≡ :best
     @test plot(1:3; legend = (:yes, :no))[1][:legend_position] == (:best, :none)
+    @test plot(1:3; legend = (at = (0.5, 0.5), anchor = "north"))[1][:legend_position] ==
+        (at = (0.5, 0.5), anchor = "north")
     @test scatter(1:3; marker_z = 1:3, markercolor = palette(:tab10), markeralpha = 0.5)[1][1][:markercolor] isa
         PlotsBase.PlotUtils.CategoricalColorGradient
     @test_throws "unsupported symbol foo" plot(1:3; label = :foo)

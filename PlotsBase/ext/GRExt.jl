@@ -1759,7 +1759,10 @@ gr_axes_side_extent(sp, letter, side) =
 
 function gr_legend_pos(sp::Subplot, leg, vp)
     xaxis, yaxis = sp[:xaxis], sp[:yaxis]
-    if (lp = sp[:legend_position]) isa Real
+    if (lp = sp[:legend_position]) isa NamedTuple
+        lp = :topright  # pgfplots' own `at` and `anchor`
+    end
+    if lp isa Real
         return gr_legend_pos(lp, leg, vp)
     elseif lp isa Tuple{<:Real, Symbol}
         axisclearance = if lp[2] ≡ :outer

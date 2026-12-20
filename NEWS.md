@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A legend position given as a NamedTuple, as `legend = (at = (0.5, 0.5), anchor = "north")`, is kept as it is for the
+  PGFPlotsX backend, and drawn at the top right by GR and PythonPlot, where it threw an error
 - GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,
   where GR's dashes, which grow with the width, made it look solid (#4892)
 - PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
