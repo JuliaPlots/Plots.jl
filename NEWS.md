@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
+  as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
+  conversion (#2717)
 - GR backend: `legend_rotation` turns the legend keys by that angle in degrees, their markers staying upright, so
   with `legend_font_rotation = 90` an entry runs up the side of the plot (#3938)
 - Arrays of DynamicQuantities.jl quantities plot with their unit in the axis guide, as Unitful ones do. `yunit = us"km"`
