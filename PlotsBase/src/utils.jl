@@ -233,6 +233,19 @@ heatmap_edges(
     ispolar::Bool = false,
 ) = _heatmap_edges(Val(scale ≡ :identity), v, scale, isedges, ispolar)
 
+# the points an `interpolate`d heatmap is colored between: the centers of its cells, and its outer edges where `z`
+# repeats the outer values, so the whole of each cell is filled, as plotly does
+function heatmap_interpolation_grid(x::AVec, xscale::Symbol, y::AVec, yscale::Symbol, z::AMat)
+    function points(v, edges, scale)
+        length(v) < length(edges) && return vcat(first(edges), v, last(edges))
+        f, invf = scale_inverse_scale_func(scale)
+        return vcat(first(edges), invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2), last(edges))
+    end
+    xe, ye = heatmap_edges(x, xscale, y, yscale, size(z))
+    pad(ax) = vcat(first(ax), ax, last(ax))
+    return points(x, xe, xscale), points(y, ye, yscale), z[pad(axes(z, 1)), pad(axes(z, 2))]
+end
+
 function heatmap_edges(
         x::AVec,
         xscale::Symbol,

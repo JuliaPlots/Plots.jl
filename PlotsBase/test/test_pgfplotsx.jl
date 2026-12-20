@@ -188,6 +188,11 @@ with(:pgfplotsx) do
         @test unique(table.content.data[:, 2]) ≈ [sqrt(10), sqrt(1000)]
     end
 
+    @testset "Heatmap colored between the centers of its cells (#2857)" begin
+        opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap([1 2 3; 4 5 6]; interpolate = true))).contents)).options
+        @test haskey(opt, "surf") && opt["shader"] == "interp" && opt["mesh/rows"] == 5
+    end
+
     @testset "mesh3d of polygons" begin
         pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)])
         table = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))["patch table"]
@@ -972,6 +977,8 @@ end
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
         @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
+        # a number of levels spreads them over `clims`, pgfplots fails on levels beyond them
+        @test occursin("levels={-2.0,-1.0,0.0,1.0,2.0}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = 3, clims = (-2, 2)))
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end

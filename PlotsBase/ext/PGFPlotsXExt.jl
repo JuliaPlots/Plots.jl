@@ -156,6 +156,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :thickness_scaling,
         :camera,
         :contour_labels,
+        :interpolate,
         :connections,
         :thickness_scaling,
         :axis,
@@ -881,15 +882,23 @@ function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func
         f, invf, _ = scale_inverse_scale_func(series[:subplot][get_attr_symbol(letter, :axis)][:scale])
         invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2)
     end
+    z = opt[:z]
+    # a mesh through the centers and the outer edges, shaded linearly between its points
+    interpolate = series[:interpolate] && !ispolar(series) && opt[:x] isa AVec
+    if interpolate
+        scale(letter) = series[:subplot][get_attr_symbol(letter, :axis)][:scale]
+        x, y, z = PlotsBase.heatmap_interpolation_grid(opt[:x], scale(:x), opt[:y], scale(:y), Array(z))
+    end
     push!(
         series_opt,
-        "matrix plot*" => nothing,
+        (interpolate ? "surf" : "matrix plot*") => nothing,
         "mesh/rows" => length(x),
         "mesh/cols" => length(y),
         "point meta" => "\\thisrow{meta}",
         "opacity" => something(get_fillalpha(series), 1.0),
     )
-    args = surface_to_vecs(x, y, opt[:z])
+    interpolate && push!(series_opt, "shader" => "interp")
+    args = surface_to_vecs(x, y, z)
     sf = pgfx_colorbar_scale_func(series[:subplot])
     meta = map(r -> any(!isfinite, r) ? NaN : sf(r[3]), zip(args...))
     for arg in args
@@ -964,11 +973,8 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
         "patch type" => "bilinear",
         "shader" => "flat",
     )
-    if (levels = opt[:levels]) isa Number
-        push!(series_opt["contour filled"], "number" => levels)
-    elseif levels isa AVec
-        push!(series_opt["contour filled"], "levels" => levels)
-    end
+    # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
+    push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
