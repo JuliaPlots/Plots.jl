@@ -1700,13 +1700,13 @@ function gr_add_legend(sp, leg, viewport_area)
             for es in PlotsBase.errorbar_series(series)
                 gr_set_line((lfps / 8) * clamp(get_linewidth(es), min_lw, max_lw), :solid, get_linecolor(es), sp)
                 gr_set_transparency(get_linecolor(es), get_linealpha(es))
-                c = 0.5leg.base_factor
+                c, caps = 0.5leg.base_factor, first(es[:markersize]) > 0
                 if es[:markershape] ≡ :hline
                     GR.polyline(key([0, 0], [-ht, ht])...)
-                    foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
+                    caps && foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
                 else
                     GR.polyline(key([-3c, 3c], [0, 0])...)
-                    foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
+                    caps && foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
                 end
             end
 
@@ -2926,9 +2926,12 @@ end
 # GR has no shading between points, so an `interpolate`d heatmap is sampled on cells fine enough to look smooth
 function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
     X, Y, Z = PlotsBase.heatmap_interpolation_grid(x, xscale, y, yscale, permutedims(z))
-    xe, ye = range(first(X), last(X), n + 1), range(first(Y), last(Y), n + 1)
+    # interpolated and sampled evenly on the scales of the axes, as the cells are drawn
+    (fx, ix), (fy, iy) = scale_inverse_scale_func(xscale)[1:2], scale_inverse_scale_func(yscale)[1:2]
+    xe, ye = range(fx(first(X)), fx(last(X)), n + 1), range(fy(first(Y)), fy(last(Y)), n + 1)
     mids(e) = collect(e[1:(end - 1)] .+ step(e) / 2)
-    return xe, ye, permutedims(reshape(GR.interp2(X, Y, Z, mids(xe), mids(ye), 1), n, n))
+    zq = GR.interp2(fx.(X), fy.(Y), Z, mids(xe), mids(ye), 1)
+    return ix.(xe), iy.(ye), permutedims(reshape(zq, n, n))
 end
 
 function gr_draw_heatmap(series, x, y, z, clims)

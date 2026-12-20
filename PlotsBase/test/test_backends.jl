@@ -383,6 +383,15 @@ end
         pl = quiver([0, 1], [0, 0]; quiver = ([1, 1], [1, 1]), line_z = [1, 2], c = cgrad([:red, :blue]))
         show(IOBuffer(), MIME("image/png"), pl)
         @test [PythonPlot.pyconvert(Vector{Float64}, t.arrow_patch.get_facecolor()) for t in pl[1].o.texts] == [[1, 0, 0, 1], [0, 0, 1, 1]]
+        # the tail head is drawn at the start of the path
+        for (side, n) in ((:head, 1), (:tail, 1), (:both, 2))
+            pl = plot([0, 1, 2], [0, 1, 0]; arrow = side)
+            show(IOBuffer(), MIME("image/png"), pl)
+            @test length(pl[1].o.texts) == n
+        end
+        pl = plot([0, 1, 2], [0, 1, 0]; arrow = :tail, line_z = [1, 2, 3], c = cgrad([:red, :blue]), colorbar = false)
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(Vector{Float64}, only(pl[1].o.texts).arrow_patch.get_facecolor()) == [1, 0, 0, 1]
     end
 end
 
@@ -394,6 +403,9 @@ end
     xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(z))
     @test (first(xe), last(xe), first(ye), last(ye)) == (0.5, 3.5, 0.5, 2.5)
     @test zq[1, 1] ≈ 1 && zq[end, end] ≈ 6 && all(v -> 1 ≤ v ≤ 6, zq)
+    # sampled evenly on a log axis, where even steps in the data crowd the first decades into a sample
+    xe, _, _ = GRExt.gr_interpolated_heatmap([1, 10, 100], :log10, 1:2, :identity, permutedims(z))
+    @test diff(log10.(xe)) ≈ fill(3 / 400, 400)
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)
