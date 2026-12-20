@@ -973,11 +973,8 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
         "patch type" => "bilinear",
         "shader" => "flat",
     )
-    if (levels = opt[:levels]) isa Number
-        push!(series_opt["contour filled"], "number" => levels)
-    elseif levels isa AVec
-        push!(series_opt["contour filled"], "levels" => levels)
-    end
+    # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
+    push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
     return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
