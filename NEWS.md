@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
+  matplotlib got an array of colors rather than numbers and threw
 - PythonPlot backend: `contour` and `contourf` with `clims` and a number of `levels` spread them over `clims`, as GR
   does, where matplotlib spread them over the data, so the colorbar ran past `clims`
 - A legend position given as a NamedTuple, as `legend = (at = (0.5, 0.5), anchor = "north")`, is kept as it is for the

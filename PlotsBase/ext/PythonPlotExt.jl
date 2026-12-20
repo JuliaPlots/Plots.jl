@@ -760,7 +760,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         xmin, xmax = ignorenan_extrema(x)
         ymin, ymax = ignorenan_extrema(y)
         z = if eltype(z) <: Colors.AbstractGray
-            float(z)
+            float.(Colors.gray.(z))  # `float` keeps the gray type once ColorVectorSpace is loaded
         elseif eltype(z) <: Colorant
             rgba = Array{Float64, 3}(undef, size(z)..., 4)
             rgba[:, :, 1] = Colors.red.(z)
