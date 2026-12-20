@@ -90,6 +90,9 @@ end
     sts = [s[:seriestype] for s in pl[1].series_list]
     @test :mesh3d in sts && :path3d in sts
     @test length(only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:connections]) == 2
+    # a value for each polygon, shared by its triangles
+    pl = plot([0, 1, 1, 0, NaN, 2, 3, 3], [0, 0, 1, 1, NaN, 0, 0, 1], zeros(8); seriestype = :shape, fill_z = [1, 2])
+    @test only(s for s in pl[1].series_list if s[:seriestype] ≡ :mesh3d)[:fill_z] == [1, 1, 2]
     # with no polygon to fill, only the outline is drawn
     pl = plot([0, 1], [0, 1], [0, 1]; seriestype = :shape)
     @test [s[:seriestype] for s in pl[1].series_list] == [:path3d]
