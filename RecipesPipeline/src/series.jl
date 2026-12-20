@@ -22,8 +22,8 @@ function _prepare_series_data(a::AbstractArray{T}) where {T <: MaybeNumber}
 end
 _prepare_series_data(a::Base.SkipMissing) = collect(a)
 _prepare_series_data(a::AbstractArray{<:Missing}) = fill(NaN, axes(a))
-_prepare_series_data(a::AbstractArray{<:MaybeString}) =
-    replace(x -> ismissing(x) ? "" : x, a)
+# a `missing` string is a gap, as a `missing` number is, rather than a category of its own
+_prepare_series_data(a::AbstractArray{<:MaybeString}) = map(x -> ismissing(x) ? NaN : x, a)
 _prepare_series_data(s::Surface{<:AMat{<:MaybeNumber}}) =
     Surface(_prepare_series_data(s.surf))
 _prepare_series_data(s::Surface) = s  # non-numeric Surface, such as an image
