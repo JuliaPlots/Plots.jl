@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
+  `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
+  such paths and of steps with markers, where they showed the line alone (#2523)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its

@@ -1772,7 +1772,8 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             push_h(patch)
         elseif series[:seriestype] ∈ _py_legend_series
             has_line = get_linewidth(series) > 0
-            marker = _py_marker(_cycle(series[:markershape], 1))
+            # a path whose markers are a series of their own, as steps or `markevery`, keeps them in its key
+            marker = _py_marker(_cycle(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
             mc = _py_color(
                 single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
                 get_markeralpha(series),

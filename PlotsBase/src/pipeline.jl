@@ -67,6 +67,7 @@ function RecipesPipeline.process_userrecipe!(plt::Plot, kw_list, kw)
     push!(kw_list, kw)
     _add_errorbar_kw(kw_list, kw)
     _add_smooth_kw(kw_list, kw)
+    _add_markevery_kw(kw_list, kw)
     return nothing
 end
 
@@ -123,6 +124,25 @@ function _add_errorbar_kw(kw_list::Vector{KW}, kw::AKW)
             end
         end
     end
+end
+
+# the markers of a path with `markevery` are a scatter of every n-th or of the given points, the path keeps its marker
+# for the legend
+function _add_markevery_kw(kw_list::Vector{KW}, kw::AKW)
+    i = series_idx(kw_list, kw)
+    (me = slice_arg(get(kw, :markevery, nothing), i)) ≡ nothing && return
+    (ms = slice_arg(get(kw, :markershape, :none), i)) ≡ :none && return
+    (st = get(kw, :seriestype, :path)) in (:path, :path3d) || return
+    n = length(kw[:y])
+    idx = me isa Integer ? (1:me:n) : me
+    mkw = copy(kw)
+    kw[:legend_markershape], kw[:markershape] = ms, :none
+    for k in (:x, :y, :z, :marker_z, Commons._segmenting_vector_attributes...)
+        (v = get(mkw, k, nothing)) isa AVec && length(v) == n && (mkw[k] = v[idx])
+    end
+    merge!(mkw, KW(:seriestype => st ≡ :path ? :scatter : :scatter3d, :label => "", :primary => false))
+    merge!(mkw, KW(:fillrange => nothing, :ribbon => nothing, :markevery => nothing, :series_annotations => nothing))
+    return push!(kw_list, mkw)
 end
 
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
