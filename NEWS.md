@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
+  `with(:grid)` set them all to the value of `grid`
 - A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
   a scatter without a shape still gets circles (#994)
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
