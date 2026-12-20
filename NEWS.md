@@ -5,7 +5,7 @@
 
 ### Features
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
-  edges, on GR, PythonPlot, PGFPlotsX and Plotly (#2857)
+  edges, on GR, PythonPlot, PGFPlotsX and Plotly, also on log axes (#2857)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
 - `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
   as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
