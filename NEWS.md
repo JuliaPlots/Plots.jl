@@ -94,6 +94,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
+  segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
+  `quiver` were left out, and GR drew a head at the end of each segment (#2925)
 - A plot with a twin or an inset, put in a layout, keeps each of them once, where they were added again for every
   subplot of the plot, so the legend shared by twins listed the entries of the twin twice
 - PythonPlot backend: `contourf` with `levels` fills the values beyond its outer levels with the end colors, as GR
