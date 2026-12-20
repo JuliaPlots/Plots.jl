@@ -824,6 +824,16 @@ end
     @test sp[1][:z].surf == [0.5 1.5; 1.5 2.5] && sp[:zaxis][:discrete_values] == ["a", "b", "c"]
 end
 
+@testset "a range given to an axis argument sets the ticks and the limits (#2687)" begin
+    pl = plot(rand(10) .* 30 .+ 30; xaxis = 30:5:60, yaxis = ((20, 70), 30:5:60))
+    @test xlims(pl) == (30, 60) && pl[1][:xaxis][:ticks] == 30:5:60
+    @test ylims(pl) == (20, 70) && pl[1][:yaxis][:ticks] == 30:5:60
+    pl = plot(rand(10) .* 30 .+ 30; xticks = 30:5:60, xlims = (20, 70), axis = 30:5:60)
+    @test xlims(pl) == (20, 70) && ylims(pl) == (30, 60)
+    @test PlotsBase.get_ticks(pl[1], pl[1][:xaxis])[1] == collect(30:5:60)
+    @test PlotsBase.axis_limits(plot(1:10; xticks = 2:2:8)[1], :x)[1] < 2
+end
+
 @testset "ticks given as categories go at their positions (#3548)" begin
     s = string.(2000:2010)
     ticks(t) = (pl = plot(s, 1:11; xticks = t); PlotsBase.prepare_output(pl); PlotsBase.get_ticks(pl[1], pl[1][:xaxis]))
@@ -847,4 +857,10 @@ end
     @test [PlotsBase.axis_limits(sp, :x) for sp in pl.subplots] == [(1, 10), (1, 10)]
     @test !lf(plot(1:10; xlims = (5, -Inf)), :x)[2]
     @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
+end
+
+@testset "polar plots of categories put the angles on the ticks" begin
+    pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
+    ticks = PlotsBase.get_ticks(pl[1], :x)
+    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315)
 end

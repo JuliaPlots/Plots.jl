@@ -1600,7 +1600,7 @@ end
 
 ## Legend
 
-gr_legend_bbox(xpos, ypos, leg) = GR.drawrect(
+gr_legend_bbox(xpos, ypos, leg) = GR.drawrect(  # COV_EXCL_LINE, drawn for debugging only
     xpos - leg.space - leg.span,  # see ref(1)
     xpos + leg.textw,
     ypos - 0.5leg.dy,
@@ -1669,7 +1669,8 @@ function gr_add_legend(sp, leg, viewport_area)
             lw = get_linewidth(series)
             ls = get_linestyle(series)
             la = get_linealpha(series)
-            clamped_lw = (lfps / 8) * clamp(lw, min_lw, max_lw)
+            # GR scales the dashes with the width and rounds their ends, so a thicker key of a dashed line looks solid
+            clamped_lw = (lfps / 8) * clamp(lw, min_lw, ls ≡ :solid ? max_lw : min(max_lw, 2))
             gr_set_line(clamped_lw, ls, lc, sp)  # see github.com/JuliaPlots/Plots.jl/issues/3003
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
             kx = xpos - leg.space - 0.5leg.span
@@ -1699,13 +1700,13 @@ function gr_add_legend(sp, leg, viewport_area)
             for es in PlotsBase.errorbar_series(series)
                 gr_set_line((lfps / 8) * clamp(get_linewidth(es), min_lw, max_lw), :solid, get_linecolor(es), sp)
                 gr_set_transparency(get_linecolor(es), get_linealpha(es))
-                c = 0.5leg.base_factor
+                c, caps = 0.5leg.base_factor, first(es[:markersize]) > 0
                 if es[:markershape] ≡ :hline
                     GR.polyline(key([0, 0], [-ht, ht])...)
-                    foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
+                    caps && foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
                 else
                     GR.polyline(key([-3c, 3c], [0, 0])...)
-                    foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
+                    caps && foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
                 end
             end
 
@@ -1758,7 +1759,10 @@ gr_axes_side_extent(sp, letter, side) =
 
 function gr_legend_pos(sp::Subplot, leg, vp)
     xaxis, yaxis = sp[:xaxis], sp[:yaxis]
-    if (lp = sp[:legend_position]) isa Real
+    if (lp = sp[:legend_position]) isa NamedTuple
+        lp = :topright  # pgfplots' own `at` and `anchor`
+    end
+    if lp isa Real
         return gr_legend_pos(lp, leg, vp)
     elseif lp isa Tuple{<:Real, Symbol}
         axisclearance = if lp[2] ≡ :outer
@@ -2057,24 +2061,18 @@ function gr_set_space3d(sp, log = false)
     fov = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? NaN : 30
     cam = (PlotsBase.isortho(sp) || PlotsBase.isautop(sp)) ? 0 : NaN
     GR.setspace3d(-90 + azimuth, 90 - elevation, fov, cam)
-    gr_set_aspect3d(sp, -90 + azimuth, 90 - elevation, fov, cam, ((x_min, x_max), (y_min, y_max), (z_min, z_max)))
+    gr_set_aspect3d(sp, -90 + azimuth, 90 - elevation, fov, ((x_min, x_max), (y_min, y_max), (z_min, z_max)))
     return gr_set_projectiontype(sp)
 end
 
 # `GR.setspace3d` fits the axes box to a cube, so an aspect ratio sizes the box by the axis spans, as
 # PythonPlot and Plotly do, through the scale factors and the camera that `GR.setspace3d` derives from them
-function gr_set_aspect3d(sp, ϕ, θ, fov, cam, lims)
+function gr_set_aspect3d(sp, ϕ, θ, fov, lims)
     (ratio = get_aspect_ratio(sp)) ∈ (:none, :auto) && return
     box = axis_spans(sp) .* (1, ratio ≡ :equal ? 1 : ratio, 1)
     s = map((b, (lo, hi)) -> 2b / maximum(box) / (hi - lo), box, lims)
     f = map(((lo, hi), sᵢ) -> (lo + hi) / 2 * sᵢ, lims, s)
-    d = if !(isnan(cam) || iszero(cam))
-        cam
-    elseif isnan(fov) || iszero(fov)
-        √3
-    else
-        abs(√3 / sind(fov / 2))
-    end
+    d = isnan(fov) ? √3 : abs(√3 / sind(fov / 2))
     GR.settransformationparameters(
         f[1] + d * sind(θ) * cosd(ϕ), f[2] + d * sind(θ) * sind(ϕ), f[3] + d * cosd(θ),
         -cosd(ϕ) * cosd(θ), -sind(ϕ) * cosd(θ), sind(θ),
@@ -2889,7 +2887,7 @@ function gr_draw_surface(series, x, y, z, clims)
         gr_set_bordercolor(get_linecolor(series))
         GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
     else
-        throw(ArgumentError("Not handled !"))
+        throw(ArgumentError("Not handled !"))  # COV_EXCL_LINE
     end
     return nothing
 end
@@ -2925,9 +2923,12 @@ end
 # GR has no shading between points, so an `interpolate`d heatmap is sampled on cells fine enough to look smooth
 function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
     X, Y, Z = PlotsBase.heatmap_interpolation_grid(x, xscale, y, yscale, permutedims(z))
-    xe, ye = range(first(X), last(X), n + 1), range(first(Y), last(Y), n + 1)
+    # interpolated and sampled evenly on the scales of the axes, as the cells are drawn
+    (fx, ix), (fy, iy) = scale_inverse_scale_func(xscale)[1:2], scale_inverse_scale_func(yscale)[1:2]
+    xe, ye = range(fx(first(X)), fx(last(X)), n + 1), range(fy(first(Y)), fy(last(Y)), n + 1)
     mids(e) = collect(e[1:(end - 1)] .+ step(e) / 2)
-    return xe, ye, permutedims(reshape(GR.interp2(X, Y, Z, mids(xe), mids(ye), 1), n, n))
+    zq = GR.interp2(fx.(X), fy.(Y), Z, mids(xe), mids(ye), 1)
+    return ix.(xe), iy.(ye), permutedims(reshape(zq, n, n))
 end
 
 function gr_draw_heatmap(series, x, y, z, clims)

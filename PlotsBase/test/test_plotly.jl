@@ -536,6 +536,10 @@ Sys.isunix() && with(:plotly) do
         @test first.(cs(cgrad(:viridis, 3; categorical = true))) ≈ [0, 1 / 3, 1 / 3, 2 / 3, 2 / 3, 1]
     end
 
+    @testset "Error bars without caps (#2156)" begin
+        @test all(s -> s[:mode] == "lines", PlotsBase.plotly_series(plot(1:3; xerror = 0.3, errorbar_capsize = 0)))
+    end
+
     @testset "Heatmap given the edges of its cells" begin
         s = only(PlotsBase.plotly_series(heatmap(0:3, 0:2, rand(2, 3))))
         @test s[:x] == 0:3 && s[:y] == 0:2

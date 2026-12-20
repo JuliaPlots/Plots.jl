@@ -613,6 +613,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # pass in an integer value as an arg, but a levels list as a keyword arg
     levels = series[:levels]
+    # within given `clims` the levels spread over them, as on GR, where matplotlib spreads them over the data
+    if isscalar(levels) && iscontour(series) && sp[:clims] ≢ :auto
+        levels = collect(contour_levels(series, clims))
+    end
     levelargs = isscalar(levels) ? levels : ()
     isvector(levels) && (extrakw[:levels] = levels)
 
@@ -660,16 +664,20 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     "shrinkA" => 0,
                     "shrinkB" => 0,
                 )
-                add_arrows(x, y) do xyprev, xy, i
-                    # the head takes the color of the segment it ends
-                    c = _py_color(single_color(get_linecolor(series, clims, i - 1, cbar_scale)), get_linealpha(series, i - 1))
-                    ax.annotate(
-                        "";
-                        xytext = (0.001xyprev[1] + 0.999xy[1], 0.001xyprev[2] + 0.999xy[2]),
-                        zorder = 999,
-                        arrowprops = merge(arrowprops, Dict("edgecolor" => c, "facecolor" => c)),
-                        xy,
-                    )
+                for (side, xs, ys) in ((:head, x, y), (:tail, reverse(x), reverse(y)))
+                    a.side in (side, :both) || continue
+                    add_arrows(xs, ys) do xyprev, xy, i
+                        # the head takes the color of the segment it ends
+                        k = side ≡ :head ? i - 1 : length(x) + 1 - i
+                        c = _py_color(single_color(get_linecolor(series, clims, k, cbar_scale)), get_linealpha(series, k))
+                        ax.annotate(
+                            "";
+                            xytext = (0.001xyprev[1] + 0.999xy[1], 0.001xyprev[2] + 0.999xy[2]),
+                            zorder = 999,
+                            arrowprops = merge(arrowprops, Dict("edgecolor" => c, "facecolor" => c)),
+                            xy,
+                        )
+                    end
                 end
             end
         end
@@ -752,7 +760,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         xmin, xmax = ignorenan_extrema(x)
         ymin, ymax = ignorenan_extrema(y)
         z = if eltype(z) <: Colors.AbstractGray
-            float(z)
+            float.(Colors.gray.(z))  # `float` keeps the gray type once ColorVectorSpace is loaded
         elseif eltype(z) <: Colorant
             rgba = Array{Float64, 3}(undef, size(z)..., 4)
             rgba[:, :, 1] = Colors.red.(z)
