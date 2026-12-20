@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- GR backend: `legend_rotation` turns the legend keys by that angle in degrees, their markers staying upright, so
+  with `legend_font_rotation = 90` an entry runs up the side of the plot (#3938)
 - Arrays of DynamicQuantities.jl quantities plot with their unit in the axis guide, as Unitful ones do. `yunit = us"km"`
   picks the unit of an axis, and the series added to it are converted, or throw for another dimension (#5067)
 - GR's subplot `extra_kwargs` can set physical distances for the x and y axis titles on any side

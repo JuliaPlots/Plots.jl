@@ -136,6 +136,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :legend_column,
         :legend_order,
         :legend_markersize,
+        :legend_rotation,
         :legend_font,
         :legend_title,
         :legend_title_font_color,
@@ -1607,6 +1608,12 @@ gr_legend_bbox(xpos, ypos, leg) = GR.drawrect(
 
 const gr_lw_clamp_factor = Ref(5)
 
+# the points at `u` along and `v` across the line of a legend key centered at `(x, y)`, turned by `θ` degrees
+function gr_legend_key_points(x, y, θ, u, v)
+    s, c = sincosd(θ)
+    return x .+ c .* u .- s .* v, y .+ s .* u .+ c .* v
+end
+
 function gr_add_legend(sp, leg, viewport_area)
     sp[:legend_position] ∈ (:none, :inline) && return
     GR.savestate()
@@ -1645,7 +1652,7 @@ function gr_add_legend(sp, leg, viewport_area)
         rotated = !iszero(sp[:legend_font_rotation])
         gr_set_font(legendfont(sp), sp; halign = rotated ? :hcenter : :left, valign = :center)
 
-        lft, rgt, bot, top = -leg.space - leg.span, -leg.space, -0.4leg.pady, 0.4leg.pady
+        hl, ht = 0.5leg.keylen, 0.4leg.pady  # half the length and thickness of a key
         lfps = sp[:legend_font_size]
 
         min_lw = DEFAULT_LINEWIDTH[] / gr_lw_clamp_factor[]
@@ -1664,20 +1671,14 @@ function gr_add_legend(sp, leg, viewport_area)
             clamped_lw = (lfps / 8) * clamp(lw, min_lw, max_lw)
             gr_set_line(clamped_lw, ls, lc, sp)  # see github.com/JuliaPlots/Plots.jl/issues/3003
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
+            kx = xpos - leg.space - 0.5leg.span
+            key(u, v) = gr_legend_key_points(kx, ypos, sp[:legend_rotation], u, v)
 
             # a ribbon gets the line alone, unless the line can't be seen
             if (st ≡ :shape || series[:fillrange] ≢ nothing) && (series[:ribbon] ≡ nothing || la == 0 || lw == 0)
                 (fc = get_fillcolor(series, clims, 1, gr_colorbar_scale(series))) |> gr_set_fill
                 gr_set_fillstyle(get_fillstyle(series, 0))
-                l, r = xpos + lft, xpos + rgt
-                b, t = ypos + bot, ypos + top
-                #   4     <--     3
-                # (l,t) ------- (r,t)
-                #   |             |
-                #   |             |
-                # (l,b) ------- (r,b)
-                #   1     -->     2
-                x, y = [l, r, r, l, l], [b, b, t, t, b]
+                x, y = key([-hl, hl, hl, -hl, -hl], [-ht, -ht, ht, ht, -ht])
                 gr_set_transparency(fc, get_fillalpha(series))
                 gr_polyline(x, y, GR.fillarea)
                 gr_set_transparency(lc, la)
@@ -1690,20 +1691,20 @@ function gr_add_legend(sp, leg, viewport_area)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
-                lw > 0 && GR.polyline(xpos .+ [lft, rgt], ypos .+ (filled ? [top, top] : [0, 0]))
+                lw > 0 && GR.polyline(key([-hl, hl], filled ? [ht, ht] : [0, 0])...)
             end
 
             # the error bars cross the key under the marker, with caps as on the plot
             for es in PlotsBase.errorbar_series(series)
                 gr_set_line((lfps / 8) * clamp(get_linewidth(es), min_lw, max_lw), :solid, get_linecolor(es), sp)
                 gr_set_transparency(get_linecolor(es), get_linealpha(es))
-                x0, c = xpos - 2leg.base_factor, 0.5leg.base_factor
+                c = 0.5leg.base_factor
                 if es[:markershape] ≡ :hline
-                    GR.polyline([x0, x0], ypos .+ [bot, top])
-                    foreach(y -> GR.polyline(x0 .+ [-c, c], [ypos + y, ypos + y]), (bot, top))
+                    GR.polyline(key([0, 0], [-ht, ht])...)
+                    foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
                 else
-                    GR.polyline(x0 .+ [-3c, 3c], [ypos, ypos])
-                    foreach(x -> GR.polyline([x0 + x, x0 + x], ypos .+ [-0.5top, 0.5top]), (-3c, 3c))
+                    GR.polyline(key([-3c, 3c], [0, 0])...)
+                    foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
                 end
             end
 
@@ -1717,7 +1718,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 else
                     msz = PlotsBase.legend_markersize(sp, series)  # not capped and keeps the stroke of the series
                 end
-                gr_draw_marker(series, xpos - 2leg.base_factor, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
+                gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))
@@ -1887,13 +1888,19 @@ function gr_get_legend_geometry(vp, sp)
     #               (xpos,ypos)
 
     pad = 1base_factor  # legend padding
-    span = 3base_factor  # horizontal span of the legend line: line x marker x line = 3base_factor
+    keylen = span = 3base_factor  # length and horizontal span of the legend line: line x marker x line = 3base_factor
     space = 0.5base_factor  # white space between text and legend / markers
 
     # increment between each legend entry
     ekw = sp[:extra_kwargs]
     dy = texth * get(ekw, :legend_hfactor, 1)
     pady = iszero(sp[:legend_font_rotation]) ? dy : lineh * get(ekw, :legend_hfactor, 1)
+    # a turned key, 0.8pady thick when filled, takes the room of its bounding box, and of a line for its marker
+    if !iszero(sp[:legend_rotation])
+        s, c = abs.(sincosd(sp[:legend_rotation]))
+        span = max(keylen * c + 0.8pady * s, pady)
+        dy = max(dy, keylen * s + 0.8pady * c)
+    end
     span_hspace = span + pad  # part of the horizontal increment
     dx = (textw + (vertical ? 0 : span_hspace)) * get(ekw, :legend_wfactor, 1)
 
@@ -1901,7 +1908,7 @@ function gr_get_legend_geometry(vp, sp)
     # We are trying to get markers to not be larger than half the line length.
     # 1 / leg.dy translates base_factor to line length units (important in the context of size kwarg)
     # gr_legend_marker_to_line_factor is an empirical constant to translate between line length unit and marker size unit
-    base_markersize = gr_legend_marker_to_line_factor[] * span / pady  # NOTE: arbitrarily based on horizontal measures !
+    base_markersize = gr_legend_marker_to_line_factor[] * keylen / pady  # NOTE: arbitrarily based on horizontal measures !
 
     entries = has_title + nseries  # number of legend entries
 
@@ -1924,6 +1931,7 @@ function gr_get_legend_geometry(vp, sp)
         space,
         texth,
         textw,
+        keylen,
         span,
         pad,
         dy,

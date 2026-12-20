@@ -621,6 +621,24 @@ end
     end
 end
 
+@testset "GR turns the legend keys by `legend_rotation` (#3938)" begin
+    with(:gr) do
+        polylines(svg, c) = [
+            [parse.(Float64, m.captures) for m in eachmatch(r"([\d.]+),([\d.]+)", t.match)]
+                for t in eachmatch(Regex("<polyline[^>]*$c[^>]*>"), svg)
+        ]
+        for θ in (0, 90)
+            svg = sprint(show, MIME("image/svg+xml"), plot(1:3; label = "a", lc = :red, legend_rotation = θ, legend_foreground_color = :blue))
+            key = only(filter(p -> length(p) == 2, polylines(svg, "#ff0000")))
+            ((kx0, kx1), (ky0, ky1)), ((bx0, bx1), (by0, by1)) = map((key, only(polylines(svg, "#0000ff")))) do p
+                extrema(first.(p)), extrema(last.(p))
+            end
+            @test θ == 0 ? ky0 == ky1 : kx0 == kx1
+            @test bx0 < kx0 ≤ kx1 < bx1 && by0 < ky0 ≤ ky1 < by1
+        end
+    end
+end
+
 @testset "GR draws the guide of a 3d axis along it (#4413)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), surface(1:3, 1:3, (x, y) -> x + y; xguide = "a long x guide", xguidefontcolor = :red))

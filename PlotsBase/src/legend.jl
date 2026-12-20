@@ -8,6 +8,7 @@
     column = 1
     order = :normal
     markersize = :auto
+    rotation = 0
 end :match = (
     :legend_font_family,
     :legend_font_color,
