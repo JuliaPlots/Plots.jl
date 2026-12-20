@@ -194,6 +194,12 @@ with(:pgfplotsx) do
         @test split(table, r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
     end
 
+    @testset "mesh3d with a gradient color" begin
+        pl = mesh3d([0, 1, 1, 0], [0, 0, 1, 1], zeros(4); connections = [(1, 2, 3), (1, 3, 4)], c = cgrad([:red, :blue]))
+        opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test opt["fill"] isa PlotsBase.Colorant && opt["faceted color"] isa PlotsBase.Colorant
+    end
+
     @testset "mesh3d colored face by face (#3480)" begin
         pl = mesh3d(
             [0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5);
