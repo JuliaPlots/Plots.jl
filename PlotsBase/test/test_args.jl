@@ -303,6 +303,15 @@ end
     @test labels(plot(rand(3, 2); label = ["a", "b"])) == labels(plot(rand(3, 2); label = ["a" "b"])) == ["a", "b"]
 end
 
+@testset "markers at every n-th point of a path (#2523)" begin
+    x = range(0, 1, 21)
+    line, marks = plot(x, x .^ 2; marker = :circle, markevery = 5).series_list
+    @test line[:markershape] ≡ :none && line[:legend_markershape] ≡ :circle && line[:primary]
+    @test marks[:seriestype] ≡ :scatter && marks[:x] == x[1:5:21] && !marks[:primary]
+    @test plot(x, x; marker = :circle, markevery = [1, 21]).series_list[2][:y] == [0, 1]
+    @test length(plot(x, x; markevery = 5).series_list) == 1  # nothing to mark
+end
+
 @testset "markershape = :auto cycles through marker_palette (#1509)" begin
     shapes(pl) = [s[:markershape] for s in pl.series_list]
     @test shapes(plot(rand(3, 3); markershape = :auto, marker_palette = [:rect, :utriangle])) == [:rect, :utriangle, :rect]
