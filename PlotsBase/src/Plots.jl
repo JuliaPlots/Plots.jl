@@ -212,6 +212,9 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
 
+    # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
+    plt[:size] = map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), plt[:size])
+
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])
     plt[:foreground_color] = fg_color(plt.attr)
