@@ -94,6 +94,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A `shape` in 3d given a vector, as `fill_z` or `fillcolor`, takes a value of it for each polygon, as in 2d, where its
+  triangles took one each, so the polygons came out in several colors or the plot threw a `BoundsError`
 - GR, PythonPlot and PGFPlotsX backends: `mesh3d` and `shape3d` with a gradient color, as `c = :viridis`, take one
   color of it, as a `shape` does, where they threw
 - A plot with a twin or an inset, put in a layout, keeps each of them once, where they were added again for every
