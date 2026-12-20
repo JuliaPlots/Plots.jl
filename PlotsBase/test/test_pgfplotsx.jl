@@ -985,3 +985,33 @@ end
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end
 end
+
+@testset "PGFPlotsX positions legends, titles and colorbars, adds series code and scales colors of negative data" begin
+    with(:pgfplotsx) do
+        axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options
+        r = 1:3
+        @test axis_options(r; legend_position = (0.2, 0.3))["legend style"]["at"] == "{(0.2, 0.3)}"
+        @test axis_options(r; legend_position = (30, :inner))["legend style"]["anchor"] == "north east"
+        title = axis_options(r; title = "a", titlelocation = (at = (0.2, 0.9), anchor = :north))["title style"]
+        @test (title["at"], title["anchor"]) == ("{(0.2, 0.9)}", "north")
+        @test axis_options(r; title = "a", titlelocation = (0.2, 0.9))["title style"]["anchor"] == "south"
+
+        cbar = axis_options(r, r, rand(3, 3); seriestype = :heatmap, colorbar = :top)["colorbar style"]
+        @test cbar["at"] == "(0.5, 1.05)"
+        cbar = axis_options(r, r, rand(3, 3); seriestype = :heatmap, colorbar_ticks = :none)["colorbar style"]
+        @test cbar["ytick style"] == "{draw=none}"
+        # a log scale leaves out what is not positive
+        opts = axis_options(r, r, [-1 1 2; 3 4 5; 6 7 8]; seriestype = :heatmap, colorbar_scale = :log10)
+        @test (opts["point meta min"], opts["point meta max"]) == (0, log10(8))
+
+        series = last(only(get_pgf_axes(plot(r; extra_kwargs = Dict(:series => Dict(:add => "\\node at (0,0) {x};"))))).contents)
+        @test occursin("\\node at (0,0) {x};", sprint(PGFPlotsX.print_tex, series))
+
+        # polar axes take degrees, also for fills and minor ticks
+        opts = axis_options(r, r; proj = :polar, minorticks = true)
+        @test endswith(opts["extra x ticks"], "360.0,405.0}")
+        fill = first(only(get_pgf_axes(plot(r, r; proj = :polar, fillrange = 0))).contents)
+        @test occursin("(57.29577951308232,1)", sprint(PGFPlotsX.print_tex, fill))
+        @test length(only(get_pgf_axes(plot(r; seriestype = :straightline, fillrange = 0))).contents) == 2
+    end
+end

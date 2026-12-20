@@ -533,3 +533,8 @@ end
     @test_throws ErrorException PlotsBase.DF.df_helper(:x, :y)
     @test PlotsBase.DF.column_names(Any[(a = 1,)]) == (:a,)
 end
+
+@testset "anynan skips arguments that have no NaN" begin
+    @test !PlotsBase.Commons.anynan(1, (["a"],))
+    @test PlotsBase.Commons.anynan(1, ([NaN], ["a"]))
+end

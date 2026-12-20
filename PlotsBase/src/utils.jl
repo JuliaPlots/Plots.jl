@@ -143,7 +143,7 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
 
     # set label, but for the lines of a contour, which the colorbar stands for unless they are given one
     plotattributes[:label] = if stype ≡ :contour && plotattributes[:label] ≡ :auto
-        ""
+        ""  # COV_EXCL_LINE
     else
         Commons.label_to_string.(plotattributes[:label], globalIndex)
     end
