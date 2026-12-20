@@ -145,9 +145,7 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     plotattributes[:label] = if stype ≡ :contour && plotattributes[:label] ≡ :auto
         ""
     else
-        # a vector gives each series of the call its label, as a row does
-        lab = plotattributes[:label]
-        Commons.label_to_string(lab isa AbstractVector ? _cycle(lab, plotattributes[:series_callindex]) : lab, globalIndex)
+        Commons.label_to_string.(plotattributes[:label], globalIndex)
     end
 
     Commons._replace_linewidth(plotattributes)
