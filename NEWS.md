@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
+  a scatter without a shape still gets circles (#994)
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
   legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
