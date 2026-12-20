@@ -1407,7 +1407,9 @@ function error_coords(errorbar, errordata, otherdata...)
             odi = _cycle(odj, i)
             nanappend!(od[j], [odi, odi])
         end
-        e1, e2 = error_tuple(_cycle(errorbar, i))
+        e = error_tuple(_cycle(errorbar, i))
+        # a `missing` error leaves the point without a bar
+        e1, e2 = any(ismissing, e) ? (NaN, NaN) : e
         nanappend!(ed, [edi - e1, edi + e2])
     end
     return (ed, od...)

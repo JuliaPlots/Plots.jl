@@ -97,6 +97,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
+  `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
