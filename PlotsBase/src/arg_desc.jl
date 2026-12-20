@@ -45,6 +45,7 @@ const _arg_desc = KW(
     :bar_edges => (Bool, "Align bars to edges (true), or centers (the default) ?"),
     :xerror => (Union{AVec, NTuple{2, AVec}}, "`x` (horizontal) error relative to x-value. If 2-tuple of vectors, the first vector corresponds to the left error (and the second to the right)."),
     :yerror => (Union{AVec, NTuple{2, AVec}}, "`y` (vertical) error relative to y-value. If 2-tuple of vectors, the first vector corresponds to the bottom error (and the second to the top)."),
+    :errorbar_capsize => (Union{Symbol, Real}, "Size of the caps of the error bars, as `markersize`. `:auto` takes the marker size of the series, `0` leaves the caps out."),
     :ribbon => (Union{Real, AVec}, "Creates a fillrange around the data points."),
     :quiver => (Union{AVec, NTuple{2, AVec}}, "The directional vectors U,V which specify velocity/gradient vectors for a quiver plot."),
     :arrow => (Union{Bool, Arrow}, "Defines arrowheads that should be displayed at the end of path line segments (just before a NaN and the last non-NaN point). Used in quiverplot, streamplot, or similar."),

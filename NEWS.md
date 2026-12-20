@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
+  with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
   edges, on GR, PythonPlot, PGFPlotsX and Plotly (#2857)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)

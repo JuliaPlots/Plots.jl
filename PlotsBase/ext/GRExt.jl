@@ -1699,13 +1699,13 @@ function gr_add_legend(sp, leg, viewport_area)
             for es in PlotsBase.errorbar_series(series)
                 gr_set_line((lfps / 8) * clamp(get_linewidth(es), min_lw, max_lw), :solid, get_linecolor(es), sp)
                 gr_set_transparency(get_linecolor(es), get_linealpha(es))
-                c = 0.5leg.base_factor
+                c, caps = 0.5leg.base_factor, first(es[:markersize]) > 0
                 if es[:markershape] ≡ :hline
                     GR.polyline(key([0, 0], [-ht, ht])...)
-                    foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
+                    caps && foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
                 else
                     GR.polyline(key([-3c, 3c], [0, 0])...)
-                    foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
+                    caps && foreach(u -> GR.polyline(key([u, u], [-0.5ht, 0.5ht])...), (-3c, 3c))
                 end
             end
 
