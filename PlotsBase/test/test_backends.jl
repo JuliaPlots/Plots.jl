@@ -1792,3 +1792,11 @@ end
         @test PythonPlot.pyconvert(String, only(pl[1][1][:serieshandle]).get_array().dtype.name) == "float64"
     end
 end
+
+@testset "PythonPlot keeps the marker of a path with markevery in its key (#2523)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end

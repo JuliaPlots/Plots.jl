@@ -746,6 +746,11 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
                 )
             end
             segment_opt = merge(segment_opt, pgfx_marker(opt, i))
+        elseif (lms = get(opt, :legend_markershape, :none)) ≢ :none
+            # its markers are a series of their own, as for steps or `markevery`, so the legend takes them here
+            mopt = copy(opt)
+            mopt[:markershape] = lms
+            push!(segment_opt, "legend image post style" => pgfx_marker(mopt, i))
         end
         # add fillrange
         if (sf = opt[:fillrange]) ≢ nothing && !isfilledcontour(series)

@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
+  `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
+  such paths and of steps with markers, where they showed the line alone (#2523)
 - `subplot = (2, 3)` puts a series in the subplot of row 2 and column 3 of a grid layout, as `subplot = 6` does in a
   `layout = (2, 3)` (#2231)
 - `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
