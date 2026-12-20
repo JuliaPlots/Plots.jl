@@ -401,6 +401,12 @@ function process_axis_arg!(plotattributes::AKW, arg, letter = "")
         sym = typeof(arg[1]) <: Number ? :lims : :ticks
         plotattributes[get_attr_symbol(letter, sym)] = arg
 
+        # a range sets the ticks and, unless given, the limits
+    elseif T <: AbstractRange{<:Number}
+        lk = get_attr_symbol(letter, :lims)
+        get(plotattributes, lk, :auto) ≡ :auto && (plotattributes[lk] = extrema(arg))
+        plotattributes[get_attr_symbol(letter, :ticks)] = arg
+
         # xticks/yticks
     elseif T <: AVec
         plotattributes[get_attr_symbol(letter, :ticks)] = arg
