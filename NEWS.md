@@ -97,6 +97,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
+  cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
