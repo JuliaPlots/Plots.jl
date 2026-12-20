@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
+  the ticks, where it only set the ticks (#2687)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only
