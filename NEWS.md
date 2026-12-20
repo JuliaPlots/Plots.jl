@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,
+  where GR's dashes, which grow with the width, made it look solid (#4892)
 - PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
   where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as

@@ -413,6 +413,15 @@ end
     end
 end
 
+@testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))
+        widths = [parse(Float64, m[1]) for m in eachmatch(r"stroke-width:([\d.]+);[^\"]*\"\s*stroke-dasharray", svg)]
+        # the key is thinner than the line, as the dashes grow with the width
+        @test length(widths) == 2 && minimum(widths) < maximum(widths)
+    end
+end
+
 @testset "GR keeps the line style under an arrow (#4852)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot([0, 1], [0, 1]; arrow = true, ls = :dash, legend = false))
