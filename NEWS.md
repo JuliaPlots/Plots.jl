@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
+  `marker_palette = [:circle, :rect, :utriangle]` (#1509)
 - `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn
   before the line, where the fill stayed along the old x axis (#2702)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,

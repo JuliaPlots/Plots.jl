@@ -105,6 +105,7 @@ const _arg_desc = KW(
     :foreground_color_subplot => (ColorType, "Base foreground color of the subplot (`:match` matches `:foreground_color`)."),
     :legend_foreground_color => (ColorType, "Foreground color of the legend (`:match` matches `:foreground_color_subplot`)."),
     :foreground_color_title => (ColorType, "Color of subplot title (`:match` matches `:foreground_color_subplot`)."),
+    :marker_palette => (Union{AVec{Symbol}, Symbol}, "The marker shapes `markershape = :auto` cycles through, `:auto` for all the shapes the backend draws."),
     :color_palette => (Union{AVec{ColorType}, Symbol}, "Iterable (cycle through) or color gradient (generate list from gradient) or `:auto` (generate a color list using `Colors.distiguishable_colors` and custom seed colors chosen to contrast with the background). The color palette is a color list from which series colors are automatically chosen."),
     :legend_position => (
         Union{Bool, NTuple{2, Real}, Symbol}, """
