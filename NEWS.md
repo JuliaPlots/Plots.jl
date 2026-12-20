@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: `contour` and `contourf` with `clims` and a number of `levels` spread them over `clims`, as GR
+  does, where matplotlib spread them over the data, so the colorbar ran past `clims`
 - A legend position given as a NamedTuple, as `legend = (at = (0.5, 0.5), anchor = "north")`, is kept as it is for the
   PGFPlotsX backend, and drawn at the top right by GR and PythonPlot, where it threw an error
 - GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,

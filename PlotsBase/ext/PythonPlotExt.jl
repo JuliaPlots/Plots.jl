@@ -613,6 +613,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # pass in an integer value as an arg, but a levels list as a keyword arg
     levels = series[:levels]
+    # within given `clims` the levels spread over them, as on GR, where matplotlib spreads them over the data
+    if isscalar(levels) && iscontour(series) && sp[:clims] ≢ :auto
+        levels = collect(contour_levels(series, clims))
+    end
     levelargs = isscalar(levels) ? levels : ()
     isvector(levels) && (extrakw[:levels] = levels)
 
