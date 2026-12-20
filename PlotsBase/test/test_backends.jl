@@ -151,6 +151,14 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     closeall()
 end
 
+@testset "a NamedTuple legend position is drawn at the default position" begin
+    for be in (:gr, :pythonplot)
+        (be ≡ :gr || haskey(TEST_BACKENDS, :PythonPlot)) && with(be) do
+            @test sprint(show, MIME("image/png"), plot(1:3; legend = (at = (0.5, 0.5), anchor = "north"))) isa String
+        end
+    end
+end
+
 @testset "GR colorbar_ticks horizontal" begin
     with(:gr) do
         p = heatmap(rand(10, 10); colorbar = :top, colorbar_ticks = [0.3, 0.6, 0.9])
@@ -383,6 +391,15 @@ end
         pl = quiver([0, 1], [0, 0]; quiver = ([1, 1], [1, 1]), line_z = [1, 2], c = cgrad([:red, :blue]))
         show(IOBuffer(), MIME("image/png"), pl)
         @test [PythonPlot.pyconvert(Vector{Float64}, t.arrow_patch.get_facecolor()) for t in pl[1].o.texts] == [[1, 0, 0, 1], [0, 0, 1, 1]]
+        # the tail head is drawn at the start of the path
+        for (side, n) in ((:head, 1), (:tail, 1), (:both, 2))
+            pl = plot([0, 1, 2], [0, 1, 0]; arrow = side)
+            show(IOBuffer(), MIME("image/png"), pl)
+            @test length(pl[1].o.texts) == n
+        end
+        pl = plot([0, 1, 2], [0, 1, 0]; arrow = :tail, line_z = [1, 2, 3], c = cgrad([:red, :blue]), colorbar = false)
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(Vector{Float64}, only(pl[1].o.texts).arrow_patch.get_facecolor()) == [1, 0, 0, 1]
     end
 end
 
@@ -394,10 +411,22 @@ end
     xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(z))
     @test (first(xe), last(xe), first(ye), last(ye)) == (0.5, 3.5, 0.5, 2.5)
     @test zq[1, 1] ≈ 1 && zq[end, end] ≈ 6 && all(v -> 1 ≤ v ≤ 6, zq)
+    # sampled evenly on a log axis, where even steps in the data crowd the first decades into a sample
+    xe, _, _ = GRExt.gr_interpolated_heatmap([1, 10, 100], :log10, 1:2, :identity, permutedims(z))
+    @test diff(log10.(xe)) ≈ fill(3 / 400, 400)
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)
         @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (4, 5)
+    end
+end
+
+@testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
+    with(:gr) do
+        svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))
+        widths = [parse(Float64, m[1]) for m in eachmatch(r"stroke-width:([\d.]+);[^\"]*\"\s*stroke-dasharray", svg)]
+        # the key is thinner than the line, as the dashes grow with the width
+        @test length(widths) == 2 && minimum(widths) < maximum(widths)
     end
 end
 
