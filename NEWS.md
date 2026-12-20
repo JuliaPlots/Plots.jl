@@ -102,6 +102,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
+  matplotlib got an array of colors rather than numbers and threw
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only

@@ -1686,3 +1686,11 @@ end
         @test PythonPlot.pyconvert(Float64, pl[1].o.xaxis.get_transform().base) ≈ ℯ
     end
 end
+
+@testset "PythonPlot draws a gray image with ColorVectorSpace loaded" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(PlotsBase.Colors.Gray.(rand(3, 3)))
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(String, only(pl[1][1][:serieshandle]).get_array().dtype.name) == "float64"
+    end
+end
