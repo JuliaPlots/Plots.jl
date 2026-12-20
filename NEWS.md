@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
+  with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
   as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
   conversion (#2717)

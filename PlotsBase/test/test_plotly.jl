@@ -536,6 +536,10 @@ Sys.isunix() && with(:plotly) do
         @test first.(cs(cgrad(:viridis, 3; categorical = true))) ≈ [0, 1 / 3, 1 / 3, 2 / 3, 2 / 3, 1]
     end
 
+    @testset "Error bars without caps (#2156)" begin
+        @test all(s -> s[:mode] == "lines", PlotsBase.plotly_series(plot(1:3; xerror = 0.3, errorbar_capsize = 0)))
+    end
+
     @testset "mesh3d connections that do not fit" begin
         mesh(c) = PlotsBase.plotly_series(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = c))
         @test_throws "equally sized arrays" mesh(([0], [1, 2], [2]))

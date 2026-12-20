@@ -909,7 +909,7 @@ function plotly_series(plt::Plot, series::Series)
     plotattributes_out[:name] = series[:label]
 
     isscatter = st in (:scatter, :scatter3d, :scattergl)
-    hasmarker = isscatter || series[:markershape] ≢ :none
+    hasmarker = plotly_hasmarker(series, isscatter)
     hasline = st in (:path, :path3d, :straightline)
     hasfillrange =
         st in (:path, :scatter, :scattergl, :straightline) &&
@@ -1252,11 +1252,14 @@ function plotly_merge_points(traces)
     return [merged]
 end
 
+# plotly draws a `:vline` marker of size 0, as the caps of error bars with `errorbar_capsize = 0`
+plotly_hasmarker(series, isscatter) = isscatter || series[:markershape] ≢ :none && any(>(0), series[:markersize])
+
 function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z, clims)
     st = series[:seriestype]
     sp = series[:subplot]
     isscatter = st in (:scatter, :scatter3d, :scattergl)
-    hasmarker = isscatter || series[:markershape] ≢ :none
+    hasmarker = plotly_hasmarker(series, isscatter)
     hasline = st in (:path, :path3d, :straightline)
     fr = series[:fillrange]
     tozero = fr ≡ true || fr == 0

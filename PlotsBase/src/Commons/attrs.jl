@@ -321,6 +321,7 @@ const _series_defaults = KW(
     :xerror => nothing,
     :yerror => nothing,
     :zerror => nothing,
+    :errorbar_capsize => :auto,
     :ribbon => nothing,
     :quiver => nothing,
     :arrow => nothing,   # allows for adding arrows to line/path... call `arrow(args...)`
@@ -658,6 +659,7 @@ const _base_supported_attrs = [
     :xerror,
     :yerror,
     :zerror,
+    :errorbar_capsize,
     :subplot,
     :x,
     :y,
