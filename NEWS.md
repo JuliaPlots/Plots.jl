@@ -98,6 +98,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: `contourf` with a number of `levels` spreads them over `clims`, as GR does, where pgfplots spread
+  them over the data and failed in LaTeX on those beyond `clims`
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
   `:both` link the rows or columns of side by side layouts of the same shape, where only the subplots of the outer
   layout were linked (#4934)

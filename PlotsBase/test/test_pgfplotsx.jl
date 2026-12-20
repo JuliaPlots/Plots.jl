@@ -968,6 +968,8 @@ end
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
         @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
+        # a number of levels spreads them over `clims`, pgfplots fails on levels beyond them
+        @test occursin("levels={-2.0,-1.0,0.0,1.0,2.0}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = 3, clims = (-2, 2)))
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end
