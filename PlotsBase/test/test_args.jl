@@ -124,6 +124,27 @@ end
     @test swapped((; kw...) -> histogram(10 .^ range(0, 3, length = 100); xscale = :log10, kw...))
 end
 
+@testset "Permuted fill" begin
+    # the fill of a permuted path is a shape between the line and its fillrange, #2702
+    x, y = 1:4, [1.0, 3.0, 2.0, 4.0]
+    fill, line = plot(x, y; ribbon = (0.5, 1), permute = (:x, :y))[1].series_list
+    @test fill[:seriestype] ≡ :shape && !fill[:primary] && fill[:linewidth] == 0 && fill[:fillrange] ≡ nothing
+    @test fill[:x] == [y .- 0.5; reverse(y .+ 1)] && fill[:y] == [x; reverse(x)]
+    @test line[:seriestype] ≡ :path && line[:fillrange] ≡ nothing && line[:x] == y && line[:y] == x
+    @test fill[:fillcolor] == line[:linecolor] && fill[:fillalpha] == 0.5
+
+    fill, line = plot(x, y; fillrange = 0, permute = (:y, :x))[1].series_list
+    @test fill[:x] == [y; zeros(4)] && fill[:y] == [x; reverse(x)]
+    @test line[:fillrange] ≡ nothing
+
+    fill, line = plot(1:5, [1.0, 2, NaN, 4, 5]; ribbon = 1, permute = (:x, :y))[1].series_list
+    @test count(isnan, fill[:x]) == 1 && count(isnan, fill[:y]) == 1
+
+    # other permutations and series without a fill are left alone
+    @test length(plot(x, y; ribbon = 1, permute = (:x, :z))[1].series_list) == 1
+    @test length(plot(x, y; permute = (:x, :y))[1].series_list) == 1
+end
+
 @testset "@add_attributes" begin
     Font = PlotsBase.Font
     PlotsBase.@add_attributes subplot struct Legend
@@ -268,6 +289,8 @@ end
     @test plot(1:3; fill = (0, 0.3))[1][1][:fillalpha] == 0.3
     @test plot(1:3; legend = :yes)[1][:legend_position] ≡ :best
     @test plot(1:3; legend = (:yes, :no))[1][:legend_position] == (:best, :none)
+    @test plot(1:3; legend = (at = (0.5, 0.5), anchor = "north"))[1][:legend_position] ==
+        (at = (0.5, 0.5), anchor = "north")
     @test scatter(1:3; marker_z = 1:3, markercolor = palette(:tab10), markeralpha = 0.5)[1][1][:markercolor] isa
         PlotsBase.PlotUtils.CategoricalColorGradient
     @test_throws "unsupported symbol foo" plot(1:3; label = :foo)
@@ -278,4 +301,66 @@ end
     shapes(pl) = [s[:markershape] for s in pl.series_list]
     @test shapes(plot(rand(3, 3); markershape = :auto, marker_palette = [:rect, :utriangle])) == [:rect, :utriangle, :rect]
     @test shapes(plot(rand(3, 2); markershape = :auto)) == [:circle, :rect]
+end
+
+@testset "a scatter without markers (#994)" begin
+    @test scatter(1:3; markershape = :none)[1][1][:markershape] ≡ :none
+    @test scatter(1:3; marker = :none)[1][1][:markershape] ≡ :none
+    @test scatter(1:3)[1][1][:markershape] ≡ :circle
+    @test scatter(1:3; m = 10)[1][1][:markershape] ≡ :circle
+end
+
+@testset "arguments that are not understood are skipped with a warning" begin
+    @test_logs (:warn, "Skipped line arg bogus.") plot(1:3; line = :bogus)
+    @test_logs (:warn, "Skipped grid arg foo.") plot(1:3; grid = :foo)
+    @test_logs (:warn, r"Skipped .*axis arg notacolor") plot(1:3; xaxis = :notacolor)
+    @test_logs (:warn, r"lims should be a Tuple") plot(1:3; xlims = 0:3)
+    @test_logs (:error, r"Wrong type Symbol for attribute z_order") plot(1:3; z_order = :foo)
+    pl = plot(1:3)
+    @test_logs (:warn, "unused key foo in subplot attr") PlotsBase.attr!(pl[1]; foo = 1)
+    @test PlotsBase.Commons.handle_colors!(PlotsBase.KW(), :auto, :linecolor)
+end
+
+@testset "an axis takes a font for its ticks and guide" begin
+    pl = plot(1:3; xaxis = font(13))
+    @test pl[1][:xaxis][:tick_font_size] == pl[1][:xaxis][:guide_font_size] == 13
+    @test pl[1][:yaxis][:tick_font_size] != 13
+end
+
+@testset "a function of the points as `line_z`, and keywords for a vector of subplots" begin
+    @test plot(1:3, 4:6; line_z = (x, y) -> x + y)[1][1][:line_z] == [5, 7, 9]
+    @test plot(1:3, 4:6, 7:9; line_z = (x, y, z) -> x + y + z)[1][1][:line_z] == [12, 15, 18]
+    pl = plot([1:3, 1:3]; layout = 2, subplot = [1, 2], legend = [:left, :right], xlims = [(0, 1), (0, 2)], xscale = [:log10, :identity])
+    @test [sp[:legend_position] for sp in pl.subplots] == [:left, :right]
+    @test [sp[:xaxis][:lims] for sp in pl.subplots] == [(0, 1), (0, 2)]
+    @test [sp[:xaxis][:scale] for sp in pl.subplots] == [:log10, :identity]
+    pl = plot([1:3, 1:3]; layout = 2, subplot = [1, 2], flip = [true, false])
+    @test [sp[:xaxis][:flip] for sp in pl.subplots] == [true, false]
+end
+
+@testset "an inset in a subplot given by its label" begin
+    pl = plot(1:3; layout = @layout([a b]), inset_subplots = [(:a, bbox(0.5, 0.5, 0.4, 0.4))])
+    @test length(pl.subplots) == 3 && pl.subplots[3].parent ≡ pl.spmap[:a]
+end
+
+@testset "markers of hline and vline turn with the axes of a permuted plot" begin
+    @test plot(1:3; marker = :hline, permute = (:x, :y))[1][1][:markershape] ≡ :vline
+    @test plot(1:3; marker = :vline, permute = (:y, :x))[1][1][:markershape] ≡ :hline
+    @test plot(1:3; marker = :vline, permute = (:x, :z))[1][1][:markershape] ≡ :vline
+end
+
+@testset "a surface of numbers typed as Any is converted to floats" begin
+    z = surface(1:2, 1:2, RecipesPipeline.Surface(Any[1 2; 3 4]))[1][1][:z]
+    @test z.surf isa Matrix{Float64}
+end
+
+@testset "bars reach the backend with their width and extent on a backend that draws them" begin
+    with(:none) do
+        pl = bar([1, 2, 4])
+        @test pl[1][1][:seriestype] ≡ :bar && pl[1][1][:bar_width] ≈ 0.8
+        @test PlotsBase.xlims(pl)[1] < 1 - 0.4 + 0.1 && PlotsBase.xlims(pl)[2] > 3
+        @test PlotsBase.ylims(pl)[1] ≤ 0
+        pl = bar([1, 2, 4]; permute = (:x, :y))
+        @test PlotsBase.xlims(pl)[2] ≥ 4 && PlotsBase.ylims(pl)[2] ≥ 3
+    end
 end

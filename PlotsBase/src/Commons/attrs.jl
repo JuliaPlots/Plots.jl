@@ -1087,7 +1087,8 @@ end
 convert_legend_value(val::Real) = val
 convert_legend_value(val::Bool) = val ? :best : :none
 convert_legend_value(val::Nothing) = :none  # COV_EXCL_LINE
-convert_legend_value(v::Union{Tuple, NamedTuple}) = convert_legend_value.(v)
+convert_legend_value(v::Tuple) = convert_legend_value.(v)
+convert_legend_value(v::NamedTuple) = v
 convert_legend_value(v::Tuple{<:Real, <:Real}) = v
 convert_legend_value(v::Tuple{<:Real, Symbol}) = v
 convert_legend_value(v::AbstractArray) = map(convert_legend_value, v)

@@ -151,6 +151,14 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     closeall()
 end
 
+@testset "a NamedTuple legend position is drawn at the default position" begin
+    for be in (:gr, :pythonplot)
+        (be ≡ :gr || haskey(TEST_BACKENDS, :PythonPlot)) && with(be) do
+            @test sprint(show, MIME("image/png"), plot(1:3; legend = (at = (0.5, 0.5), anchor = "north"))) isa String
+        end
+    end
+end
+
 @testset "GR colorbar_ticks horizontal" begin
     with(:gr) do
         p = heatmap(rand(10, 10); colorbar = :top, colorbar_ticks = [0.3, 0.6, 0.9])
@@ -1421,6 +1429,10 @@ end
         # `colorbar = :legend` follows the legend
         @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :bottom)[1]) ≡ :bottom
         @test GRExt.gr_cbar_side(heatmap(rand(5, 5); legend = :best)[1]) ≡ :right
+        # but stays when the legend is hidden (#2756)
+        sp = heatmap(rand(5, 5); legend = false)[1]
+        @test PlotsBase.hascolorbar(sp) && GRExt.gr_cbar_side(sp) ≡ :right
+        @test !PlotsBase.hascolorbar(heatmap(rand(5, 5); legend = false, colorbar = false)[1])
 
         io = IOContext(IOBuffer(), :color => true)
         z = exp.(10rand(10, 10))
@@ -1705,5 +1717,78 @@ end
         pl = plot(1:10; xscale = :ln)
         PlotsBase.prepare_output(pl)
         @test PythonPlot.pyconvert(Float64, pl[1].o.xaxis.get_transform().base) ≈ ℯ
+    end
+end
+
+@testset "a backend that is not supported or not loaded is reported" begin
+    struct OtherBackend <: PlotsBase.AbstractBackend end
+    PlotsBase.backend_name(::OtherBackend) = :other
+    current = PlotsBase.backend()
+    @test_logs (:error, "Unsupported backend other") PlotsBase.backend(OtherBackend())
+    @test_logs (:error, "Unsupported backend bogus") PlotsBase.backend(:bogus)
+    @test PlotsBase.backend() ≡ current
+    initialized = :gaston ∈ PlotsBase._initialized_backends
+    delete!(PlotsBase._initialized_backends, :gaston)
+    try
+        @test_logs (:warn, r"`:gaston` is not initialized") match_mode = :any PlotsBase.backend(:gaston)
+        @test PlotsBase.backend() ≡ current
+    finally
+        initialized && push!(PlotsBase._initialized_backends, :gaston)
+    end
+end
+
+@testset "showing a plot without a backend asks for one" begin
+    with(:none) do
+        @test_logs (:warn, r"No backend activated yet") match_mode = :any PlotsBase._display(plot(1:3))
+    end
+end
+
+@testset "GR draws constant heatmaps, mesh3d of polygon vectors and other less common plots" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        # a constant z gets a range of one next to it
+        @test GRExt.gr_clims(heatmap(zeros(2, 2))[1]) == (0, 1)
+        @test GRExt.gr_clims(heatmap(fill(-1.0, 2, 2))[1]) == (-1, 0)
+        svg = sprint(show, MIME("image/svg+xml"), mesh3d([0, 1, 1, 0], [0, 0, 1, 1], zeros(4); connections = [[1, 2, 3], [1, 3, 4]], fillcolor = :blue))
+        @test count("fill=\"#0000ff\"", svg) == 2
+        pl = contour(rand(5, 5); levels = 3)
+        contour!(pl, rand(5, 5); levels = 5)
+        @test_logs (:warn, r"different levels share a colorbar") match_mode = :any png(pl)
+        @test_logs (:warn, r"transparency not supported") match_mode = :any png(heatmap([1, 2, 4], 1:2, rand(2, 3); fillalpha = 0.5))
+        for pl in (
+                heatmap([1, 2, 4], 1:2, rand(2, 3) .+ 1; colorbar_scale = :log10),
+                plot3d(1:3, 1:3, 1:3; annotations = (2, 2, 2, "a")),
+                plot3d(1:3, 1:3, 1:3; xguide = "x", yguide = "y", camera = (-60, 30)),
+                plot(1:3; yrotation = 45),
+                plot(range(0, 2π, 8), 1 .+ rand(8); proj = :polar, fillrange = 0.5),
+            )
+            @test png(pl) isa String
+        end
+    end
+end
+
+@testset "PythonPlot draws log colorbar scales, hatched shapes, a right title and contours of given colors" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pc(T, x) = PythonPlot.pyconvert(T, x)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+        handle(pl) = only(pl[1][1][:serieshandle])
+        pl = drawn(heatmap(rand(3, 3) .+ 1; colorbar_scale = :log10))
+        @test pc(String, handle(pl).norm.__class__.__name__) == "LogNorm"
+        pl = drawn(plot(PlotsBase.Shape([0, 1, 1], [0, 0, 1]); fillstyle = :/))
+        @test "/" in [pc(Any, p.get_hatch()) for p in pl[1].o.patches]
+        @test pc(String, drawn(plot(1:3; title = "t", titlelocation = :right))[1].o._right_title.get_text()) == "t"
+        edges = pc(Matrix{Float64}, handle(drawn(contour(rand(5, 5); linecolor = [:red, :blue]))).get_edgecolor())
+        @test edges[1:2, :] == [1 0 0 1; 0 0 1 1]
+        # a surface with its contours on the three planes
+        @test length(drawn(surface(1:5, 1:5, rand(5, 5); contours = true))[1][1][:serieshandle]) == 4
+    end
+end
+
+@testset "PythonPlot draws a gray image with ColorVectorSpace loaded" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(PlotsBase.Colors.Gray.(rand(3, 3)))
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(String, only(pl[1][1][:serieshandle]).get_array().dtype.name) == "float64"
     end
 end
