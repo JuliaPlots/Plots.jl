@@ -393,6 +393,7 @@ const _subplot_defaults = KW(
     :foreground_color_subplot => :match,            # default for other fg colors... match takes plot default
     :foreground_color_title => :match,            # title color
     :color_palette => :auto,
+    :marker_palette => :auto,
     :colorbar => :legend,
     :clims => :auto,
     :colorbar_font_family => :match,
@@ -648,6 +649,7 @@ const _initial_fontsizes =
 
 const _base_supported_attrs = [
     :color_palette,
+    :marker_palette,
     :background_color,
     :background_color_subplot,
     :foreground_color,
@@ -1085,7 +1087,8 @@ end
 convert_legend_value(val::Real) = val
 convert_legend_value(val::Bool) = val ? :best : :none
 convert_legend_value(val::Nothing) = :none  # COV_EXCL_LINE
-convert_legend_value(v::Union{Tuple, NamedTuple}) = convert_legend_value.(v)
+convert_legend_value(v::Tuple) = convert_legend_value.(v)
+convert_legend_value(v::NamedTuple) = v
 convert_legend_value(v::Tuple{<:Real, <:Real}) = v
 convert_legend_value(v::Tuple{<:Real, Symbol}) = v
 convert_legend_value(v::AbstractArray) = map(convert_legend_value, v)

@@ -6,6 +6,10 @@
 ### Features
 - `subplot = (2, 3)` puts a series in the subplot of row 2 and column 3 of a grid layout, as `subplot = 6` does in a
   `layout = (2, 3)` (#2231)
+- `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
+  `marker_palette = [:circle, :rect, :utriangle]` (#1509)
+- `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn
+  before the line, where the fill stayed along the old x axis (#2702)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
@@ -104,6 +108,22 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
+  `with(:grid)` set them all to the value of `grid`
+- A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
+  a scatter without a shape still gets circles (#994)
+- `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
+  legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
+- PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
+  matplotlib got an array of colors rather than numbers and threw
+- PythonPlot backend: `contour` and `contourf` with `clims` and a number of `levels` spread them over `clims`, as GR
+  does, where matplotlib spread them over the data, so the colorbar ran past `clims`
+- A legend position given as a NamedTuple, as `legend = (at = (0.5, 0.5), anchor = "north")`, is kept as it is for the
+  PGFPlotsX backend, and drawn at the top right by GR and PythonPlot, where it threw an error
+- GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,
+  where GR's dashes, which grow with the width, made it look solid (#4892)
+- PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
+  where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
   the ticks, where it only set the ticks (#2687)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a

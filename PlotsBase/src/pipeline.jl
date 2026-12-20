@@ -426,12 +426,38 @@ function RecipesPipeline.add_series!(plt::Plot, plotattributes)
                 sp[get_attr_symbol(letter2, :axis)][:lims],
                 sp[get_attr_symbol(letter1, :axis)][:lims]
         end
+        (perm == (:x, :y) || perm == (:y, :x)) && _add_permuted_fill(plt, sp, plotattributes)
         plotattributes[letter1], plotattributes[letter2] =
             plotattributes[letter2], plotattributes[letter1]
     end
     _expand_subplot_extrema(sp, plotattributes, plotattributes[:seriestype])
     _update_series_attributes!(plotattributes, plt, sp)
     return _add_the_series(plt, sp, plotattributes)
+end
+
+# the fill of a path is drawn between its y and its fillrange, so once x and y are permuted it is a shape of its own
+function _add_permuted_fill(plt::Plot, sp::Subplot, plotattributes::AKW)
+    fr = plotattributes[:fillrange]
+    (plotattributes[:seriestype] ≡ :path && plotattributes[:z] ≡ nothing) || return nothing
+    fr isa Union{Real, AVec{<:Real}, Tuple{Any, Any}} || return nothing
+    x, y = plotattributes[:x], plotattributes[:y]
+    lo, hi = fr isa Tuple ? fr : (y, fr)
+    n = length(y)
+    px, py = concatenate_fillrange(x, (_cycle(lo, 1:n), _cycle(hi, 1:n)))
+    Commons._series_index(plotattributes, sp, twins(sp))  # the fill takes the color of the line
+    fill = copy(plotattributes)
+    fill[:permute] = :none
+    fill[:seriestype] = :shape
+    fill[:x], fill[:y] = py, px
+    fill[:fillrange] = nothing
+    fill[:linewidth] = 0
+    fill[:linealpha] = 0
+    fill[:markershape] = :none
+    fill[:label] = ""
+    fill[:primary] = false
+    plotattributes[:fillrange] = nothing
+    RecipesPipeline.add_series!(plt, fill)
+    return nothing
 end
 
 # getting ready to add the series... last update to subplot from anything

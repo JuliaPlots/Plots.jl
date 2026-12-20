@@ -105,6 +105,7 @@ const _arg_desc = KW(
     :foreground_color_subplot => (ColorType, "Base foreground color of the subplot (`:match` matches `:foreground_color`)."),
     :legend_foreground_color => (ColorType, "Foreground color of the legend (`:match` matches `:foreground_color_subplot`)."),
     :foreground_color_title => (ColorType, "Color of subplot title (`:match` matches `:foreground_color_subplot`)."),
+    :marker_palette => (Union{AVec{Symbol}, Symbol}, "The marker shapes `markershape = :auto` cycles through, `:auto` for all the shapes the backend draws."),
     :color_palette => (Union{AVec{ColorType}, Symbol}, "Iterable (cycle through) or color gradient (generate list from gradient) or `:auto` (generate a color list using `Colors.distiguishable_colors` and custom seed colors chosen to contrast with the background). The color palette is a color list from which series colors are automatically chosen."),
     :legend_position => (
         Union{Bool, NTuple{2, Real}, Symbol}, """
@@ -129,7 +130,7 @@ const _arg_desc = KW(
     :legend_title_font_valign => (Symbol, "Font vertical alignment of the legend title. Choose from (:vcenter, :top, :bottom, :center)."),
     :legend_title_font_rotation => (Real, "Font rotation of the legend title."),
     :legend_title_font_color => (ColorType, "Font color of the legend title."),
-    :colorbar => (Union{Bool, Symbol}, "Show the colorbar ? A symbol specifies a colorbar position. Choose from (`:none`, `:best`, `:right`, `:left`, `:top`, `:bottom`, `:legend`): `legend` matches legend value (note: only some may be supported in each backend)."),
+    :colorbar => (Union{Bool, Symbol}, "Show the colorbar ? A symbol specifies a colorbar position. Choose from (`:none`, `:best`, `:right`, `:left`, `:top`, `:bottom`, `:legend`): `:legend` takes the place of the legend, and stays when the legend is hidden (note: only some may be supported in each backend)."),
     :clims => (Union{NTuple{2, Real}, Symbol, Function}, "Fixes the limits of the colorbar: values, `:auto`, or a function taking series data in and returning a NTuple{2,Real}."),
     :colorbar_font_family => (Union{AStr, Symbol}, "Font family of colorbar entries."),
     :colorbar_ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `:auto`/`true`, or `:none`/`false`/`nothing` (ticks disabled)."),
