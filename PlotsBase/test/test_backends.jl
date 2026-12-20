@@ -1686,3 +1686,26 @@ end
         @test PythonPlot.pyconvert(Float64, pl[1].o.xaxis.get_transform().base) ≈ ℯ
     end
 end
+
+@testset "a backend that is not supported or not loaded is reported" begin
+    struct OtherBackend <: PlotsBase.AbstractBackend end
+    PlotsBase.backend_name(::OtherBackend) = :other
+    current = PlotsBase.backend()
+    @test_logs (:error, "Unsupported backend other") PlotsBase.backend(OtherBackend())
+    @test_logs (:error, "Unsupported backend bogus") PlotsBase.backend(:bogus)
+    @test PlotsBase.backend() ≡ current
+    initialized = :gaston ∈ PlotsBase._initialized_backends
+    delete!(PlotsBase._initialized_backends, :gaston)
+    try
+        @test_logs (:warn, r"`:gaston` is not initialized") match_mode = :any PlotsBase.backend(:gaston)
+        @test PlotsBase.backend() ≡ current
+    finally
+        initialized && push!(PlotsBase._initialized_backends, :gaston)
+    end
+end
+
+@testset "showing a plot without a backend asks for one" begin
+    with(:none) do
+        @test_logs (:warn, r"No backend activated yet") match_mode = :any PlotsBase._display(plot(1:3))
+    end
+end
