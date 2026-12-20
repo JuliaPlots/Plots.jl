@@ -156,6 +156,10 @@ end
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:blue)
     eb = plot(1:3; yerror = 1, linecolor = :red)[1][2]
     @test eb[:linecolor] == eb[:markercolor] == PlotsBase.plot_color(:red)
+    # the caps take the color of the bars, and `errorbar_capsize` for their size (#2156)
+    @test plot(1:3; yerror = 1, markerstrokecolor = :red, markercolor = :blue)[1][2][:markercolor] == PlotsBase.plot_color(:red)
+    @test plot(1:3; yerror = 1, markersize = 3, errorbar_capsize = 8)[1][2][:markersize] == 8
+    @test plot(1:3; yerror = 1, markersize = 3)[1][2][:markersize] == 3
 
     # an error bar does not carry the annotations of its data points (#5448)
     pl = plot(1:3; yerror = 1, series_annotations = ["a", "b", "c"])

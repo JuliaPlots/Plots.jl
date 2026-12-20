@@ -321,6 +321,7 @@ const _series_defaults = KW(
     :xerror => nothing,
     :yerror => nothing,
     :zerror => nothing,
+    :errorbar_capsize => :auto,
     :ribbon => nothing,
     :quiver => nothing,
     :arrow => nothing,   # allows for adding arrows to line/path... call `arrow(args...)`
@@ -659,6 +660,7 @@ const _base_supported_attrs = [
     :xerror,
     :yerror,
     :zerror,
+    :errorbar_capsize,
     :subplot,
     :x,
     :y,
@@ -1083,7 +1085,8 @@ end
 convert_legend_value(val::Real) = val
 convert_legend_value(val::Bool) = val ? :best : :none
 convert_legend_value(val::Nothing) = :none  # COV_EXCL_LINE
-convert_legend_value(v::Union{Tuple, NamedTuple}) = convert_legend_value.(v)
+convert_legend_value(v::Tuple) = convert_legend_value.(v)
+convert_legend_value(v::NamedTuple) = v
 convert_legend_value(v::Tuple{<:Real, <:Real}) = v
 convert_legend_value(v::Tuple{<:Real, Symbol}) = v
 convert_legend_value(v::AbstractArray) = map(convert_legend_value, v)
