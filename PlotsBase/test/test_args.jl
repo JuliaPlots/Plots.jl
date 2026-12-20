@@ -273,3 +273,9 @@ end
     @test_throws "unsupported symbol foo" plot(1:3; label = :foo)
     @test_throws "Unknown key" default(:foo_unknown_key, 1)
 end
+
+@testset "a vector of labels gives each series its own (#996)" begin
+    labels(pl) = [s[:label] for s in pl.series_list]
+    @test labels(plot([x -> sin(x + i) for i in 1:3]; label = ["a", "b", "c"])) == ["a", "b", "c"]
+    @test labels(plot(rand(3, 2); label = ["a", "b"])) == labels(plot(rand(3, 2); label = ["a" "b"])) == ["a", "b"]
+end
