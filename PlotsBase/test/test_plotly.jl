@@ -536,6 +536,11 @@ Sys.isunix() && with(:plotly) do
         @test first.(cs(cgrad(:viridis, 3; categorical = true))) ≈ [0, 1 / 3, 1 / 3, 2 / 3, 2 / 3, 1]
     end
 
+    @testset "Heatmap given the edges of its cells" begin
+        s = only(PlotsBase.plotly_series(heatmap(0:3, 0:2, rand(2, 3))))
+        @test s[:x] == 0:3 && s[:y] == 0:2
+    end
+
     @testset "Heatmap colored between the centers of its cells (#2857)" begin
         @test only(PlotsBase.plotly_series(heatmap(rand(2, 3); interpolate = true)))[:zsmooth] == "best"
         @test !haskey(only(PlotsBase.plotly_series(heatmap(rand(2, 3)))), :zsmooth)
