@@ -292,9 +292,12 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     # Subplot object which they belong to.
     # TODO: allow matrices to still apply to all subplots
     sp_attrs = Dict{Subplot, Any}()
+    # a cell of the grid, as `subplot = (2, 3)`, stands for the subplot in it
+    index(s) = s isa NTuple{2, Integer} ? Plots.get_subplot_index(plt, get_subplot(plt, s)) : s
+    haskey(plotattributes, :subplot) && (plotattributes[:subplot] = index(plotattributes[:subplot]))
     for kw in kw_list
         # get the Subplot object to which the series belongs.
-        sps = get(kw, :subplot, :auto)
+        sps = index(get(kw, :subplot, :auto))
         sps isa Integer && sps > length(plt.subplots) && error(
             "a series asks for subplot $sps, but the plot has only $(length(plt.subplots)) subplot(s)",
         )

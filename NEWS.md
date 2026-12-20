@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `subplot = (2, 3)` puts a series in the subplot of row 2 and column 3 of a grid layout, as `subplot = 6` does in a
+  `layout = (2, 3)` (#2231)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
