@@ -100,6 +100,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,
+  where GR's dashes, which grow with the width, made it look solid (#4892)
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and

@@ -1669,7 +1669,8 @@ function gr_add_legend(sp, leg, viewport_area)
             lw = get_linewidth(series)
             ls = get_linestyle(series)
             la = get_linealpha(series)
-            clamped_lw = (lfps / 8) * clamp(lw, min_lw, max_lw)
+            # GR scales the dashes with the width and rounds their ends, so a thicker key of a dashed line looks solid
+            clamped_lw = (lfps / 8) * clamp(lw, min_lw, ls ≡ :solid ? max_lw : min(max_lw, 2))
             gr_set_line(clamped_lw, ls, lc, sp)  # see github.com/JuliaPlots/Plots.jl/issues/3003
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
             kx = xpos - leg.space - 0.5leg.span
