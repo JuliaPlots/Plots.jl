@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
 - GR backend: `legend_rotation` turns the legend keys by that angle in degrees, their markers staying upright, so
   with `legend_font_rotation = 90` an entry runs up the side of the plot (#3938)
 - Arrays of DynamicQuantities.jl quantities plot with their unit in the axis guide, as Unitful ones do. `yunit = us"km"`

@@ -3,6 +3,10 @@
     @test pl[:size] == (1_200, 400)
     pl = @test_nowarn plot(plot(1:2), plot(1:2), size = (1_200, 400))
     @test pl[:size] == (1_200, 400)
+    # a size in lengths is taken in pixels (#3788)
+    pl = plot(1:2; size = (7PlotsBase.cm, 4PlotsBase.cm))
+    @test pl[:size] == (276, 157)
+    @test PlotsBase.prepare_output(pl) ≡ nothing
 end
 
 @testset "Subplot slicing" begin
