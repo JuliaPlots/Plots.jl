@@ -31,3 +31,13 @@ end
     # the colors of the theme come first in its palette
     @test RGB.(theme_palette(:tokyo_night)[1:7]) == PlotThemes.tokyo_night_palette
 end
+
+@testset "monochrome" begin
+    @test :monochrome ∈ keys(PlotThemes._themes)
+    defaults = PlotThemes._themes[:monochrome].defaults
+    # all series are black, and the line style is picked per series from the
+    # solid/dash/dot/... cycle
+    @test defaults[:palette] isa ColorPalette
+    @test defaults[:linestyle] ≡ :auto
+    @test only(theme_palette(:monochrome).colors.colors) == RGB(0, 0, 0)
+end

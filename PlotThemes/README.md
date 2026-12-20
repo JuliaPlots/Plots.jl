@@ -32,6 +32,7 @@ Currently the following themes are available:
 - `:rose_pine`
 - `:rose_pine_dawn`
 - `:tokyo_night`
+- `:monochrome`
 
 
 When using Plots, a theme can be set using the `theme` function:
