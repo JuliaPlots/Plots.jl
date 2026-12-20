@@ -100,6 +100,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
+  legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only
