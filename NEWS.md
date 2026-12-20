@@ -102,6 +102,11 @@
 ### Fixed
 - PythonPlot backend: `contour` and `contourf` with `clims` and a number of `levels` spread them over `clims`, as GR
   does, where matplotlib spread them over the data, so the colorbar ran past `clims`
+- PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
+  `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
+  different sizes, where it took one size only
+- PGFPlotsX backend: `contourf` with a number of `levels` spreads them over `clims`, as GR does, where pgfplots spread
+  them over the data and failed in LaTeX on those beyond `clims`
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
