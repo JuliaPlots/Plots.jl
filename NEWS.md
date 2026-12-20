@@ -100,6 +100,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
+  `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
+  different sizes, where it took one size only
 - PGFPlotsX backend: `contourf` with a number of `levels` spreads them over `clims`, as GR does, where pgfplots spread
   them over the data and failed in LaTeX on those beyond `clims`
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
