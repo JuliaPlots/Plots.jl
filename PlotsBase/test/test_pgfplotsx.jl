@@ -217,6 +217,10 @@ with(:pgfplotsx) do
             ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
         @test opt["point meta"] == "explicit symbolic"
         @test !haskey(opt, "fill")
+        pl = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)], fillcolor = [:red, :blue])
+        opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+        @test split(opt["patch table with point meta"], r"\\\\\s*"; keepempty = false) ==
+            ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
     end
 
     @testset "Surface of matrix x and y" begin
@@ -975,6 +979,8 @@ end
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
         @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
+        # a number of levels spreads them over `clims`, pgfplots fails on levels beyond them
+        @test occursin("levels={-2.0,-1.0,0.0,1.0,2.0}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = 3, clims = (-2, 2)))
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end

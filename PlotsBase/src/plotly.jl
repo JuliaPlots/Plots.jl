@@ -1017,6 +1017,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:type] = "mesh3d"
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         fill_z = series[:fill_z]
+        face = nothing  # the polygon of each triangle
 
         if series[:connections] ≢ nothing
             if typeof(series[:connections]) <: Tuple{Array, Array, Array}
@@ -1032,14 +1033,16 @@ function plotly_series(plt::Plot, series::Series)
                 plotattributes_out[:i] = i
                 plotattributes_out[:j] = j
                 plotattributes_out[:k] = k
-            elseif series[:connections] isa AbstractVector{<:NTuple{N, Integer}} where {N}
+                face = eachindex(i)
+            elseif series[:connections] isa AbstractVector{<:Tuple{Vararg{Integer}}}
                 # 1-based indexing, polygons split into triangles fanning out from their first corner
                 cns = series[:connections]
                 tris = [(c[1], c[n], c[n + 1]) .- 1 for c in cns for n in 2:(length(c) - 1)]
                 plotattributes_out[:i] = getindex.(tris, 1)
                 plotattributes_out[:j] = getindex.(tris, 2)
                 plotattributes_out[:k] = getindex.(tris, 3)
-                fill_z ≡ nothing || (fill_z = [fill_z[m] for (m, c) in enumerate(cns) for n in 3:length(c)])
+                face = [m for (m, c) in enumerate(cns) for _ in 3:length(c)]
+                fill_z ≡ nothing || (fill_z = fill_z[face])
             else
                 throw(
                     ArgumentError(
@@ -1052,14 +1055,15 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:colorscale] =
             plotly_colorscale(series[:fillcolor], series[:fillalpha])
         plotattributes_out[:opacity] = series[:fillalpha]
-        if fill_z ≡ nothing
-            plotattributes_out[:color] =
-                rgba_string(plot_color(series[:fillcolor], series[:fillalpha]))
-        else
+        if fill_z ≢ nothing
             # a value for each triangle
             plotattributes_out[:intensity] = fill_z
             plotattributes_out[:intensitymode] = "cell"
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
+        elseif series[:fillcolor] isa AVec && face ≢ nothing
+            plotattributes_out[:facecolor] = map(m -> rgba_string(plot_color(get_fillcolor(series, m), get_fillalpha(series, m))), face)
+        else
+            plotattributes_out[:color] = rgba_string(plot_color(get_fillcolor(series, 1), get_fillalpha(series, 1)))
         end
         plotattributes_out[:showscale] = hascolorbar(sp)
     elseif st ≡ :image
