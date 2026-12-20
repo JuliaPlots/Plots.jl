@@ -1709,3 +1709,28 @@ end
         @test_logs (:warn, r"No backend activated yet") match_mode = :any PlotsBase._display(plot(1:3))
     end
 end
+
+@testset "GR draws constant heatmaps, mesh3d of polygon vectors and other less common plots" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        # a constant z gets a range of one next to it
+        @test GRExt.gr_clims(heatmap(zeros(2, 2))[1]) == (0, 1)
+        @test GRExt.gr_clims(heatmap(fill(-1.0, 2, 2))[1]) == (-1, 0)
+        svg = sprint(show, MIME("image/svg+xml"), mesh3d([0, 1, 1, 0], [0, 0, 1, 1], zeros(4); connections = [[1, 2, 3], [1, 3, 4]], fillcolor = :blue))
+        @test count("fill=\"#0000ff\"", svg) == 2
+        pl = contour(rand(5, 5); levels = 3)
+        contour!(pl, rand(5, 5); levels = 5)
+        @test_logs (:warn, r"different levels share a colorbar") match_mode = :any png(pl)
+        @test_logs (:warn, r"transparency not supported") match_mode = :any png(heatmap([1, 2, 4], 1:2, rand(2, 3); fillalpha = 0.5))
+        for pl in (
+                heatmap([1, 2, 4], 1:2, rand(2, 3) .+ 1; colorbar_scale = :log10),
+                plot3d(1:3, 1:3, 1:3; annotations = (2, 2, 2, "a")),
+                plot3d(1:3, 1:3, 1:3; xguide = "x", yguide = "y", camera = (-60, 30)),
+                plot(1:3; yrotation = 45),
+                plot(range(0, 2π, 8), 1 .+ rand(8); proj = :polar, fillrange = 0.5),
+            )
+            @test png(pl) isa String
+        end
+    end
+end
