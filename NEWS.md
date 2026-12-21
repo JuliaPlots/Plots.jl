@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a line whose alpha or color changes along it is drawn with flat ends on its segments, where their round
+  caps overlapped and added up their alpha (#4673)
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
