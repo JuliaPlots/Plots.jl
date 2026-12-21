@@ -507,6 +507,16 @@ end
         @test all(==(1), dotplot(x)[1][1][:x])
     end
 
+    # the points of a dotplot are drawn with the markers of a scatter
+    with(:gr) do
+        for mode in (:density, :uniform, :none)
+            s = dotplot(["a", "a", "b"], [1.0, 2.0, 3.0]; mode)[1][1]
+            @test s[:seriestype] ≡ :scatter
+            @test s[:markershape] ≡ :circle
+        end
+        @test dotplot(["a"], [1.0, 2.0]; markershape = :none)[1][1][:markershape] ≡ :none
+    end
+
     # a dotplot or boxplot of the same data sits on the violin (#4958)
     with(:gr) do
         y = randn(StableRNG(1337), 30, 3)

@@ -583,7 +583,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
         anymarker = true
     end
     RecipesPipeline.reset_kw!(plotattributes, :marker)
-    if haskey(plotattributes, :markershape)
+    if is_explicit(plotattributes, :markershape)
         plotattributes[:markershape] =
             Commons._replace_markershape(plotattributes[:markershape])
     elseif anymarker
