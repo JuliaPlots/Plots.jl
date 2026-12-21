@@ -36,6 +36,7 @@ TableOperations = "ab02a1b2-a7df-11e8-156e-fb1833f50b87"
 UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 UnicodeFun = "1cfade01-22cf-5700-b092-accc4b62d6e1"
 Unzip = "41fe7b60-77ed-43a1-b4f0-825fd5a5650d"
+Zlib_jll = "83775a58-1f1d-513f-b197-d71354ab007a"
 
 [weakdeps]
 DynamicQuantities = "06fc5a27-2a28-4c7c-a15d-362465fb6821"
@@ -118,4 +119,5 @@ UnicodeFun = "0.4"
 UnicodePlots = "3"
 Unitful = "1.25"
 Unzip = "0.2"
+Zlib_jll = "1"
 julia = "1.12"

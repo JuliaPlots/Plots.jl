@@ -37,6 +37,19 @@ with(:gr) do
     @test_save :pdf
     @test_save :svg
     @test_save :ps
+
+    let fn = string(tempname(), ".svgz")
+        @test savefig(plot(1:2), fn) == fn
+        bytes = read(fn)
+        @test bytes[1:2] == [0x1f, 0x8b]
+        buf = Vector{UInt8}(undef, 100_000)
+        gz = ccall((:gzopen, Zlib_jll.libz), Ptr{Cvoid}, (Cstring, Cstring), fn, "rb")
+        len = ccall((:gzread, Zlib_jll.libz), Cint, (Ptr{Cvoid}, Ptr{UInt8}, Cuint), gz, buf, length(buf))
+        ccall((:gzclose, Zlib_jll.libz), Cint, (Ptr{Cvoid},), gz)
+        @test contains(String(buf[1:len]), "<svg")
+        @test PlotsBase.svgz(plot(1:2), string(tempname(), ".foo")) |> endswith(".foo.svgz")
+        @test PlotsBase.svgz(tempname()) |> isfile  # the current plot
+    end
 end
 
 with(:unicodeplots) do
@@ -107,6 +120,8 @@ end
         PlotsBase._show(io, MIME("text/html"), pl)
         pl.attr[:html_output_format] = :txt
         PlotsBase._show(io, MIME("text/html"), pl)
+        pl.attr[:html_output_format] = :foo
+        @test_throws ErrorException("only png or svg allowed. got: :foo") PlotsBase._show(io, MIME("text/html"), pl)
     end
     # a saved file states its encoding, github.com/JuliaPlots/Plots.jl/issues/4776
     with(:plotly) do
@@ -153,4 +168,19 @@ end
     @test_throws ArgumentError savefig(plt, tempname())
     plt = plot(size = (1, 2, 3))
     @test_throws ArgumentError savefig(plt, tempname())
+end
+
+@testset "a plot shown with a juno plot size keeps its dpi" begin
+    with(:gr) do
+        pl = plot(1:3)
+        dpi = pl[:dpi]
+        png(ratio) = sprint(show, MIME("image/png"), pl; context = (:juno_plotsize => (400, 300), :juno_dpi_ratio => ratio))
+        @test startswith(png(1), "\x89PNG") && length(png(2)) > length(png(1))
+        @test pl[:dpi] == dpi
+    end
+end
+
+@testset "a backend without `_display` warns" begin
+    pl = with(() -> plot(1:3), :gr)
+    @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
 end

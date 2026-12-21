@@ -52,6 +52,15 @@ end
     @test pl[:plot_titleindex] == 5
 end
 
+@testset "The plot title is not a data subplot (#4612)" begin
+    pl = plot(rand(10, 2); layout = 2, plot_title = "t")
+    @test length(pl) == 2 && lastindex(pl) == 2 && length(pl.subplots) == 3
+    @test_throws ErrorException plot!(pl, rand(10); subplot = 3)
+    plot!(pl, rand(10, 3))
+    @test [length(sp.series_list) for sp in pl.subplots] == [3, 2, 0]
+    @test length(plot(plot(1:2), plot(1:3); layout = (2, 1))) == 2
+end
+
 @testset "Plots.jl/issues/4083" begin
     pl = plot(plot(1:2), plot(1:2); border = :grid, plot_title = "abc")
     @test pl[1][:framestyle] ≡ :grid
@@ -320,4 +329,20 @@ end
     @test pl.layout.widths[2] == 0.3pct
     pl = plot(plot(1), plot(2), plot(3); layout = @layout([a; grid(1, 2){0.3h}]))
     @test pl.layout.heights[2] == 0.3pct
+end
+
+@testset "combined plots of plots with a size take the size of their grid" begin
+    p(w, h) = plot(1:3; size = (w, h))
+    @test plot(p(300, 400), p(200, 100), p(100, 500), p(150, 300))[:size] == (300 + 200, 400 + 500)
+    @test plot(p(300, 400), p(200, 100), p(100, 500); layout = (1, 3))[:size] == (600, 500)
+    @test plot(p(300, 400), p(200, 100); size = (50, 60))[:size] == (50, 60)
+    @test plot(p(300, 400), plot(1:3))[:size] == (600, 400)
+    @test plot(p(300, 400), p(200, 100), p(100, 500); layout = @layout([a; b{0.3h}; c]))[:size] == (300, 400)
+end
+
+@testset "a size is explicit only when it was given" begin
+    pl = plot(1:3)
+    plot!(pl, 1:3)
+    @test !PlotsBase.is_explicit(pl.attr, :size)
+    @test plot(plot!(twinx(plot(1:3)), 1:3), plot(1:3))[:size] == (600, 400)
 end

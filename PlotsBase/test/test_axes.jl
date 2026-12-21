@@ -412,6 +412,28 @@ end
     end
 end
 
+@testset "xlims and ylims report the limits drawn with an aspect ratio (#3479)" begin
+    for backend in (:gr, :pythonplot)
+        backend ≡ :pythonplot && !haskey(TEST_BACKENDS, :PythonPlot) && continue
+        with(backend) do
+            pl = scatter([-1, -1, 1, 1], [-1, 1, -1, 1]; aspect_ratio = 1)
+            xl, yl = xlims(pl), ylims(pl)
+            @test xl[2] > 1.5 && yl == (-1.06, 1.06)
+            show(devnull, MIME("image/png"), pl)
+            backend ≡ :gr ? (@test xlims(pl) == xl) : (@test all(isapprox.(xlims(pl), xl; rtol = 0.01)))
+            @test ylims(pl) == yl
+            # a tall plot widens y
+            pl = scatter([-1, -1, 1, 1], [-1, 1, -1, 1]; aspect_ratio = 1, size = (300, 600))
+            @test xlims(pl) == (-1.06, 1.06) && ylims(pl)[2] > 1.5
+            # explicit limits are kept
+            pl = scatter([-1, -1, 1, 1], [-1, 1, -1, 1]; aspect_ratio = 1, xlims = (-2, 2))
+            @test xlims(pl) == (-2, 2)
+            # without an aspect ratio nothing is laid out
+            @test xlims(scatter([-1, 1], [-1, 1]; aspect_ratio = :none)) == (-1.06, 1.06)
+        end
+    end
+end
+
 @testset "linked axes line up (#1912, #1990)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
