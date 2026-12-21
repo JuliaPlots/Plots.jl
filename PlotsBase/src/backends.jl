@@ -47,8 +47,8 @@ function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = tru
     pkg_str = string(pkg)
     # check supported
     if warn && !haskey(_compat, pkg_str)
-        @maxlog_warn "package `$pkg_str` is not compatible with `PlotsBase`."
-        return
+        @maxlog_warn "package `$pkg_str` is not compatible with `PlotsBase`."  # COV_EXCL_LINE
+        return  # COV_EXCL_LINE
     end
     # check installed
     version = if (pkg_id = Base.identify_package(pkg_str)) ≡ nothing
