@@ -284,6 +284,25 @@ function build_layout(args...)
     return build_layout(layout, n, Array{Plot}(undef, 0))
 end
 
+# size of a plain grid of plots which all have an explicit size, `nothing` otherwise
+function grid_plots_size(layout, plts)
+    layout isa GridLayout || return nothing
+    nr, nc = size(layout)
+    all(p -> is_explicit(p.attr, :size), plts) || return nothing
+    all(layout.grid) do l
+        l isa EmptyLayout && get(l.attr, :width, :auto) ≡ :auto && get(l.attr, :height, :auto) ≡ :auto &&
+            !get(l.attr, :blank, false)
+    end || return nothing
+    widths, heights = zeros(Int, nc), zeros(Int, nr)
+    for (k, p) in enumerate(plts)
+        r, c = fldmod1(k, nc)
+        w, h = p[:size]
+        widths[c] = max(widths[c], w)
+        heights[r] = max(heights[r], h)
+    end
+    return (sum(widths), sum(heights))
+end
+
 # n is the number of subplots...
 function build_layout(layout::GridLayout, n::Integer, plts::AVec{Plot})
     nr, nc = size(layout)

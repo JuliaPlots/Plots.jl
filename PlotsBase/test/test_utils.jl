@@ -386,3 +386,34 @@ end
     pl = scatter(1:3; markerstrokecolor = :auto, markercolor = :red)
     @test pl[1][1][:markerstrokecolor] == pl[1][1][:markercolor]
 end
+
+@testset "Commons cycles a matrix by column and a color list by index" begin
+    C = PlotsBase.Commons
+    m = [1 2 3; 4 5 6]
+    @test C._cycle(m, 4) == [1, 4] && C._cycle(m, 0) == [3, 6]
+    @test C._cycle(m, [1, 2, 4]) == [[1, 4], [2, 5], [1, 4]]
+    @test C._cycle([1 2 3], 5) == 2
+    cl = PlotsBase.palette([:red, :green])
+    @test C._cycle(cl, [1, 2, 3]) == [cl[1], cl[2], cl[1]]
+end
+
+@testset "Commons turns palettes into gradients" begin
+    C = PlotsBase.Commons
+    cp = PlotsBase.palette([:red, :green])
+    @test C._as_gradient(cp) isa PlotsBase.PlotUtils.CategoricalColorGradient
+    @test C.get_gradient(cp) isa PlotsBase.PlotUtils.CategoricalColorGradient
+    @test C.get_gradient(:red) == PlotsBase.cgrad()
+end
+
+@testset "check_aspect_ratio rejects anything but a number, a vector or a known symbol" begin
+    C = PlotsBase.Commons
+    @test C.check_aspect_ratio(:equal) && C.check_aspect_ratio(2) ≡ nothing
+    @test_throws ArgumentError("Invalid `aspect_ratio` = foo") C.check_aspect_ratio(:foo)
+    @test_throws ArgumentError C.check_aspect_ratio("equal")
+end
+
+@testset "ignorenan_mean skips NaN in floats" begin
+    C = PlotsBase.Commons
+    @test C.ignorenan_mean([1.0, NaN, 3.0]) == 2.0
+    @test C.ignorenan_mean(1:4) == 2.5
+end

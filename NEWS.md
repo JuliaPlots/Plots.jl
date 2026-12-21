@@ -4,6 +4,11 @@
 ## Unreleased
 
 ### Features
+- `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
+- Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
+  `10pt` or `4mm`, turned into points (#4350)
+- `plot(p1, p2, ...)` sizes the combined plot from a plain grid of plots which all have an explicit `size`, with the
+  widest plot of each column and the tallest of each row, where it used the size of the largest plot (#1431)
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
   `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
   such paths and of steps with markers, where they showed the line alone (#2523)
@@ -113,6 +118,37 @@
 ### Fixed
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
+- GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
+  rest, where it drew nothing or stray lines, and the z limits of a surface on a log z axis ignore nonpositive values
+- A series recipe giving `seriestype = :scatter`, as `dotplot` does, draws circle markers, where it drew none unless
+  a marker was given
+- A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
+  every backend
+- PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
+  cells took the default gradient
+- `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
+  colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
+- `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
+  subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
+- A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
+  was sliced by column. PGFPlotsX and Plotly draw the cells opaque, where Plotly threw (#3865)
+- `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
+- Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
+  piled up in one spot
+- Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
+  stayed linear (#6171)
+- Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
+  empty (#6171)
+- Gaston backend: the debug mode prints the settings and plot lines of each subplot, where it threw a `FieldError`
+  (#6171)
+- `set_default_backend!(:plotly)` sets the default backend, where it warned that the package `nothing` is not
+  compatible and set nothing (#6171)
+- PGFPlotsX backend escapes the backslashes of a plain string, such as the path `C:\Users\me`, where the output failed
+  to compile (#4697)
+- GR backend: a line whose alpha or color changes along it is drawn with flat ends on its segments, where their round
+  caps overlapped and added up their alpha (#4673)
+- `xlims` and `ylims` of a plot with an `aspect_ratio` report the limits drawn, as they are after the plot is shown or
+  saved, where they gave the limits before the widening to the plot area (#3479)
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and

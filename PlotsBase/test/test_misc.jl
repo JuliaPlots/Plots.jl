@@ -538,3 +538,39 @@ end
     @test !PlotsBase.Commons.anynan(1, (["a"],))
     @test PlotsBase.Commons.anynan(1, ([NaN], ["a"]))
 end
+
+@testset "examples are run with their imports qualified" begin
+    @test PlotsBase.replace_module(:(using Foo, Bar)) == :(using PlotsBase.Foo, PlotsBase.Bar)
+    @test PlotsBase.replace_module(:(import Foo)) == :(import PlotsBase.Foo)
+    @test PlotsBase.replace_module(:(using PlotsBase)) == :(using PlotsBase)
+    @test PlotsBase.replace_module(:(import Foo: bar)) == :(import Foo: bar)
+    @test PlotsBase.replace_module(:(f(x))) == :(f(x))
+    @test PlotsBase.replace_module(1) == 1
+    with(:gr) do
+        pl = PlotsBase.test_examples(1)
+        @test pl isa PlotsBase.Plot && !isempty(pl.series_list)
+    end
+end
+
+struct UnimplementedBackend <: PlotsBase.AbstractBackend end
+
+@testset "a backend that does not implement its traits says so" begin
+    @test_logs (:info, r"backend_name.*not implemented") PlotsBase.backend_name(UnimplementedBackend())
+    @test_logs (:info, r"backend_package_name.*not implemented") PlotsBase.backend_package_name(UnimplementedBackend())
+end
+
+@testset "_check_installed" begin
+    @test_logs (:warn, r"package `NoSuchPackage` is not installed") PlotsBase._check_installed("NoSuchPackage"; warn = false) ≡ nothing
+    @test PlotsBase._check_installed(:plotly) isa VersionNumber  # no package to install
+    @test all(p -> p ≡ nothing || string(p) in keys(PlotsBase._compat), values(PlotsBase._backend_packages))
+end
+
+@testset "a deprecated attribute is warned about" begin
+    PlotsBase.Commons._deprecated_attributes[:markersize] = :markersize_new
+    try
+        @test_logs (:warn, r"`markersize` is deprecated.*`markersize_new`"s) scatter(1:3; markersize = 7)
+    finally
+        delete!(PlotsBase.Commons._deprecated_attributes, :markersize)
+        delete!(PlotsBase._already_warned[backend_name()], :markersize)
+    end
+end

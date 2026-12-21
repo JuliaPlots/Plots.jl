@@ -132,6 +132,7 @@ function plot!(
 
     # compute the layout
     layout = layout_attrs(plotattributes, n)[1]
+    grid_size = haskey(plotattributes, :size) ? nothing : grid_plots_size(layout, plts)
     num_sp = sum(length(p.subplots) for p in plts)
 
     # create a new plot object, with subplot list/map made of existing subplots.
@@ -147,8 +148,10 @@ function plot!(
         plt.attr = merge(p.attr, plt.attr)  # plt.attr preempts p.attr (for `twinx`)
         plt.n += p.n
     end
-    plt[:size] = last(sort(getindex.(plts, :size), by = x -> x[1] * x[2]))
+    delete!(plt.attr.explicit, :size)
+    plt.attr.defaults[:size] = last(sort(getindex.(plts, :size), by = x -> x[1] * x[2]))
     _update_plot_attrs(plt, plotattributes)
+    grid_size ≡ nothing || (plt[:size] = grid_size)
 
     # pass new plot to the backend
     plt.o = _create_backend_figure(plt)
