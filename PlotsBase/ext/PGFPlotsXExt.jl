@@ -900,7 +900,7 @@ function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func
         "mesh/rows" => length(x),
         "mesh/cols" => length(y),
         "point meta" => "\\thisrow{meta}",
-        "opacity" => something(get_fillalpha(series), 1.0),
+        "opacity" => something(PlotsBase.uniform_fillalpha(series), 1.0),
     )
     interpolate && push!(series_opt, "shader" => "interp")
     args = surface_to_vecs(x, y, z)
@@ -1575,7 +1575,9 @@ pgfx_sanitize_string(p::PlotText) = PlotText(pgfx_sanitize_string(p.str), p.font
 pgfx_sanitize_string(s::LaTeXString) = LaTeXString(replace(s, r"\\?([#%])" => s"\\\1"))
 function pgfx_sanitize_string(s::AbstractString)
     # regular latex text with the following special characters won't compile if not sanitized (escaped)
-    sanitized = replace(s, r"\\?([#%_&\{\}\$])" => s"\\\1", r"(?<!\\)\^" => s"\\^{}")
+    sanitized = replace(
+        s, r"\\?([#%_&\{\}\$])" => s"\\\1", r"\\(?![#%_&\{\}\$])" => s"\\textbackslash{}", r"(?<!\\)\^" => s"\\^{}"
+    )
     return map(collect(sanitized)) do c
         if isascii(c)
             c

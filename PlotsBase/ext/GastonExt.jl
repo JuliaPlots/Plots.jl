@@ -150,7 +150,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
         if _debug[]
             sp.o.settings = replace(sp.o.settings, "; " => "\n")
             println(sp.o.settings)
-            foreach(x -> println("== n°$(x[1]) ==\n", x[2].conf), enumerate(sp.o.curves))
+            foreach(x -> println("== n°$(x[1]) ==\n", x[2].plotline), enumerate(sp.o.plots))
         end
     end
     return nothing
@@ -438,8 +438,6 @@ function gaston_seriesconf!(
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
         curveconf = if fr ≢ nothing && st ≢ :path3d  # filled curves, but not filled curves with markers
             "using 1:3:4 $(curveconf)w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' using 1:2 w lines lc $lc lw $lw dt $dt"
-        elseif fr ≢ nothing
-            curveconf * "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
         elseif series[:markershape] ≡ :none  # simplepath
             curveconf * "w lines lc $lc dt $dt lw $lw"
         else
@@ -469,7 +467,7 @@ function gaston_seriesconf!(
         filled = isfilledcontour(series)
         curveconf *= filled ? "w pm3d" : "w lines"
         if series[:contour_labels] == true
-            gsp.settings *= "; set cntrlabel interval -1"
+            gsp.settings *= "; set cntrlabel font \",7\" start 12 interval 60"
             push!(extra_curves, "w labels notitle")
         end
         levels = collect(contour_levels(series, clims))
@@ -488,8 +486,6 @@ function gaston_seriesconf!(
     elseif st ∈ (:wireframe, :mesh3d)
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
         curveconf *= "w lines lc $lc dt $dt lw $lw"
-    elseif st ≡ :quiver
-        curveconf *= "w vectors filled"
     else
         @maxlog_warn "PlotsBase(Gaston): $st is not implemented yet"
     end
@@ -567,7 +563,7 @@ function gaston_parse_axes_attrs(
         elseif scale ≡ :log2
             "logscale", "2"
         elseif scale ≡ :ln
-            "logscale", "e"
+            "logscale", string(exp(1))
         else  # a scale gnuplot has no log for is drawn linear
             "nologscale", ""
         end
@@ -695,11 +691,7 @@ function gaston_parse_axes_attrs(
         tmin, tmax = axis_limits(sp, :x, false, false)
         rmin, rmax = axis_limits(sp, :y, false, false)
         rticks = get_ticks(sp, :y)
-        gaston_ticks = if (ttype = PlotsBase.ticks_type(rticks)) ≡ :ticks
-            string.(rticks)
-        elseif ttype ≡ :ticks_and_labels
-            ["'$l' $t" for (t, l) in zip(rticks...)]
-        end
+        gaston_ticks = ["'$l' $t" for (t, l) in zip(rticks...)]
         push!(
             settings,
             "set rtics ( $(join(gaston_ticks, ", ")) ) $(gaston_font(tickfont(sp[:yaxis])))",
@@ -805,7 +797,6 @@ end
 # --------------------------------------------
 
 gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
-gaston_valign(k) = (top = :top, vcenter = :center, bottom = :bottom)[k]
 
 gaston_lc_ls_lw(series::Series, clims, i::Int) = (
     gaston_color(get_linecolor(series, clims, i), get_linealpha(series, i)),
