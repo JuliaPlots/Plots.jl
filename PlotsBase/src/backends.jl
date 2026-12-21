@@ -56,7 +56,7 @@ function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = tru
     else
         get(Pkg.dependencies(), pkg_id.uuid, (; version = nothing)).version
     end
-    version ≡ nothing && @maxlog_warn "`package $pkg_str` is not installed."
+    version ≡ nothing && @maxlog_warn "package `$pkg_str` is not installed."
     return version
 end
 
