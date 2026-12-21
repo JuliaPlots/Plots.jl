@@ -50,6 +50,13 @@ foo = Foo(x, sin.(x))
     sp = plot(1:3; titlefont = (:center, RGB(0, 0, 1)))[1]
     @test (sp[:title_font_halign], sp[:title_font_valign], sp[:title_font_color]) == (:hcenter, :vcenter, RGB(0, 0, 1))
     @test_logs (:warn, r"Skipped font arg") plot(1:3; titlefont = [1])
+    p = plot(1:3; title = text("T", 12, :left, :red), ylabel = text("Y", 20), guide = text("G"), plot_title = text("P", 18))
+    sp = p[1]
+    @test sp[:title] == "T" && p[:plot_title] == "P" && sp[:yaxis][:guide] == "Y" && sp[:xaxis][:guide] == "G"
+    @test (sp[:title_font_size], sp[:title_font_halign], sp[:title_font_color]) == (12, :left, colorant"red")
+    @test sp[:yaxis][:guide_font_size] == 20 && sp[:xaxis][:guide_font_size] == 11 && p[:plot_title_font_size] == 18
+    @test plot(1:3; title = text("T", 12), title_font_size = 9)[1][:title_font_size] == 9
+    @test occursin("#ff0000", sprint(show, MIME("image/svg+xml"), plot(1:3; title = text("T", 12, :red), xlabel = text("X", 10))))
     @test_logs (:warn, "Skipped minorgrid arg foo.") plot(1:3; minorgrid = :foo)
 end
 
@@ -323,6 +330,18 @@ end
     @test scatter(1:3; marker = :none)[1][1][:markershape] ≡ :none
     @test scatter(1:3)[1][1][:markershape] ≡ :circle
     @test scatter(1:3; m = 10)[1][1][:markershape] ≡ :circle
+end
+
+@recipe function f(::Type{Val{:testscatter}}, x, y, z)
+    seriestype := :scatter
+    return ()
+end
+
+@testset "a series recipe giving a scatter draws markers" begin
+    with(:gr) do
+        @test plot(1:3; seriestype = :testscatter)[1][1][:markershape] ≡ :circle
+        @test plot(1:3; seriestype = :testscatter, markershape = :none)[1][1][:markershape] ≡ :none
+    end
 end
 
 @testset "arguments that are not understood are skipped with a warning" begin

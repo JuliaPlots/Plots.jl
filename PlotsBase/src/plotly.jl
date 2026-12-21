@@ -946,7 +946,7 @@ function plotly_series(plt::Plot, series::Series)
             end
         end
         plotattributes_out[:colorscale] =
-            plotly_colorscale(series[:fillcolor], series[:fillalpha])
+            plotly_colorscale(series[:fillcolor], PlotsBase.uniform_fillalpha(series))
         plotattributes_out[:showscale] = hascolorbar(sp)
 
     elseif st ≡ :contour

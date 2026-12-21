@@ -1000,7 +1000,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
-        gr_set_transparency(_cbar_unique(get_fillalpha.(series), "fill alpha"))
+        gr_set_transparency(_cbar_unique(PlotsBase.uniform_fillalpha.(series), "fill alpha"))
         if horizontal
             GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
         else
@@ -2594,6 +2594,20 @@ function gr_add_series(sp, series)
     return nothing
 end
 
+# GR ends a polyline with round caps, which add up their alpha where the short segments of a path of varying
+# attributes meet, so such a segment is drawn as a quad of the line width, ending flat
+function gr_draw_butt_segment(series, x, y, lw)
+    (x1, y1), (x2, y2) = GR.wctondc(x[1], y[1]), GR.wctondc(x[2], y[2])
+    len = hypot(x2 - x1, y2 - y1)
+    len > 0 || return
+    h = get_thickness_scaling(series) * lw / maximum(get_size(series)) / 2
+    dx, dy = h * (y1 - y2) / len, h * (x2 - x1) / len
+    corners = [GR.ndctowc(x1 + dx, y1 + dy), GR.ndctowc(x2 + dx, y2 + dy), GR.ndctowc(x2 - dx, y2 - dy), GR.ndctowc(x1 - dx, y1 - dy)]
+    GR.setfillintstyle(GR.INTSTYLE_SOLID)
+    GR.fillarea(first.(corners), last.(corners))
+    return
+end
+
 function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
@@ -2647,6 +2661,9 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
                 GR.setwindow(window...)
                 GR.setscale(scale)
             end
+        elseif is2d && DataSeries.has_attribute_segments(series) && arrowside ≡ :none &&
+                get_linestyle(series, i) ≡ :solid && something(get_linealpha(series, i), alpha(lc)) < 1
+            gr_draw_butt_segment(series, x[rng], y[rng], lw)
         elseif is2d
             gr_polyline(x[rng], y[rng]; arrowside, arrowstyle, arrowsize)
         end
@@ -2967,18 +2984,19 @@ function gr_draw_heatmap(series, x, y, z, clims)
         # pdf output, and also supports alpha values.
         # Note that drawimage draws uniformly spaced data correctly
         # even on log scales, where it is visually non-uniform.
+        cell_alpha = PlotsBase.heatmap_alpha(series, z; transposed = true)
         _z, colors = if (scale = sp[:colorbar_scale]) ≡ :identity
-            z, plot_color.(get(fillgrad, z, clims), series[:fillalpha])
+            z, plot_color.(get(fillgrad, z, clims), cell_alpha)
         elseif scale ∈ _log_scales
             z_log, z_normalized = gr_z_normalized_log_scaled(scale, z, clims)
-            z_log, plot_color.(map(z -> get(fillgrad, z), z_normalized), series[:fillalpha])
+            z_log, plot_color.(map(z -> get(fillgrad, z), z_normalized), cell_alpha)
         end
         for i in eachindex(colors)
             isnan(_z[i]) && (colors[i] = set_RGBA_alpha(0, colors[i]))
         end
         GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
     else
-        if something(series[:fillalpha], 1) < 1
+        if any(<(1), something(series[:fillalpha], 1))
             @maxlog_warn "GR: transparency not supported in non-uniform heatmaps. Alpha values ignored."
         end
         _z, z_normalized = if (scale = sp[:colorbar_scale]) ≡ :identity
