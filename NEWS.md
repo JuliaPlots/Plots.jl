@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
+  subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
 - A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
   was sliced by column. PGFPlotsX and Plotly draw the cells opaque, where Plotly threw (#3865)
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
