@@ -412,9 +412,28 @@ _for_axis(v::NamedTuple, letter) = haskey(v, letter) ? Some(v[letter]) : nothing
 _for_axis(v::AbstractArray, letter) =
     all(nt -> haskey(nt, letter), v) ? Some(map(nt -> nt[letter], v)) : nothing
 
+const _plottext_attrs = (:title, :plot_title, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
+
+# a `PlotText` title or guide is its string, with the font attributes its font sets off the defaults
+function _split_plottext!(plotattributes::AKW)
+    dflt = font()
+    for k in _plottext_attrs
+        (v = get(plotattributes, k, nothing)) isa PlotText || continue
+        plotattributes[k] = v.str
+        f = v.font
+        for p in (:family, :halign, :valign, :rotation, :color)
+            getfield(f, p) == getfield(dflt, p) && continue
+            get!(plotattributes, Symbol(k, :_font_, p), getfield(f, p))
+        end
+        f.pointsize == dflt.pointsize || get!(plotattributes, Symbol(k, :_font_size), f.pointsize)
+    end
+    return plotattributes
+end
+
 "Handle all preprocessing of args... break out colors/sizes/etc and replace aliases."
 function Commons.preprocess_attributes!(plotattributes::AKW)
     Commons.replaceAliases!(plotattributes, Commons._keyAliases)
+    _split_plottext!(plotattributes)
 
     # a named tuple for a magic attribute sets the attributes it names, as `getattr` reads them
     for k in collect(keys(plotattributes))
