@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
+  rest, where it drew nothing or stray lines, and the z limits of a surface on a log z axis ignore nonpositive values
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and

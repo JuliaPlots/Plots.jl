@@ -2839,6 +2839,7 @@ function gr_draw_surface(series, x, y, z, clims)
                 return gr_draw_surface_cells(series, x, y, z, clims)
             end
         end
+        gr_has_gaps(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
         fillalpha = get_fillalpha(series)
         fillcolor = get_fillcolor(series)
         # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
@@ -2854,6 +2855,7 @@ function gr_draw_surface(series, x, y, z, clims)
             GR.gr3.surface(x, y, z, d_opt)
         end
     elseif st ≡ :wireframe
+        gr_has_gaps(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
         GR.setfillcolorind(0)
         gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
@@ -2892,14 +2894,33 @@ function gr_draw_surface(series, x, y, z, clims)
     return nothing
 end
 
+# nonpositive values on a log axis become NaN, which GR can't leave out, so such a grid is drawn cell by cell
+gr_has_gaps(sp, x, y, z) =
+    ndims(z) == 2 && any(l -> sp[Symbol(l, :axis)][:scale] ≢ :identity, (:x, :y, :z)) &&
+    !(all(isfinite, x) && all(isfinite, y) && all(isfinite, z))
+
 function gr_draw_surface_cells(series, x, y, z, clims)
     fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
-    clims = gr_log_scaled(series[:subplot], :z, clims)
+    zf = filter(isfinite, z)
+    isempty(zf) && return nothing
+    clims = map((c, f) -> isfinite(c) ? c : f(zf), gr_log_scaled(series[:subplot], :z, clims), (minimum, maximum))
+    if x isa AbstractVector
+        x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
+    end
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
-    cells = filter(c -> all(isfinite, z[c]), [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)])
+    cells = filter(
+        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]),
+        [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
+    )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
-    colors = map(c -> plot_color(get(fillgrad, sum(z[c]) / 4, clims), fillalpha), cells)
-    GR.setborderwidth(0)
+    if series[:seriestype] ≡ :wireframe
+        colors = fill(plot_color(series[:subplot][:background_color_inside]), length(cells))
+        GR.setborderwidth(get_linewidth(series))
+        gr_set_bordercolor(get_linecolor(series))
+    else
+        colors = map(c -> plot_color(get(fillgrad, sum(z[c]) / 4, clims), fillalpha), cells)
+        GR.setborderwidth(0)
+    end
     GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
     return nothing
 end
