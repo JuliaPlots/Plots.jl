@@ -210,6 +210,16 @@ end
     end
 end
 
+@testset "PythonPlot fills a heatmap with a single color" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(rand(2, 3); c = :blue)
+        show(IOBuffer(), MIME("image/png"), pl)
+        cmap = first(pl[1][1][:serieshandle]).get_cmap()
+        colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.0, 0.5, 1.0])))
+        @test all(row -> row == [0, 0, 1, 1], eachrow(colors))
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
