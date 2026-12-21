@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
   `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
   such paths and of steps with markers, where they showed the line alone (#2523)

@@ -25,6 +25,7 @@ import Contour
 import JLFzf
 import JSON
 import Pkg
+import Zlib_jll
 
 Reexport.@reexport using RecipesBase
 Reexport.@reexport using PlotThemes

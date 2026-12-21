@@ -92,6 +92,18 @@ function txt(plt::Plot, fn; color::Bool = true)
     open(io -> show(IOContext(io, :color => color), MIME("text/plain"), plt), fn, "w")
     return fn
 end
+function svgz(plt::Plot, fn)
+    fn = addExtension(fn, "svgz")
+    svg = codeunits(sprint(show, MIME("image/svg+xml"), plt))
+    gz = ccall((:gzopen, Zlib_jll.libz), Ptr{Cvoid}, (Cstring, Cstring), fn, "wb")
+    gz == C_NULL && error("cannot write '$fn'")
+    n = GC.@preserve svg ccall((:gzwrite, Zlib_jll.libz), Cint, (Ptr{Cvoid}, Ptr{UInt8}, Cuint), gz, svg, length(svg))
+    ccall((:gzclose, Zlib_jll.libz), Cint, (Ptr{Cvoid},), gz) == 0 && n == length(svg) || error("cannot write '$fn'")
+    return fn
+end
+
+svgz(fn) = svgz(current(), fn)
+
 txt(fn) = txt(current(), fn)
 
 txt(plt::Plot, io::IO) = show(io, MIME("text/plain"), plt)
@@ -102,6 +114,7 @@ txt(io::IO) = txt(current(), io)
 const _savemap = Dict(
     "png" => png,
     "svg" => svg,
+    "svgz" => svgz,
     "pdf" => pdf,
     "ps" => ps,
     "eps" => eps,
@@ -141,7 +154,7 @@ const SAVEFIG_OVERWRITE = ScopedValue(Preferences.load_preference(PlotsBase, "sa
 
 Save a Plot (the current plot if `plot` is not passed) to file. The file
 type is inferred from the file extension. All backends support png and pdf
-file types, some also support svg, ps, eps, html and tex.
+file types, some also support svg, svgz (gzipped svg), ps, eps, html and tex.
 
 With `overwrite = false` a file that exists is left alone and an error is thrown.
 `SAVEFIG_OVERWRITE` is a scoped value, so `with(PlotsBase.SAVEFIG_OVERWRITE => false) do ... end`
