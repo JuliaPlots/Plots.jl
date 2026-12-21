@@ -418,6 +418,10 @@ function RecipesPipeline.slice_series_attributes!(plt::Plot, kw_list, kw)
     # in series attributes given as vector with one element per series,
     # select the value for current series
     _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw))
+    # a vector of labels gives each series of the call its own, but for a single series, which PGFPlotsX labels by segment
+    if (lab = get(kw, :label, nothing)) isa AVec && count(k -> get(k, :primary, true), kw_list) > 1
+        kw[:label] = _cycle(lab, series_idx(kw_list, kw))
+    end
     return nothing
 end
 
