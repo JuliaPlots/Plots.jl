@@ -1600,6 +1600,21 @@ end
     end
 end
 
+@testset "Gaston sets the log scale, 3d aspect ratio, polar ticks and legend position" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function settings(pl)
+            PlotsBase.prepare_output(pl)
+            return only(pl.o.axes).settings
+        end
+        @test occursin("set logscale x 2;", settings(plot(1:3; xscale = :log2)))
+        @test occursin("set logscale y 2.718281828459045;", settings(plot(1:3; yscale = :ln)))
+        @test occursin("set view equal xyz;", settings(surface(rand(3, 3); aspect_ratio = :equal)))
+        @test occursin("set rtics ( '1' 1.0, '2' 2.0, '3' 3.0 )", settings(plot(1:3, 1:3; projection = :polar, yticks = [1, 2, 3])))
+        @test occursin("set key at graph 0.97, 0.97 right top vertical ", settings(plot(1:3; label = "a", legend_position = (45, :inner))))
+        @test occursin("set key outside top right vertical ", settings(plot(1:3; label = "a", legend_position = (45, :outer))))
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)

@@ -567,7 +567,7 @@ function gaston_parse_axes_attrs(
         elseif scale ≡ :log2
             "logscale", "2"
         elseif scale ≡ :ln
-            "logscale", "e"
+            "logscale", string(exp(1))
         else  # a scale gnuplot has no log for is drawn linear
             "nologscale", ""
         end
