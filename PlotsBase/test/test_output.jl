@@ -37,6 +37,19 @@ with(:gr) do
     @test_save :pdf
     @test_save :svg
     @test_save :ps
+
+    let fn = string(tempname(), ".svgz")
+        @test savefig(plot(1:2), fn) == fn
+        bytes = read(fn)
+        @test bytes[1:2] == [0x1f, 0x8b]
+        buf = Vector{UInt8}(undef, 100_000)
+        gz = ccall((:gzopen, Zlib_jll.libz), Ptr{Cvoid}, (Cstring, Cstring), fn, "rb")
+        len = ccall((:gzread, Zlib_jll.libz), Cint, (Ptr{Cvoid}, Ptr{UInt8}, Cuint), gz, buf, length(buf))
+        ccall((:gzclose, Zlib_jll.libz), Cint, (Ptr{Cvoid},), gz)
+        @test contains(String(buf[1:len]), "<svg")
+        @test PlotsBase.svgz(plot(1:2), string(tempname(), ".foo")) |> endswith(".foo.svgz")
+        @test PlotsBase.svgz(tempname()) |> isfile  # the current plot
+    end
 end
 
 with(:unicodeplots) do

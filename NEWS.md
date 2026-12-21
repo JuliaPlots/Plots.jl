@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
 - Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
   `10pt` or `4mm`, turned into points (#4350)
 - `plot(p1, p2, ...)` sizes the combined plot from a plain grid of plots which all have an explicit `size`, with the
