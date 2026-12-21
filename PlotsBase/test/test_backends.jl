@@ -242,6 +242,17 @@ end
     end
 end
 
+@testset "GR draws the segments of a line of varying alpha without overlaps (#4673)" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        n = 1001
+        pl = plot(range(0, 1, n), fill(0.5, n); seriesalpha = range(0.4, 0.6, n), lc = :black, lw = 6, ylims = (0, 1), framestyle = :none, grid = false, legend = false)
+        png(pl, fn)
+        img = load(fn)
+        @test 0.4 < minimum(c -> Float64(Gray(c)), img[:, size(img, 2) ÷ 2]) < 0.6
+    end
+end
+
 @testset "GR draws contour lines with their linealpha (#2228)" begin
     with(:gr) do
         x = range(-3, 3, length = 30)
