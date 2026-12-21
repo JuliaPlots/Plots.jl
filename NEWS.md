@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
+  colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
