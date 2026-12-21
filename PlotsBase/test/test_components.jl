@@ -151,6 +151,22 @@ end
     end
 end
 
+@testset "Annotation text takes the foreground color of the theme" begin
+    @test PlotsBase.font().color ≡ :match
+    try
+        theme(:dark)
+        fg = RGBA(plot()[1][:annotation_font_color])
+        @test fg != RGBA(0, 0, 0, 1)
+        anncolor(pl) = [RGBA(a[end].font.color) for a in pl[1][:annotations]]
+        pl = plot(1:3; annotations = [(1, 1, "s"), (2, 2, PlotsBase.text("t", 12)), (3, 3, "u", font(8)), (2, 1, PlotsBase.text("v", :red))])
+        @test anncolor(pl) == [fg, fg, fg, RGBA(1, 0, 0, 1)]
+        pl = scatter(1:3; series_annotations = PlotsBase.text.(["a", "b", "c"], 10))
+        @test all(a -> RGBA(a[4].color) == fg, PlotsBase.EachAnn(pl[1][1][:series_annotations], 1:3, 1:3))
+    finally
+        theme(:default)
+    end
+end
+
 @testset "Annotations" begin
     ann = PlotsBase.series_annotations(missing)
 

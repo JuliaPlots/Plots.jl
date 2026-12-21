@@ -174,7 +174,17 @@ _annotationfont(sp::Subplot) = font(;
 
 _annotation(sp::Subplot, font, lab, pos...; alphabet = "abcdefghijklmnopqrstuvwxyz") = (
     pos...,
-    lab ≡ :auto ? text("($(alphabet[sp[:subplot_index]]))", font) : _text_label(lab, font),
+    Fonts.match_color(
+        lab ≡ :auto ? text("($(alphabet[sp[:subplot_index]]))", font) : _text_label(lab, font),
+        sp[:annotation_font_color],
+    ),
+)
+
+match_color(sa::SeriesAnnotations, color) = SeriesAnnotations(
+    Fonts.match_color.(sa.strs, color),
+    Fonts.match_color(sa.font, color),
+    sa.baseshape,
+    sa.scalefactor,
 )
 
 assign_annotation_coord!(axis, x) = discrete_value!(axis, x)[1]
