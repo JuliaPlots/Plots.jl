@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
+  `10pt` or `4mm`, turned into points (#4350)
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
   `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
   such paths and of steps with markers, where they showed the line alone (#2523)

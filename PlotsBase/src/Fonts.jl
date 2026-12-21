@@ -69,6 +69,8 @@ function font(args...; kw...)
             end
         elseif T <: Integer
             pointsize = arg
+        elseif T <: AbsoluteLength
+            pointsize = round(Int, to_points(arg))
         elseif T <: Real
             rotation = convert(Float64, arg)
         else
@@ -80,7 +82,7 @@ function font(args...; kw...)
         if sym ≡ :family
             family = string(kw[sym])
         elseif sym ≡ :pointsize
-            pointsize = kw[sym]
+            pointsize = kw[sym] isa AbsoluteLength ? round(Int, to_points(kw[sym])) : kw[sym]
         elseif sym ≡ :halign
             halign = kw[sym]
             halign ≡ :center && (halign = :hcenter)

@@ -96,6 +96,22 @@ end
     end
 end
 
+@testset "Font sizes in lengths" begin
+    # a length is taken in points (#4350)
+    pt, mm = PlotsBase.pt, PlotsBase.mm
+    pl = plot(1:3; title = "t", titlefontsize = 20pt, guidefontsize = 10pt, tickfontsize = 4mm, legendfontsize = 12pt, plot_title = "p", plot_titlefontsize = 14pt, colorbar_titlefontsize = 11pt)
+    sp = pl[1]
+    @test sp[:title_font_size] == 20
+    @test sp[:xaxis][:guide_font_size] == sp[:yaxis][:guide_font_size] == 10
+    @test sp[:xaxis][:tick_font_size] == 11
+    @test sp[:legend_font_size] == 12
+    @test pl[:plot_title_font_size] == 14
+    @test sp[:colorbar_title_font_size] == 11
+    @test plot(1:3; titlefontsize = [20pt 10pt])[1][:title_font_size] == 20
+    @test font(10pt).pointsize == font(pointsize = 10pt).pointsize == 10
+    @test PlotsBase.prepare_output(pl) ≡ nothing
+end
+
 @testset "Plotting Plots" begin
     pl = @test_nowarn plot(rand(3, 3))
     @test plot(pl, plot_title = "Test")[:plot_title] == "Test"
