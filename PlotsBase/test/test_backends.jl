@@ -1615,6 +1615,21 @@ end
     end
 end
 
+@testset "Gaston draws contour labels, hatched fills and 3d paths" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function plotlines(pl)
+            PlotsBase.prepare_output(pl)
+            return [p.plotline for p in only(pl.o.axes).plots]
+        end
+        @test occursin("w labels notitle", last(plotlines(contour(rand(5, 5); contour_labels = true))))
+        @test occursin("fs pattern 5 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = :/))))
+        @test occursin("fs pattern 4 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = Symbol('\\')))))
+        # gnuplot cannot fill a 3d curve
+        @test only(plotlines(path3d(1:3, 1:3, 1:3; fillrange = 0))) == only(plotlines(path3d(1:3, 1:3, 1:3)))
+        @test PlotsBase.get_backend_module(:Gaston)[1].gaston_linestyle(:unknown) == 1
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)

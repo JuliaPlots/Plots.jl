@@ -438,8 +438,6 @@ function gaston_seriesconf!(
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
         curveconf = if fr ≢ nothing && st ≢ :path3d  # filled curves, but not filled curves with markers
             "using 1:3:4 $(curveconf)w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' using 1:2 w lines lc $lc lw $lw dt $dt"
-        elseif fr ≢ nothing
-            curveconf * "w filledcurves fc $fc fs $fs border lc $lc lw $lw dt $dt,'' w lines lc $lc lw $lw dt $dt"
         elseif series[:markershape] ≡ :none  # simplepath
             curveconf * "w lines lc $lc dt $dt lw $lw"
         else
