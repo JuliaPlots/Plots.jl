@@ -486,8 +486,6 @@ function gaston_seriesconf!(
     elseif st ∈ (:wireframe, :mesh3d)
         lc, dt, lw = gaston_lc_ls_lw(series, clims, i)
         curveconf *= "w lines lc $lc dt $dt lw $lw"
-    elseif st ≡ :quiver
-        curveconf *= "w vectors filled"
     else
         @maxlog_warn "PlotsBase(Gaston): $st is not implemented yet"
     end
@@ -693,11 +691,7 @@ function gaston_parse_axes_attrs(
         tmin, tmax = axis_limits(sp, :x, false, false)
         rmin, rmax = axis_limits(sp, :y, false, false)
         rticks = get_ticks(sp, :y)
-        gaston_ticks = if (ttype = PlotsBase.ticks_type(rticks)) ≡ :ticks
-            string.(rticks)
-        elseif ttype ≡ :ticks_and_labels
-            ["'$l' $t" for (t, l) in zip(rticks...)]
-        end
+        gaston_ticks = ["'$l' $t" for (t, l) in zip(rticks...)]
         push!(
             settings,
             "set rtics ( $(join(gaston_ticks, ", ")) ) $(gaston_font(tickfont(sp[:yaxis])))",
@@ -803,7 +797,6 @@ end
 # --------------------------------------------
 
 gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
-gaston_valign(k) = (top = :top, vcenter = :center, bottom = :bottom)[k]
 
 gaston_lc_ls_lw(series::Series, clims, i::Int) = (
     gaston_color(get_linecolor(series, clims, i), get_linealpha(series, i)),

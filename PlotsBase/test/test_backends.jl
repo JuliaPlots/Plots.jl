@@ -1630,6 +1630,13 @@ end
     end
 end
 
+@testset "Gaston warns about ticks and series types it cannot handle" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        @test_logs (:error, r"invalid input for xticks: \(1, 2\)") PlotsBase.prepare_output(plot(1:3; xticks = (1, 2)))
+        @test_logs (:warn, r"ysticks is not implemented yet") PlotsBase.prepare_output(plot(1:3; seriestype = :ysticks))
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
