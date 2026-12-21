@@ -120,6 +120,8 @@ end
         PlotsBase._show(io, MIME("text/html"), pl)
         pl.attr[:html_output_format] = :txt
         PlotsBase._show(io, MIME("text/html"), pl)
+        pl.attr[:html_output_format] = :foo
+        @test_throws ErrorException("only png or svg allowed. got: :foo") PlotsBase._show(io, MIME("text/html"), pl)
     end
     # a saved file states its encoding, github.com/JuliaPlots/Plots.jl/issues/4776
     with(:plotly) do
@@ -166,4 +168,19 @@ end
     @test_throws ArgumentError savefig(plt, tempname())
     plt = plot(size = (1, 2, 3))
     @test_throws ArgumentError savefig(plt, tempname())
+end
+
+@testset "a plot shown with a juno plot size keeps its dpi" begin
+    with(:gr) do
+        pl = plot(1:3)
+        dpi = pl[:dpi]
+        png(ratio) = sprint(show, MIME("image/png"), pl; context = (:juno_plotsize => (400, 300), :juno_dpi_ratio => ratio))
+        @test startswith(png(1), "\x89PNG") && length(png(2)) > length(png(1))
+        @test pl[:dpi] == dpi
+    end
+end
+
+@testset "a backend without `_display` warns" begin
+    pl = with(() -> plot(1:3), :gr)
+    @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
 end
