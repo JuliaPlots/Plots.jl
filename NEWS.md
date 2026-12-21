@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
+  every backend
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
   cells took the default gradient
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
