@@ -446,7 +446,8 @@ end
 @testset "Heatmap colored between the centers of its cells (#2857)" begin
     z = [1.0 2 3; 4 5 6]
     X, Y, Z = PlotsBase.heatmap_interpolation_grid(1:3, :identity, 1:2, :identity, z)
-    @test X == [0.5, 1, 2, 3, 3.5] && Y == [0.5, 1, 2, 2.5] && Z == z[[1, 1, 2, 2], [1, 1, 2, 3, 3]]
+    @test X == 0.5:0.5:3.5 && Y == 0.5:0.5:2.5
+    @test Z == [1 1 1.5 2 2.5 3 3; 1 1 1.5 2 2.5 3 3; 2.5 2.5 3 3.5 4 4.5 4.5; 4 4 4.5 5 5.5 6 6; 4 4 4.5 5 5.5 6 6]
     GRExt = Base.get_extension(PlotsBase, :GRExt)
     xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(z))
     @test (first(xe), last(xe), first(ye), last(ye)) == (0.5, 3.5, 0.5, 2.5)
@@ -454,10 +455,18 @@ end
     # sampled evenly on a log axis, where even steps in the data crowd the first decades into a sample
     xe, _, _ = GRExt.gr_interpolated_heatmap([1, 10, 100], :log10, 1:2, :identity, permutedims(z))
     @test diff(log10.(xe)) ≈ fill(3 / 400, 400)
+    # a `NaN` cell leaves a hole of its own size, the cells around it colored up to it
+    zn = copy(z)
+    zn[1, 2] = NaN
+    Zn = last(PlotsBase.heatmap_interpolation_grid(1:3, :identity, 1:2, :identity, zn))
+    @test findall(isnan, Zn) == [CartesianIndex(1, 4), CartesianIndex(2, 4)]
+    xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(zn); n = 20)
+    xm, ym = (xe[1:(end - 1)] .+ xe[2:end]) ./ 2, (ye[1:(end - 1)] .+ ye[2:end]) ./ 2
+    @test isnan.(zq) == [1.5 < x < 2.5 && 0.5 < y < 1.5 for x in xm, y in ym]
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)
-        @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (4, 5)
+        @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (5, 7)
     end
 end
 

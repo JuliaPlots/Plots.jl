@@ -192,7 +192,7 @@ with(:pgfplotsx) do
 
     @testset "Heatmap colored between the centers of its cells (#2857)" begin
         opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap([1 2 3; 4 5 6]; interpolate = true))).contents)).options
-        @test haskey(opt, "surf") && opt["shader"] == "interp" && opt["mesh/rows"] == 5
+        @test haskey(opt, "surf") && opt["shader"] == "interp" && opt["mesh/rows"] == 7
     end
 
     @testset "the legend of a path with markevery takes its marker (#2523)" begin

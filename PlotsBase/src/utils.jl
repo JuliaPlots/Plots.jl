@@ -251,17 +251,27 @@ heatmap_edges(
     ispolar::Bool = false,
 ) = _heatmap_edges(Val(scale ≡ :identity), v, scale, isedges, ispolar)
 
-# the points an `interpolate`d heatmap is colored between: the centers of its cells, and its outer edges where `z`
-# repeats the outer values, so the whole of each cell is filled, as plotly does
+# the points an `interpolate`d heatmap is colored between: the centers and edges of its cells, where `z` repeats the
+# outer values so the whole of each cell is filled, as plotly does
 function heatmap_interpolation_grid(x::AVec, xscale::Symbol, y::AVec, yscale::Symbol, z::AMat)
     function points(v, edges, scale)
-        length(v) < length(edges) && return vcat(first(edges), v, last(edges))
         f, invf = scale_inverse_scale_func(scale)
-        return vcat(first(edges), invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2), last(edges))
+        centers = length(v) < length(edges) ? v : invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2)
+        nodes = zeros(float(promote_type(eltype(edges), eltype(centers))), 2length(centers) + 1)
+        nodes[1:2:end] = edges
+        nodes[2:2:end] = centers
+        return nodes
     end
+    # the value at an edge is the mean of the finite values of the cells it joins, so only the quads
+    # inside a `NaN` cell touch a `NaN` point
+    cells(n) = map(k -> iseven(k) ? ((k ÷ 2):(k ÷ 2)) : max((k + 1) ÷ 2 - 1, 1):min((k + 1) ÷ 2, n), 1:(2n + 1))
     xe, ye = heatmap_edges(x, xscale, y, yscale, size(z))
-    pad(ax) = vcat(first(ax), ax, last(ax))
-    return points(x, xe, xscale), points(y, ye, yscale), z[pad(axes(z, 1)), pad(axes(z, 2))]
+    cy, cx = cells(size(z, 1)), cells(size(z, 2))
+    zi = map(Iterators.product(cy, cx)) do (r, c)
+        vals = filter(!isnan, float.(view(z, r, c)))
+        isempty(vals) ? NaN : Statistics.mean(vals)
+    end
+    return points(x, xe, xscale), points(y, ye, yscale), zi
 end
 
 function heatmap_edges(
