@@ -937,6 +937,22 @@ end
     end
 end
 
+@testset "GR leaves the cells touching nonpositive values out of a surface on log axes" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (; framestyle = :none, ticks = false, grid = false, colorbar = false, legend = false)
+        x, y = 0:0.5:3, 1:3
+        for st in (surface, wireframe)
+            pl = st(x, y, (a, b) -> a + b; xscale = :log10, kw...)
+            @test pl[1][:xaxis][:extrema].emin == 0.5
+            @test png(pl) != png(st(x, y, (a, b) -> NaN; xscale = :log10, kw...))
+        end
+        pl = surface(1:3, 1:3, (a, b) -> a + b - 3; zscale = :log10, kw...)
+        @test pl[1][:zaxis][:extrema].emin == 1
+        @test png(pl) != png(surface(1:3, 1:3, (a, b) -> NaN; zscale = :log10, kw...))
+    end
+end
+
 @testset "PythonPlot keeps a colorbar off the tick labels, guides and title" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         ext = Base.get_extension(PlotsBase, :PythonPlotExt)

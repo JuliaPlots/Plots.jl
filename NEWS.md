@@ -113,6 +113,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
+  rest, where it drew nothing or stray lines, and the z limits of a surface on a log z axis ignore nonpositive values
 - A series recipe giving `seriestype = :scatter`, as `dotplot` does, draws circle markers, where it drew none unless
   a marker was given
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
