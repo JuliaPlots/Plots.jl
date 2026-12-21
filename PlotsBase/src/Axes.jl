@@ -138,7 +138,7 @@ function Commons.axis_limits(
         expand_int_ticks = true,
     )
     axis = get_axis(sp, letter)
-    ex = axis[:extrema]
+    ex = fit_visible_extrema(sp, axis, letter)
     amin, amax = ex.emin, ex.emax
     lims = process_limits(axis[:lims], axis)
     lims ≡ nothing && warn_invalid_limits(axis[:lims], letter)
@@ -195,6 +195,64 @@ function Commons.axis_limits(
     end
 
     return amin, amax
+end
+
+# the window of the other axis, when it has numeric limits and this axis has an `:auto` one
+function _visible_window(sp, axis, letter)
+    letter in (:x, :y) && length(axis.sps) == 1 && !ispolar(sp) || return nothing
+    lims = process_limits(axis[:lims], axis)
+    (lims ≡ :auto || (lims isa Tuple && :auto in lims)) || return nothing
+    oletter = letter ≡ :x ? :y : :x
+    oaxis = get_axis(sp, oletter)
+    olims = process_limits(oaxis[:lims], oaxis)
+    olims isa Tuple || return nothing
+    lo, hi = map(l -> l isa Real && isfinite(l) ? Float64(l) : NaN, olims)
+    (isnan(lo) && isnan(hi)) && return nothing
+    return oletter, isnan(lo) ? -Inf : lo, isnan(hi) ? Inf : hi
+end
+
+# the points inside `lo ≤ g ≤ hi`, and for a path the points where its segments cross the window edges
+function _clip_to_window(g, a, lo, hi, path)
+    gv, av = Float64[], Float64[]
+    for i in eachindex(g, a)
+        if lo ≤ g[i] ≤ hi
+            push!(gv, g[i]), push!(av, a[i])
+        end
+        path && i < lastindex(g) || continue
+        g1, g2 = g[i], g[i + 1]
+        for b in (lo, hi)
+            if min(g1, g2) < b < max(g1, g2)
+                push!(gv, b), push!(av, a[i] + (a[i + 1] - a[i]) * (b - g1) / (g2 - g1))
+            end
+        end
+    end
+    return gv, av
+end
+
+# the extrema of the points of paths and scatters inside the window of the other axis (and of the segments
+# crossing it), the other series counting as a whole
+function fit_visible_extrema(sp, axis, letter)
+    win = _visible_window(sp, axis, letter)
+    (win ≡ nothing || RecipesPipeline.is3d(sp)) && return axis[:extrema]
+    oletter, lo, hi = win
+    saved = map(l -> get_axis(sp, l)[:extrema], (:x, :y, :z))
+    foreach(l -> get_axis(sp, l)[:extrema] = Extrema(), (:x, :y, :z))
+    try
+        for series in series_list(sp)
+            pa = series.plotattributes
+            st = pa[:seriestype]
+            g, a = pa[oletter], pa[letter]
+            if st in (:path, :scatter) && g isa AVec{<:Number} && a isa AVec{<:Number} && length(g) == length(a)
+                gv, av = _clip_to_window(g, a, lo, hi, st ≡ :path)
+                pa = copy(pa)
+                pa[oletter], pa[letter] = gv, av
+            end
+            PlotsBase._expand_subplot_extrema(sp, pa, st)
+        end
+        return deepcopy(axis[:extrema])
+    finally
+        foreach((l, e) -> get_axis(sp, l)[:extrema] = e, (:x, :y, :z), saved)
+    end
 end
 
 function widen_to_aspect_ratio(sp, letter, amin, amax)

@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
+  `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
+  polar or linked axes (#4002)
 - `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
 - Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
   `10pt` or `4mm`, turned into points (#4350)
