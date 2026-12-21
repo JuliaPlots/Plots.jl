@@ -82,7 +82,6 @@ Commons._cycle(wrapper::InputWrapper, ::AVec{Int}) = wrapper.obj
 
 # -----------------------------------------------------------
 
-Base.iterate(plt::Plot) = iterate(plt.subplots)
 # -------------------------------------------------------
 # push/append for one series
 
@@ -175,6 +174,7 @@ Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
 Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
 Base.length(plt::Plot) = length(plt.subplots)
+Base.iterate(plt::Plot, i = 1) = i <= length(plt) ? (plt[i], i + 1) : nothing
 Base.lastindex(plt::Plot) = length(plt)
 Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
 

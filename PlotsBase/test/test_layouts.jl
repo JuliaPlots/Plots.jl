@@ -321,3 +321,10 @@ end
     pl = plot(plot(1), plot(2), plot(3); layout = @layout([a; grid(1, 2){0.3h}]))
     @test pl.layout.heights[2] == 0.3pct
 end
+
+@testset "iterating a plot yields its subplots" begin
+    pl = plot(plot(1), plot(2), plot(3))
+    @test [sp for sp in pl] == [pl[i] for i in 1:length(pl)]
+    @test length(collect(pl)) == length(pl)
+    @test first(pl) === pl[1]
+end
