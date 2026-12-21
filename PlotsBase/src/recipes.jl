@@ -1646,19 +1646,15 @@ end
 
 @recipe function f(shapes::AVec{<:Shape})  # COV_EXCL_LINE
     seriestype --> :shape
-    # For backwards compatibility, column vectors of segmenting attributes are
-    # interpreted as having one element per shape
+    # one series of the shapes, apart by NaN, where a row or a column of an attribute gives each shape its value
     for attr in union(_segmenting_array_attributes, _segmenting_vector_attributes)
-        v = get(plotattributes, attr, nothing)
-        if v isa AVec || v isa AMat && size(v, 2) == 1
-            @maxlog_warn """
-            Column vector attribute `$attr` reinterpreted as row vector (one value per shape).
-            Pass a row vector instead (e.g. using `permutedims`) to suppress this warning.
-            """
-            plotattributes[attr] = permutedims(v)
+        if (v = get(plotattributes, attr, nothing)) isa AMat && size(v, 1) == 1
+            plotattributes[attr] = vec(v)
         end
     end
-    coords(shapes)
+    x, y = coords(shapes)
+    join(vs) = reduce((a, b) -> vcat(a, NaN, b), vs)
+    join(x), join(y)
 end
 
 @recipe function f(shapes::AMat{<:Shape})  # COV_EXCL_LINE
