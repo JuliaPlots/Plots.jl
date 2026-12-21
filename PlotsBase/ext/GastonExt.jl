@@ -150,7 +150,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
         if _debug[]
             sp.o.settings = replace(sp.o.settings, "; " => "\n")
             println(sp.o.settings)
-            foreach(x -> println("== n°$(x[1]) ==\n", x[2].conf), enumerate(sp.o.curves))
+            foreach(x -> println("== n°$(x[1]) ==\n", x[2].plotline), enumerate(sp.o.plots))
         end
     end
     return nothing

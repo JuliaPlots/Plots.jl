@@ -1582,6 +1582,24 @@ end
     end
 end
 
+@testset "Gaston prints its settings and plot lines in debug mode" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        PlotsBase.Commons.debug!(true)
+        out = try
+            mktemp() do path, io
+                redirect_stdout(io) do
+                    PlotsBase.prepare_output(plot(1:3; label = "a"))
+                end
+                flush(io)
+                read(path, String)
+            end
+        finally
+            PlotsBase.Commons.debug!(false)
+        end
+        @test occursin("set xlabel", out) && occursin(r"== n°1 ==\ntitle 'a' w lines", out)
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
