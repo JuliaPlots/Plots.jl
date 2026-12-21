@@ -136,10 +136,12 @@ end
     )[1]
     @test PlotsBase.legendfont(sp).pointsize == 12
     @test PlotsBase.legendfont(sp).halign ≡ :left
-    # match mechanism
-    @test sp[:legend_font_color] == colorant"black"
-    @test PlotsBase.legendfont(sp).color == colorant"black"
+    # match mechanism: a font with no color of its own follows the foreground
+    @test sp[:legend_font_color] == RGBA(colorant"red")
+    @test PlotsBase.legendfont(sp).color == RGBA(colorant"red")
     @test sp[:foreground_color_subplot] == RGBA(colorant"red")
+    sp = plot(1:5; legendfont = font(12, :black), foreground_color_subplot = :red)[1]
+    @test PlotsBase.legendfont(sp).color == colorant"black"
 
     # magic invocation
     @test_nowarn sp = plot(; legendfont = 12)[1]

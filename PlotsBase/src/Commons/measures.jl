@@ -15,6 +15,7 @@ const pct = Measures.Length{:pct, Float64}(1.0)
 const BBox = Measures.Absolute2DBox
 
 to_pixels(m::AbsoluteLength) = m.value / px.value
+to_points(m::AbsoluteLength) = m.value / pt.value
 
 # convert x,y coordinates from absolute coords to percentages...
 # returns x_pct, y_pct

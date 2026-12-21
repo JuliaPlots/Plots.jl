@@ -507,6 +507,16 @@ end
         @test all(==(1), dotplot(x)[1][1][:x])
     end
 
+    # the points of a dotplot are drawn with the markers of a scatter
+    with(:gr) do
+        for mode in (:density, :uniform, :none)
+            s = dotplot(["a", "a", "b"], [1.0, 2.0, 3.0]; mode)[1][1]
+            @test s[:seriestype] ≡ :scatter
+            @test s[:markershape] ≡ :circle
+        end
+        @test dotplot(["a"], [1.0, 2.0]; markershape = :none)[1][1][:markershape] ≡ :none
+    end
+
     # a dotplot or boxplot of the same data sits on the violin (#4958)
     with(:gr) do
         y = randn(StableRNG(1337), 30, 3)
@@ -518,6 +528,15 @@ end
         end
         boxes = filter(s -> s[:seriestype] ≡ :shape, boxplot(y; primary = false).series_list)
         @test center.(boxes) ≈ 1:3
+    end
+
+    # dotplot skips NaN and missing values
+    with(:gr) do
+        for y in ([1.0, 2.0, NaN, 3.0, 2.5], [1.0, 2.0, missing, 3.0, 2.5])
+            s = dotplot(["a"], y; mode = :none)[1][1]
+            @test sort(s[:y]) == [1.0, 2.0, 2.5, 3.0]
+            @test length(s[:x]) == 4
+        end
     end
 
     # weighted quartiles and median (#5514)

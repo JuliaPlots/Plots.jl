@@ -173,8 +173,14 @@ Base.getindex(plt::Plot, r::Integer, c::Integer) = plt.layout[r, c]
 Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
 Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
-Base.length(plt::Plot) = length(plt.subplots)
-Base.iterate(plt::Plot, i = 1) = i <= length(plt) ? (plt[i], i + 1) : nothing
+Base.iterate(plt::Plot, i = 1) = i ≤ length(plt) ? (plt[i], i + 1) : nothing
+# the subplots that hold data, not the one that displays the plot title
+data_subplots(plt::Plot) = if plt[:plot_titleindex] == 0
+    plt.subplots
+else
+    deleteat!(copy(plt.subplots), plt[:plot_titleindex])
+end
+Base.length(plt::Plot) = length(plt.subplots) - (plt[:plot_titleindex] != 0)
 Base.lastindex(plt::Plot) = length(plt)
 Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
 
@@ -219,12 +225,14 @@ _update_plot_object(plt::Plot) = nothing
 
 # update attr from an input dictionary
 function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
+    size_given = haskey(plotattributes_in, :size) || PlotsBase.is_explicit(plt.attr, :size)
     for (k, v) in PlotsBase._plot_defaults
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
 
     # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
     plt[:size] = map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), plt[:size])
+    size_given || delete!(plt.attr.explicit, :size)  # only a given size is explicit
 
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])

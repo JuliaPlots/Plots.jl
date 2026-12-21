@@ -24,6 +24,7 @@
     for (i, grouplabel) in enumerate(grouplabels)
         # filter y
         groupy = y[filter(i -> _cycle(x, i) == grouplabel, 1:length(y))]
+        groupy = filter(!isnan, collect(skipmissing(groupy)))
 
         center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1]
         halfwidth = 0.5_cycle(barwidth, i)

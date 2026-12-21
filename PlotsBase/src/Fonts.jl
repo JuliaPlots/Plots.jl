@@ -12,7 +12,7 @@ mutable struct Font
     halign::Symbol
     valign::Symbol
     rotation::Float64
-    color::Colorant
+    color::Union{Colorant, Symbol}  # `:match` takes the color of the context the font is used in
 end
 
 """
@@ -39,7 +39,7 @@ function font(args...; kw...)
     halign = :hcenter
     valign = :vcenter
     rotation = 0
-    color = colorant"black"
+    color = :match
 
     for arg in args
         T = typeof(arg)
@@ -69,6 +69,8 @@ function font(args...; kw...)
             end
         elseif T <: Integer
             pointsize = arg
+        elseif T <: AbsoluteLength
+            pointsize = round(Int, to_points(arg))
         elseif T <: Real
             rotation = convert(Float64, arg)
         else
@@ -80,7 +82,7 @@ function font(args...; kw...)
         if sym ≡ :family
             family = string(kw[sym])
         elseif sym ≡ :pointsize
-            pointsize = kw[sym]
+            pointsize = kw[sym] isa AbsoluteLength ? round(Int, to_points(kw[sym])) : kw[sym]
         elseif sym ≡ :halign
             halign = kw[sym]
             halign ≡ :center && (halign = :hcenter)
@@ -93,7 +95,7 @@ function font(args...; kw...)
             rotation = kw[sym]
         elseif sym ≡ :color
             col = kw[sym]
-            color = col isa Colorant ? col : parse(Colorant, col)
+            color = col ≡ :match || col isa Colorant ? col : parse(Colorant, col)
         else
             @maxlog_warn "Unused font kwarg: $sym"
         end
@@ -161,6 +163,13 @@ struct PlotText
     font::Font
 end
 PlotText(str) = PlotText(string(str), font())
+
+"The font with its color set to `color` if it has none of its own (`:match`)."
+match_color(f::Font, color) =
+    f.color ≡ :match ? Font(f.family, f.pointsize, f.halign, f.valign, f.rotation, color) : f
+match_color(x, color) = x
+match_color(t::PlotText, color) =
+    t.font.color ≡ :match ? PlotText(t.str, match_color(t.font, color)) : t
 
 """
     text(string, args...; kw...)
