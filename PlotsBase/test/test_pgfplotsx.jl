@@ -192,7 +192,7 @@ with(:pgfplotsx) do
 
     @testset "Heatmap colored between the centers of its cells (#2857)" begin
         opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(heatmap([1 2 3; 4 5 6]; interpolate = true))).contents)).options
-        @test haskey(opt, "surf") && opt["shader"] == "interp" && opt["mesh/rows"] == 5
+        @test haskey(opt, "surf") && opt["shader"] == "interp" && opt["mesh/rows"] == 7
     end
 
     @testset "the legend of a path with markevery takes its marker (#2523)" begin
@@ -873,6 +873,15 @@ with(:pgfplotsx) do
         @test PlotsBase.pgfx_sanitize_string("GDP in \$").s == raw"GDP in \$"
         @test PlotsBase.pgfx_sanitize_string("curly { test }").s == raw"curly \{ test \}"
         @test PlotsBase.pgfx_sanitize_string("area in m^2").s == raw"area in m\^{}2"
+        @test PlotsBase.pgfx_sanitize_string("C:\\Users\\me\\data.csv").s ==
+            raw"C:\textbackslash{}Users\textbackslash{}me\textbackslash{}data.csv"
+        @test PlotsBase.pgfx_sanitize_string("a\\_b").s == raw"a\_b"
+        @test PlotsBase.pgfx_sanitize_string(L"\alpha").s == raw"$\alpha$"
+        tex = sprint(
+            PGFPlotsX.print_tex,
+            only(get_pgf_axes(plot(1:3; title = "C:\\me", annotations = (2, 2, "C:\\me")))),
+        )
+        @test count("C:\\textbackslash{}me", tex) == 2
 
         @test PlotsBase.pgfx_sanitize_string(L"this is #5").s == raw"$this is \#5$"
         @test PlotsBase.pgfx_sanitize_string(L"10% increase").s == raw"$10\% increase$"

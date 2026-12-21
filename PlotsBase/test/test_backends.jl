@@ -210,6 +210,16 @@ end
     end
 end
 
+@testset "PythonPlot fills a heatmap with a single color" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(rand(2, 3); c = :blue)
+        show(IOBuffer(), MIME("image/png"), pl)
+        cmap = first(pl[1][1][:serieshandle]).get_cmap()
+        colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.0, 0.5, 1.0])))
+        @test all(row -> row == [0, 0, 1, 1], eachrow(colors))
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -239,6 +249,17 @@ end
         colors = [RGBA(1, 0, 0, 0), RGBA(1, 0, 0, 0.3), RGBA(1, 0, 0, 1)]
         @test opacities(scatter(1:3; color = colors, legend = false)) == ["0", "0.3", "1"]
         @test all(==("0.5"), opacities(scatter(1:3; color = colors, markeralpha = 0.5, legend = false)))
+    end
+end
+
+@testset "GR draws the segments of a line of varying alpha without overlaps (#4673)" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        n = 1001
+        pl = plot(range(0, 1, n), fill(0.5, n); seriesalpha = range(0.4, 0.6, n), lc = :black, lw = 6, ylims = (0, 1), framestyle = :none, grid = false, legend = false)
+        png(pl, fn)
+        img = load(fn)
+        @test 0.4 < minimum(c -> Float64(Gray(c)), img[:, size(img, 2) ÷ 2]) < 0.6
     end
 end
 
@@ -403,10 +424,40 @@ end
     end
 end
 
+@testset "Heatmap with an alpha for each cell (#3865)" begin
+    alpha = [0.1 0.4 1.0; 1.0 0.7 0.1]
+    kw = (; c = :blue, colorbar = false, grid = false, framestyle = :none, size = (300, 200))
+    with(:gr) do
+        fn = tempname() * ".png"
+        png(heatmap(ones(2, 3); alpha, kw...), fn)
+        img = FileIO.load(fn)
+        painted = findall(c -> red(c) < 0.99, img)
+        (r0, r1), (c0, c1) = extrema(first.(Tuple.(painted))), extrema(last.(Tuple.(painted)))
+        for i in 1:2, j in 1:3
+            row = round(Int, r0 + (r1 - r0) * (2i - 1) / 4)
+            col = round(Int, c0 + (c1 - c0) * (2j - 1) / 6)
+            @test red(img[row, col]) ≈ 1 - alpha[3 - i, j] atol = 0.05
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(ones(2, 3); alpha, kw...)
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(Matrix{Float64}, only(pl[1][1][:serieshandle]).get_alpha()) == alpha
+    end
+    # backends without an alpha for each cell draw it opaque
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        @test occursin("point meta={\\thisrow{meta}}, opacity={1.0}", sprint(show, MIME("application/x-tex"), heatmap(ones(2, 3); alpha, kw...)))
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        @test only(PlotsBase.plotly_series(heatmap(ones(2, 3); alpha, kw...)))[:type] == "heatmap"
+    end
+end
+
 @testset "Heatmap colored between the centers of its cells (#2857)" begin
     z = [1.0 2 3; 4 5 6]
     X, Y, Z = PlotsBase.heatmap_interpolation_grid(1:3, :identity, 1:2, :identity, z)
-    @test X == [0.5, 1, 2, 3, 3.5] && Y == [0.5, 1, 2, 2.5] && Z == z[[1, 1, 2, 2], [1, 1, 2, 3, 3]]
+    @test X == 0.5:0.5:3.5 && Y == 0.5:0.5:2.5
+    @test Z == [1 1 1.5 2 2.5 3 3; 1 1 1.5 2 2.5 3 3; 2.5 2.5 3 3.5 4 4.5 4.5; 4 4 4.5 5 5.5 6 6; 4 4 4.5 5 5.5 6 6]
     GRExt = Base.get_extension(PlotsBase, :GRExt)
     xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(z))
     @test (first(xe), last(xe), first(ye), last(ye)) == (0.5, 3.5, 0.5, 2.5)
@@ -414,10 +465,18 @@ end
     # sampled evenly on a log axis, where even steps in the data crowd the first decades into a sample
     xe, _, _ = GRExt.gr_interpolated_heatmap([1, 10, 100], :log10, 1:2, :identity, permutedims(z))
     @test diff(log10.(xe)) ≈ fill(3 / 400, 400)
+    # a `NaN` cell leaves a hole of its own size, the cells around it colored up to it
+    zn = copy(z)
+    zn[1, 2] = NaN
+    Zn = last(PlotsBase.heatmap_interpolation_grid(1:3, :identity, 1:2, :identity, zn))
+    @test findall(isnan, Zn) == [CartesianIndex(1, 4), CartesianIndex(2, 4)]
+    xe, ye, zq = GRExt.gr_interpolated_heatmap(1:3, :identity, 1:2, :identity, permutedims(zn); n = 20)
+    xm, ym = (xe[1:(end - 1)] .+ xe[2:end]) ./ 2, (ye[1:(end - 1)] .+ ye[2:end]) ./ 2
+    @test isnan.(zq) == [1.5 < x < 2.5 && 0.5 < y < 1.5 for x in xm, y in ym]
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)
-        @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (4, 5)
+        @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (5, 7)
     end
 end
 
@@ -1368,6 +1427,15 @@ end
     end
 end
 
+@testset "Gaston labels each contour level a few times" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        z = [exp(-x^2 - y^2) for y in -2:0.5:2, x in -2:0.5:2]
+        @test occursin(r"set cntrlabel font \"[^\"]*\" start \d+ interval \d+", settings(contour(z; contour_labels = true)))
+        @test !occursin("cntrlabel", settings(contour(z)))
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
@@ -1579,6 +1647,61 @@ end
         @test occursin(r"set xtics in font '[^']*' left rotate by -45.0 ", settings(xrotation = -45))
         @test occursin(r"set ytics in font '[^']*' center rotate by 30.0 ", settings(yrotation = 30))
         @test occursin(r"set xtics in font '[^']*' right rotate by 30.0 ", settings(xtickfontrotation = 30))
+    end
+end
+
+@testset "Gaston prints its settings and plot lines in debug mode" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        PlotsBase.Commons.debug!(true)
+        out = try
+            mktemp() do path, io
+                redirect_stdout(io) do
+                    PlotsBase.prepare_output(plot(1:3; label = "a"))
+                end
+                flush(io)
+                read(path, String)
+            end
+        finally
+            PlotsBase.Commons.debug!(false)
+        end
+        @test occursin("set xlabel", out) && occursin(r"== n°1 ==\ntitle 'a' w lines", out)
+    end
+end
+
+@testset "Gaston sets the log scale, 3d aspect ratio, polar ticks and legend position" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function settings(pl)
+            PlotsBase.prepare_output(pl)
+            return only(pl.o.axes).settings
+        end
+        @test occursin("set logscale x 2;", settings(plot(1:3; xscale = :log2)))
+        @test occursin("set logscale y 2.718281828459045;", settings(plot(1:3; yscale = :ln)))
+        @test occursin("set view equal xyz;", settings(surface(rand(3, 3); aspect_ratio = :equal)))
+        @test occursin("set rtics ( '1' 1.0, '2' 2.0, '3' 3.0 )", settings(plot(1:3, 1:3; projection = :polar, yticks = [1, 2, 3])))
+        @test occursin("set key at graph 0.97, 0.97 right top vertical ", settings(plot(1:3; label = "a", legend_position = (45, :inner))))
+        @test occursin("set key outside top right vertical ", settings(plot(1:3; label = "a", legend_position = (45, :outer))))
+    end
+end
+
+@testset "Gaston draws contour labels, hatched fills and 3d paths" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function plotlines(pl)
+            PlotsBase.prepare_output(pl)
+            return [p.plotline for p in only(pl.o.axes).plots]
+        end
+        @test occursin("w labels notitle", last(plotlines(contour(rand(5, 5); contour_labels = true))))
+        @test occursin("fs pattern 5 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = :/))))
+        @test occursin("fs pattern 4 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = Symbol('\\')))))
+        # gnuplot cannot fill a 3d curve
+        @test only(plotlines(path3d(1:3, 1:3, 1:3; fillrange = 0))) == only(plotlines(path3d(1:3, 1:3, 1:3)))
+        @test PlotsBase.get_backend_module(:Gaston)[1].gaston_linestyle(:unknown) == 1
+    end
+end
+
+@testset "Gaston warns about ticks and series types it cannot handle" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        @test_logs (:error, r"invalid input for xticks: \(1, 2\)") PlotsBase.prepare_output(plot(1:3; xticks = (1, 2)))
+        @test_logs (:warn, r"ysticks is not implemented yet") PlotsBase.prepare_output(plot(1:3; seriestype = :ysticks))
     end
 end
 
