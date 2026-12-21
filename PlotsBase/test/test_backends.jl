@@ -414,6 +414,35 @@ end
     end
 end
 
+@testset "Heatmap with an alpha for each cell (#3865)" begin
+    alpha = [0.1 0.4 1.0; 1.0 0.7 0.1]
+    kw = (; c = :blue, colorbar = false, grid = false, framestyle = :none, size = (300, 200))
+    with(:gr) do
+        fn = tempname() * ".png"
+        png(heatmap(ones(2, 3); alpha, kw...), fn)
+        img = FileIO.load(fn)
+        painted = findall(c -> red(c) < 0.99, img)
+        (r0, r1), (c0, c1) = extrema(first.(Tuple.(painted))), extrema(last.(Tuple.(painted)))
+        for i in 1:2, j in 1:3
+            row = round(Int, r0 + (r1 - r0) * (2i - 1) / 4)
+            col = round(Int, c0 + (c1 - c0) * (2j - 1) / 6)
+            @test red(img[row, col]) ≈ 1 - alpha[3 - i, j] atol = 0.05
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(ones(2, 3); alpha, kw...)
+        show(IOBuffer(), MIME("image/png"), pl)
+        @test PythonPlot.pyconvert(Matrix{Float64}, only(pl[1][1][:serieshandle]).get_alpha()) == alpha
+    end
+    # backends without an alpha for each cell draw it opaque
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        @test occursin("point meta={\\thisrow{meta}}, opacity={1.0}", sprint(show, MIME("application/x-tex"), heatmap(ones(2, 3); alpha, kw...)))
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        @test only(PlotsBase.plotly_series(heatmap(ones(2, 3); alpha, kw...)))[:type] == "heatmap"
+    end
+end
+
 @testset "Heatmap colored between the centers of its cells (#2857)" begin
     z = [1.0 2 3; 4 5 6]
     X, Y, Z = PlotsBase.heatmap_interpolation_grid(1:3, :identity, 1:2, :identity, z)
