@@ -42,7 +42,9 @@ function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = tru
         @maxlog_warn "backend `$name` is not compatible with `PlotsBase`."
         return
     end
-    pkg_str = string(get(_backend_packages, name, pkg))  # lowercase -> CamelCase
+    pkg = get(_backend_packages, name, pkg)  # lowercase -> CamelCase
+    pkg ≡ nothing && return pkgversion(PlotsBase)  # `plotly` needs no package
+    pkg_str = string(pkg)
     # check supported
     if warn && !haskey(_compat, pkg_str)
         @maxlog_warn "package `$pkg_str` is not compatible with `PlotsBase`."
