@@ -111,6 +111,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
