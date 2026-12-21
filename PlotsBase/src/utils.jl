@@ -117,6 +117,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         )
     end
 
+    if (sa = plotattributes[:series_annotations]) isa SeriesAnnotations
+        plotattributes[:series_annotations] = Annotations.match_color(sa, sp[:annotation_font_color])
+    end
+
     # a `missing` value gets no color, as `NaN`
     for k in (:marker_z, :line_z, :fill_z)
         v = plotattributes[k]

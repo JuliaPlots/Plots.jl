@@ -968,7 +968,8 @@ const gr_colorbar_tick_size = Ref(0.005)
 
 function gr_colorbar_title(sp::Subplot)
     title = sp[:colorbar_title]
-    return title isa PlotText ? title : text(title, colorbartitlefont(sp))
+    fnt = colorbartitlefont(sp)
+    return title isa PlotText ? PlotsBase.Fonts.match_color(title, fnt.color) : text(title, fnt)
 end
 
 function gr_colorbar_info(sp::Subplot)
