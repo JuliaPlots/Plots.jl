@@ -873,6 +873,15 @@ with(:pgfplotsx) do
         @test PlotsBase.pgfx_sanitize_string("GDP in \$").s == raw"GDP in \$"
         @test PlotsBase.pgfx_sanitize_string("curly { test }").s == raw"curly \{ test \}"
         @test PlotsBase.pgfx_sanitize_string("area in m^2").s == raw"area in m\^{}2"
+        @test PlotsBase.pgfx_sanitize_string("C:\\Users\\me\\data.csv").s ==
+              raw"C:\textbackslash{}Users\textbackslash{}me\textbackslash{}data.csv"
+        @test PlotsBase.pgfx_sanitize_string("a\\_b").s == raw"a\_b"
+        @test PlotsBase.pgfx_sanitize_string(L"\alpha").s == raw"$\alpha$"
+        tex = sprint(
+            PGFPlotsX.print_tex,
+            only(get_pgf_axes(plot(1:3; title = "C:\\me", annotations = (2, 2, "C:\\me")))),
+        )
+        @test count("C:\\textbackslash{}me", tex) == 2
 
         @test PlotsBase.pgfx_sanitize_string(L"this is #5").s == raw"$this is \#5$"
         @test PlotsBase.pgfx_sanitize_string(L"10% increase").s == raw"$10\% increase$"
