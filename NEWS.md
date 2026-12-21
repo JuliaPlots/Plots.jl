@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
+  piled up in one spot
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and

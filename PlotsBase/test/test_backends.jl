@@ -1368,6 +1368,15 @@ end
     end
 end
 
+@testset "Gaston labels each contour level a few times" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        z = [exp(-x^2 - y^2) for y in -2:0.5:2, x in -2:0.5:2]
+        @test occursin(r"set cntrlabel font \"[^\"]*\" start \d+ interval \d+", settings(contour(z; contour_labels = true)))
+        @test !occursin("cntrlabel", settings(contour(z)))
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
