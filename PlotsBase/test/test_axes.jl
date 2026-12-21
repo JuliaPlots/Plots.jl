@@ -278,6 +278,24 @@ end
     end
 end
 
+@testset "an auto axis fits the data inside the limits of the other (#4002)" begin
+    lims(pl, letter) = PlotsBase.axis_limits(pl[1], letter)
+    f(x) = x^2
+    xs = 0:0.1:10
+    @test lims(plot(xs, f; xlims = (0, 2)), :y)[2] < 5
+    @test lims(plot(xs, f; xlims = (:auto, 2)), :y)[2] < 5
+    @test 20 < lims(plot(xs, f; xlims = (5, :auto)), :y)[1]
+    @test lims(plot(f.(xs), xs; ylims = (0, 2)), :x)[2] < 5
+    pl = plot(xs, f)
+    xlims!(pl, (0, 2))
+    @test lims(pl, :y)[2] < 5
+    @test lims(scatter(1:10, (1:10) .^ 2; xlims = (2, 4)), :y)[1] > 3
+    # a segment crossing the window counts up to the window edges
+    @test lims(plot([0, 10], [0, 100]; xlims = (2, 4)), :y)[2] < 45
+    @test lims(plot(xs, f; xlims = (0, 2), ylims = (0, 1)), :y) == (0, 1)
+    @test lims(plot(xs, f), :y)[2] > 100
+end
+
 @testset "3D Axis" begin
     ql = quiver([1, 2], [2, 1], [3, 4], quiver = ([1, -1], [0, 0], [1, -0.5]), arrow = true)
     @test ql[1][:projection] == "3d"
