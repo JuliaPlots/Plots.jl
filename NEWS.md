@@ -111,6 +111,14 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
+  stayed linear (#6171)
+- Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
+  empty (#6171)
+- Gaston backend: the debug mode prints the settings and plot lines of each subplot, where it threw a `FieldError`
+  (#6171)
+- `set_default_backend!(:plotly)` sets the default backend, where it warned that the package `nothing` is not
+  compatible and set nothing (#6171)
 - PGFPlotsX backend escapes the backslashes of a plain string, such as the path `C:\Users\me`, where the output failed
   to compile (#4697)
 - GR backend: a line whose alpha or color changes along it is drawn with flat ends on its segments, where their round

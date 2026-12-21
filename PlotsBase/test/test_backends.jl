@@ -1593,6 +1593,61 @@ end
     end
 end
 
+@testset "Gaston prints its settings and plot lines in debug mode" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        PlotsBase.Commons.debug!(true)
+        out = try
+            mktemp() do path, io
+                redirect_stdout(io) do
+                    PlotsBase.prepare_output(plot(1:3; label = "a"))
+                end
+                flush(io)
+                read(path, String)
+            end
+        finally
+            PlotsBase.Commons.debug!(false)
+        end
+        @test occursin("set xlabel", out) && occursin(r"== n°1 ==\ntitle 'a' w lines", out)
+    end
+end
+
+@testset "Gaston sets the log scale, 3d aspect ratio, polar ticks and legend position" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function settings(pl)
+            PlotsBase.prepare_output(pl)
+            return only(pl.o.axes).settings
+        end
+        @test occursin("set logscale x 2;", settings(plot(1:3; xscale = :log2)))
+        @test occursin("set logscale y 2.718281828459045;", settings(plot(1:3; yscale = :ln)))
+        @test occursin("set view equal xyz;", settings(surface(rand(3, 3); aspect_ratio = :equal)))
+        @test occursin("set rtics ( '1' 1.0, '2' 2.0, '3' 3.0 )", settings(plot(1:3, 1:3; projection = :polar, yticks = [1, 2, 3])))
+        @test occursin("set key at graph 0.97, 0.97 right top vertical ", settings(plot(1:3; label = "a", legend_position = (45, :inner))))
+        @test occursin("set key outside top right vertical ", settings(plot(1:3; label = "a", legend_position = (45, :outer))))
+    end
+end
+
+@testset "Gaston draws contour labels, hatched fills and 3d paths" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function plotlines(pl)
+            PlotsBase.prepare_output(pl)
+            return [p.plotline for p in only(pl.o.axes).plots]
+        end
+        @test occursin("w labels notitle", last(plotlines(contour(rand(5, 5); contour_labels = true))))
+        @test occursin("fs pattern 5 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = :/))))
+        @test occursin("fs pattern 4 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = Symbol('\\')))))
+        # gnuplot cannot fill a 3d curve
+        @test only(plotlines(path3d(1:3, 1:3, 1:3; fillrange = 0))) == only(plotlines(path3d(1:3, 1:3, 1:3)))
+        @test PlotsBase.get_backend_module(:Gaston)[1].gaston_linestyle(:unknown) == 1
+    end
+end
+
+@testset "Gaston warns about ticks and series types it cannot handle" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        @test_logs (:error, r"invalid input for xticks: \(1, 2\)") PlotsBase.prepare_output(plot(1:3; xticks = (1, 2)))
+        @test_logs (:warn, r"ysticks is not implemented yet") PlotsBase.prepare_output(plot(1:3; seriestype = :ysticks))
+    end
+end
+
 @testset "PythonPlot surface stays inside the axis limits (#2475)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = y = range(-3, 3, 20)
