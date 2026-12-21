@@ -48,6 +48,7 @@ with(:gr) do
         ccall((:gzclose, Zlib_jll.libz), Cint, (Ptr{Cvoid},), gz)
         @test contains(String(buf[1:len]), "<svg")
         @test PlotsBase.svgz(plot(1:2), string(tempname(), ".foo")) |> endswith(".foo.svgz")
+        @test PlotsBase.svgz(tempname()) |> isfile  # the current plot
     end
 end
 
