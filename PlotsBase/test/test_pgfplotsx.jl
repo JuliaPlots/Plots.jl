@@ -917,7 +917,7 @@ with(:pgfplotsx) do
     end
 
     @testset "Points far outside the limits (#685)" begin
-        axis = first(get_pgf_axes(plot(1:100; ylims = (0, 1))))
+        axis = first(get_pgf_axes(plot(1:100; xlims = (1, 100), ylims = (0, 1))))
         @test axis["restrict y to domain"] == "-10:11" && axis["unbounded coords"] == "jump"
         @test !haskey(axis.options.dict, "restrict x to domain")
         @test !haskey(first(get_pgf_axes(plot(1:100))).options.dict, "restrict y to domain")
