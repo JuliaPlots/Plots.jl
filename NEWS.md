@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `plot(p1, p2, ...)` sizes the combined plot from a plain grid of plots which all have an explicit `size`, with the
+  widest plot of each column and the tallest of each row, where it used the size of the largest plot (#1431)
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
   `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
   such paths and of steps with markers, where they showed the line alone (#2523)
