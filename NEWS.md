@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `xlims` and `ylims` of a plot with an `aspect_ratio` report the limits drawn, as they are after the plot is shown or
+  saved, where they gave the limits before the widening to the plot area (#3479)
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
