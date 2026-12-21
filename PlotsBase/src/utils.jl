@@ -397,8 +397,14 @@ Returns the z axis limits of the current plot or subplot
 """
 zlims(sp::Subplot) = get_sp_lims(sp, :z)
 
-xlims(plt::Plot, sp_idx::Int = 1) = xlims(plt[sp_idx])
-ylims(plt::Plot, sp_idx::Int = 1) = ylims(plt[sp_idx])
+# an aspect ratio widens the limits to the plot area, which is only known once the plot is laid out
+function _layout_for_aspect_ratio(plt::Plot)
+    any(sp -> get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp), plt.subplots) && prepare_output(plt)
+    return plt
+end
+
+xlims(plt::Plot, sp_idx::Int = 1) = xlims(_layout_for_aspect_ratio(plt)[sp_idx])
+ylims(plt::Plot, sp_idx::Int = 1) = ylims(_layout_for_aspect_ratio(plt)[sp_idx])
 zlims(plt::Plot, sp_idx::Int = 1) = zlims(plt[sp_idx])
 xlims(sp_idx::Int = 1) = xlims(current(), sp_idx)
 ylims(sp_idx::Int = 1) = ylims(current(), sp_idx)

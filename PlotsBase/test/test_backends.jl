@@ -242,6 +242,17 @@ end
     end
 end
 
+@testset "GR draws the segments of a line of varying alpha without overlaps (#4673)" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        n = 1001
+        pl = plot(range(0, 1, n), fill(0.5, n); seriesalpha = range(0.4, 0.6, n), lc = :black, lw = 6, ylims = (0, 1), framestyle = :none, grid = false, legend = false)
+        png(pl, fn)
+        img = load(fn)
+        @test 0.4 < minimum(c -> Float64(Gray(c)), img[:, size(img, 2) ÷ 2]) < 0.6
+    end
+end
+
 @testset "GR draws contour lines with their linealpha (#2228)" begin
     with(:gr) do
         x = range(-3, 3, length = 30)
@@ -1368,6 +1379,15 @@ end
     end
 end
 
+@testset "Gaston labels each contour level a few times" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
+        z = [exp(-x^2 - y^2) for y in -2:0.5:2, x in -2:0.5:2]
+        @test occursin(r"set cntrlabel font \"[^\"]*\" start \d+ interval \d+", settings(contour(z; contour_labels = true)))
+        @test !occursin("cntrlabel", settings(contour(z)))
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
@@ -1579,6 +1599,61 @@ end
         @test occursin(r"set xtics in font '[^']*' left rotate by -45.0 ", settings(xrotation = -45))
         @test occursin(r"set ytics in font '[^']*' center rotate by 30.0 ", settings(yrotation = 30))
         @test occursin(r"set xtics in font '[^']*' right rotate by 30.0 ", settings(xtickfontrotation = 30))
+    end
+end
+
+@testset "Gaston prints its settings and plot lines in debug mode" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        PlotsBase.Commons.debug!(true)
+        out = try
+            mktemp() do path, io
+                redirect_stdout(io) do
+                    PlotsBase.prepare_output(plot(1:3; label = "a"))
+                end
+                flush(io)
+                read(path, String)
+            end
+        finally
+            PlotsBase.Commons.debug!(false)
+        end
+        @test occursin("set xlabel", out) && occursin(r"== n°1 ==\ntitle 'a' w lines", out)
+    end
+end
+
+@testset "Gaston sets the log scale, 3d aspect ratio, polar ticks and legend position" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function settings(pl)
+            PlotsBase.prepare_output(pl)
+            return only(pl.o.axes).settings
+        end
+        @test occursin("set logscale x 2;", settings(plot(1:3; xscale = :log2)))
+        @test occursin("set logscale y 2.718281828459045;", settings(plot(1:3; yscale = :ln)))
+        @test occursin("set view equal xyz;", settings(surface(rand(3, 3); aspect_ratio = :equal)))
+        @test occursin("set rtics ( '1' 1.0, '2' 2.0, '3' 3.0 )", settings(plot(1:3, 1:3; projection = :polar, yticks = [1, 2, 3])))
+        @test occursin("set key at graph 0.97, 0.97 right top vertical ", settings(plot(1:3; label = "a", legend_position = (45, :inner))))
+        @test occursin("set key outside top right vertical ", settings(plot(1:3; label = "a", legend_position = (45, :outer))))
+    end
+end
+
+@testset "Gaston draws contour labels, hatched fills and 3d paths" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function plotlines(pl)
+            PlotsBase.prepare_output(pl)
+            return [p.plotline for p in only(pl.o.axes).plots]
+        end
+        @test occursin("w labels notitle", last(plotlines(contour(rand(5, 5); contour_labels = true))))
+        @test occursin("fs pattern 5 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = :/))))
+        @test occursin("fs pattern 4 ", only(plotlines(plot(Shape([(0, 0), (1, 0), (0, 1)]); fillstyle = Symbol('\\')))))
+        # gnuplot cannot fill a 3d curve
+        @test only(plotlines(path3d(1:3, 1:3, 1:3; fillrange = 0))) == only(plotlines(path3d(1:3, 1:3, 1:3)))
+        @test PlotsBase.get_backend_module(:Gaston)[1].gaston_linestyle(:unknown) == 1
+    end
+end
+
+@testset "Gaston warns about ticks and series types it cannot handle" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        @test_logs (:error, r"invalid input for xticks: \(1, 2\)") PlotsBase.prepare_output(plot(1:3; xticks = (1, 2)))
+        @test_logs (:warn, r"ysticks is not implemented yet") PlotsBase.prepare_output(plot(1:3; seriestype = :ysticks))
     end
 end
 
