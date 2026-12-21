@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
+  piled up in one spot
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
