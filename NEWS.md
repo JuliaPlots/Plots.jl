@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A series recipe giving `seriestype = :scatter`, as `dotplot` does, draws circle markers, where it drew none unless
+  a marker was given
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the

@@ -332,6 +332,18 @@ end
     @test scatter(1:3; m = 10)[1][1][:markershape] ≡ :circle
 end
 
+@recipe function f(::Type{Val{:testscatter}}, x, y, z)
+    seriestype := :scatter
+    return ()
+end
+
+@testset "a series recipe giving a scatter draws markers" begin
+    with(:gr) do
+        @test plot(1:3; seriestype = :testscatter)[1][1][:markershape] ≡ :circle
+        @test plot(1:3; seriestype = :testscatter, markershape = :none)[1][1][:markershape] ≡ :none
+    end
+end
+
 @testset "arguments that are not understood are skipped with a warning" begin
     @test_logs (:warn, "Skipped line arg bogus.") plot(1:3; line = :bogus)
     @test_logs (:warn, "Skipped grid arg foo.") plot(1:3; grid = :foo)
