@@ -52,6 +52,15 @@ end
     @test pl[:plot_titleindex] == 5
 end
 
+@testset "The plot title is not a data subplot (#4612)" begin
+    pl = plot(rand(10, 2); layout = 2, plot_title = "t")
+    @test length(pl) == 2 && lastindex(pl) == 2 && length(pl.subplots) == 3
+    @test_throws ErrorException plot!(pl, rand(10); subplot = 3)
+    plot!(pl, rand(10, 3))
+    @test [length(sp.series_list) for sp in pl.subplots] == [3, 2, 0]
+    @test length(plot(plot(1:2), plot(1:3); layout = (2, 1))) == 2
+end
+
 @testset "Plots.jl/issues/4083" begin
     pl = plot(plot(1:2), plot(1:2); border = :grid, plot_title = "abc")
     @test pl[1][:framestyle] ≡ :grid
