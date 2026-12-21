@@ -520,6 +520,15 @@ end
         @test center.(boxes) ≈ 1:3
     end
 
+    # dotplot skips NaN and missing values
+    with(:gr) do
+        for y in ([1.0, 2.0, NaN, 3.0, 2.5], [1.0, 2.0, missing, 3.0, 2.5])
+            s = dotplot(["a"], y; mode = :none)[1][1]
+            @test sort(s[:y]) == [1.0, 2.0, 2.5, 3.0]
+            @test length(s[:x]) == 4
+        end
+    end
+
     # weighted quartiles and median (#5514)
     with(:gr) do
         y, w = 1.0:10, [ones(9); 10]

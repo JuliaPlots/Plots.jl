@@ -315,15 +315,16 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     # a cell of the grid, as `subplot = (2, 3)`, stands for the subplot in it
     index(s) = s isa NTuple{2, Integer} ? Plots.get_subplot_index(plt, get_subplot(plt, s)) : s
     haskey(plotattributes, :subplot) && (plotattributes[:subplot] = index(plotattributes[:subplot]))
+    data_sps = Plots.data_subplots(plt)
     for kw in kw_list
         # get the Subplot object to which the series belongs.
         sps = index(get(kw, :subplot, :auto))
-        sps isa Integer && sps > length(plt.subplots) && error(
-            "a series asks for subplot $sps, but the plot has only $(length(plt.subplots)) subplot(s)",
+        sps isa Integer && sps > length(data_sps) && error(
+            "a series asks for subplot $sps, but the plot has only $(length(data_sps)) subplot(s)",
         )
         sp = get_subplot(
             plt,
-            _cycle(sps ≡ :auto ? plt.subplots : plt.subplots[sps], series_idx(kw_list, kw)),
+            _cycle(sps ≡ :auto ? data_sps : data_sps[sps], series_idx(kw_list, kw)),
         )
         kw[:subplot] = sp
 
