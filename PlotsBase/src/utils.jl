@@ -192,8 +192,14 @@ function _slice_series_attrs!(
         sp::Subplot,
         commandIndex::Int,
     )
+    z = get(plotattributes, :z, nothing)
+    z isa Surface && (z = z.surf)
+    is_heatmap = get(plotattributes, :seriestype, nothing) ≡ :heatmap && z isa AMat
     for k in keys(_series_defaults)
-        if haskey(plotattributes, k)
+        if is_heatmap && k in (:seriesalpha, :fillalpha) && get(plotattributes, k, nothing) isa AMat &&
+                size(plotattributes[k]) == size(z)
+            continue  # one alpha per cell
+        elseif haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
         elseif (v = _series_defaults[k]) isa AMat  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
@@ -202,6 +208,17 @@ function _slice_series_attrs!(
     return plotattributes
 end
 # -----------------------------------------------------------------------------
+
+# the alpha of each cell, laid out as the input `z`, which GR gets transposed
+function heatmap_alpha(series, z; transposed = false)
+    a = series[:fillalpha]
+    a isa AbstractMatrix && size(a) == (transposed ? reverse(size(z)) : size(z)) ||
+        return uniform_fillalpha(series)
+    return transposed ? permutedims(a) : a
+end
+
+# a colorbar, a resampled heatmap and the backends without per cell alpha draw with no alpha for a matrix
+uniform_fillalpha(series) = series[:fillalpha] isa AbstractMatrix ? nothing : get_fillalpha(series)
 
 function __heatmap_edges(v::AVec, isedges::Bool, ispolar::Bool)
     length(v) == 1 &&
@@ -234,17 +251,27 @@ heatmap_edges(
     ispolar::Bool = false,
 ) = _heatmap_edges(Val(scale ≡ :identity), v, scale, isedges, ispolar)
 
-# the points an `interpolate`d heatmap is colored between: the centers of its cells, and its outer edges where `z`
-# repeats the outer values, so the whole of each cell is filled, as plotly does
+# the points an `interpolate`d heatmap is colored between: the centers and edges of its cells, where `z` repeats the
+# outer values so the whole of each cell is filled, as plotly does
 function heatmap_interpolation_grid(x::AVec, xscale::Symbol, y::AVec, yscale::Symbol, z::AMat)
     function points(v, edges, scale)
-        length(v) < length(edges) && return vcat(first(edges), v, last(edges))
         f, invf = scale_inverse_scale_func(scale)
-        return vcat(first(edges), invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2), last(edges))
+        centers = length(v) < length(edges) ? v : invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2)
+        nodes = zeros(float(promote_type(eltype(edges), eltype(centers))), 2length(centers) + 1)
+        nodes[1:2:end] = edges
+        nodes[2:2:end] = centers
+        return nodes
     end
+    # the value at an edge is the mean of the finite values of the cells it joins, so only the quads
+    # inside a `NaN` cell touch a `NaN` point
+    cells(n) = map(k -> iseven(k) ? ((k ÷ 2):(k ÷ 2)) : max((k + 1) ÷ 2 - 1, 1):min((k + 1) ÷ 2, n), 1:(2n + 1))
     xe, ye = heatmap_edges(x, xscale, y, yscale, size(z))
-    pad(ax) = vcat(first(ax), ax, last(ax))
-    return points(x, xe, xscale), points(y, ye, yscale), z[pad(axes(z, 1)), pad(axes(z, 2))]
+    cy, cx = cells(size(z, 1)), cells(size(z, 2))
+    zi = map(Iterators.product(cy, cx)) do (r, c)
+        vals = filter(!isnan, float.(view(z, r, c)))
+        isempty(vals) ? NaN : Statistics.mean(vals)
+    end
+    return points(x, xe, xscale), points(y, ye, yscale), zi
 end
 
 function heatmap_edges(
@@ -397,8 +424,14 @@ Returns the z axis limits of the current plot or subplot
 """
 zlims(sp::Subplot) = get_sp_lims(sp, :z)
 
-xlims(plt::Plot, sp_idx::Int = 1) = xlims(plt[sp_idx])
-ylims(plt::Plot, sp_idx::Int = 1) = ylims(plt[sp_idx])
+# an aspect ratio widens the limits to the plot area, which is only known once the plot is laid out
+function _layout_for_aspect_ratio(plt::Plot)
+    any(sp -> get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp), plt.subplots) && prepare_output(plt)
+    return plt
+end
+
+xlims(plt::Plot, sp_idx::Int = 1) = xlims(_layout_for_aspect_ratio(plt)[sp_idx])
+ylims(plt::Plot, sp_idx::Int = 1) = ylims(_layout_for_aspect_ratio(plt)[sp_idx])
 zlims(plt::Plot, sp_idx::Int = 1) = zlims(plt[sp_idx])
 xlims(sp_idx::Int = 1) = xlims(current(), sp_idx)
 ylims(sp_idx::Int = 1) = ylims(current(), sp_idx)

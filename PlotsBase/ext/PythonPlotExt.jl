@@ -411,9 +411,16 @@ else
 end
 _py_fillcolormap(series::Series) =
 if (color = get(series, :fillcolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(_py_cgrad(color, get_fillalpha(series)))
+    _py_colormap(_py_cgrad(color, PlotsBase.uniform_fillalpha(series)))
 else
     nothing
+end
+# a single color fills the heatmap with that color, as in the other backends
+_py_heatmapcolormap(series::Series) =
+if (color = get(series, :fillcolor, nothing)) isa Colorant
+    _py_colormap(_py_cgrad([color, color], get_fillalpha(series)))
+else
+    _py_fillcolormap(series)
 end
 _py_markercolormap(series::Series) =
 if (color = get(series, :markercolor, nothing)) |> is_valid_cgrad_color
@@ -800,9 +807,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             y,
             _py_mask_nans(z);
             # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
-            cmap = _py_fillcolormap(series),
+            cmap = _py_heatmapcolormap(series),
             zorder,
-            alpha,
+            alpha = PlotsBase.heatmap_alpha(series, z),
             label,
             extrakw...,
         ) |> push_h

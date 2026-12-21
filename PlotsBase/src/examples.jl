@@ -1439,6 +1439,7 @@ function test_examples(
     # prevent leaking variables (esp. functions) directly into Plots namespace
     Base.eval(
         m, quote
+            # COV_EXCL_START
             using Random
             using PlotsBase
             PlotsBase.Commons.debug!($debug)
@@ -1446,6 +1447,7 @@ function test_examples(
             rng = $rng
             rng ≡ nothing || Random.seed!(rng, PlotsBase.SEED)
             theme(:default)
+            # COV_EXCL_STOP
         end
     )
     (imp = _examples[i].imports) ≡ nothing || Base.eval(m, imp)
