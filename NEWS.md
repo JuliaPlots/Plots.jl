@@ -111,6 +111,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
