@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
+  was sliced by column. PGFPlotsX and Plotly draw the cells opaque, where Plotly threw (#3865)
 - A vector of labels given to a call making several series gives each its own, as a row does, where every series took
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and

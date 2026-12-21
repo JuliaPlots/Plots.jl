@@ -411,7 +411,7 @@ else
 end
 _py_fillcolormap(series::Series) =
 if (color = get(series, :fillcolor, nothing)) |> is_valid_cgrad_color
-    _py_colormap(_py_cgrad(color, get_fillalpha(series)))
+    _py_colormap(_py_cgrad(color, PlotsBase.uniform_fillalpha(series)))
 else
     nothing
 end
@@ -802,7 +802,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
             cmap = _py_fillcolormap(series),
             zorder,
-            alpha,
+            alpha = PlotsBase.heatmap_alpha(series, z),
             label,
             extrakw...,
         ) |> push_h
