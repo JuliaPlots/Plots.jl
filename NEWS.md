@@ -111,6 +111,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
+  cells took the default gradient
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
