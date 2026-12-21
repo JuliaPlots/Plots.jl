@@ -529,12 +529,8 @@ function gr_formula_outline(f, s)
     return ret
 end
 
-# GR draws nothing (and prints "undefined symbol") for a text it can't parse, such as a path `C:\Users`
-gr_textext_reads(s) = !allequal(first(redirect_stderr(() -> GR.inqtextext(0.5, 0.5, gr_brace_scripts(s)), devnull)))
-
 gr_is_textext(s) =
-    (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing &&
-    (!occursin('\\', s) || gr_textext_reads(s))
+    (occursin('\\', s) || occursin(r"10\^{|2\^{|e\^{", s)) && match(r".*\$[^\$]+?\$.*", String(s)) ≡ nothing
 
 # GR.textext rejects a second script that is not in braces ("duplicate expression")
 gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{\2}")

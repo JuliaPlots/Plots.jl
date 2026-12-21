@@ -874,7 +874,7 @@ with(:pgfplotsx) do
         @test PlotsBase.pgfx_sanitize_string("curly { test }").s == raw"curly \{ test \}"
         @test PlotsBase.pgfx_sanitize_string("area in m^2").s == raw"area in m\^{}2"
         @test PlotsBase.pgfx_sanitize_string("C:\\Users\\me\\data.csv").s ==
-              raw"C:\textbackslash{}Users\textbackslash{}me\textbackslash{}data.csv"
+            raw"C:\textbackslash{}Users\textbackslash{}me\textbackslash{}data.csv"
         @test PlotsBase.pgfx_sanitize_string("a\\_b").s == raw"a\_b"
         @test PlotsBase.pgfx_sanitize_string(L"\alpha").s == raw"$\alpha$"
         tex = sprint(

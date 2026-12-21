@@ -1048,21 +1048,6 @@ end
     end
 end
 
-@testset "GR draws a text with a backslash it can't read as it is (#4697)" begin
-    with(:gr) do
-        GRExt = Base.get_extension(PlotsBase, :GRExt)
-        path = "C:\\Users\\me\\data.csv"
-        @test !GRExt.gr_is_textext(path)
-        @test !GRExt.gr_is_textext("\\alpha\\Users")
-        @test GRExt.gr_is_textext("\\alpha^2")
-        @test GRExt.gr_is_textext("\\alpha\\\\\\a")
-        @test first(GRExt.gr_text_size(path)) > 0
-        render(; kw...) = sprint(show, MIME("image/png"), plot(1:3; kw...))
-        @test render(title = path) != render()
-        @test render(title = path) != render(title = "\\alpha")
-    end
-end
-
 @testset "GR draws a surface of matrices as one of vectors (#4794)" begin
     with(:gr) do
         xs, ys = range(-2, 2, 21), [-3, -1, 0, 1, 3]
