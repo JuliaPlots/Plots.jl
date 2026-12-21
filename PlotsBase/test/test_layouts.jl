@@ -331,6 +331,13 @@ end
     @test pl.layout.heights[2] == 0.3pct
 end
 
+@testset "iterating a plot yields its subplots" begin
+    pl = plot(plot(1), plot(2), plot(3))
+    @test [sp for sp in pl] == [pl[i] for i in 1:length(pl)]
+    @test length(collect(pl)) == length(pl)
+    @test first(pl) ≡ pl[1]
+end
+
 @testset "combined plots of plots with a size take the size of their grid" begin
     p(w, h) = plot(1:3; size = (w, h))
     @test plot(p(300, 400), p(200, 100), p(100, 500), p(150, 300))[:size] == (300 + 200, 400 + 500)

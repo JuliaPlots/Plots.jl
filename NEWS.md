@@ -119,6 +119,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
 - GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the

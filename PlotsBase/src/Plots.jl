@@ -82,7 +82,6 @@ Commons._cycle(wrapper::InputWrapper, ::AVec{Int}) = wrapper.obj
 
 # -----------------------------------------------------------
 
-Base.iterate(plt::Plot) = iterate(plt.subplots)
 # -------------------------------------------------------
 # push/append for one series
 
@@ -174,9 +173,13 @@ Base.getindex(plt::Plot, r::Integer, c::Integer) = plt.layout[r, c]
 Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
 Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
+Base.iterate(plt::Plot, i = 1) = i ≤ length(plt) ? (plt[i], i + 1) : nothing
 # the subplots that hold data, not the one that displays the plot title
-data_subplots(plt::Plot) =
-    plt[:plot_titleindex] == 0 ? plt.subplots : deleteat!(copy(plt.subplots), plt[:plot_titleindex])
+data_subplots(plt::Plot) = if plt[:plot_titleindex] == 0
+    plt.subplots
+else
+    deleteat!(copy(plt.subplots), plt[:plot_titleindex])
+end
 Base.length(plt::Plot) = length(plt.subplots) - (plt[:plot_titleindex] != 0)
 Base.lastindex(plt::Plot) = length(plt)
 Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
