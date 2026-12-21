@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
+  `10pt` or `4mm`, turned into points (#4350)
 - `plot(p1, p2, ...)` sizes the combined plot from a plain grid of plots which all have an explicit `size`, with the
   widest plot of each column and the tallest of each row, where it used the size of the largest plot (#1431)
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
