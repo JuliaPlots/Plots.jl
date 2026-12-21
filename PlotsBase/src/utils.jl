@@ -192,8 +192,14 @@ function _slice_series_attrs!(
         sp::Subplot,
         commandIndex::Int,
     )
+    z = get(plotattributes, :z, nothing)
+    z isa Surface && (z = z.surf)
+    is_heatmap = get(plotattributes, :seriestype, nothing) ≡ :heatmap && z isa AMat
     for k in keys(_series_defaults)
-        if haskey(plotattributes, k)
+        if is_heatmap && k in (:seriesalpha, :fillalpha) && get(plotattributes, k, nothing) isa AMat &&
+                size(plotattributes[k]) == size(z)
+            continue  # one alpha per cell
+        elseif haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
         elseif (v = _series_defaults[k]) isa AMat  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
@@ -202,6 +208,17 @@ function _slice_series_attrs!(
     return plotattributes
 end
 # -----------------------------------------------------------------------------
+
+# the alpha of each cell, laid out as the input `z`, which GR gets transposed
+function heatmap_alpha(series, z; transposed = false)
+    a = series[:fillalpha]
+    a isa AbstractMatrix && size(a) == (transposed ? reverse(size(z)) : size(z)) ||
+        return uniform_fillalpha(series)
+    return transposed ? permutedims(a) : a
+end
+
+# a colorbar, a resampled heatmap and the backends without per cell alpha draw with no alpha for a matrix
+uniform_fillalpha(series) = series[:fillalpha] isa AbstractMatrix ? nothing : get_fillalpha(series)
 
 function __heatmap_edges(v::AVec, isedges::Bool, ispolar::Bool)
     length(v) == 1 &&
@@ -397,8 +414,14 @@ Returns the z axis limits of the current plot or subplot
 """
 zlims(sp::Subplot) = get_sp_lims(sp, :z)
 
-xlims(plt::Plot, sp_idx::Int = 1) = xlims(plt[sp_idx])
-ylims(plt::Plot, sp_idx::Int = 1) = ylims(plt[sp_idx])
+# an aspect ratio widens the limits to the plot area, which is only known once the plot is laid out
+function _layout_for_aspect_ratio(plt::Plot)
+    any(sp -> get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp), plt.subplots) && prepare_output(plt)
+    return plt
+end
+
+xlims(plt::Plot, sp_idx::Int = 1) = xlims(_layout_for_aspect_ratio(plt)[sp_idx])
+ylims(plt::Plot, sp_idx::Int = 1) = ylims(_layout_for_aspect_ratio(plt)[sp_idx])
 zlims(plt::Plot, sp_idx::Int = 1) = zlims(plt[sp_idx])
 xlims(sp_idx::Int = 1) = xlims(current(), sp_idx)
 ylims(sp_idx::Int = 1) = ylims(current(), sp_idx)
