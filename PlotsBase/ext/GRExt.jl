@@ -2594,6 +2594,20 @@ function gr_add_series(sp, series)
     return nothing
 end
 
+# GR ends a polyline with round caps, which add up their alpha where the short segments of a path of varying
+# attributes meet, so such a segment is drawn as a quad of the line width, ending flat
+function gr_draw_butt_segment(series, x, y, lw)
+    (x1, y1), (x2, y2) = GR.wctondc(x[1], y[1]), GR.wctondc(x[2], y[2])
+    len = hypot(x2 - x1, y2 - y1)
+    len > 0 || return
+    h = get_thickness_scaling(series) * lw / maximum(get_size(series)) / 2
+    dx, dy = h * (y1 - y2) / len, h * (x2 - x1) / len
+    corners = [GR.ndctowc(x1 + dx, y1 + dy), GR.ndctowc(x2 + dx, y2 + dy), GR.ndctowc(x2 - dx, y2 - dy), GR.ndctowc(x1 - dx, y1 - dy)]
+    GR.setfillintstyle(GR.INTSTYLE_SOLID)
+    GR.fillarea(first.(corners), last.(corners))
+    return
+end
+
 function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
@@ -2647,6 +2661,9 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
                 GR.setwindow(window...)
                 GR.setscale(scale)
             end
+        elseif is2d && DataSeries.has_attribute_segments(series) && arrowside ≡ :none &&
+                get_linestyle(series, i) ≡ :solid && something(get_linealpha(series, i), alpha(lc)) < 1
+            gr_draw_butt_segment(series, x[rng], y[rng], lw)
         elseif is2d
             gr_polyline(x[rng], y[rng]; arrowside, arrowstyle, arrowsize)
         end
