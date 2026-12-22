@@ -119,6 +119,10 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
+  PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
+  PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
+  where it showed their dollars or, with a command such as `\times`, drew none
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`

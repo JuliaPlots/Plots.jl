@@ -313,6 +313,57 @@ end
     end
 end
 
+@testset "GR draws a colorbar with `:latex` labels or none" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        cbar(f; kw...) = png(heatmap([1 2; 3 4]; colorbar_formatter = f, kw...))
+        for side in (:right, :left, :top, :bottom)
+            # drawn as math, where spaces don't count, rather than between literal dollars
+            math(s) = cbar(x -> "\$$s$x$s\$"; colorbar = side)
+            @test math("") == math(" ")
+            @test math("") != cbar(x -> ""; colorbar = side)
+        end
+        # a command, which `GR.drawaxis` can't draw at all
+        times(n) = cbar(x -> "\$$x{\\times}$n\$")
+        @test times(1) != times(2)
+        @test cbar(:none) == cbar(x -> "")
+        polar(; kw...) = png(plot(1:3; proj = :polar, kw...))
+        # the angles have no labels either
+        @test polar(; formatter = :none) != polar(; yformatter = :none)
+    end
+end
+
+@testset "`formatter = :none` on PythonPlot" begin
+    z = [1 2; 3 4]
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        texts(labels) = [PythonPlot.pyconvert(String, l.get_text()) for l in labels]
+        pl = plot(["a", "b"], 1:2; formatter = :none)
+        PlotsBase.prepare_output(pl)
+        labels = [texts(pl[1].o.get_xticklabels()); texts(pl[1].o.get_yticklabels())]
+        @test !isempty(labels) && all(isempty, labels)
+        pl = heatmap(z; colorbar_formatter = :none)
+        PlotsBase.prepare_output(pl)
+        # the colorbar comes after the plot area
+        labels = texts(last(collect(pl.o.axes)).get_yticklabels())
+        @test !isempty(labels) && all(isempty, labels)
+    end
+end
+
+@testset "`formatter = :none` on Plotly" begin
+    z = [1 2; 3 4]
+    with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(["a", "b"], 1:2; formatter = :none))
+        for key in (:xaxis, :yaxis)
+            @test layout[key][:ticktext] == fill("", length(layout[key][:tickvals]))
+        end
+        pl = heatmap(z; colorbar_formatter = :none)
+        cbar = first(PlotsBase.plotly_series(pl))[:colorbar]
+        @test cbar[:ticktext] == fill("", length(cbar[:tickvals]))
+        layout = PlotsBase.plotly_layout(plot(1:3; proj = :polar, formatter = :none))
+        @test !layout[:polar][:angularaxis][:showticklabels] && !layout[:polar][:radialaxis][:showticklabels]
+    end
+end
+
 @testset "GR guide and colorbar title distances" begin
     with(:gr) do
         mm = PlotsBase.mm
