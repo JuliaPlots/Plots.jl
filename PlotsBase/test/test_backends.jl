@@ -294,6 +294,21 @@ end
     end
 end
 
+@testset "GR draws contour3d lines in a single color" begin
+    with(:gr) do
+        x = range(-3, 3, length = 30)
+        function strokes(; kw...)
+            pl = contour3d(x, x, (x, y) -> exp(-(x^2 + y^2)); colorbar = false, framestyle = :none, grid = false, kw...)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            return unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke:#(\w{6})", svg))
+        end
+        @test strokes(c = :blue) == ["0000ff"]
+        @test strokes(lc = :red) == ["ff0000"]
+        @test strokes(c = :blue, lc = :match) == ["0000ff"]
+        @test length(strokes()) > 2
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)
@@ -828,6 +843,19 @@ end
         pl = plot(1:3; ticks = :native)
         drawn(pl)
         @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        pl = plot(1:3; xticks = :native, xformatter = x -> "v$x", yticks = :native, yformatter = :plain)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([1, 2])) == ["v1.0", "v2.0"]
+        fmt = pl[1].o.get_yaxis().get_major_formatter()
+        @test !PythonPlot.pyconvert(Bool, fmt._scientific)
+        days = Date(2020):Day(1):Date(2020, 1, 3)
+        pl = plot(days, 1:3; xticks = :native, xformatter = d -> "d$(day(d))", yformatter = :scientific, yticks = :native)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        x = Dates.value(Date(2020, 1, 2))
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([x])) == ["d2"]
+        @test PythonPlot.pyconvert(Vector{Int}, pl[1].o.get_yaxis().get_major_formatter()._powerlimits) == [0, 0]
         # only the first of the markers, a square of 5 vertices
         @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
     end
@@ -950,12 +978,14 @@ end
         plain = png(surface(x, y, z; kw...))
         @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
-        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
         r, θ = range(0, 1, 5), range(0, 2π, 9)
         X, Y = r .* cos.(θ'), r .* sin.(θ')
         Z = X .^ 2 .- Y .^ 2 .+ 2
-        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
+        plain = png(surface(X, Y, Z; kw...))
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) != plain
     end
 end
 
@@ -972,6 +1002,22 @@ end
         pl = surface(1:3, 1:3, (a, b) -> a + b - 3; zscale = :log10, kw...)
         @test pl[1][:zaxis][:extrema].emin == 1
         @test png(pl) != png(surface(1:3, 1:3, (a, b) -> NaN; zscale = :log10, kw...))
+    end
+end
+
+@testset "PythonPlot sizes the margins of native ticks by the labels drawn" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        area(; kw...) = (pl = plot(1:3, 1000 .* (1:3); kw...); show(devnull, MIME("image/png"), pl); PlotsBase.plotarea(pl[1]))
+        for kw in ((;), (xscale = :log10,), (xflip = true, yflip = true))
+            bb, native = area(; kw...), area(; xticks = :native, yticks = :native, kw...)
+            @test PlotsBase.width(native) > 0.9PlotsBase.width(bb)
+            @test PlotsBase.height(native) > 0.9PlotsBase.height(bb)
+        end
+        # the offset above the y axis needs room too
+        pl = plot(1.0e7 .* (1:3); yticks = :native)
+        show(devnull, MIME("image/png"), pl)
+        offset = pl[1].o.yaxis.get_offset_text().get_window_extent()
+        @test PythonPlot.pyconvert(Float64, offset.y1) <= PythonPlot.pyconvert(Float64, pl[1].o.figure.bbox.y1)
     end
 end
 
@@ -1198,6 +1244,27 @@ end
         c = PlotsBase.get_colorgradient(pl[1][1])[5 / 8]
         @test GR.inqcolor(1_000) == sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
         @test GR.inqcolor(1_052) == GR.inqcolor(1_255)
+    end
+end
+
+@testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        rgb(c) = sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
+        function colored_as(norm; kw...)
+            pl = surface(1:4, 1:4, (x, y) -> 10.0^x; zscale = :log10, kw...)
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            clims = PlotsBase.Commons.get_clims(sp)
+            GRExt.gr_set_gradient(sp[1])
+            GRExt.gr_set_surface_gradient(sp[1], clims)
+            # the color a third up the z axis, which is z = 10^(1 + 3 / 3) on the log axis
+            return GR.inqcolor(1_000 + 85) == rgb(PlotsBase.get_colorgradient(sp[1])[norm(clims)])
+        end
+        # a linear colorbar colors by z itself, as a heatmap does
+        @test colored_as(cl -> (10^2 - cl[1]) / (cl[2] - cl[1]))
+        @test !colored_as(cl -> 1 / 3)
+        @test colored_as(cl -> 1 / 3; colorbar_scale = :log10)
     end
 end
 
@@ -1959,6 +2026,18 @@ end
         pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
         show(IOBuffer(), MIME("image/png"), pl)
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end
+
+@testset "GR leaves no file behind when drawing throws (#3513)" begin
+    with(:gr) do
+        pl = plot(1:3; annotations = (1, 2, 3, "a z coordinate in 2d"))
+        mktempdir() do dir
+            withenv("TMPDIR" => dir, "TMP" => dir, "TEMP" => dir) do
+                @test_throws Exception show(devnull, MIME("image/png"), pl)
+                @test isempty(readdir(dir))
+            end
+        end
     end
 end
 

@@ -489,6 +489,18 @@ end
 @testset "covellipse" begin
     pl = covellipse([0, 2], [2 1; 1 4]; n_std = 2, showaxes = true, label = "cov1")
     @test show(devnull, pl) isa Nothing
+
+    # an MvNormal in place of μ and Σ (#5392)
+    with(:gr) do
+        μ, Σ = [0.0, 2.0], [2.0 1.0; 1.0 4.0]
+        for (d, C) in ((MvNormal(μ, Σ), Σ), (MvNormal(μ, [2.0 0; 0 4]), [2 0; 0 4]), (MvNormalCanon(μ, inv(Σ)), inv(inv(Σ))))
+            m = d isa MvNormalCanon ? mean(d) : μ
+            pls = covellipse(d; n_std = 2, showaxes = true), covellipse(m, C; n_std = 2, showaxes = true)
+            a, b = (p[1].series_list for p in pls)
+            @test all(s[:x] ≈ t[:x] && s[:y] ≈ t[:y] for (s, t) in zip(a, b))
+        end
+        @test_throws "mean of length 2" covellipse(MvNormal(zeros(3), [2.0 0 0; 0 2 0; 0 0 2]))
+    end
 end
 
 @testset "ecdf" begin
@@ -584,6 +596,24 @@ end
         ys = filter(isfinite, boxplot(y; weights = w)[1][1][:y])
         @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
         @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
+    end
+
+    # whiskers at two quantiles (#5415)
+    with(:gr) do
+        y = collect(1.0:101)
+        box, out = boxplot(y; whisker_range = (0.05, 0.9))[1].series_list
+        @test extrema(filter(isfinite, box[:y])) == (6, 91)
+        @test out[:y] == [1:5; 92:101]
+        sl = boxplot(y; whisker_range = (0.05, 0.9), outliers = false)[1].series_list
+        @test !any(s -> s[:seriestype] ≡ :scatter, sl)
+        inner = boxplot(y; whisker_range = (0.4, 0.6))[1][1]
+        @test extrema(filter(isfinite, inner[:y])) == (26, 76)
+        w = [ones(100); 100]
+        ws = filter(isfinite, boxplot(y; weights = w, whisker_range = (0.05, 0.9))[1][1][:y])
+        @test collect(extrema(ws)) ≈ quantile(y, weights(w), [0.05, 0.9])
+        for r in ((5, 95), (0.9, 0.1), (0.1, 0.5, 0.9))
+            @test_throws ArgumentError boxplot(y; whisker_range = r)
+        end
     end
 end
 
