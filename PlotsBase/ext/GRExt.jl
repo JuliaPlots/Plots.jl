@@ -538,6 +538,7 @@ gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
+    s = PlotsBase.tex_rows(s)
     coords =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
@@ -554,6 +555,7 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
+    s = PlotsBase.tex_rows(s)
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
@@ -2650,6 +2652,28 @@ function gr_draw_butt_segment(series, x, y, lw)
     return
 end
 
+# GR starts the dashes anew at each polyline, so dashed neighbors drawn alike are joined into one
+function gr_join_segments(series, segments, clims, filled)
+    look(i) = (
+        get_linestyle(series, i),
+        get_linewidth(series, i),
+        get_linecolor(series, clims, i, gr_colorbar_scale(series)),
+        get_linealpha(series, i),
+        filled ? (get_fillcolor(series, clims, i, gr_colorbar_scale(series)), get_fillstyle(series, i), get_fillalpha(series, i)) : nothing,
+    )
+    joined = DataSeries.SeriesSegment[]
+    for segment in segments
+        i, rng = segment.attr_index, segment.range
+        prev = isempty(joined) ? nothing : last(joined)
+        if prev ≢ nothing && last(prev.range) == first(rng) && get_linestyle(series, i) ≢ :solid && look(prev.attr_index) == look(i)
+            joined[end] = DataSeries.SeriesSegment(first(prev.range):last(rng), prev.attr_index)
+        else
+            push!(joined, segment)
+        end
+    end
+    return joined
+end
+
 function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
@@ -2659,7 +2683,8 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
 
     # draw the line(s)
     st = series[:seriestype]
-    for segment in series_segments(series, st; check = true)
+    segments = series_segments(series, st; check = true)
+    for segment in gr_join_segments(series, segments, clims, fillrange ≢ nothing)
         i, rng = segment.attr_index, segment.range
         isempty(rng) && continue
         is3d = st ≡ :path3d && z ≢ nothing
