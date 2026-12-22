@@ -950,12 +950,14 @@ end
         plain = png(surface(x, y, z; kw...))
         @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
-        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
         r, θ = range(0, 1, 5), range(0, 2π, 9)
         X, Y = r .* cos.(θ'), r .* sin.(θ')
         Z = X .^ 2 .- Y .^ 2 .+ 2
-        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
+        plain = png(surface(X, Y, Z; kw...))
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) != plain
     end
 end
 
@@ -1198,6 +1200,27 @@ end
         c = PlotsBase.get_colorgradient(pl[1][1])[5 / 8]
         @test GR.inqcolor(1_000) == sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
         @test GR.inqcolor(1_052) == GR.inqcolor(1_255)
+    end
+end
+
+@testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        rgb(c) = sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
+        function colored_as(norm; kw...)
+            pl = surface(1:4, 1:4, (x, y) -> 10.0^x; zscale = :log10, kw...)
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            clims = PlotsBase.Commons.get_clims(sp)
+            GRExt.gr_set_gradient(sp[1])
+            GRExt.gr_set_surface_gradient(sp[1], clims)
+            # the color a third up the z axis, which is z = 10^(1 + 3 / 3) on the log axis
+            return GR.inqcolor(1_000 + 85) == rgb(PlotsBase.get_colorgradient(sp[1])[norm(clims)])
+        end
+        # a linear colorbar colors by z itself, as a heatmap does
+        @test colored_as(cl -> (10^2 - cl[1]) / (cl[2] - cl[1]))
+        @test !colored_as(cl -> 1 / 3)
+        @test colored_as(cl -> 1 / 3; colorbar_scale = :log10)
     end
 end
 
