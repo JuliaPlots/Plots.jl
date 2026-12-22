@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
+  line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
