@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
+  where it did not support one (#5310)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
@@ -612,8 +614,6 @@
 - StatsPlots: `errorline` with date or time `x` values no longer fails when drawing, and keeps them as dates on the axis (#5290)
 - A series asking for a subplot the plot does not have, as `marginalkde!` does on a plot with one subplot, gives a
   clear error where it gave a `BoundsError` (#5384)
-- StatsPlots: `marginalkde` with `group` gives a clear error, where the density vectors were filtered as if they
-  held the data (#5310)
 - StatsPlots: `corrplot` and `cornerplot` take a vector of columns, as in `@df df corrplot([:x1, :x2])`, where it
   threw a `MethodError` (#5513)
 - StatsPlots: stacked `groupedbar` with `Date` or other non-numeric `x` places the bars at the ticks, as with `bar_position = :dodge` (#5387, #5550)
