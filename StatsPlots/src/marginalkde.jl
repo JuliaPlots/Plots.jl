@@ -85,8 +85,9 @@ marginalkde(randn(1000), randn(1000))
         seriestype := :density
         subplot := 3
         permute := (:x, :y)
-        xlims := (0, 1.1 * maximum(ky.density))
-        ylims := (ymin, ymax)
+        # `permute` swaps the limits along with the data
+        xlims := (ymin, ymax)
+        ylims := (0, 1.1 * maximum(ky.density))
 
         y
     end

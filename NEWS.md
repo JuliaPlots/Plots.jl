@@ -119,6 +119,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
