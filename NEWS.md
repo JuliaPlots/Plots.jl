@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
+  each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
   densities at the edges took them too
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
