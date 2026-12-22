@@ -1156,21 +1156,37 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
         # title
         if (title = sp[:title]) |> !isempty  # support symbols
-            loc = lowercase(string(sp[:titlelocation]))
-            func = getproperty(
-                ax, if loc == "left"
-                    :_left_title
-                elseif loc == "right"
-                    :_right_title
-                else
-                    :title
-                end
-            )
-            func.set_text(string(title))
-            func.set_fontsize(_py_thickness_scale(plt, sp[:title_font_size]))
-            func.set_family(sp[:title_font_family])
-            func.set_math_fontfamily(_py_get_matching_math_font(sp[:title_font_family]))
-            func.set_color(_py_color(sp[:title_font_color]))
+            if sp[:subplot_index] in PlotsBase.Plots.plot_text_indices(plt) && (xy = sp[:titlelocation]) isa Tuple
+                halign, valign = sp[:title_font_halign], sp[:title_font_valign]
+                ax.text(
+                    xy..., string(title);
+                    transform = ax.transAxes,
+                    horizontalalignment = halign ≡ :hcenter ? "center" : string(halign),
+                    verticalalignment = valign ≡ :vcenter ? "center" : string(valign),
+                    rotation = sp[:title_font_rotation],
+                    fontsize = _py_thickness_scale(plt, sp[:title_font_size]),
+                    family = sp[:title_font_family],
+                    math_fontfamily = _py_get_matching_math_font(sp[:title_font_family]),
+                    color = _py_color(sp[:title_font_color]),
+                    clip_on = false,
+                )
+            else
+                loc = lowercase(string(sp[:titlelocation]))
+                func = getproperty(
+                    ax, if loc == "left"
+                        :_left_title
+                    elseif loc == "right"
+                        :_right_title
+                    else
+                        :title
+                    end
+                )
+                func.set_text(string(title))
+                func.set_fontsize(_py_thickness_scale(plt, sp[:title_font_size]))
+                func.set_family(sp[:title_font_family])
+                func.set_math_fontfamily(_py_get_matching_math_font(sp[:title_font_family]))
+                func.set_color(_py_color(sp[:title_font_color]))
+            end
         end
 
         # add the colorbar legend

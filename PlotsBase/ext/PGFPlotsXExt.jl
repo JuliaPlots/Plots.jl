@@ -145,6 +145,18 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_rotation,
         :plot_title_font_size,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :aspect_ratio,
         :normalize,
         :weights,
@@ -413,15 +425,20 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             bb2 = bbox(sp)
             dx, dy = bb2.x0
             sp_w, sp_h = width(bb2), height(bb2)
-            if sp[:subplot_index] == plt[:plot_titleindex]
-                x = dx + sp_w / 2 - 10mm  # FIXME: get rid of magic constant
-                y = dy + sp_h / 2
+            if sp[:subplot_index] in PlotsBase.Plots.plot_text_indices(plt)
+                is_title = sp[:subplot_index] == plt[:plot_titleindex]
+                is_ylabel = sp[:subplot_index] == plt[:plot_ylabelindex]
+                # the tick labels reach into the column of the y label, so put its top on the left edge
+                x = is_ylabel ? dx : dx + sp_w / 2 - 10mm  # FIXME: get rid of magic constant
+                # the labels sit below the top of the page, where y is negative
+                y = (is_title ? 1 : -1) * (dy + sp_h / 2)
+                text_font = is_title ? plottitlefont(plt) : titlefont(sp)
                 pgfx_add_annotation!(
                     the_plot,
                     (x, y),
-                    PlotText(plt[:plot_title], plottitlefont(plt)),
+                    PlotText(is_title ? plt[:plot_title] : sp[:title], text_font),
                     pgfx_thickness_scaling(plt);
-                    options = Options("anchor" => "center"),
+                    options = Options("anchor" => is_ylabel ? "north" : "center"),
                     cs = "",
                 )
                 continue

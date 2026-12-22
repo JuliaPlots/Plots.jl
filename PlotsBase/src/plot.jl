@@ -183,14 +183,14 @@ function plot!(
             cmdidx += 1
         end
     end
-    ttl_idx = _add_plot_title!(plt)
+    text_idxs = _add_plot_texts!(plt)
 
     # first apply any args for the subplots
     for (idx, sp) in enumerate(plt.subplots)
         Plots._update_subplot_attrs(
             plt,
             sp,
-            idx == ttl_idx ? KW() : plotattributes,
+            idx in text_idxs ? KW() : plotattributes,
             idx,
             false,
         )
@@ -255,12 +255,9 @@ function prepare_output(plt::Plot)
     # of the children on the perimeter.  This is an backend callback.
     _update_min_padding!(plt.layout)
 
-    # specific to :plot_title see _add_plot_title!
-    force_minpad = get(plt, :force_minpad, ())
-    isempty(force_minpad) || for i in eachindex(plt.layout.grid)
-        plt.layout.grid[i].minpad = Tuple(
-            i ≡ nothing ? j : i for (i, j) in zip(force_minpad, plt.layout.grid[i].minpad)
-        )
+    # specific to the plot title and labels see _wrap_plot_text!
+    for (wrapper, pads) in get(plt, :force_minpad, ()), child in wrapper.grid
+        child.minpad = Tuple(i ≡ nothing ? j : i for (i, j) in zip(pads, child.minpad))
     end
 
     # now another pass down, to update the bounding boxes

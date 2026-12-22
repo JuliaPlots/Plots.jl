@@ -356,10 +356,12 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
         sp_attrs[sp] = attr
     end
 
-    _add_plot_title!(plt)
+    _add_plot_texts!(plt)
     # override subplot/axis args.  `sp_attrs` take precedence
     for (idx, sp) in enumerate(plt.subplots)
-        attr = if !haskey(plotattributes, :subplot) || plotattributes[:subplot] == idx
+        attr = if idx in (plt[:plot_xlabelindex], plt[:plot_ylabelindex])
+            KW()
+        elseif !haskey(plotattributes, :subplot) || plotattributes[:subplot] == idx
             merge(plotattributes, get(sp_attrs, sp, KW()))
         else
             get(sp_attrs, sp, KW())
@@ -375,6 +377,7 @@ end
 series_idx(kw_list::AVec{KW}, kw::AKW) =
     Int(kw[:series_plotindex]) - Int(kw_list[1][:series_plotindex]) + 1
 
+# the plot title above the layout and the labels below and left of it, each in a subplot of its own
 function _add_plot_title!(plt)
     plot_title = plt[:plot_title]
     plot_titleindex = nothing
@@ -382,34 +385,69 @@ function _add_plot_title!(plt)
     if plot_title |> !isempty
         # make new subplot for plot title
         if plt[:plot_titleindex] == 0
-            the_layout = plt.layout
             vspan = plt[:plot_titlevspan]
-            plt.layout = grid(2, 1, heights = (vspan, 1 - vspan))
-            plt.layout.grid[1, 1] =
-                subplot = Subplot(plt.backend, parent = plt.layout[1, 1])
-            plt.layout.grid[2, 1] = the_layout
-            subplot.plt = plt
-            top =
-                plt.backend isa get(_backendType, :pythonplot, NoneBackend) ? nothing : 0mm
-            bot = 0mm
-            plt[:force_minpad] = nothing, top, nothing, bot
-            subplot[:subplot_index] = last(plt.subplots)[:subplot_index] + 1
-            plt[:plot_titleindex] = subplot[:subplot_index]
-            subplot[:framestyle] = :none
-            subplot[:margin] = 0px
-            subplot[:background_color_inside] = plt[:background_color]
-            push!(plt.subplots, subplot)
+            top = plt.backend isa get(_backendType, :pythonplot, NoneBackend) ? nothing : 0mm
+            plt[:plot_titleindex] = _wrap_plot_text!(
+                plt, grid(2, 1, heights = (vspan, 1 - vspan)), (1, 1), (2, 1), (nothing, top, nothing, 0mm),
+            )
         end
-
-        # propagate arguments plt[:plot_titleXXX] --> subplot[:titleXXX]
-        plot_titleindex = plt[:plot_titleindex]
-        subplot = plt.subplots[plot_titleindex]
-        for sym in filter(x -> startswith(string(x), "plot_title"), keys(_plot_defaults))
-            subplot[Symbol(string(sym)[(length("plot_") + 1):end])] = plt[sym]
-        end
+        plot_titleindex = _propagate_plot_text!(plt, "plot_title", plt[:plot_titleindex])
     end
 
     return plot_titleindex
+end
+
+function _add_plot_label!(plt, letter::Symbol)
+    name = Symbol(:plot_, letter, :label)
+    index = nothing
+    if !isempty(plt[name])
+        indexkey = Symbol(name, :index)
+        if plt[indexkey] == 0
+            if letter ≡ :x
+                vspan = plt[:plot_xlabelvspan]
+                g, text_pos, data_pos, pads =
+                    grid(2, 1, heights = (1 - vspan, vspan)), (2, 1), (1, 1), (nothing, 0mm, nothing, 0mm)
+            else
+                hspan = plt[:plot_ylabelhspan]
+                g, text_pos, data_pos, pads =
+                    grid(1, 2, widths = (hspan, 1 - hspan)), (1, 1), (1, 2), (0mm, nothing, 0mm, nothing)
+            end
+            plt[indexkey] = _wrap_plot_text!(plt, g, text_pos, data_pos, pads)
+        end
+        index = _propagate_plot_text!(plt, string(name), plt[indexkey])
+        plt.subplots[index][:titlelocation] = (0.5, 0.5)
+    end
+    return index
+end
+
+# put a subplot for a plot text next to the layout of the plot, and return its index
+function _wrap_plot_text!(plt, wrapper, text_pos, data_pos, pads)
+    the_layout = plt.layout
+    plt.layout = wrapper
+    plt.layout.grid[text_pos...] =
+        subplot = Subplot(plt.backend, parent = plt.layout[text_pos...])
+    plt.layout.grid[data_pos...] = the_layout
+    subplot.plt = plt
+    push!(get!(plt.attr, :force_minpad, Tuple[]), (wrapper, pads))
+    subplot[:subplot_index] = last(plt.subplots)[:subplot_index] + 1
+    subplot[:framestyle] = :none
+    subplot[:margin] = 0px
+    subplot[:background_color_inside] = plt[:background_color]
+    push!(plt.subplots, subplot)
+    return subplot[:subplot_index]
+end
+
+# propagate arguments plt[:plot_titleXXX] --> subplot[:titleXXX]
+function _propagate_plot_text!(plt, prefix, index)
+    subplot = plt.subplots[index]
+    for sym in filter(x -> startswith(string(x), prefix), keys(_plot_defaults))
+        subplot[Symbol("title", string(sym)[(length(prefix) + 1):end])] = plt[sym]
+    end
+    return index
+end
+
+function _add_plot_texts!(plt)
+    return filter(!isnothing, (_add_plot_title!(plt), _add_plot_label!(plt, :x), _add_plot_label!(plt, :y)))
 end
 
 ## Series recipes

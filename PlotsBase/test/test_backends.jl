@@ -378,6 +378,18 @@ end
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
     end
 end
+@testset "GR draws plot_xlabel and plot_ylabel" begin
+    with(:gr) do
+        # a font GR writes as svg text rather than as outlines
+        pl = plot(
+            plot(1:3), plot(3:-1:1); plot_xlabel = "shared time", plot_ylabel = "shared value",
+            plot_xlabel_font_family = "times", plot_ylabel_font_family = "times",
+        )
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test occursin("shared time</text>", svg)
+        @test occursin(r"rotate\(-90,[^>]*>shared value</text>", svg)
+    end
+end
 @testset "GR draws a formula in a font of string precision as outlines (#5208)" begin
     with(:gr) do
         svg(title) = sprint(show, MIME("image/svg+xml"), plot(1:3; title, title_font = (20, "times"), ticks = false))

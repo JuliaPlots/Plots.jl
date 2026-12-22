@@ -174,13 +174,12 @@ Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
 Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
 Base.iterate(plt::Plot, i = 1) = i ≤ length(plt) ? (plt[i], i + 1) : nothing
-# the subplots that hold data, not the one that displays the plot title
-data_subplots(plt::Plot) = if plt[:plot_titleindex] == 0
-    plt.subplots
-else
-    deleteat!(copy(plt.subplots), plt[:plot_titleindex])
-end
-Base.length(plt::Plot) = length(plt.subplots) - (plt[:plot_titleindex] != 0)
+# the indices of the subplots that display the plot title and labels
+plot_text_indices(plt::Plot) =
+    filter(!iszero, (plt[:plot_titleindex], plt[:plot_xlabelindex], plt[:plot_ylabelindex]))
+# the subplots that hold data, not the ones that display the plot title and labels
+data_subplots(plt::Plot) = plt.subplots[setdiff(eachindex(plt.subplots), plot_text_indices(plt))]
+Base.length(plt::Plot) = length(plt.subplots) - length(plot_text_indices(plt))
 Base.lastindex(plt::Plot) = length(plt)
 Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
 
@@ -194,9 +193,14 @@ Commons.get_subplot(::Plot, sp::Subplot) = sp
 Commons.get_subplot(plt::Plot, i::Integer) = plt.subplots[i]
 Commons.get_subplot(plt::Plot, k) = plt.spmap[k]
 
-# the subplot in row `i` and column `j` of the layout, below the plot title if there is one
+# the subplot in row `i` and column `j` of the layout, next to the plot title and labels if there are any
 function Commons.get_subplot(plt::Plot, (i, j)::NTuple{2, Integer})
-    layout = plt[:plot_titleindex] == 0 ? plt.layout : plt.layout[2, 1]
+    texts = plot_text_indices(plt)
+    layout = plt.layout
+    # step into the layout next to the subplots of the plot title and labels
+    while layout isa GridLayout && any(c -> c isa Subplot && c[:subplot_index] in texts, layout.grid)
+        layout = only(filter(c -> !(c isa Subplot && c[:subplot_index] in texts), layout.grid))
+    end
     sp = layout[i, j]
     while sp isa GridLayout && size(sp) == (1, 1)  # a plot put in a layout
         sp = sp[1, 1]
@@ -285,8 +289,8 @@ function _update_subplot_attrs(
 
     # grab those args which apply to this subplot
     for k in keys(Commons._subplot_defaults)
-        # We don't apply annotations to the plot-title sub-plot
-        if k ≡ :annotations && get(plt.attr, :plot_titleindex, 0) == subplot_index
+        # We don't apply annotations to the subplots of the plot title and labels
+        if k ≡ :annotations && subplot_index in plot_text_indices(plt)
             continue
         end
         PlotsBase.slice_arg!(plotattributes_in, sp.attr, k, subplot_index, remove_pair)

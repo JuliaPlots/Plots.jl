@@ -52,6 +52,38 @@ end
     @test pl[:plot_titleindex] == 5
 end
 
+@testset "Plot x and y labels" begin
+    pl = plot(rand(10, 4); layout = 4, plot_title = "T", plot_xlabel = "time", plot_ylabel = "value")
+    @test length(pl) == 4 && length(pl.subplots) == 7 && lastindex(pl) == 4
+    @test pl[:plot_title] == "T" && pl[:plot_xlabel] == "time" && pl[:plot_ylabel] == "value"
+    @test sort([pl[:plot_titleindex], pl[:plot_xlabelindex], pl[:plot_ylabelindex]]) == [5, 6, 7]
+    @test pl.subplots[pl[:plot_xlabelindex]][:title] == "time"
+    @test pl.subplots[pl[:plot_ylabelindex]][:title] == "value"
+    @test pl.subplots[pl[:plot_ylabelindex]][:title_font_rotation] == 90
+    @test pl[:plot_xlabelvspan] == 0.05 && pl[:plot_ylabelhspan] == 0.05
+    @test all(sp -> length(sp.series_list) == 1, pl.subplots[1:4])
+    @test PlotsBase.get_subplot(pl, (2, 1)) ≡ pl[3]
+    @test_throws ErrorException plot!(pl, rand(10); subplot = 6)
+    plot!(pl, rand(10, 4))
+    @test all(sp -> length(sp.series_list) == 2, pl.subplots[1:4])
+    @test all(sp -> isempty(sp.series_list), pl.subplots[5:7])
+
+    pl = plot(rand(10, 4); layout = 4, title = "A", titlelocation = :left, plot_xlabel = "time", plot_ylabel = "value")
+    @test [sp[:title] for sp in pl.subplots[5:6]] == ["time", "value"]
+    @test all(sp -> sp[:titlelocation] == (0.5, 0.5), pl.subplots[5:6])
+
+    pl = plot(1:3; plot_xlabel = "x", plot_xlabel_font_size = 20, plot_ylabelfontsize = 9, plot_ylabel = "y")
+    @test length(pl) == 1 && length(pl.subplots) == 3
+    @test pl[:plot_xlabel_font_size] == 20 && pl[:plot_ylabel_font_size] == 9
+    @test pl.subplots[pl[:plot_xlabelindex]][:title_font_size] == 20
+    @test pl[:plot_titleindex] == 0
+
+    pl = plot(1:3)
+    @test pl[:plot_xlabel] == "" && pl[:plot_xlabelindex] == 0 && length(pl.subplots) == 1
+    plot!(pl, plot_xlabel = "later")
+    @test pl[:plot_xlabelindex] == 2 && length(pl) == 1
+end
+
 @testset "The plot title is not a data subplot (#4612)" begin
     pl = plot(rand(10, 2); layout = 2, plot_title = "t")
     @test length(pl) == 2 && lastindex(pl) == 2 && length(pl.subplots) == 3
