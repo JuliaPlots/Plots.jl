@@ -1000,6 +1000,14 @@ end
         @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
         # a number of levels spreads them over `clims`, pgfplots fails on levels beyond them
         @test occursin("levels={-2.0,-1.0,0.0,1.0,2.0}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = 3, clims = (-2, 2)))
+        # the colorbar of filled contours has flat bands with edges at the levels
+        cbsamples(; kw...) = parse(Int, match(r"samples=\{(\d+)\}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, kw...))[1])
+        @test cbsamples(levels = 3, clims = (-2, 2)) == 5  # four cells
+        @test cbsamples(levels = [-2, -1, 0, 0.5, 2], clims = (-2, 2)) == 9  # edges at multiples of 1/8
+        # the data reaches beyond the levels, the bar spans the data and the edges sit at 1/4, 3/8, 1/2, 9/16, 3/4
+        @test occursin("samples={17}", tex(-2:2, -2:2, (x, y) -> x * y; seriestype = :contourf, levels = [-2, -1, 0, 0.5, 2]))
+        @test occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :contourf))
+        @test !occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :heatmap))
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end
@@ -1031,6 +1039,11 @@ end
         @test endswith(opts["extra x ticks"], "360.0,405.0}")
         fill = first(only(get_pgf_axes(plot(r, r; proj = :polar, fillrange = 0))).contents)
         @test occursin("(57.29577951308232,1)", sprint(PGFPlotsX.print_tex, fill))
+        # the radial axis starts at its lower limit
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5))
+        @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
+        @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
+        @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
         @test length(only(get_pgf_axes(plot(r; seriestype = :straightline, fillrange = 0))).contents) == 2
     end
 end
