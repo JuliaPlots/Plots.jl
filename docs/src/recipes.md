@@ -180,6 +180,33 @@ Here a call to `plot(MyType())` will apply these recipes in order; first mapping
 plot(MyType())
 ```
 
+Each `@series` block adds a series to the plot, so one recipe can overlay several, like data and a fitted line.
+A block starts from the attributes set before it, and what is set inside it applies to its series only.
+
+```@example recipes
+struct LineFit
+    x::Vector{Float64}
+    y::Vector{Float64}
+end
+
+@recipe function f(fit::LineFit)
+    a, b = [one.(fit.x) fit.x] \ fit.y
+    legend_position --> :topleft  # for both series
+    @series begin
+        seriestype := :scatter
+        label := "data"
+        fit.x, fit.y
+    end
+    @series begin
+        seriestype := :path
+        label := "fit"
+        fit.x, a .+ b .* fit.x
+    end
+end
+
+plot(LineFit(1:10, (1:10) .+ randn(10)))
+```
+
 ---
 
 ### Type Recipes
