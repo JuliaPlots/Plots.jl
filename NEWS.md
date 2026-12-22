@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `covellipse` takes a 2d `MvNormal`, as `covellipse(MvNormal(μ, Σ))`, where it only took `μ` and `Σ`
+  (#5392)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
@@ -120,6 +122,13 @@
 
 ### Fixed
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
+  `:scientific` set how they are written, where they were always written by matplotlib (#1595)
+- GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
+  colored by log z while the colorbar was linear
+- GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
