@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
+  clipping, which a resized window can lose (#2816)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
