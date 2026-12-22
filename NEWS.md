@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
+  inside it and over the angle labels
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
