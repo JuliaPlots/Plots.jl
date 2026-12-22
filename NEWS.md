@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
+  color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
   `edgewidth = (s, d, w) -> w` and for the `:sfdp` and `:spectral` layouts, where every edge of a graph weighed 1
   (#5243)
