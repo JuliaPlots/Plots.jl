@@ -416,6 +416,8 @@ function generate_graph_attr_markdown()
             "edgelabel_offset",
             "self_edge_size",
             "edge_label_box",
+            "edgecolor",
+            "edgestyle",
         ],
         Aliases = [
             "",
@@ -440,6 +442,8 @@ function generate_graph_attr_markdown()
             "edgelabeloffset, elo",
             "selfedgesize, ses",
             "edgelabelbox, edgelabel_box, elb",
+            "",
+            "",
         ],
         Default = [
             "2",
@@ -464,6 +468,8 @@ function generate_graph_attr_markdown()
             "0.0",
             "0.1",
             "true",
+            ":black",
+            ":solid",
         ],
         Description = [
             "The number of dimensions in the visualization.",
@@ -483,11 +489,13 @@ function generate_graph_attr_markdown()
             "An amount to shorten edges by.",
             "Increase the `xlims` and `ylims`/`zlims` of the plot. Can be useful if part of the graph sits outside of the default view.",
             "A list of keywords to be passed to the layout algorithm, see [NetworkLayout](https://github.com/JuliaGraphs/NetworkLayout.jl) for a list of keyword arguments for each algorithm.",
-            "The width of the edge going from \$s\$ to node \$d\$ with weight \$w\$.",
+            "The width of the edge going from \$s\$ to node \$d\$ with weight \$w\$. For a `Graphs.jl` graph `g`, \$w\$ is `Graphs.weights(g)[s, d]`.",
             "A dictionary of `(s, d) => label`, where `s` is an integer for the source node, `d` is an integer for the destiny node and `label` is the desired label for the given edge. Alternatively the user can pass a vector or a matrix describing the edge labels. If you use a vector or matrix, then either `missing`, `false`, `nothing`, `NaN` or `\"\"` values will not be displayed. In the case of multigraphs, triples can be used to define edges.",
             "The distance between edge labels and edges.",
             "The size of self edges.",
             "A box around edge labels that avoids intersections between edge labels and the edges that they are labeling.",
+            "The color of the edges: a single color, a vector or row matrix with one color per edge (in the order of `Graphs.edges`, by source then destination for a matrix graph), an `n × n` matrix whose `[s, d]` entry belongs to the edge from \$s\$ to \$d\$, an `(s, d) => color` dictionary, or a function `(s, d, w) -> color`. `edgewidth`, `edgestyle` and `edge_z` take the same forms.",
+            "The line style of the edges, given in the same forms as `edgecolor`.",
         ]
     )
     return open(joinpath(GEN_DIR, "graph_attributes.md"), "w") do md
