@@ -121,6 +121,8 @@
 ### Fixed
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
+- `formatter = :si` tick labels use the next prefix when a value rounds up to 1000, as `1k` for `999.99999999`,
+  where it showed `1000` (#2717)
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
 - PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
