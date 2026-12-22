@@ -29,6 +29,11 @@ using OffsetArrays
         @test pl[1][1][:x] == [1, 3]
         @test pl[1][1][:y] == [1, 2]
     end
+    with(:gr) do
+        @test spy([1 0; 0 2])[1][:aspect_ratio] == 1
+        @test spy([1 0; 0 2]; aspect_ratio = :none)[1][:aspect_ratio] ≡ :none
+        @test spy([1 0; 0 2]; aspect_ratio = 2)[1][:aspect_ratio] == 2
+    end
 end
 
 @testset "Recipe keywords named like an alias (#4427)" begin

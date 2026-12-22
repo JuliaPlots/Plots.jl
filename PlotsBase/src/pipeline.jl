@@ -319,12 +319,13 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     for kw in kw_list
         # get the Subplot object to which the series belongs.
         sps = index(get(kw, :subplot, :auto))
-        sps isa Integer && sps > length(data_sps) && error(
+        sps isa Integer && sps > length(plt.subplots) && error(
             "a series asks for subplot $sps, but the plot has only $(length(data_sps)) subplot(s)",
         )
+        sps isa Integer && sps == plt[:plot_titleindex] && error("subplot $sps displays the plot title")
         sp = get_subplot(
             plt,
-            _cycle(sps ≡ :auto ? data_sps : data_sps[sps], series_idx(kw_list, kw)),
+            _cycle(sps ≡ :auto ? data_sps : plt.subplots[sps], series_idx(kw_list, kw)),
         )
         kw[:subplot] = sp
 
