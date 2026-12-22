@@ -1005,6 +1005,22 @@ end
     end
 end
 
+@testset "PythonPlot sizes the margins of native ticks by the labels drawn" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        area(; kw...) = (pl = plot(1:3, 1000 .* (1:3); kw...); show(devnull, MIME("image/png"), pl); PlotsBase.plotarea(pl[1]))
+        for kw in ((;), (xscale = :log10,), (xflip = true, yflip = true))
+            bb, native = area(; kw...), area(; xticks = :native, yticks = :native, kw...)
+            @test PlotsBase.width(native) > 0.9PlotsBase.width(bb)
+            @test PlotsBase.height(native) > 0.9PlotsBase.height(bb)
+        end
+        # the offset above the y axis needs room too
+        pl = plot(1.0e7 .* (1:3); yticks = :native)
+        show(devnull, MIME("image/png"), pl)
+        offset = pl[1].o.yaxis.get_offset_text().get_window_extent()
+        @test PythonPlot.pyconvert(Float64, offset.y1) <= PythonPlot.pyconvert(Float64, pl[1].o.figure.bbox.y1)
+    end
+end
+
 @testset "PythonPlot keeps a colorbar off the tick labels, guides and title" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         ext = Base.get_extension(PlotsBase, :PythonPlotExt)

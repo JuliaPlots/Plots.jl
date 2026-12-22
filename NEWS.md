@@ -123,6 +123,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
+  where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
   gradient.
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
