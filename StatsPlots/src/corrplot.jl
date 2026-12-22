@@ -18,6 +18,9 @@ Pass the desired colorgradient to `markercolor`.
 With the default gradient positive correlations are blue, neutral are yellow
 and negative are red. In the 2d-histograms, the color gradient shows the frequency
 of points in that bin (as usual, controlled by `seriescolor`).
+
+The space around each panel is set by `margin`, or by `left_margin`, `top_margin`, `right_margin`
+and `bottom_margin` (`1mm` by default), e.g. `corrplot(M; margin = 0PlotsBase.mm)`.
 `colorbar = true` shows the scale of the correlations next to the panels.
 """
 @userplot CorrPlot
@@ -59,7 +62,7 @@ end
     colorbar := :none
     legend := false
     foreground_color_border := nothing
-    margin := 1mm
+    margin --> 1mm
     title_font := font(11)
     linecolor --> PlotsBase.fg_color(plotattributes)
     markeralpha := 0.4

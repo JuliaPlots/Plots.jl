@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
