@@ -220,6 +220,28 @@ end
     end
 end
 
+@testset "PythonPlot fills a surface with a single color" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for pl in (surface(rand(4, 4); c = :blue), surface(rand(4), rand(4), rand(4); c = :blue))
+            show(IOBuffer(), MIME("image/png"), pl)
+            cmap = first(pl[1][1][:serieshandle]).get_cmap()
+            colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.0, 0.5, 1.0])))
+            @test all(row -> row == [0, 0, 1, 1], eachrow(colors))
+        end
+    end
+end
+
+@testset "PythonPlot draws a heatmap with a palette in its categories" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(rand(1:4, 5, 5); c = palette(:tab10, 4))
+        show(IOBuffer(), MIME("image/png"), pl)
+        cmap = first(pl[1][1][:serieshandle]).get_cmap()
+        colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.1, 0.4, 0.6, 0.9])))
+        rgb = reduce(vcat, [Float64[c.r c.g c.b] for c in palette(:tab10, 4)])
+        @test colors[:, 1:3] ≈ rgb atol = 0.01
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
