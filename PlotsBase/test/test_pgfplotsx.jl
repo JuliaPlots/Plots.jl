@@ -1025,6 +1025,12 @@ end
         # a log scale leaves out what is not positive
         opts = axis_options(r, r, [-1 1 2; 3 4 5; 6 7 8]; seriestype = :heatmap, colorbar_scale = :log10)
         @test (opts["point meta min"], opts["point meta max"]) == (0, log10(8))
+        # its powers are labelled in math mode, whatever the formatter
+        for formatter in (:plain, identity)
+            cbar = axis_options(r, r, [1 10 100; 1 10 100; 1 10 100]; seriestype = :heatmap, colorbar_scale = :log10, colorbar_formatter = formatter)["colorbar style"]
+            @test cbar["yticklabels"] == "{\$10^{0}\$,\$10^{1}\$,\$10^{2}\$}"
+        end
+        @test axis_options(r; xscale = :log10, xticks = [1], xformatter = :plain)["xticklabels"] == "{\$10^{0}\$}"
 
         series = last(only(get_pgf_axes(plot(r; extra_kwargs = Dict(:series => Dict(:add => "\\node at (0,0) {x};"))))).contents)
         @test occursin("\\node at (0,0) {x};", sprint(PGFPlotsX.print_tex, series))
