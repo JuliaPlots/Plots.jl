@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
+  `:scientific` set how they are written, where they were always written by matplotlib (#1595)
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
   colored by log z while the colorbar was linear
 - GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
