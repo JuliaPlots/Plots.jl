@@ -317,7 +317,7 @@ function tick_padding(sp::Subplot, axis::Axis)
         0mm
     else
         vals, labs = ticks
-        isempty(labs) && return 0mm
+        all(isempty, labs) && return 0mm
         # ptsz = axis[:tick_font].pointsize * pt
         longest_label = maximum(length(lab) for lab in labs)
 

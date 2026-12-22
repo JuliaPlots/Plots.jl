@@ -227,7 +227,14 @@ function process_edge_attribute(attr, source, destiny, weights)
         ][:] |> permutedims
     elseif attr isa AbstractDict
         attr = [attr[(si, di)] for (si, di) in zip(source, destiny)][:] |> permutedims
-    elseif all(size(attr) .!= 1)
+    elseif attr isa AbstractVector
+        length(attr) in (1, length(source)) || throw(
+            ArgumentError(
+                "a vector of edge attributes needs one value per edge, got $(length(attr)) values for $(length(source)) edges",
+            ),
+        )
+        attr = permutedims(attr)
+    elseif attr isa AbstractMatrix && all(size(attr) .!= 1)
         attr = [attr[si, di] for (si, di) in zip(source, destiny)][:] |> permutedims
     end
     return attr
