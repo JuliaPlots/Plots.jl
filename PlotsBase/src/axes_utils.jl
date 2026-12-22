@@ -83,7 +83,7 @@ end
 
 # a formatter given as a function labels the discrete values too
 discrete_labels(dvals, formatter::Function) = map(string ∘ formatter, dvals)
-discrete_labels(dvals, formatter) = string.(dvals)
+discrete_labels(dvals, formatter) = formatter ≡ :none ? fill("", length(dvals)) : string.(dvals)
 
 Commons.get_ticks(ticks::Symbol, cvals::T, dvals, alims, scale, formatter) where {T} =
 if ticks ≡ :none
@@ -130,7 +130,7 @@ elseif formatter ≡ :latex
         map(labelfunc_tex(scale), Showoff.showoff(scaled_ticks, :auto)),
     )
 elseif formatter ≡ :none
-    String[]
+    fill("", length(scaled_ticks))  # empty labels, a backend labels the ticks given none
 else
     throw(ArgumentError("Unknown formatter `:$formatter`, choose from `:auto`, `:plain`, `:scientific`, `:engineering`, `:si`, `:latex` and `:none`, or give a function"))
 end

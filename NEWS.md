@@ -130,6 +130,10 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
+  PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
+  PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
+  where it showed their dollars or, with a command such as `\times`, drew none
 - a `palette` colors the levels of a `contour`, `contour3d`, `heatmap` or `surface` as categories, as on GR, where
   PGFPlotsX failed on these and PythonPlot on contours
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along

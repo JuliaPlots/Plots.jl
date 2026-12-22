@@ -519,6 +519,13 @@ with(:pgfplotsx) do
         @test occursin("µ", style["yticklabels"]) && !style["scaled y ticks"]
         axis = first(get_pgf_axes(plot(1:3, [1.0e-6, 1.0e-3, 1]; yscale = :log10, yformatter = :si)))
         @test axis["yticklabels"] == "{1µ,10µ,100µ,1m,10m,100m,1}"
+        # `:none` keeps the ticks without labels, also on a log axis
+        axis = first(get_pgf_axes(plot(1:3, [1, 10, 100]; yscale = :log10, formatter = :none)))
+        @test axis["xticklabels"] == "{,,,,}" && axis["yticklabels"] == "{,,}"
+        style = first(get_pgf_axes(heatmap([1 2; 3 4]; colorbar_formatter = :none)))["colorbar style"]
+        @test occursin(r"^\{,*\}$", style["yticklabels"])
+        axis = first(get_pgf_axes(plot(1:3; proj = :polar, formatter = :none)))
+        @test occursin(r"^\{,*\}$", axis["xticklabels"])
 
         # a log colorbar scale maps the colors, not only the labels
         z = reshape(collect(0.01:0.01:1), 10, 10)
