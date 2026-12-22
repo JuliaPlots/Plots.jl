@@ -1983,6 +1983,7 @@ end
         """
     ) == "\$a = b\$\n\$c \\& d + e\$"
     @test PlotsBase.tex_rows(L"a_1") == "\$a_1\$" && PlotsBase.tex_rows("a \\\\ b") == "a \\\\ b"
+    @test PlotsBase.tex_rows(:auto) ≡ :auto
     for t in (L"\begin{matrix} a \\ b \end{matrix}", "\$a\$ \\\\ \$b\$")
         @test PlotsBase.tex_rows(t) == t
     end
