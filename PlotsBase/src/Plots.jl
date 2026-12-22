@@ -20,6 +20,8 @@ using ..Fonts
 using ..Ticks
 using ..Axes
 
+import ..Subplots: is_plot_text
+
 const SubplotMap = Dict{Any, Subplot}
 
 mutable struct Plot{T <: AbstractBackend} <: AbstractPlot{T}
@@ -173,14 +175,11 @@ Base.getindex(plt::Plot, r::Integer, c::Integer) = plt.layout[r, c]
 Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
 Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
-Base.iterate(plt::Plot, i = 1) = i ≤ length(plt) ? (plt[i], i + 1) : nothing
-# the indices of the subplots that display the plot title and labels
-plot_text_indices(plt::Plot) =
-    filter(!iszero, (plt[:plot_titleindex], plt[:plot_xlabelindex], plt[:plot_ylabelindex]))
-# the subplots that hold data, not the ones that display the plot title and labels
-data_subplots(plt::Plot) = plt.subplots[setdiff(eachindex(plt.subplots), plot_text_indices(plt))]
-Base.length(plt::Plot) = length(plt.subplots) - length(plot_text_indices(plt))
-Base.lastindex(plt::Plot) = length(plt)
+Base.iterate(plt::Plot, i = 1) = iterate(data_subplots(plt), i)
+# the subplots that hold data, not the ones that display a plot title or label
+data_subplots(plt::Plot) = filter(!is_plot_text, plt.subplots)
+Base.length(plt::Plot) = count(!is_plot_text, plt.subplots)
+Base.lastindex(plt::Plot) = something(findlast(!is_plot_text, plt.subplots), 0)
 Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
 
 Base.size(plt::Plot) = size(plt.layout)
@@ -195,16 +194,11 @@ Commons.get_subplot(plt::Plot, k) = plt.spmap[k]
 
 # the subplot in row `i` and column `j` of the layout, next to the plot title and labels if there are any
 function Commons.get_subplot(plt::Plot, (i, j)::NTuple{2, Integer})
-    texts = plot_text_indices(plt)
     layout = plt.layout
-    # step into the layout next to the subplots of the plot title and labels
-    while layout isa GridLayout && any(c -> c isa Subplot && c[:subplot_index] in texts, layout.grid)
-        layout = only(filter(c -> !(c isa Subplot && c[:subplot_index] in texts), layout.grid))
+    while layout isa GridLayout && any(is_plot_text, layout.grid)
+        layout = layout.grid[findfirst(!is_plot_text, layout.grid)]
     end
-    sp = layout[i, j]
-    while sp isa GridLayout && size(sp) == (1, 1)  # a plot put in a layout
-        sp = sp[1, 1]
-    end
+    sp = PlotsBase.unwrap_cell(layout[i, j])
     sp isa Subplot || throw(ArgumentError("the layout has no single subplot in row $i and column $j"))
     return sp
 end
@@ -290,7 +284,7 @@ function _update_subplot_attrs(
     # grab those args which apply to this subplot
     for k in keys(Commons._subplot_defaults)
         # We don't apply annotations to the subplots of the plot title and labels
-        if k ≡ :annotations && subplot_index in plot_text_indices(plt)
+        if k ≡ :annotations && is_plot_text(sp)
             continue
         end
         PlotsBase.slice_arg!(plotattributes_in, sp.attr, k, subplot_index, remove_pair)

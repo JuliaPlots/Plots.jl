@@ -1156,7 +1156,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
         # title
         if (title = sp[:title]) |> !isempty  # support symbols
-            if sp[:subplot_index] in PlotsBase.Plots.plot_text_indices(plt) && (xy = sp[:titlelocation]) isa Tuple
+            if PlotsBase.is_plot_text(sp) && (xy = sp[:titlelocation]) isa Tuple
                 halign, valign = sp[:title_font_halign], sp[:title_font_valign]
                 ax.text(
                     xy..., string(title);

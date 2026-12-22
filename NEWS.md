@@ -6,7 +6,8 @@
 ### Features
 - `plot_xlabel` and `plot_ylabel` add a label below and left of the subplots, as `plot_title` adds one above them, with
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
-  `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)` (#2689)
+  `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
+  of each of them (#2689)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
@@ -122,6 +123,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `plot(p1, p2; plot_title = "t")` keeps the `plot_title` of each plot above it, within the new one, where only one of
+  the titles was shown (#2689)
+- `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`

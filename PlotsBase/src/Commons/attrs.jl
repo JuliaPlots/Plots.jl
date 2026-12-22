@@ -543,7 +543,6 @@ const _suppress_warnings = Set{Symbol}(
         :primary,
         :smooth,
         :relative_bbox,
-        :force_minpad,
         :x_extrema,
         :y_extrema,
         :z_extrema,

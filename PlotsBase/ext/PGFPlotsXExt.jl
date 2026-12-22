@@ -433,18 +433,19 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             bb2 = bbox(sp)
             dx, dy = bb2.x0
             sp_w, sp_h = width(bb2), height(bb2)
-            if sp[:subplot_index] in PlotsBase.Plots.plot_text_indices(plt)
-                is_title = sp[:subplot_index] == plt[:plot_titleindex]
-                is_ylabel = sp[:subplot_index] == plt[:plot_ylabelindex]
+            if PlotsBase.is_plot_text(sp)
+                is_title = sp.attr[:plot_text] ≡ :title
+                is_ylabel = sp.attr[:plot_text] ≡ :ylabel
                 # the tick labels reach into the column of the y label, so put its top on the left edge
                 x = is_ylabel ? dx : dx + sp_w / 2 - 10mm  # FIXME: get rid of magic constant
-                # the labels sit below the top of the page, where y is negative
-                y = (is_title ? 1 : -1) * (dy + sp_h / 2)
-                text_font = is_title ? plottitlefont(plt) : titlefont(sp)
+                is_own_title = sp[:subplot_index] == plt[:plot_titleindex]
+                # y is negative below the top of the page, the plot title sits above it
+                y = (is_own_title ? 1 : -1) * (dy + sp_h / 2)
+                text_font = is_own_title ? plottitlefont(plt) : titlefont(sp)
                 pgfx_add_annotation!(
                     the_plot,
                     (x, y),
-                    PlotText(is_title ? plt[:plot_title] : sp[:title], text_font),
+                    PlotText(is_own_title ? plt[:plot_title] : sp[:title], text_font),
                     pgfx_thickness_scaling(plt);
                     options = Options("anchor" => is_ylabel ? "north" : "center"),
                     cs = "",

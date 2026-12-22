@@ -84,6 +84,47 @@ end
     @test pl[:plot_xlabelindex] == 2 && length(pl) == 1
 end
 
+@testset "Twins and insets next to the plot title and labels" begin
+    kw = (plot_title = "t", plot_xlabel = "x", plot_ylabel = "y")
+    pl = plot(1:2; kw...)
+    plot!(twinx(pl), 1:3)
+    plot!(pl, 1:4; inset = (1, bbox(0, 0, 0.5, 0.5)), subplot = 6)
+    @test [length(sp.series_list) for sp in pl.subplots] == [1, 0, 0, 0, 1, 1]
+    @test length(pl) == 3 && collect(pl) == pl.subplots[[1, 5, 6]] && pl[end] ≡ pl.subplots[6]
+    for i in 2:4
+        @test_throws "displays the plot title or a plot label" plot!(pl, 1:2; subplot = i)
+    end
+
+    pl = plot(1:3; kw...)
+    @test PlotsBase.get_subplot(pl, (1, 1)) ≡ pl[1]
+
+    pl = plot(1:10; link = :all, kw...)
+    @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(plot(1:10)[1])
+end
+
+@testset "Combined plots keep their own title and labels" begin
+    child(a, b) = plot(rand(5, 2); layout = 2, plot_title = "t$a", plot_xlabel = a, plot_ylabel = b)
+    texts(pl) = sort([sp[:title] for sp in pl.subplots if PlotsBase.is_plot_text(sp)])
+
+    pl = plot(child("a", "b"), child("c", "d"); layout = (2, 1), plot_ylabel = "all")
+    @test length(pl.subplots) == 11 && length(pl) == 4 && length(collect(pl)) == 4
+    @test texts(pl) == ["a", "all", "b", "c", "d", "ta", "tc"]
+    plot!(pl, rand(5, 4))
+    @test [length(sp.series_list) for sp in PlotsBase.Plots.data_subplots(pl)] == fill(2, 4)
+    plot!(pl; title = "s", plot_title = "outer")
+    @test texts(pl) == ["a", "all", "b", "c", "d", "outer", "ta", "tc"]
+    PlotsBase.prepare_output(pl)
+
+    # nothing of its own: each text of a child is shown once
+    pl = plot(child("a", "b"), plot(1:3))
+    @test texts(pl) == ["a", "b", "ta"] && length(pl) == 3
+    @test pl[:plot_title] == "" && pl[:plot_xlabel] == ""
+
+    nested = plot(pl, plot(1:3); plot_title = "n")
+    @test texts(nested) == ["a", "b", "n", "ta"] && length(nested) == 4
+    @test PlotsBase.get_subplot(nested, (1, 2)) ≡ nested.subplots[end - 1]
+end
+
 @testset "The plot title is not a data subplot (#4612)" begin
     pl = plot(rand(10, 2); layout = 2, plot_title = "t")
     @test length(pl) == 2 && lastindex(pl) == 2 && length(pl.subplots) == 3
@@ -91,6 +132,12 @@ end
     plot!(pl, rand(10, 3))
     @test [length(sp.series_list) for sp in pl.subplots] == [3, 2, 0]
     @test length(plot(plot(1:2), plot(1:3); layout = (2, 1))) == 2
+    # a twin comes after the title
+    pl = plot(1:2; plot_title = "t")
+    plot!(twinx(pl), 1:3)
+    @test [length(sp.series_list) for sp in pl.subplots] == [1, 0, 1]
+    @test collect(pl) == pl.subplots[[1, 3]] && pl[end] ≡ pl.subplots[3]
+    @test_throws "displays the plot title" plot!(pl, 1:2; subplot = 2)
 end
 
 @testset "Plots.jl/issues/4083" begin

@@ -994,6 +994,9 @@ end
             # below the plots, so at a negative height
             @test occursin(r"at \([\d.]+mm,-[\d.]+mm\) \{shared time\}", t)
         end
+        let t = tex(plot(plot(1:3), plot(1:3; plot_title = "inner"); layout = (2, 1)))
+            @test occursin(r"at \([\d.]+mm,-[\d.]+mm\) \{inner\}", t)
+        end
         @test all(side -> occursin("Stealth", tex(1:3; arrow = arrow(:closed, side))), (:head, :tail, :both))
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))

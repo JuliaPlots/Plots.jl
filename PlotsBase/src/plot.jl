@@ -149,6 +149,10 @@ function plot!(
         plt.n += p.n
     end
     delete!(plt.attr.explicit, :size)
+    # the plots keep their own title and labels, in the subplots they bring along
+    for name in (:plot_title, :plot_xlabel, :plot_ylabel), k in (name, Symbol(name, :index))
+        delete!(plt.attr.explicit, k)
+    end
     plt.attr.defaults[:size] = last(sort(getindex.(plts, :size), by = x -> x[1] * x[2]))
     _update_plot_attrs(plt, plotattributes)
     grid_size ≡ nothing || (plt[:size] = grid_size)
@@ -183,14 +187,14 @@ function plot!(
             cmdidx += 1
         end
     end
-    text_idxs = _add_plot_texts!(plt)
+    _add_plot_texts!(plt)
 
     # first apply any args for the subplots
     for (idx, sp) in enumerate(plt.subplots)
         Plots._update_subplot_attrs(
             plt,
             sp,
-            idx in text_idxs ? KW() : plotattributes,
+            is_plot_text(sp) ? KW() : plotattributes,
             idx,
             false,
         )
@@ -255,10 +259,7 @@ function prepare_output(plt::Plot)
     # of the children on the perimeter.  This is an backend callback.
     _update_min_padding!(plt.layout)
 
-    # specific to the plot title and labels see _wrap_plot_text!
-    for (wrapper, pads) in get(plt, :force_minpad, ()), child in wrapper.grid
-        child.minpad = Tuple(i ≡ nothing ? j : i for (i, j) in zip(pads, child.minpad))
-    end
+    _force_text_minpad!(plt.layout)
 
     # now another pass down, to update the bounding boxes
     update_child_bboxes!(plt.layout)

@@ -319,12 +319,14 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     for kw in kw_list
         # get the Subplot object to which the series belongs.
         sps = index(get(kw, :subplot, :auto))
-        sps isa Integer && sps > length(data_sps) && error(
+        sps isa Integer && sps > length(plt.subplots) && error(
             "a series asks for subplot $sps, but the plot has only $(length(data_sps)) subplot(s)",
         )
+        sps isa Integer && is_plot_text(plt.subplots[sps]) &&
+            error("subplot $sps displays the plot title or a plot label")
         sp = get_subplot(
             plt,
-            _cycle(sps ≡ :auto ? data_sps : data_sps[sps], series_idx(kw_list, kw)),
+            _cycle(sps ≡ :auto ? data_sps : plt.subplots[sps], series_idx(kw_list, kw)),
         )
         kw[:subplot] = sp
 
@@ -359,7 +361,8 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
     _add_plot_texts!(plt)
     # override subplot/axis args.  `sp_attrs` take precedence
     for (idx, sp) in enumerate(plt.subplots)
-        attr = if idx in (plt[:plot_xlabelindex], plt[:plot_ylabelindex])
+        # the plot title and labels take nothing from the call
+        attr = if is_plot_text(sp)
             KW()
         elseif !haskey(plotattributes, :subplot) || plotattributes[:subplot] == idx
             merge(plotattributes, get(sp_attrs, sp, KW()))
@@ -386,9 +389,8 @@ function _add_plot_title!(plt)
         # make new subplot for plot title
         if plt[:plot_titleindex] == 0
             vspan = plt[:plot_titlevspan]
-            top = plt.backend isa get(_backendType, :pythonplot, NoneBackend) ? nothing : 0mm
             plt[:plot_titleindex] = _wrap_plot_text!(
-                plt, grid(2, 1, heights = (vspan, 1 - vspan)), (1, 1), (2, 1), (nothing, top, nothing, 0mm),
+                plt, grid(2, 1, heights = (vspan, 1 - vspan)), (1, 1), (2, 1), :title,
             )
         end
         plot_titleindex = _propagate_plot_text!(plt, "plot_title", plt[:plot_titleindex])
@@ -405,14 +407,12 @@ function _add_plot_label!(plt, letter::Symbol)
         if plt[indexkey] == 0
             if letter ≡ :x
                 vspan = plt[:plot_xlabelvspan]
-                g, text_pos, data_pos, pads =
-                    grid(2, 1, heights = (1 - vspan, vspan)), (2, 1), (1, 1), (nothing, 0mm, nothing, 0mm)
+                g, text_pos, data_pos = grid(2, 1, heights = (1 - vspan, vspan)), (2, 1), (1, 1)
             else
                 hspan = plt[:plot_ylabelhspan]
-                g, text_pos, data_pos, pads =
-                    grid(1, 2, widths = (hspan, 1 - hspan)), (1, 1), (1, 2), (0mm, nothing, 0mm, nothing)
+                g, text_pos, data_pos = grid(1, 2, widths = (hspan, 1 - hspan)), (1, 1), (1, 2)
             end
-            plt[indexkey] = _wrap_plot_text!(plt, g, text_pos, data_pos, pads)
+            plt[indexkey] = _wrap_plot_text!(plt, g, text_pos, data_pos, Symbol(letter, :label))
         end
         index = _propagate_plot_text!(plt, string(name), plt[indexkey])
         plt.subplots[index][:titlelocation] = (0.5, 0.5)
@@ -421,14 +421,14 @@ function _add_plot_label!(plt, letter::Symbol)
 end
 
 # put a subplot for a plot text next to the layout of the plot, and return its index
-function _wrap_plot_text!(plt, wrapper, text_pos, data_pos, pads)
+function _wrap_plot_text!(plt, wrapper, text_pos, data_pos, kind)
     the_layout = plt.layout
     plt.layout = wrapper
     plt.layout.grid[text_pos...] =
         subplot = Subplot(plt.backend, parent = plt.layout[text_pos...])
     plt.layout.grid[data_pos...] = the_layout
     subplot.plt = plt
-    push!(get!(plt.attr, :force_minpad, Tuple[]), (wrapper, pads))
+    subplot.attr[:plot_text] = kind
     subplot[:subplot_index] = last(plt.subplots)[:subplot_index] + 1
     subplot[:framestyle] = :none
     subplot[:margin] = 0px
@@ -447,7 +447,31 @@ function _propagate_plot_text!(plt, prefix, index)
 end
 
 function _add_plot_texts!(plt)
-    return filter(!isnothing, (_add_plot_title!(plt), _add_plot_label!(plt, :x), _add_plot_label!(plt, :y)))
+    _add_plot_title!(plt)
+    _add_plot_label!(plt, :x)
+    _add_plot_label!(plt, :y)
+    return nothing
+end
+
+# no padding between a plot title or label and what it is put next to
+_force_text_minpad!(::AbstractLayout) = nothing
+function _force_text_minpad!(layout::GridLayout)
+    foreach(_force_text_minpad!, layout.grid)
+    i = findfirst(is_plot_text, layout.grid)
+    i ≡ nothing && return nothing
+    text = layout.grid[i]
+    pads = if (kind = text.attr[:plot_text]) ≡ :title
+        top = text.plt.backend isa get(_backendType, :pythonplot, NoneBackend) ? nothing : 0mm
+        (nothing, top, nothing, 0mm)
+    elseif kind ≡ :xlabel
+        (nothing, 0mm, nothing, 0mm)
+    else
+        (0mm, nothing, 0mm, nothing)
+    end
+    for child in layout.grid
+        child.minpad = Tuple(p ≡ nothing ? m : p for (p, m) in zip(pads, child.minpad))
+    end
+    return nothing
 end
 
 ## Series recipes
