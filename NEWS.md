@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
+  where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
   color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
@@ -128,6 +130,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
@@ -631,8 +634,6 @@
 - StatsPlots: `errorline` with date or time `x` values no longer fails when drawing, and keeps them as dates on the axis (#5290)
 - A series asking for a subplot the plot does not have, as `marginalkde!` does on a plot with one subplot, gives a
   clear error where it gave a `BoundsError` (#5384)
-- StatsPlots: `marginalkde` with `group` gives a clear error, where the density vectors were filtered as if they
-  held the data (#5310)
 - StatsPlots: `corrplot` and `cornerplot` take a vector of columns, as in `@df df corrplot([:x1, :x2])`, where it
   threw a `MethodError` (#5513)
 - StatsPlots: stacked `groupedbar` with `Date` or other non-numeric `x` places the bars at the ticks, as with `bar_position = :dodge` (#5387, #5550)

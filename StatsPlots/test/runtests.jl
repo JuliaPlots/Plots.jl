@@ -333,8 +333,47 @@ end
     ps = [pdf(k, a, b) for (a, b) in zip(x, x + y)]
     @test pl[2][1][:levels] ≈ quantile(ps, range(0.1, 0.9, length = 9))
 
-    # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
-    @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
+    # the right density lies along y, starting at 0
+    with(:gr) do
+        side = marginalkde(x, x + y)
+        @test xlims(side[3])[1] == 0
+        @test xlims(side[3])[2] ≈ 1.1 * maximum(StatsPlots.KernelDensity.kde(x + y).density)
+        @test ylims(side[3]) == ylims(side[2])
+    end
+
+    # github.com/JuliaPlots/Plots.jl/issues/5310
+    with(:gr) do
+        g = repeat(["b", "a"], 512)
+        x2 = x .+ 10 .* (g .== "b")
+        gpl = marginalkde(x2, y; group = g)
+        @test show(devnull, MIME("image/png"), gpl) isa Nothing
+        @test length.(getproperty.(gpl.subplots, :series_list)) == [2, 2, 2]
+        @test [s[:label] for s in gpl[2].series_list] == ["a", "b"]
+        @test all(s -> isempty(s[:label]), [gpl[1].series_list; gpl[3].series_list])
+        colors = [s[:linecolor] for s in gpl[2].series_list]
+        @test allunique(colors)
+        for i in (1, 3)
+            @test [s[:linecolor] for s in gpl[i].series_list] == colors
+        end
+        rows = marginalkde(x2, y; group = g, label = ["A" "B"], linestyle = [:solid :dash])
+        @test [s[:label] for s in rows[2].series_list] == ["A", "B"]
+        for sp in rows.subplots
+            @test [s[:linestyle] for s in sp.series_list] == [:solid, :dash]
+        end
+        # the axes hold every group
+        alone = [marginalkde(x2[g .== l], y[g .== l]) for l in ("a", "b")]
+        @test xlims(gpl[2]) == (xlims(alone[1][2])[1], xlims(alone[2][2])[2])
+        @test ylims(gpl[2])[1] == minimum(p -> ylims(p[2])[1], alone)
+        @test ylims(gpl[2])[2] == maximum(p -> ylims(p[2])[2], alone)
+        @test ylims(gpl[1])[2] == maximum(p -> ylims(p[1])[2], alone)
+        @test xlims(gpl[3])[2] == maximum(p -> xlims(p[3])[2], alone)
+        # groups added later take new colors
+        marginalkde!(gpl, x2, y; group = g)
+        @test allunique(s[:linecolor] for s in gpl[2].series_list)
+        @test [s[:linecolor] for s in gpl[1].series_list] ==
+            [s[:linecolor] for s in gpl[2].series_list]
+    end
+    # github.com/JuliaPlots/Plots.jl/issues/5384
     @test_throws "has only 1 subplot" marginalkde!(plot(), x, y)
     @test marginalkde!(pl, x, y) isa PlotsBase.Plot
 end
