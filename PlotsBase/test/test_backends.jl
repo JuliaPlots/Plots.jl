@@ -1929,6 +1929,18 @@ end
     end
 end
 
+@testset "GR draws the front faces of a mesh3d last" begin
+    with(:gr) do
+        cns = ([0, 0, 0, 1], [1, 2, 3, 2], [2, 3, 1, 3])
+        for projection_type in (:ortho, :persp)
+            pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = cns, c = [:red, :green, :blue, :orange], projection_type)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            drawn = [m[1] for m in eachmatch(r"fill=\"#(ff0000|008000|0000ff|ffa500)\"", svg)]
+            @test drawn == ["ff0000", "008000", "ffa500", "0000ff"]
+        end
+    end
+end
+
 @testset "PythonPlot draws log colorbar scales, hatched shapes, a right title and contours of given colors" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pc(T, x) = PythonPlot.pyconvert(T, x)
