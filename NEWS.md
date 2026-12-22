@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- UnicodePlots backend: a `heatmap` shows every cell whatever the coordinates of its grid, where rows and columns came out
+  black, as all of `heatmap(10:10:30, 10:10:20, z)`
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`

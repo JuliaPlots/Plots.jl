@@ -55,6 +55,21 @@ end
             @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing
         end
 
+        # a `heatmap` leaves no cell black, whatever the coordinates of the grid
+        cells(args...; kw...) =
+            (pl = heatmap(args...; c = :viridis, kw...); show(io, pl); pl.o[1].graphics.colors)
+        z = [1 2 3; 4 5 6]
+        for colors in (cells(z), cells(10:10:30, 10:10:20, z), cells(0:3, 0:2, z))
+            @test size(colors) == (2, 3) && allunique(colors)
+        end
+        colors = cells(z; xlims = (1.5, 3.5))
+        @test size(colors) == (2, 2) && allunique(colors)
+        # its corners are labeled with the coordinates
+        pl = heatmap(10:10:30, 0.1:0.1:0.4, reshape(1:12, 4, 3))
+        show(io, pl)
+        @test [pl.o[1].decorations[k] for k in (:bl, :br)] == ["10", "30"]
+        @test [pl.o[1].labels_left[i] for i in 1:2] == ["0.4", "0.1"]
+
         pl = plot([1, 2], [3, 4])
         annotate!(pl, [(1.5, 3.2, PlotsBase.text("Test", :red, :center))])
         hline!(pl, [3.1])
