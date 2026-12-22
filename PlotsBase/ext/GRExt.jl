@@ -3079,21 +3079,25 @@ for (mime, fmt) in (
         filepath = tempname() * "." * $fmt
         # workaround  windows bug github.com/JuliaLang/julia/issues/46989
         touch(filepath)
-        withenv("GKS_ENCODING" => "utf8") do
-            # ensure that the canvas' workstation viewport ist set
-            gr_display(plt, dpi_factor, false)
+        try
+            withenv("GKS_ENCODING" => "utf8") do
+                # ensure that the canvas' workstation viewport ist set
+                gr_display(plt, dpi_factor, false)
 
-            GR.beginprint(filepath)
-            gr_printing_pdf[] = $fmt in ("pdf", "ps")
-            try
-                gr_display(plt, dpi_factor)
-            finally
-                gr_printing_pdf[] = false
-                GR.endprint()
+                GR.beginprint(filepath)
+                gr_printing_pdf[] = $fmt in ("pdf", "ps")
+                try
+                    gr_display(plt, dpi_factor)
+                finally
+                    gr_printing_pdf[] = false
+                    GR.endprint()
+                end
             end
+            write(io, read(filepath, String))
+        finally
+            rm(filepath)
         end
-        write(io, read(filepath, String))
-        return rm(filepath)
+        return nothing
     end
 end
 
