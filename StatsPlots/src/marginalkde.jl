@@ -1,8 +1,16 @@
+function _marginalkde_limits(v, clip)
+    m = median(v)
+    return m + clip[1] * (m - quantile(v, 0.16)), m + clip[2] * (quantile(v, 0.84) - m)
+end
+
 """
     marginalkde(x, y; kw...)
     marginalkde!(x, y; kw...)
 
 Draw the contours of a 2D kernel density estimate of `x` and `y`, with the 1D density of each variable along the top and right edges.
+
+With `group`, each group gets its own contours and densities, in one color and with one legend entry.
+Each density has its own bandwidth, and the axes cover all the groups.
 
 # Keyword arguments
 - `levels = 10`: number of contour levels
@@ -12,36 +20,45 @@ Draw the contours of a 2D kernel density estimate of `x` and `y`, with the 1D de
 ```julia
 using StatsPlots
 marginalkde(randn(1000), randn(1000))
+marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
 ```
 """
 @userplot MarginalKDE
 
 @recipe function f(kc::MarginalKDE; levels = 10, clip = ((-3.0, 3.0), (-3.0, 3.0)))
-    haskey(plotattributes, :group) && error("`marginalkde` does not support `group`")
-    x, y = kc.args
+    x, y = vec.(kc.args)
 
-    x = vec(x)
-    y = vec(y)
+    # with `group`, this runs once per group with all the data and the group's indices
+    idx = pop!(plotattributes, :idxfilter, nothing)
+    grouped = idx ≢ nothing
+    groups = if grouped
+        RecipesPipeline._extract_group_attributes(plotattributes[:group], x).group_indices
+    else
+        [eachindex(x)]
+    end
 
-    m_x = median(x)
-    m_y = median(y)
+    xlimits = [_marginalkde_limits(x[g], clip[1]) for g in groups]
+    ylimits = [_marginalkde_limits(y[g], clip[2]) for g in groups]
+    xmin, xmax = minimum(first, xlimits), maximum(last, xlimits)
+    ymin, ymax = minimum(first, ylimits), maximum(last, ylimits)
 
-    dx_l = m_x - quantile(x, 0.16)
-    dx_h = quantile(x, 0.84) - m_x
+    xpeak = maximum(maximum(KernelDensity.kde(x[g]).density) for g in groups)
+    ypeak = maximum(maximum(KernelDensity.kde(y[g]).density) for g in groups)
 
-    dy_l = m_y - quantile(y, 0.16)
-    dy_h = quantile(y, 0.84) - m_y
-
-    xmin = m_x + clip[1][1] * dx_l
-    xmax = m_x + clip[1][2] * dx_h
-
-    ymin = m_y + clip[2][1] * dy_l
-    ymax = m_y + clip[2][2] * dy_h
+    if grouped
+        i = findfirst(==(idx), groups)
+        # a row such as `label = ["A" "B"]` has one value per group, not one per series
+        for (key, val) in plotattributes
+            val isa AbstractMatrix && size(val, 1) == 1 && (plotattributes[key] = _cycle(val, i))
+        end
+        # a contour takes a gradient unless it is given a color
+        plt = plotattributes[:plot_object]
+        drawn = length(plt.subplots) > 1 ? length(plt.subplots[2].series_list) : 0
+        seriescolor --> drawn + i
+        x, y = x[idx], y[idx]
+    end
 
     k = KernelDensity.kde((x, y))
-    kx = KernelDensity.kde(x)
-    ky = KernelDensity.kde(y)
-
     ps = pdf.(Ref(KernelDensity.InterpKDE(k)), x, y)
 
     ls = []
@@ -49,7 +66,7 @@ marginalkde(randn(1000), randn(1000))
         push!(ls, quantile(ps, p))
     end
 
-    legend --> false
+    legend --> (grouped ? :best : false)
     layout := @layout [
         topdensity _
         contour{0.9w, 0.9h} rightdensity
@@ -71,12 +88,13 @@ marginalkde(randn(1000), randn(1000))
     ticks := nothing
     xguide := ""
     yguide := ""
+    grouped && (label := "")
 
     @series begin
         seriestype := :density
         subplot := 1
         xlims := (xmin, xmax)
-        ylims := (0, 1.1 * maximum(kx.density))
+        ylims := (0, 1.1 * xpeak)
 
         x
     end
@@ -85,8 +103,9 @@ marginalkde(randn(1000), randn(1000))
         seriestype := :density
         subplot := 3
         permute := (:x, :y)
-        xlims := (0, 1.1 * maximum(ky.density))
-        ylims := (ymin, ymax)
+        # `permute` swaps the limits along with the data
+        xlims := (ymin, ymax)
+        ylims := (0, 1.1 * ypeak)
 
         y
     end
