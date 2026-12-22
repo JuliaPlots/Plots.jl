@@ -1957,5 +1957,8 @@ end
         a = rand(20, 20)
         @test png(heatmap(1:20, 1:20, z; fillalpha = a, kw...)) ==
             png(heatmap(1:10, 1:20, z[:, 1:10]; fillalpha = a[:, 1:10], kw...))
+        # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
+        kw = (; kw..., xflip = true)
+        @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
     end
 end
