@@ -446,6 +446,42 @@ Sys.isunix() && with(:plotly) do
         @test angularaxis[:direction] == "clockwise"
     end
 
+    @testset "Polar plots apply the axis settings" begin
+        function polar_layout(pl, key = :polar)
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.plotly_layout(pl)[key]
+        end
+        pl = plot(
+            1:5; proj = :polar, ylims = (0, 8), yticks = [2, 6], xticks = ([0, π / 2], ["a", "b"]),
+            grid = false, tickfontsize = 10,
+        )
+        polar = polar_layout(pl)
+        @test !any(k -> haskey(PlotsBase.plotly_layout(pl), k), (:angularaxis, :radialaxis))
+        angularaxis, radialaxis = polar[:angularaxis], polar[:radialaxis]
+        @test angularaxis[:tickvals] == [0, 90]
+        @test angularaxis[:ticktext] == ["a", "b"]
+        @test !haskey(angularaxis, :range)
+        @test radialaxis[:range] == (0, 8)
+        @test radialaxis[:tickvals] == [2, 6]
+        @test angularaxis[:tickfont][:size] == radialaxis[:tickfont][:size] == 14
+        @test !angularaxis[:showgrid] && !radialaxis[:showgrid]
+
+        polar = polar_layout(plot(1:5; proj = :polar))
+        @test !haskey(polar[:angularaxis], :tickvals)
+        @test polar[:angularaxis][:showgrid] && polar[:radialaxis][:showgrid]
+
+        polar = polar_layout(plot(1:5; proj = :polar, xticks = [0, π / 2], yflip = true, showaxis = false))
+        @test polar[:angularaxis][:ticktext] == ["0°", "90°"]
+        @test first(polar[:radialaxis][:range]) > last(polar[:radialaxis][:range])
+        @test !polar[:radialaxis][:showline] && !polar[:radialaxis][:showticklabels]
+
+        polar = polar_layout(plot(1:5; proj = :polar, xflip = true, ticks = :native))
+        @test polar[:angularaxis][:direction] == "clockwise"
+
+        polar = polar_layout(plot(plot(), plot(1:5; proj = :polar, ylims = (0, 8))), :polar2)
+        @test polar[:radialaxis][:range] == (0, 8)
+    end
+
     @testset "Polar subplot domain (#2963)" begin
         pl = plot(plot(), plot(1:5, proj = :polar))
         PlotsBase.prepare_output(pl)
