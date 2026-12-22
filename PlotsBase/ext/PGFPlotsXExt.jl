@@ -377,6 +377,14 @@ function pgfx_colorbar_limits(sp)
     return cmin == cmax ? (cmin - 0.5, cmax + 0.5) : (cmin, cmax)
 end
 
+# `colorbar sampled` draws equal cells, hence a number of cells which puts every level on a cell edge,
+# or the closest bar of at most 400 cells
+function pgfx_colorbar_samples(levels, cmin, cmax)
+    fracs = [(l - cmin) / (cmax - cmin) for l in levels if cmin < l < cmax]
+    cells = something(findfirst(n -> all(f -> abs(f * n - round(f * n)) < 1.0e-6, fracs), 1:400), 400)
+    return cells + 1
+end
+
 PlotsBase.labelfunc(scale::Symbol, backend::PGFPlotsXBackend) =
     PlotsBase.labelfunc_tex(scale)
 
@@ -590,6 +598,14 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                         1,
                     ),
                 )
+
+                # a bar of flat bands at the filled levels, as the smooth bar is mis-rendered by some viewers
+                if (i = findfirst(s -> hascolorbar(s) && isfilledcontour(s), series_list(sp))) ≢ nothing
+                    series = series_list(sp)[i]
+                    levels = DataSeries.contour_levels(series, get_clims(sp, series))
+                    push!(colorbar_style, "samples" => pgfx_colorbar_samples(levels, pgfx_colorbar_limits(sp)...))
+                    push!(axis_opt, "colorbar sampled" => nothing)
+                end
 
                 push!(
                     axis_opt,
@@ -1737,6 +1753,14 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
+    if ispolar(sp) && letter ≡ :y && !is_log_scale && lims[1] != 0
+        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit
+        push!(
+            opt,
+            "y coord trafo/.code" => "\\pgfmathparse{#1-($(lims[1]))}",
+            "y coord inv trafo/.code" => "\\pgfmathparse{#1+($(lims[1]))}",
+        )
+    end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
         lo, hi = lims .+ (-10, 10) .* (lims[2] - lims[1])

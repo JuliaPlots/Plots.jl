@@ -120,6 +120,23 @@
 
 ### Fixed
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
+  some viewers render as a two color gradient
+- PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
+  in its categories, matching the other backends, where both used the default gradient
+- A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
+- PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
+  center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
+- `formatter = :si` tick labels use the next prefix when a value rounds up to 1000, as `1k` for `999.99999999`,
+  where it showed `1000` (#2717)
+- GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
+  clipping, which a resized window can lose (#2816)
+- PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
+  a png or svg compiles less, where only html was precompiled (#6300)
+- PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it
+  as the `Colors` extension of PGFPlotsX was not loaded (#6301)
+- GraphRecipes: `graphplot` draws each edge of a `Multigraph` or `DiMultigraph` (Multigraphs.jl) as many times as its
+  multiplicity, where the repeated edges were drawn once (#5250)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)

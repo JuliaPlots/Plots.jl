@@ -220,6 +220,28 @@ end
     end
 end
 
+@testset "PythonPlot fills a surface with a single color" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for pl in (surface(rand(4, 4); c = :blue), surface(rand(4), rand(4), rand(4); c = :blue))
+            show(IOBuffer(), MIME("image/png"), pl)
+            cmap = first(pl[1][1][:serieshandle]).get_cmap()
+            colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.0, 0.5, 1.0])))
+            @test all(row -> row == [0, 0, 1, 1], eachrow(colors))
+        end
+    end
+end
+
+@testset "PythonPlot draws a heatmap with a palette in its categories" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(rand(1:4, 5, 5); c = palette(:tab10, 4))
+        show(IOBuffer(), MIME("image/png"), pl)
+        cmap = first(pl[1][1][:serieshandle]).get_cmap()
+        colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.1, 0.4, 0.6, 0.9])))
+        rgb = reduce(vcat, [Float64[c.r c.g c.b] for c in palette(:tab10, 4)])
+        @test colors[:, 1:3] ≈ rgb atol = 0.01
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -1937,5 +1959,28 @@ end
         pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
         show(IOBuffer(), MIME("image/png"), pl)
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end
+
+@testset "GR draws only the heatmap cells within the axis limits (#2816)" begin
+    GRExt = Base.get_extension(PlotsBase, :GRExt)
+    e = 0.5:1:20.5
+    @test GRExt.gr_visible_cells(e, 0.5, 20.5) == 1:20
+    @test GRExt.gr_visible_cells(e, 3.7, 10.2) == 4:10
+    @test GRExt.gr_visible_cells(e, -5, 30) == 1:20
+    @test isempty(GRExt.gr_visible_cells(e, 30, 40))
+    @test GRExt.gr_visible_cells([0.0, 1, 3, 10], 0.5, 5) == 1:3
+    @test GRExt.gr_visible_cells(e, NaN, 5) == 1:20
+    z = reshape(collect(1.0:400.0), 20, 20)
+    png(p) = (io = IOBuffer(); show(io, MIME("image/png"), p); take!(io))
+    with(:gr) do
+        kw = (; clims = (1, 400), xlims = (0.5, 10.5), size = (400, 300))
+        @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+        a = rand(20, 20)
+        @test png(heatmap(1:20, 1:20, z; fillalpha = a, kw...)) ==
+            png(heatmap(1:10, 1:20, z[:, 1:10]; fillalpha = a[:, 1:10], kw...))
+        # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
+        kw = (; kw..., xflip = true)
+        @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
     end
 end
