@@ -2972,22 +2972,38 @@ function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
     return ix.(xe), iy.(ye), permutedims(reshape(zq, n, n))
 end
 
+# the cells of the edges `e` that overlap `lo..hi`
+function gr_visible_cells(e, lo, hi)
+    issorted(e) && isfinite(lo) && isfinite(hi) || return 1:(length(e) - 1)
+    return max(searchsortedlast(e, lo), 1):min(searchsortedfirst(e, hi) - 1, length(e) - 1)
+end
+
 function gr_draw_heatmap(series, x, y, z, clims)
     fillgrad = _as_gradient(series[:fillcolor])
     GR.setprojectiontype(0)
     GR.setspace(clims..., 0, 90)
-    w, h = length(x) - 1, length(y) - 1
     sp = series[:subplot]
-    if !ispolar(series) &&
-            x isa AbstractVector &&
-            PlotsBase.is_uniformly_spaced(x) &&
-            PlotsBase.is_uniformly_spaced(y)
+    uniform = !ispolar(series) &&
+        x isa AbstractVector &&
+        PlotsBase.is_uniformly_spaced(x) &&
+        PlotsBase.is_uniformly_spaced(y)
+    cell_alpha = uniform ? PlotsBase.heatmap_alpha(series, z; transposed = true) : nothing
+    if !ispolar(series) && x isa AbstractVector
+        # only the cells within the axis limits are drawn, so nothing relies on clipping
+        xr = gr_visible_cells(x, gr_x_axislims(sp)...)
+        yr = gr_visible_cells(y, gr_y_axislims(sp)...)
+        (isempty(xr) || isempty(yr)) && return nothing
+        x, y = x[first(xr):(last(xr) + 1)], y[first(yr):(last(yr) + 1)]
+        z = z[xr, yr]
+        cell_alpha isa AbstractMatrix && (cell_alpha = cell_alpha[xr, yr])
+    end
+    w, h = length(x) - 1, length(y) - 1
+    if uniform
         # For uniformly spaced data use GR.drawimage, which can be
         # much faster than GR.nonuniformcellarray, especially for
         # pdf output, and also supports alpha values.
         # Note that drawimage draws uniformly spaced data correctly
         # even on log scales, where it is visually non-uniform.
-        cell_alpha = PlotsBase.heatmap_alpha(series, z; transposed = true)
         _z, colors = if (scale = sp[:colorbar_scale]) ≡ :identity
             z, plot_color.(get(fillgrad, z, clims), cell_alpha)
         elseif scale ∈ _log_scales
