@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
+  center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
