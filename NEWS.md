@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
+  in its categories, matching the other backends, where both used the default gradient
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
