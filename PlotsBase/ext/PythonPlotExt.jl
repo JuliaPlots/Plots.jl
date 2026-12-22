@@ -474,11 +474,18 @@ get_axis(l::Symbol, x::Union{Symbol, AbstractString}) = Symbol(:get_, l, x)
 set_axis(l::Symbol, x::Union{Symbol, AbstractString}) = Symbol(:set_, l, x)
 
 # bounding box: union of axis tick labels
-_py_bbox_ticks(ax, letter) =
-if to_str(ax.name) == "3d"
-    _py_bbox(nothing)  # FIXME: broken in `3d` (huge extents)
-else
-    getproperty(ax, get_axis(letter, :ticklabels))() |> to_vec |> _py_bbox
+function _py_bbox_ticks(ax, letter)
+    to_str(ax.name) == "3d" && return _py_bbox(nothing)  # FIXME: broken in `3d` (huge extents)
+    labels = getproperty(ax, get_axis(letter, :ticklabels))() |> to_vec
+    # `matplotlib` locators also give ticks out of the limits, which it doesn't draw
+    lo, hi = minmax(to_vec(getproperty(ax, get_axis(letter, :lim))())...)
+    tol = 1.0e-8 * (hi - lo)
+    i = letter ≡ :x ? 0 : 1
+    filter!(t -> lo - tol ≤ PythonPlot.pyconvert(Float64, t.get_position()[i]) ≤ hi + tol, labels)
+    # the common factor or offset, e.g. `1e8`
+    offset = getproperty(ax, get_axis(letter, :axis))().get_offset_text()
+    isempty(to_str(offset.get_text())) || push!(labels, offset)
+    return _py_bbox(labels)
 end
 
 # bounding box: axis guide
@@ -1174,7 +1181,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             if PlotsBase.is_plot_text(sp) && (xy = sp[:titlelocation]) isa Tuple
                 halign, valign = sp[:title_font_halign], sp[:title_font_valign]
                 ax.text(
-                    xy..., string(title);
+                    xy..., PlotsBase.tex_rows(string(title));
                     transform = ax.transAxes,
                     horizontalalignment = halign ≡ :hcenter ? "center" : string(halign),
                     verticalalignment = valign ≡ :vcenter ? "center" : string(valign),
@@ -1196,7 +1203,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                         :title
                     end
                 )
-                func.set_text(string(title))
+                func.set_text(PlotsBase.tex_rows(string(title)))
                 func.set_fontsize(_py_thickness_scale(plt, sp[:title_font_size]))
                 func.set_family(sp[:title_font_family])
                 func.set_math_fontfamily(_py_get_matching_math_font(sp[:title_font_family]))
@@ -1275,7 +1282,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end
 
             cbar.set_label(
-                sp[:colorbar_title];
+                PlotsBase.tex_rows(sp[:colorbar_title]);
                 size = _py_thickness_scale(plt, sp[:colorbar_title_font_size]),
                 family = sp[:colorbar_title_font_family],
                 math_fontfamily = _py_get_matching_math_font(sp[:colorbar_title_font_family]),
@@ -1478,7 +1485,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 pyaxis.set_major_locator(mpl.ticker.NullLocator())
             end
 
-            getproperty(ax, set_axis(letter, :label))(PlotsBase.get_guide(axis))
+            getproperty(ax, set_axis(letter, :label))(PlotsBase.tex_rows(PlotsBase.get_guide(axis)))
             pyaxis.label.set_fontsize(_py_thickness_scale(plt, axis[:guide_font_size]))
             pyaxis.label.set_family(axis[:guide_font_family])
             pyaxis.label.set_math_fontfamily(
@@ -1685,10 +1692,10 @@ end
 # -----------------------------------------------------------------
 
 _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, val) =
-    sp.o.annotate(val, xy = (x, y), annotation_clip = false, zorder = 999)
+    sp.o.annotate(PlotsBase.tex_rows(val), xy = (x, y), annotation_clip = false, zorder = 999)
 
 _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, val::PlotText) = sp.o.annotate(
-    val.str,
+    PlotsBase.tex_rows(val.str),
     xy = (x, y),
     size = _py_thickness_scale(sp.plt, val.font.pointsize),
     horizontalalignment = val.font.halign ≡ :hcenter ? "center" : string(val.font.halign),
@@ -1704,7 +1711,7 @@ _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, z, val::PlotText) = sp
     x,
     y,
     z,
-    val.str;
+    PlotsBase.tex_rows(val.str);
     size = _py_thickness_scale(sp.plt, val.font.pointsize),
     horizontalalignment = val.font.halign ≡ :hcenter ? "center" : string(val.font.halign),
     verticalalignment = val.font.valign ≡ :vcenter ? "center" : string(val.font.valign),
@@ -1867,7 +1874,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
         else
             first(series[:serieshandle]) |> push_h
         end
-        push!(labels, series[:label])
+        push!(labels, PlotsBase.tex_rows(series[:label]))
     end
 
     # if anything was added, call ax.legend and set the colors
@@ -1901,7 +1908,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     leg.get_frame().set_linewidth(_py_thickness_scale(plt, 1))
     leg.set_zorder(1_000)
     if sp[:legend_title] ≢ nothing
-        leg.set_title(string(sp[:legend_title]))
+        leg.set_title(PlotsBase.tex_rows(string(sp[:legend_title])))
         PythonPlot.setp(
             leg.get_title(),
             color = _py_color(sp[:legend_title_font_color]),

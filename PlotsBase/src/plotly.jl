@@ -521,13 +521,15 @@ function plotly_layout(plt::Plot)
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
             x_domain, y_domain = plotly_domain(sp)
-            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
+            polar = plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
                 :domain => KW(:x => x_domain, :y => y_domain),
                 :angularaxis => KW(
                     :rotation => rad2deg(sp[:theta_offset]),
                     :direction => sp[:xaxis][:flip] ? "clockwise" : "counterclockwise",
                 ),
             )
+            sp[:xaxis][:formatter] ≡ :none && (polar[:angularaxis][:showticklabels] = false)
+            sp[:yaxis][:formatter] ≡ :none && (polar[:radialaxis] = KW(:showticklabels => false))
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)
