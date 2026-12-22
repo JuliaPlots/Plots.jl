@@ -324,8 +324,8 @@ end
 
 curly(obj) = "{$(string(obj))}"
 
-# anything other than `Function`, `:plain` or `:latex` should map to `:latex` formatter instead
-latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si) ? formatter : :latex
+# anything other than `Function`, `:plain`, `:latex`, `:si` or `:none` should map to `:latex` formatter instead
+latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si, :none) ? formatter : :latex
 latex_formatter(formatter::Function) = formatter
 
 # values outside of the domain of a scale (`log` of a non-positive number) are handed over as
@@ -1780,7 +1780,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             vals
         end
         tick_labels = if axis[:showaxis]
-            if is_log_scale && axis[:ticks] ≡ :auto && axis[:formatter] ≢ :si
+            if is_log_scale && axis[:ticks] ≡ :auto && axis[:formatter] ∉ (:si, :none)
                 labels = wrap_power_labels(labs)
                 if (lab = first(labels)) isa LaTeXString || pgfx_is_inline_math(lab)
                     join(labels, ',')
@@ -1789,7 +1789,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 end
             else
                 labels = if ispolar(sp) && letter ≡ :x
-                    vcat(labs[3:end], "0", "45")
+                    vcat(labs[3:end], axis[:formatter] ≡ :none ? ["", ""] : ["0", "45"])
                 else
                     labs
                 end
