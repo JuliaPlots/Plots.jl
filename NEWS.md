@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
+  `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
