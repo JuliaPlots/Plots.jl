@@ -32,16 +32,20 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
     isnothing(bw) && (bw = 0.8)
     @assert whisker_width ≡ :match || whisker_width ≡ :half || whisker_width ≥ 0 "whisker_width must be :match, :half, or a positive number"
     ww = whisker_width ≡ :match ? bw : whisker_width ≡ :half ? bw / 2 : whisker_width
+    if whisker_range isa Tuple
+        length(whisker_range) == 2 && 0 ≤ first(whisker_range) ≤ last(whisker_range) ≤ 1 ||
+            throw(ArgumentError("whisker_range as a tuple takes two quantiles between 0 and 1, as (0.05, 0.95)"))
+    end
     wts = plotattributes[:weights]
     for (i, glabel) in enumerate(sort(glabels; by = sort_labels_by))
         # filter y
         inds = filter(i -> _cycle(x, i) == glabel && isfinite(y[i]), 1:length(y))
         values = y[inds]
         isempty(values) && continue
+        sample_quantile(p) = wts ≡ nothing ? quantile(values, p) : quantile(values, weights(wts[inds]), p)
 
         # compute quantiles
-        ps = range(0, stop = 1, length = 5)
-        q1, q2, q3, q4, q5 = wts ≡ nothing ? quantile(values, ps) : quantile(values, weights(wts[inds]), ps)
+        q1, q2, q3, q4, q5 = sample_quantile(range(0, stop = 1, length = 5))
 
         # notch
         n = notch_width(q2, q4, length(values))
@@ -63,7 +67,15 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
         L, R = center - 0.5 * hw, center + 0.5 * hw
 
         # outliers
-        if Float64(whisker_range) != 0.0  # if the range is 0.0, the whiskers will extend to the data
+        if whisker_range isa Tuple
+            lo, hi = sample_quantile(collect(whisker_range))
+            q1, q5 = min(lo, q2), max(hi, q4) # whiskers cannot be inside the box
+            if outliers
+                outside = filter(v -> v < q1 || v > q5, values)
+                append!(outliers_y, outside)
+                append!(outliers_x, fill(center, length(outside)))
+            end
+        elseif Float64(whisker_range) != 0.0  # if the range is 0.0, the whiskers will extend to the data
             limit = whisker_range * (q4 - q2)
             inside = Float64[]
             for value in values
@@ -216,8 +228,9 @@ Make a box and whisker plot.
 
 # Keyword arguments
 - `notch`: Bool. Notch the box plot? (false)
-- `whisker_range`: Real. Whiskers extend `whisker_range`*IQR below the first quartile
-           and above the third quartile. Values outside this range are shown as outliers (1.5)
+- `whisker_range`: Real or Tuple. Whiskers extend `whisker_range`*IQR below the first quartile
+           and above the third quartile. A tuple of two quantiles, as `(0.05, 0.95)`, ends the whiskers at those
+           quantiles, or at the box if they lie inside it. Values outside the whiskers are shown as outliers (1.5)
 - `outliers`: Bool. Show outliers? (true)
 - `whisker_width`: Real or Symbol. Length of whiskers; the options are `:match` to match the box width, `:half`, or a number to indicate the total length. (:half)
 - `weights`: weights of the observations, for the quartiles and the median, which are StatsBase's weighted `quantile`s,
