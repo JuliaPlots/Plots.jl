@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
+  both were left out
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per

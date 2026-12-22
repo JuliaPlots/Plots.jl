@@ -395,6 +395,24 @@ end
     end
 end
 
+@testset "GR draws the guides of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        @test polar(; xlabel = "a") != polar(; xlabel = "b")
+        @test polar(; ylabel = "a") != polar(; ylabel = "b")
+        @test polar(; xlabel = "a") != polar(; xlabel = "a", xguide_position = :top)
+        @test polar(; ylabel = "a") != polar(; ylabel = "a", yguide_position = :right)
+        # room for long angle labels next to the y guide
+        function left(; kw...)
+            pl = plot(1:3; proj = :polar, kw...)
+            show(devnull, MIME("image/png"), pl)
+            return pl[1].minpad[1]
+        end
+        room(labels) = (xticks = (0:(π / 2):(3π / 2), labels); left(; xticks, ylabel = "a") - left(; xticks))
+        @test room(["east end", "north end", "western side", "south end"]) > 2 * room(["a", "b", "c", "d"])
+    end
+end
+
 @testset "`formatter = :none` on PythonPlot" begin
     z = [1 2; 3 4]
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
