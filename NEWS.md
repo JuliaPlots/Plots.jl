@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `formatter = :si` tick labels use the next prefix when a value rounds up to 1000, as `1k` for `999.99999999`,
+  where it showed `1000` (#2717)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
