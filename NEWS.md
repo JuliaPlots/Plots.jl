@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
+  line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
   PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,

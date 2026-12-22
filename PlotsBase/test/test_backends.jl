@@ -2107,6 +2107,45 @@ end
     end
 end
 
+@testset "a formula with \\\\ row breaks is drawn one formula per line (#3883)" begin
+    @test PlotsBase.tex_rows(L"a_1 \\ b") == "\$a_1\$\n\$b\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{split}
+            Some\\
+            text
+        \end{split}
+        """
+    ) == "\$Some\$\n\$text\$"
+    @test PlotsBase.tex_rows(L"α \\ β") == "\$α\$\n\$β\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{aligned}
+        a &= b \\
+        c \& d +
+            e
+        \end{aligned}
+        """
+    ) == "\$a = b\$\n\$c \\& d + e\$"
+    @test PlotsBase.tex_rows(L"a_1") == "\$a_1\$" && PlotsBase.tex_rows("a \\\\ b") == "a \\\\ b"
+    @test PlotsBase.tex_rows(:auto) ≡ :auto
+    for t in (L"\begin{matrix} a \\ b \end{matrix}", "\$a\$ \\\\ \$b\$")
+        @test PlotsBase.tex_rows(t) == t
+    end
+    with(:gr) do
+        img(t) = (fn = tempname() * ".png"; png(plot(1:3; title = t), fn); load(fn))
+        img(L"a")  # the first render differs from the next ones
+        @test img(L"a_1 \\ b") == img(latexstring("a_1") * "\n" * latexstring("b"))
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; title = L"a_1 \\ b", xguide = L"x \\ y", label = L"c \\ d", annotation = (2, 2, L"e \\ f"))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(String, pl[1].o.title.get_text()) == "\$a_1\$\n\$b\$"
+        label = only(pl[1].o.get_legend().get_texts()).get_text()
+        @test PythonPlot.pyconvert(String, label) == "\$c\$\n\$d\$"
+    end
+end
+
 @testset "GR leaves no file behind when drawing throws (#3513)" begin
     with(:gr) do
         pl = plot(1:3; annotations = (1, 2, 3, "a z coordinate in 2d"))
