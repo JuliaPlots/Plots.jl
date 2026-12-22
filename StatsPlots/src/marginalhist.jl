@@ -75,6 +75,7 @@ marginalhist(randn(1000), randn(1000))
         bins := edges1
         y := x
         xlims --> xlims
+        ylims := :auto  # limits given for `y` are not for the counts
     end
 
     # right histogram
@@ -85,6 +86,7 @@ marginalhist(randn(1000), randn(1000))
         bins := edges2
         y := y
         ylims --> ylims
+        xlims := :auto
     end
 end
 
