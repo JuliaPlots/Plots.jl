@@ -1462,6 +1462,31 @@ end
         z = reshape(range(0, 1; length = 9), 3, 3)
         @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
         @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+        @test occursin("set cbtics  ('0.0' 0.0, ", settings(heatmap(z)))
+        @test occursin("set cbrange [0.0:1.0]", settings(heatmap(z)))
+        @test occursin("set cbrange [-2.0:2.0]", settings(surface(z; clims = (-2, 2))))
+        @test occursin("set cbrange [0.0:3.0]", settings(heatmap(fill(3, 2, 2))))
+        log = settings(heatmap(1 .+ 99z; colorbar_scale = :log10))
+        @test occursin("set cbrange [1.0:100.0]", log) && occursin("set logscale cb 10.0", log)
+        @test occursin("set cbtics  ('10^{0}' 1.0, '10^{1}' 10.0, '10^{2}' 100.0)", log)
+        log = settings(heatmap(z; colorbar_scale = :log10))  # no log of 0
+        @test !occursin("set logscale cb", log) && !occursin("set cbtics  (", log)
+        @test occursin("set logscale cb 2.718281828459045", settings(heatmap(1 .+ 99z; colorbar_scale = :ln)))
+        @test !occursin("set cbtics  (", settings(heatmap(fill(3, 2, 2))))
+        @test !occursin("set rmargin", settings(heatmap(z)))
+        long = x -> "a long label"
+        @test occursin("set rmargin 11", settings(heatmap(z; colorbar_formatter = long)))
+        @test !occursin("set rmargin", settings(scatter(1:3; marker_z = 1:3, colorbar_formatter = long)))
+        # no log of `marker_z` values below 0
+        @test settings(scatter(1:3; marker_z = [-1, 1, 10], colorbar_scale = :log10)) isa String
+        # `marker_z` takes its colors on the scale of the colorbar
+        pl = scatter(1:3; marker_z = [1, 10, 100], markercolor = cgrad([:black, :white]), colorbar_scale = :log10)
+        PlotsBase.prepare_output(pl)
+        @test occursin("lc rgbcolor '#00808080'", first(pl.o.axes).plots[2].plotline)
+        fmt = settings(heatmap(z; colorbar_formatter = x -> "<$x>"))
+        @test occursin("set cbtics  ('<0.0>' 0.0, ", fmt)
+        @test occursin("'<1.0>' 1.0)", fmt)
+        @test occursin("set cbtics  ('' 0.0, ", settings(heatmap(z; colorbar_formatter = :none)))
     end
 end
 
