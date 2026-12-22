@@ -119,6 +119,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
