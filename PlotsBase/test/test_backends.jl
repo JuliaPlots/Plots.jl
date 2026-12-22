@@ -1962,3 +1962,23 @@ end
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
     end
 end
+
+@testset "GR draws only the heatmap cells within the axis limits (#2816)" begin
+    GRExt = Base.get_extension(PlotsBase, :GRExt)
+    e = 0.5:1:20.5
+    @test GRExt.gr_visible_cells(e, 0.5, 20.5) == 1:20
+    @test GRExt.gr_visible_cells(e, 3.7, 10.2) == 4:10
+    @test GRExt.gr_visible_cells(e, -5, 30) == 1:20
+    @test isempty(GRExt.gr_visible_cells(e, 30, 40))
+    @test GRExt.gr_visible_cells([0.0, 1, 3, 10], 0.5, 5) == 1:3
+    @test GRExt.gr_visible_cells(e, NaN, 5) == 1:20
+    z = reshape(collect(1.0:400.0), 20, 20)
+    png(p) = (io = IOBuffer(); show(io, MIME("image/png"), p); take!(io))
+    with(:gr) do
+        kw = (; clims = (1, 400), xlims = (0.5, 10.5), size = (400, 300))
+        @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+        a = rand(20, 20)
+        @test png(heatmap(1:20, 1:20, z; fillalpha = a, kw...)) ==
+            png(heatmap(1:10, 1:20, z[:, 1:10]; fillalpha = a[:, 1:10], kw...))
+    end
+end
