@@ -242,6 +242,17 @@ end
     end
 end
 
+@testset "a palette colors a contour, heatmap or surface by its values as categories" begin
+    x = range(-2, 2, 10)
+    for backend in (:gr, :pythonplot), f in (contour, contourf, contour3d, heatmap, surface)
+        haskey(TEST_BACKENDS, backend === :gr ? :GR : :PythonPlot) && with(backend) do
+            pl = f(x, x, (x, y) -> x^2 + y^2; c = palette(:tab10))
+            @test sprint(show, MIME("image/png"), pl) isa String
+            @test pl[1][1][f === contour || f === contour3d ? :linecolor : :fillcolor] isa PlotsBase.PlotUtils.CategoricalColorGradient
+        end
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -291,6 +302,22 @@ end
         pl = contour(x, x, (x, y) -> exp(-(x^2 + y^2)); linealpha = 0.2, levels = 5, colorbar = false, framestyle = :none, grid = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke-opacity:([\d.]+)", svg)) == ["0.2"]
+    end
+end
+
+@testset "GR runs dashes through neighboring segments drawn alike" begin
+    with(:gr) do
+        dashed(args...; kw...) = count(
+            r"<polyline[^>]*stroke-dasharray", sprint(show, MIME("image/svg+xml"), plot(args...; framestyle = :none, grid = false, legend = false, colorbar = false, kw...))
+        )
+        z = repeat(1:2, inner = 4)
+        @test dashed(1:8; line_z = z, ls = :dash) == 2
+        @test dashed(1:8, 1:8, 1:8; line_z = z, ls = :dash) == 2
+        @test dashed(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        # not across a gap
+        @test dashed([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        # nor into a segment of another style
+        @test dashed(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
     end
 end
 
@@ -2077,6 +2104,45 @@ end
         pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
         show(IOBuffer(), MIME("image/png"), pl)
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end
+
+@testset "a formula with \\\\ row breaks is drawn one formula per line (#3883)" begin
+    @test PlotsBase.tex_rows(L"a_1 \\ b") == "\$a_1\$\n\$b\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{split}
+            Some\\
+            text
+        \end{split}
+        """
+    ) == "\$Some\$\n\$text\$"
+    @test PlotsBase.tex_rows(L"α \\ β") == "\$α\$\n\$β\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{aligned}
+        a &= b \\
+        c \& d +
+            e
+        \end{aligned}
+        """
+    ) == "\$a = b\$\n\$c \\& d + e\$"
+    @test PlotsBase.tex_rows(L"a_1") == "\$a_1\$" && PlotsBase.tex_rows("a \\\\ b") == "a \\\\ b"
+    @test PlotsBase.tex_rows(:auto) ≡ :auto
+    for t in (L"\begin{matrix} a \\ b \end{matrix}", "\$a\$ \\\\ \$b\$")
+        @test PlotsBase.tex_rows(t) == t
+    end
+    with(:gr) do
+        img(t) = (fn = tempname() * ".png"; png(plot(1:3; title = t), fn); load(fn))
+        img(L"a")  # the first render differs from the next ones
+        @test img(L"a_1 \\ b") == img(latexstring("a_1") * "\n" * latexstring("b"))
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; title = L"a_1 \\ b", xguide = L"x \\ y", label = L"c \\ d", annotation = (2, 2, L"e \\ f"))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(String, pl[1].o.title.get_text()) == "\$a_1\$\n\$b\$"
+        label = only(pl[1].o.get_legend().get_texts()).get_text()
+        @test PythonPlot.pyconvert(String, label) == "\$c\$\n\$d\$"
     end
 end
 

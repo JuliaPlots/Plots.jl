@@ -1015,6 +1015,16 @@ end
     end
 end
 
+@testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
+    with(:pgfplotsx) do
+        x = range(-2, 2, 10)
+        for f in (contour, contourf, contour3d, heatmap, surface)
+            pl = f(x, x, (x, y) -> x^2 + y^2; c = palette(:tab10))
+            @test occursin("piecewise const", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+end
+
 @testset "PGFPlotsX positions legends, titles and colorbars, adds series code and scales colors of negative data" begin
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options

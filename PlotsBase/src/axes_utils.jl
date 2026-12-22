@@ -613,3 +613,16 @@ function axis_drawing_info_3d(sp, letter)
         border_segments = border_segments,
     )
 end
+
+# a formula with `\\` row breaks, as `L"a \\ b"`, as one formula per line, for the backends that draw a line
+# break but not a formula row break
+function tex_rows(s::AbstractString)
+    (startswith(s, '$') && endswith(s, '$') && length(s) > 2 && occursin("\\\\", s)) || return s
+    body = replace(chop(s; head = 1, tail = 1), r"\\(?:begin|end)\{(?:split|aligned|gathered)\}" => "")
+    # matrices and the like need their rows, and `$a$ \\ $b$` is not one formula
+    occursin(r"\\begin|(?<!\\)\$", body) && return s
+    # `&` only aligns the rows
+    rows = (replace(strip(row), r"(?<!\\)&" => "", r"\s+" => " ") for row in split(body, "\\\\"))
+    return join(("\$" * row * "\$" for row in rows if !isempty(row)), '\n')
+end
+tex_rows(x) = x
