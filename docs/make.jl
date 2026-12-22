@@ -483,7 +483,7 @@ function generate_graph_attr_markdown()
             "An amount to shorten edges by.",
             "Increase the `xlims` and `ylims`/`zlims` of the plot. Can be useful if part of the graph sits outside of the default view.",
             "A list of keywords to be passed to the layout algorithm, see [NetworkLayout](https://github.com/JuliaGraphs/NetworkLayout.jl) for a list of keyword arguments for each algorithm.",
-            "The width of the edge going from \$s\$ to node \$d\$ with weight \$w\$.",
+            "The width of the edge going from \$s\$ to node \$d\$ with weight \$w\$. For a `Graphs.jl` graph `g`, \$w\$ is `Graphs.weights(g)[s, d]`.",
             "A dictionary of `(s, d) => label`, where `s` is an integer for the source node, `d` is an integer for the destiny node and `label` is the desired label for the given edge. Alternatively the user can pass a vector or a matrix describing the edge labels. If you use a vector or matrix, then either `missing`, `false`, `nothing`, `NaN` or `\"\"` values will not be displayed. In the case of multigraphs, triples can be used to define edges.",
             "The distance between edge labels and edges.",
             "The size of self edges.",

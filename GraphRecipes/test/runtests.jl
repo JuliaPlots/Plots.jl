@@ -9,6 +9,7 @@ using StableRNGs
 using Logging
 using Graphs
 using Multigraphs
+using SimpleWeightedGraphs
 using Plots
 using Test
 using Gtk  # for popup
@@ -108,6 +109,15 @@ end
             pl = graphplot(g; warn_on_unsupported = false)
             @test count(s -> s[:seriestype] ≡ :path, pl.series_list) == 3 + loops
         end
+    end
+
+    # github.com/JuliaPlots/Plots.jl/issues/5243
+    @testset "weights of a graph" begin
+        g = SimpleWeightedDiGraph([1, 2, 2], [2, 1, 3], [2.0, 5.0, 3.0])
+        @test GraphRecipes.get_source_destiny_weight(g) == ([1, 2, 2], [2, 1, 3], [2.0, 5.0, 3.0])
+        pl = graphplot(g; edgewidth = (s, d, w) -> w)
+        @test [s[:linewidth] for s in pl.series_list if s[:seriestype] ≡ :path] == [2, 5, 3]
+        @test GraphRecipes.get_source_destiny_weight(path_digraph(3))[3] == [1.0, 1.0]
     end
 
     # github.com/JuliaPlots/Plots.jl/issues/5196
