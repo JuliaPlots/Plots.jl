@@ -359,3 +359,52 @@ end
     @test !PlotsBase.is_explicit(pl.attr, :size)
     @test plot(plot!(twinx(plot(1:3)), 1:3), plot(1:3))[:size] == (600, 400)
 end
+
+@testset "a palette given to combined plots recolors the automatic colors (#3429)" begin
+    keys = (:seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor)
+    colors(pl) = [s[k] for s in pl.series_list for k in keys]
+    pal(i) = PlotsBase.plot_color(palette(:Dark2)[i])
+    make(; kw...) = (
+        plot(1:3, [1 2; 2 3; 3 4]; fillrange = 0, kw...),
+        bar(1:3; yerror = 0.1, kw...),
+        scatter(1:3; markerstrokecolor = :auto, kw...),
+        pie(1:3; kw...),
+        plot!(twinx(plot(1:3; kw...)), 3:-1:1),
+        plot!(plot(1:3; kw...), 3:-1:1; inset = bbox(0.1, 0.1, 0.3, 0.3), subplot = 2, kw...),
+    )
+    plts = make()
+    before = colors.(plts)
+    pl = plot(plts...; palette = :Dark2)
+    @test colors(pl) == colors(plot(make(; palette = :Dark2)...))
+    @test colors.(plts) == before
+
+    p1, p2 = plot(1:3), plot(1:3)
+    @test plot(p1, p2)[2][1][:linecolor] == p2[1][1][:linecolor]
+    nested = plot(plot(p1, p2), p1; palette = :Dark2)
+    @test all(sp -> sp[1][:linecolor] == pal(1), nested.subplots)
+    kept = plot(plot(p1, p2; palette = :Dark2), p1)
+    @test kept[1][1][:linecolor] == pal(1) != kept[3][1][:linecolor]
+    rows = plot(p1, p2; palette = [:Dark2 :Set1])
+    @test rows[2][1][:linecolor] == PlotsBase.plot_color(palette(:Set1)[1])
+
+    # colors which were given stay
+    red = PlotsBase.plot_color(:red)
+    given = plot(1:3; c = :red)
+    indexed = plot(1:3; c = 2)
+    line = plot(1:3; linecolor = 3, marker = :circle)
+    changed = plot(1:3)
+    changed[1][1][:linecolor] = red
+    pl = plot(given, indexed, line, changed, plot(1:3; line_z = 1:3); palette = :Dark2)
+    @test pl[1][1][:linecolor] == red
+    @test pl[2][1][:linecolor] == indexed[1][1][:linecolor]
+    @test pl[3][1][:linecolor] == line[1][1][:linecolor]
+    @test pl[3][1][:markercolor] == pal(1)
+    @test pl[4][1][:linecolor] == red
+    @test pl[4][1][:fillcolor] == pal(1)
+    @test pl[5][1][:linecolor] isa ColorGradient
+    @test plot(p1, p2; palette = :Dark2, linecolor = :red)[1][1][:linecolor] == :red
+
+    pl = plot!(p1, p2; palette = :Dark2)
+    plot!(pl, 3:-1:1; subplot = 2)
+    @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
+end

@@ -194,6 +194,8 @@ function plot!(
             idx,
             false,
         )
+        haskey(plotattributes, :color_palette) && idx != ttl_idx &&
+            foreach(series -> _recolor_series!(series, sp), series_list(sp))
     end
 
     # finish up
