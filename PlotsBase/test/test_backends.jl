@@ -843,6 +843,19 @@ end
         pl = plot(1:3; ticks = :native)
         drawn(pl)
         @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        pl = plot(1:3; xticks = :native, xformatter = x -> "v$x", yticks = :native, yformatter = :plain)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([1, 2])) == ["v1.0", "v2.0"]
+        fmt = pl[1].o.get_yaxis().get_major_formatter()
+        @test !PythonPlot.pyconvert(Bool, fmt._scientific)
+        days = Date(2020):Day(1):Date(2020, 1, 3)
+        pl = plot(days, 1:3; xticks = :native, xformatter = d -> "d$(day(d))", yformatter = :scientific, yticks = :native)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        x = Dates.value(Date(2020, 1, 2))
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([x])) == ["d2"]
+        @test PythonPlot.pyconvert(Vector{Int}, pl[1].o.get_yaxis().get_major_formatter()._powerlimits) == [0, 0]
         # only the first of the markers, a square of 5 vertices
         @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
     end
@@ -965,12 +978,14 @@ end
         plain = png(surface(x, y, z; kw...))
         @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
-        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
         r, θ = range(0, 1, 5), range(0, 2π, 9)
         X, Y = r .* cos.(θ'), r .* sin.(θ')
         Z = X .^ 2 .- Y .^ 2 .+ 2
-        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
+        plain = png(surface(X, Y, Z; kw...))
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) != plain
     end
 end
 
@@ -1213,6 +1228,27 @@ end
         c = PlotsBase.get_colorgradient(pl[1][1])[5 / 8]
         @test GR.inqcolor(1_000) == sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
         @test GR.inqcolor(1_052) == GR.inqcolor(1_255)
+    end
+end
+
+@testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        rgb(c) = sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
+        function colored_as(norm; kw...)
+            pl = surface(1:4, 1:4, (x, y) -> 10.0^x; zscale = :log10, kw...)
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            clims = PlotsBase.Commons.get_clims(sp)
+            GRExt.gr_set_gradient(sp[1])
+            GRExt.gr_set_surface_gradient(sp[1], clims)
+            # the color a third up the z axis, which is z = 10^(1 + 3 / 3) on the log axis
+            return GR.inqcolor(1_000 + 85) == rgb(PlotsBase.get_colorgradient(sp[1])[norm(clims)])
+        end
+        # a linear colorbar colors by z itself, as a heatmap does
+        @test colored_as(cl -> (10^2 - cl[1]) / (cl[2] - cl[1]))
+        @test !colored_as(cl -> 1 / 3)
+        @test colored_as(cl -> 1 / 3; colorbar_scale = :log10)
     end
 end
 
@@ -1974,6 +2010,18 @@ end
         pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
         show(IOBuffer(), MIME("image/png"), pl)
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end
+
+@testset "GR leaves no file behind when drawing throws (#3513)" begin
+    with(:gr) do
+        pl = plot(1:3; annotations = (1, 2, 3, "a z coordinate in 2d"))
+        mktempdir() do dir
+            withenv("TMPDIR" => dir, "TMP" => dir, "TEMP" => dir) do
+                @test_throws Exception show(devnull, MIME("image/png"), pl)
+                @test isempty(readdir(dir))
+            end
+        end
     end
 end
 

@@ -1827,7 +1827,8 @@ end
 
 @recipe function f(::Type{Val{:spy}}, x, y, z)  # COV_EXCL_LINE
     yflip := true
-    aspect_ratio := 1
+    # a given `aspect_ratio` is on the subplot by now, not among the series attributes
+    plotattributes[:subplot][:aspect_ratio] ≡ :auto && (plotattributes[:aspect_ratio] = 1)
     rs, cs, zs = PlotsBase.find_nnz(z.surf)
     xlims := ignorenan_extrema(cs)
     ylims := ignorenan_extrema(rs)
