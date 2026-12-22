@@ -1737,6 +1737,14 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
+    if ispolar(sp) && letter ≡ :y && !is_log_scale && lims[1] != 0
+        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit
+        push!(
+            opt,
+            "y coord trafo/.code" => "\\pgfmathparse{#1-($(lims[1]))}",
+            "y coord inv trafo/.code" => "\\pgfmathparse{#1+($(lims[1]))}",
+        )
+    end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
         lo, hi = lims .+ (-10, 10) .* (lims[2] - lims[1])
