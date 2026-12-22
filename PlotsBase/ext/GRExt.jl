@@ -1527,6 +1527,15 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
         vp = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
         return vp, gr_get_legend_geometry(vp, sp)
     end
+    # an inset in data coordinates takes its place in the plot area of its parent as drawn
+    if PlotsBase.isdatainset(sp)
+        p = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
+        r = PlotsBase.inset_rect(sp)
+        x(v) = p.xmin + v.value * (p.xmax - p.xmin)
+        y(v) = p.ymax - v.value * (p.ymax - p.ymin)
+        vp = GRViewport(x(left(r)), x(right(r)), y(bottom(r)), y(top(r)))
+        return vp, gr_get_legend_geometry(vp, sp)
+    end
     vp = gr_update_viewport_cbar!(gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas), sp)
     leg = gr_get_legend_geometry(vp, sp)
     # the legend of a twin, or one it shares, takes room from the plot area they share

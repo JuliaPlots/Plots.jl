@@ -78,7 +78,7 @@ const _arg_desc = KW(
     :overwrite_figure => (Bool, "Should we reuse the same GUI window/figure when plotting (true) or open a new one (false)."),
     :html_output_format => (Symbol, "When writing html output, what is the format?  `:png` and `:svg` are currently supported."),
     :tex_output_standalone => (Bool, "When writing tex output, should the source include a preamble for a standalone document class."),
-    :inset_subplots => (AVec{NTuple{2, Any}}, "Optionally pass a vector of (parent,bbox) tuples which are the parent layout and the relative bounding box of inset subplots."),
+    :inset_subplots => (AVec{NTuple{2, Any}}, "Optionally pass a vector of (parent,bbox) tuples which are the parent layout and the relative bounding box of inset subplots. With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the bbox places the inset in its data coordinates (2d cartesian only)."),
     :dpi => (Real, "Dots Per Inch of output figures. Raster output scales with it from the default 100, so `dpi = 300` gives a png three times as wide and as high."),
     :thickness_scaling => (Real, "Scale for the thickness of all line elements like lines, borders, axes, grid lines, ... defaults to 1."),
     :display_type => (Symbol, "When supported, `display` will either open a GUI window or plot inline. Choose from (`:auto`, `:gui`, or `:inline`)."),
