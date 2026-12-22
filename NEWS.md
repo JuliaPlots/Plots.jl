@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GraphRecipes: `graphplot` draws each edge of a `Multigraph` or `DiMultigraph` (Multigraphs.jl) as many times as its
+  multiplicity, where the repeated edges were drawn once (#5250)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
