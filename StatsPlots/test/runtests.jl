@@ -314,6 +314,20 @@ end
     end
 end
 
+@testset "given limits are not those of the marginal counts" begin
+    x, y = 1:100, 1:100
+    with(:gr) do
+        for f in (marginalhist, marginalscatter), density in (false, true)
+            count_lims(; kw...) = (pl = f(x, y; density, kw...); (ylims(pl[1]), xlims(pl[3])))
+            pl = f(x, y; density, xlims = (20, 60), ylims = (30, 70))
+            @test (xlims(pl[1]), xlims(pl[2]), ylims(pl[2]), ylims(pl[3])) == ((20, 60), (20, 60), (30, 70), (30, 70))
+            top, right = count_lims(; xlims = (20, 60), ylims = (30, 70))
+            # a density keeps to the part in view, so its limits can differ from the default ones
+            @test density ? max(last(top), last(right)) < 0.1 : (top, right) == count_lims()
+        end
+    end
+end
+
 @testset "marginalscatter" begin
     rng = StableRNG(1337)
     pl = marginalscatter(rand(rng, 100), rand(rng, 100))

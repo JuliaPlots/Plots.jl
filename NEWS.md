@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
+  densities at the edges took them too
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
