@@ -72,6 +72,9 @@ end
     @test [sp[:title] for sp in pl.subplots[5:6]] == ["time", "value"]
     @test all(sp -> sp[:titlelocation] == (0.5, 0.5), pl.subplots[5:6])
 
+    # linking passes by the labels of a combined plot
+    pl = plot(plot(1:3; plot_xlabel = "x"), plot(1:9); layout = (2, 1), link = :x)
+    @test xlims(pl[1]) == xlims(pl[end])
     pl = plot(1:3; plot_xlabel = "x", plot_xlabel_font_size = 20, plot_ylabelfontsize = 9, plot_ylabel = "y")
     @test length(pl) == 1 && length(pl.subplots) == 3
     @test pl[:plot_xlabel_font_size] == 20 && pl[:plot_ylabel_font_size] == 9
