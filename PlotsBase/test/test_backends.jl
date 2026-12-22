@@ -272,6 +272,21 @@ end
     end
 end
 
+@testset "GR draws contour3d lines in a single color" begin
+    with(:gr) do
+        x = range(-3, 3, length = 30)
+        function strokes(; kw...)
+            pl = contour3d(x, x, (x, y) -> exp(-(x^2 + y^2)); colorbar = false, framestyle = :none, grid = false, kw...)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            return unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke:#(\w{6})", svg))
+        end
+        @test strokes(c = :blue) == ["0000ff"]
+        @test strokes(lc = :red) == ["ff0000"]
+        @test strokes(c = :blue, lc = :match) == ["0000ff"]
+        @test length(strokes()) > 2
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)

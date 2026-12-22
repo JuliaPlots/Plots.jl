@@ -357,6 +357,11 @@ end
     y := ys
     z := zs
     line_z := zs
+    # `line_z` replaces a single color by the default gradient, so make it a gradient of its own
+    c = plotattributes[:linecolor]
+    c in (:auto, :match) && (c = plotattributes[:seriescolor])
+    color = get_series_color(c, plotattributes[:subplot], 1, :contour3d)
+    color isa Colorant && (linecolor := _as_gradient(color))
     seriestype := :path3d
     ()
 end

@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
+  gradient.
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
