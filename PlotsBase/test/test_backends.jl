@@ -294,6 +294,22 @@ end
     end
 end
 
+@testset "GR runs dashes through neighboring segments drawn alike" begin
+    with(:gr) do
+        dashed(args...; kw...) = count(
+            r"<polyline[^>]*stroke-dasharray", sprint(show, MIME("image/svg+xml"), plot(args...; framestyle = :none, grid = false, legend = false, colorbar = false, kw...))
+        )
+        z = repeat(1:2, inner = 4)
+        @test dashed(1:8; line_z = z, ls = :dash) == 2
+        @test dashed(1:8, 1:8, 1:8; line_z = z, ls = :dash) == 2
+        @test dashed(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        # not across a gap
+        @test dashed([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        # nor into a segment of another style
+        @test dashed(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)

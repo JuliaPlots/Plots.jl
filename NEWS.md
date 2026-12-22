@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
+  each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
