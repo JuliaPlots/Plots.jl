@@ -538,6 +538,7 @@ gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
+    s = PlotsBase.tex_rows(s)
     coords =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
@@ -554,6 +555,7 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
+    s = PlotsBase.tex_rows(s)
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
@@ -616,7 +618,7 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     # draw angular ticks
     if xaxis[:showaxis]
         GR.drawarc(-1, 1, -1, 1, 0, 359)
-        for i in eachindex(α)
+        xaxis[:formatter] ≡ :none || for i in eachindex(α)
             x, y = GR.wctondc(1.1sinf[i], 1.1cosf[i])
             GR.textext(x, y, string((360 - α[i]) % 360, "^o"))
         end
@@ -1078,9 +1080,12 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             ticks_vals, ticks_labels = get_colorbar_ticks(sp)
             if !isempty(ticks_vals)
                 ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
-                tick_labels =
-                    isempty(ticks_labels) ? nothing :
-                    [GR.GRTickLabel(cv, string(dv), 0) for (cv, dv) in zip(ticks_vals, ticks_labels)]
+                # `GR.drawaxis` draws the dollars of math text and fails on its commands
+                mathtext = any(l -> occursin('\\', l) || occursin(r"\$[^\$]+\$", l), ticks_labels)
+                tick_labels = [
+                    GR.GRTickLabel(cv, mathtext ? "" : string(dv), 0) for
+                        (cv, dv) in zip(ticks_vals, ticks_labels)
+                ]
 
                 GR.savestate()
                 gr_set_font(colorbartickfont(sp), sp)
@@ -1110,6 +1115,19 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
                     )
                 end
                 GR.drawaxis(axis)  # the axis carries its own `X` / `Y` spec
+                if mathtext
+                    outward = axis.label_orientation > 0
+                    GR.settextalign(
+                        horizontal ? GR.TEXT_HALIGN_CENTER :
+                            outward ? GR.TEXT_HALIGN_LEFT : GR.TEXT_HALIGN_RIGHT,
+                        !horizontal ? GR.TEXT_VALIGN_HALF :
+                            outward ? GR.TEXT_VALIGN_BOTTOM : GR.TEXT_VALIGN_TOP,
+                    )
+                    for (cv, dv) in zip(ticks_vals, ticks_labels)
+                        x, y = reverse_if((axis.label_position, cv), horizontal)
+                        gr_text(GR.wctondc(x, y)..., dv)
+                    end
+                end
                 GR.restorestate()
             end
         end
