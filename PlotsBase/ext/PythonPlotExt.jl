@@ -474,11 +474,18 @@ get_axis(l::Symbol, x::Union{Symbol, AbstractString}) = Symbol(:get_, l, x)
 set_axis(l::Symbol, x::Union{Symbol, AbstractString}) = Symbol(:set_, l, x)
 
 # bounding box: union of axis tick labels
-_py_bbox_ticks(ax, letter) =
-if to_str(ax.name) == "3d"
-    _py_bbox(nothing)  # FIXME: broken in `3d` (huge extents)
-else
-    getproperty(ax, get_axis(letter, :ticklabels))() |> to_vec |> _py_bbox
+function _py_bbox_ticks(ax, letter)
+    to_str(ax.name) == "3d" && return _py_bbox(nothing)  # FIXME: broken in `3d` (huge extents)
+    labels = getproperty(ax, get_axis(letter, :ticklabels))() |> to_vec
+    # `matplotlib` locators also give ticks out of the limits, which it doesn't draw
+    lo, hi = minmax(to_vec(getproperty(ax, get_axis(letter, :lim))())...)
+    tol = 1.0e-8 * (hi - lo)
+    i = letter ≡ :x ? 0 : 1
+    filter!(t -> lo - tol ≤ PythonPlot.pyconvert(Float64, t.get_position()[i]) ≤ hi + tol, labels)
+    # the common factor or offset, e.g. `1e8`
+    offset = getproperty(ax, get_axis(letter, :axis))().get_offset_text()
+    isempty(to_str(offset.get_text())) || push!(labels, offset)
+    return _py_bbox(labels)
 end
 
 # bounding box: axis guide

@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
+  where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
