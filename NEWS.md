@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
+  a png or svg compiles less, where only html was precompiled (#6300)
 - PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it
   as the `Colors` extension of PGFPlotsX was not loaded (#6301)
 - GraphRecipes: `graphplot` draws each edge of a `Multigraph` or `DiMultigraph` (Multigraphs.jl) as many times as its
