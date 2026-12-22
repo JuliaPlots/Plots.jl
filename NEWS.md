@@ -121,6 +121,8 @@
 ### Fixed
 - PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it
   as the `Colors` extension of PGFPlotsX was not loaded (#6301)
+- GraphRecipes: `graphplot` draws each edge of a `Multigraph` or `DiMultigraph` (Multigraphs.jl) as many times as its
+  multiplicity, where the repeated edges were drawn once (#5250)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)

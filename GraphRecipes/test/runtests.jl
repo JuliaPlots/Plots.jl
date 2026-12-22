@@ -8,6 +8,7 @@ using ImageMagick
 using StableRNGs
 using Logging
 using Graphs
+using Multigraphs
 using Plots
 using Test
 using Gtk  # for popup
@@ -91,6 +92,21 @@ end
             add_edge!(g, 3, 4)
             pl = graphplot(g; trim = true, warn_on_unsupported = false)
             @test first(pl.series_list)[:extra_kwargs][:num_edges_nodes] == (2, 4)
+        end
+    end
+
+    # github.com/JuliaPlots/Plots.jl/issues/5250
+    @testset "multigraph" begin
+        for (g, loops) in ((Multigraph(3), 0), (DiMultigraph(3), 2))
+            add_edge!(g, 1, 2, 2)
+            add_edge!(g, 2, 3)
+            loops > 0 && add_edge!(g, 3, 3, loops)
+            s, d, w = GraphRecipes.get_source_destiny_weight(g)
+            @test s == [1, 1, 2, 3, 3][1:(3 + loops)]
+            @test d == [2, 2, 3, 3, 3][1:(3 + loops)]
+            @test all(w .≈ 1)
+            pl = graphplot(g; warn_on_unsupported = false)
+            @test count(s -> s[:seriestype] ≡ :path, pl.series_list) == 3 + loops
         end
     end
 
