@@ -1188,14 +1188,29 @@ end
 gr_set_gradient(series::Series) =
     (color = get_colorgradient(series)) ≢ nothing && gr_set_gradient(color)
 
-# GR colors a surface by where its z lies on the z axis, so pass that through `clims`
+# where the values `z` lie along the colorbar, from 0 to 1
+function gr_colorbar_fractions(sp, z, clims)
+    scale = sp[:colorbar_scale]
+    sf = scale_inverse_scale_func(scale)[1]
+    f(v) = scale ≡ :identity || v > 0 ? sf(v) : NaN
+    fz = f.(z)
+    finite = filter(isfinite, fz)
+    isempty(finite) && return zero(fz)
+    lo, hi = map((c, g) -> isfinite(f(c)) ? f(c) : g(finite), clims, (minimum, maximum))
+    return map(v -> isfinite(v) && lo < hi ? clamp((v - lo) / (hi - lo), 0, 1) : 0.0, fz)
+end
+
+# GR colors a surface by where its z lies on the z axis, so pass that through the colorbar
 function gr_set_surface_gradient(series::Series, clims)
-    lo, hi = gr_z_axislims(series[:subplot])
+    sp = series[:subplot]
+    lo, hi = gr_z_axislims(sp)
     grad = get_colorgradient(series)
-    (grad ≡ nothing || !(clims[1] < clims[2]) || (lo, hi) == clims) && return
-    series[:subplot][:zaxis][:scale] ≡ :identity || return
-    for (i, t) in enumerate(range(0, 1; length = 256))
-        c = grad[clamp((lo + t * (hi - lo) - clims[1]) / (clims[2] - clims[1]), 0, 1)]
+    zscale = sp[:zaxis][:scale]
+    (grad ≡ nothing || !(clims[1] < clims[2]) || ((lo, hi) == clims && zscale ≡ sp[:colorbar_scale])) && return
+    zf, zi = scale_inverse_scale_func(zscale)[1:2]
+    z = zi.(range(zf(lo), zf(hi); length = 256))
+    for (i, t) in enumerate(gr_colorbar_fractions(sp, z, clims))
+        c = grad[t]
         GR.setcolorrep(999 + i, red(c), green(c), blue(c))
     end
     return
@@ -2625,6 +2640,28 @@ function gr_draw_butt_segment(series, x, y, lw)
     return
 end
 
+# GR starts the dashes anew at each polyline, so dashed neighbors drawn alike are joined into one
+function gr_join_segments(series, segments, clims, filled)
+    look(i) = (
+        get_linestyle(series, i),
+        get_linewidth(series, i),
+        get_linecolor(series, clims, i, gr_colorbar_scale(series)),
+        get_linealpha(series, i),
+        filled ? (get_fillcolor(series, clims, i, gr_colorbar_scale(series)), get_fillstyle(series, i), get_fillalpha(series, i)) : nothing,
+    )
+    joined = DataSeries.SeriesSegment[]
+    for segment in segments
+        i, rng = segment.attr_index, segment.range
+        prev = isempty(joined) ? nothing : last(joined)
+        if prev ≢ nothing && last(prev.range) == first(rng) && get_linestyle(series, i) ≢ :solid && look(prev.attr_index) == look(i)
+            joined[end] = DataSeries.SeriesSegment(first(prev.range):last(rng), prev.attr_index)
+        else
+            push!(joined, segment)
+        end
+    end
+    return joined
+end
+
 function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
@@ -2634,7 +2671,8 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
 
     # draw the line(s)
     st = series[:seriestype]
-    for segment in series_segments(series, st; check = true)
+    segments = series_segments(series, st; check = true)
+    for segment in gr_join_segments(series, segments, clims, fillrange ≢ nothing)
         i, rng = segment.attr_index, segment.range
         isempty(rng) && continue
         is3d = st ≡ :path3d && z ≢ nothing
@@ -2935,9 +2973,7 @@ gr_has_gaps(sp, x, y, z) =
 
 function gr_draw_surface_cells(series, x, y, z, clims)
     fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
-    zf = filter(isfinite, z)
-    isempty(zf) && return nothing
-    clims = map((c, f) -> isfinite(c) ? c : f(zf), gr_log_scaled(series[:subplot], :z, clims), (minimum, maximum))
+    any(isfinite, z) || return nothing
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
@@ -2952,7 +2988,11 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         GR.setborderwidth(get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
-        colors = map(c -> plot_color(get(fillgrad, sum(z[c]) / 4, clims), fillalpha), cells)
+        # `z` is in the coordinates of its axis
+        sp = series[:subplot]
+        zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
+        fractions = gr_colorbar_fractions(sp, [zi(sum(z[c]) / 4) for c in cells], clims)
+        colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end
     GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
@@ -3095,21 +3135,25 @@ for (mime, fmt) in (
         filepath = tempname() * "." * $fmt
         # workaround  windows bug github.com/JuliaLang/julia/issues/46989
         touch(filepath)
-        withenv("GKS_ENCODING" => "utf8") do
-            # ensure that the canvas' workstation viewport ist set
-            gr_display(plt, dpi_factor, false)
+        try
+            withenv("GKS_ENCODING" => "utf8") do
+                # ensure that the canvas' workstation viewport ist set
+                gr_display(plt, dpi_factor, false)
 
-            GR.beginprint(filepath)
-            gr_printing_pdf[] = $fmt in ("pdf", "ps")
-            try
-                gr_display(plt, dpi_factor)
-            finally
-                gr_printing_pdf[] = false
-                GR.endprint()
+                GR.beginprint(filepath)
+                gr_printing_pdf[] = $fmt in ("pdf", "ps")
+                try
+                    gr_display(plt, dpi_factor)
+                finally
+                    gr_printing_pdf[] = false
+                    GR.endprint()
+                end
             end
+            write(io, read(filepath, String))
+        finally
+            rm(filepath)
         end
-        write(io, read(filepath, String))
-        return rm(filepath)
+        return nothing
     end
 end
 
