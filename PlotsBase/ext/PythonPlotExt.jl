@@ -474,11 +474,18 @@ get_axis(l::Symbol, x::Union{Symbol, AbstractString}) = Symbol(:get_, l, x)
 set_axis(l::Symbol, x::Union{Symbol, AbstractString}) = Symbol(:set_, l, x)
 
 # bounding box: union of axis tick labels
-_py_bbox_ticks(ax, letter) =
-if to_str(ax.name) == "3d"
-    _py_bbox(nothing)  # FIXME: broken in `3d` (huge extents)
-else
-    getproperty(ax, get_axis(letter, :ticklabels))() |> to_vec |> _py_bbox
+function _py_bbox_ticks(ax, letter)
+    to_str(ax.name) == "3d" && return _py_bbox(nothing)  # FIXME: broken in `3d` (huge extents)
+    labels = getproperty(ax, get_axis(letter, :ticklabels))() |> to_vec
+    # `matplotlib` locators also give ticks out of the limits, which it doesn't draw
+    lo, hi = minmax(to_vec(getproperty(ax, get_axis(letter, :lim))())...)
+    tol = 1.0e-8 * (hi - lo)
+    i = letter ≡ :x ? 0 : 1
+    filter!(t -> lo - tol ≤ PythonPlot.pyconvert(Float64, t.get_position()[i]) ≤ hi + tol, labels)
+    # the common factor or offset, e.g. `1e8`
+    offset = getproperty(ax, get_axis(letter, :axis))().get_offset_text()
+    isempty(to_str(offset.get_text())) || push!(labels, offset)
+    return _py_bbox(labels)
 end
 
 # bounding box: axis guide
@@ -1032,6 +1039,21 @@ let letter = axis[:letter]
     getproperty(ax, set_axis(letter, :lim))(axis_limits(sp, letter)...)
 end
 
+function _py_native_formatter(axis::Axis)
+    f = axis[:formatter]
+    if f isa Function && PlotsBase.is_explicit(axis.plotattributes, :formatter)
+        g = PlotsBase.typed_formatter(f, axis[:formatted])
+        return mpl.ticker.FuncFormatter((x, _) -> string(g(PythonCall.pyconvert(Float64, x))))
+    end
+    fmt = mpl.ticker.ScalarFormatter()
+    if f ≡ :plain
+        fmt.set_scientific(false)
+    elseif f ≡ :scientific
+        fmt.set_powerlimits((0, 0))
+    end
+    return fmt
+end
+
 function _py_set_ticks(sp, ax, ticks, letter)
     ticks ≡ :auto && return
     axis = getproperty(ax, get_attr_symbol(letter, :axis))
@@ -1419,7 +1441,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             if axis[:ticks] ≡ :native # it is easier to reset than to account for this
                 _py_set_lims(ax, sp, axis)
                 pyaxis.set_major_locator(mpl.ticker.AutoLocator())
-                pyaxis.set_major_formatter(mpl.ticker.ScalarFormatter())
+                pyaxis.set_major_formatter(_py_native_formatter(axis))
             elseif has_major_ticks
                 fontProperties = Dict(
                     "math_fontfamily" => _py_get_matching_math_font(axis[:tick_font_family]),
