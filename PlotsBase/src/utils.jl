@@ -472,8 +472,10 @@ function _split_plottext!(plotattributes::AKW)
         elseif v isa AbstractArray && any(x -> x isa PlotText, v)
             plotattributes[k] = map(x -> x isa PlotText ? x.str : x, v)
             for p in _font_fields
-                vals = map(x -> x isa PlotText ? getfield(x.font, p) : getfield(dflt, p), v)
-                all(==(getfield(dflt, p)), vals) || get!(plotattributes, _font_attr(k, p), vals)
+                sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
+                any(sets, v) || continue
+                vals = map(x -> sets(x) ? getfield(x.font, p) : default(_font_attr(k, p)), v)
+                get!(plotattributes, _font_attr(k, p), vals)
             end
         end
     end
