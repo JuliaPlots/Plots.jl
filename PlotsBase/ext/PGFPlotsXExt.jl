@@ -599,6 +599,11 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     ),
                 )
 
+                if (i = findfirst(hascolorbar, series_list(sp))) ≢ nothing &&
+                        (cg = get_colorgradient(series_list(sp)[i])) isa PlotUtils.CategoricalColorGradient
+                    push!(colorbar_style, "samples" => pgfx_colorbar_samples(cg.values, 0, 1))
+                end
+
                 # a bar of flat bands at the filled levels, as the smooth bar is mis-rendered by some viewers
                 if (i = findfirst(s -> hascolorbar(s) && isfilledcontour(s), series_list(sp))) ≢ nothing
                     series = series_list(sp)[i]
@@ -1371,15 +1376,11 @@ pgfx_colormap(cl::PlotUtils.AbstractColorList) = pgfx_colormap(PlotUtils.color_l
 pgfx_colormap(c::Colorant) = pgfx_colormap([c, c])
 pgfx_colormap(v::Vector{<:Colorant}) =
     join(map(c -> @sprintf("rgb=(%.8f,%.8f,%.8f)", red(c), green(c), blue(c)), v), '\n')
+# a categorical gradient has one value more than colors, `piecewise const` ends the last color there
 pgfx_colormap(cg::PlotUtils.ColorGradient) = join(
-    map(1:length(cg)) do i
-        @sprintf(
-            "rgb(%.8f)=(%.8f,%.8f,%.8f)",
-            cg.values[i],
-            red(cg.colors[i]),
-            green(cg.colors[i]),
-            blue(cg.colors[i])
-        )
+    map(eachindex(cg.values)) do i
+        c = cg.colors[min(i, length(cg))]
+        @sprintf("rgb(%.8f)=(%.8f,%.8f,%.8f)", cg.values[i], red(c), green(c), blue(c))
     end,
     '\n',
 )
