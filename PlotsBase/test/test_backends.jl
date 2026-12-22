@@ -1962,6 +1962,18 @@ end
     end
 end
 
+@testset "GR leaves no file behind when drawing throws (#3513)" begin
+    with(:gr) do
+        pl = plot(1:3; annotations = (1, 2, 3, "a z coordinate in 2d"))
+        mktempdir() do dir
+            withenv("TMPDIR" => dir, "TMP" => dir, "TEMP" => dir) do
+                @test_throws Exception show(devnull, MIME("image/png"), pl)
+                @test isempty(readdir(dir))
+            end
+        end
+    end
+end
+
 @testset "GR draws only the heatmap cells within the axis limits (#2816)" begin
     GRExt = Base.get_extension(PlotsBase, :GRExt)
     e = 0.5:1:20.5
