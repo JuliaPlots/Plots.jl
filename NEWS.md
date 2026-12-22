@@ -119,6 +119,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
