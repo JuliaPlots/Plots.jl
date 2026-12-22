@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
+  `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
