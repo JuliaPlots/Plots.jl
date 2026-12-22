@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `boxplot` takes two quantiles as `whisker_range`, as `whisker_range = (0.05, 0.95)`, for the ends of the
+  whiskers, where it only took a multiple of the interquartile range (#5415)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
