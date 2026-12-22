@@ -119,6 +119,10 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
+  and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
+  flipped z axis keeps the colors of its values, where the gradient ran the other way
+- GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which

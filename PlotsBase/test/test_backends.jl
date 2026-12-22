@@ -1941,6 +1941,43 @@ end
     end
 end
 
+@testset "GR mirrors meshes, markers, annotations and arrows on flipped 3d axes" begin
+    with(:gr) do
+        # the faces, markers, arrows and annotations in the order they are drawn
+        function drawn(pl)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            pattern = r"<path [^>]*?fill=\"#(?:ff0000|008000|0000ff|ffa500)\"[^>]*?/>|<polyline [^>]*?stroke:#0000ff;[^>]*?/>"
+            return [m.match for m in eachmatch(pattern, replace(svg, r"clip-path=\"[^\"]*\" " => ""))]
+        end
+        x, y, z = [0, 1, 0, 0], [0, 0, 1, 0], [1, 1, 1, 10]
+        connections, c = ([0, 0, 0, 1], [1, 2, 3, 2], [2, 3, 1, 3]), [:red, :green, :blue, :orange]
+        mesh(x, y, z; kw...) = mesh3d(x, y, z; connections, c, kw...)
+        @test drawn(mesh(x, y, z; xflip = true, yflip = true)) == drawn(mesh(1 .- x, 1 .- y, z))
+        @test drawn(mesh(x, y, z; zflip = true)) == drawn(mesh(x, y, 11 .- z))
+        @test drawn(mesh(x, y, z; zscale = :log10, zflip = true)) == drawn(mesh(x, y, 10 ./ z; zscale = :log10))
+        markers(x, z; kw...) = scatter3d(
+            x, [0, 0, 1], z; marker = Shape([(-1, -1), (1, -1), (-1, 1)]), c = :blue, xlims = (0, 1),
+            series_annotations = [text("a", :red), text("b", :red), text("c", :red)], annotations = (x[2], 1, z[2], text("d", :green)), kw...
+        )
+        @test drawn(markers([0, 1, 0.2], [1, 2, 4]; xflip = true)) == drawn(markers([1, 0, 0.8], [1, 2, 4]))
+        arrow(x; kw...) = plot3d(x, [0, 0, 1], [0, 0, 1]; arrow = true, c = :blue, xlims = (0, 1), kw...)
+        @test drawn(arrow([0, 1, 0.8]; xflip = true)) == drawn(arrow([1, 0, 0.2]))
+        # a log axis keeps the flip of a surface too
+        xs, ys, zs = 1:3, 1:3, [i^2 + j^2 for i in 1:3, j in 1:3]
+        # the paths which aren't black or white are the cells
+        faces(pl) = sort([m.match for m in eachmatch(r"d=\"[^\"]*\" fill=\"#(?!000000|ffffff)[0-9a-f]{6}\"", sprint(show, MIME("image/svg+xml"), pl))])
+        surf(xs, zs; kw...) = surface(xs, ys, zs; zscale = :log10, fillalpha = 0.5, framestyle = :none, colorbar = false, kw...)
+        @test faces(surf(xs, zs; xflip = true)) == faces(surf(xs, reverse(zs; dims = 2)))
+        # a cell keeps its color on a flipped z axis
+        colors(pl) = sort([parse.(Int, (m[1], m[2], m[3]); base = 16) for m in eachmatch(r"fill=\"#(?!000000|ffffff)(..)(..)(..)\"", sprint(show, MIME("image/svg+xml"), pl))])
+        for zscale in (:identity, :log10)
+            # within a step of the 256 colors
+            flipped, plain = colors(surf(xs, zs; zscale, zflip = true)), colors(surf(xs, zs; zscale))
+            @test all(((a, b),) -> maximum(abs.(a .- b)) ≤ 3, zip(flipped, plain))
+        end
+    end
+end
+
 @testset "PythonPlot draws log colorbar scales, hatched shapes, a right title and contours of given colors" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pc(T, x) = PythonPlot.pyconvert(T, x)

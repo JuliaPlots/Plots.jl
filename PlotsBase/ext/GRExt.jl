@@ -680,7 +680,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
         GR.savestate()
         GR.setwindow(-1, 1, -1, 1)
         GR.setscale(0)
-        gr_w3tondc(xi, yi, zi)
+        gr_w3tondc(gr_point3d(series[:subplot], xi, yi, zi)...)
     end
     f = msize / sum(get_size(series))
 
@@ -789,15 +789,25 @@ function gr_w3tondc(x, y, z)
     return GR.wctondc(xw, yw)  # x, y
 end
 
-# on a log axis `polyline3d` maps the log of a value onto the axis limits, `wc3towc` does not
-gr_w3tondc(sp::Subplot, x, y, z) = gr_w3tondc(
-    map((:x, :y, :z), (x, y, z)) do letter, v
-        sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales || return v
-        amin, amax = lims = axis_limits(sp, letter)
-        lmin, lmax = gr_log_scaled(sp, letter, lims)
-        amin + (gr_log_scaled(sp, letter, v) - lmin) * (amax - amin) / (lmax - lmin)
-    end...,
-)
+# `polyline3d` applies the log and the flips of the axes, `wc3towc` does neither. On a log axis the log of a value is
+# mapped onto the axis limits, as `polyline3d` does
+gr_w3tondc(sp::Subplot, x, y, z) = gr_w3tondc(gr_log_mapped(sp, x, y, z)...)
+
+gr_log_mapped(sp, x, y, z) = map((:x, :y, :z), (x, y, z)) do letter, v
+    sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales || return v
+    amin, amax = lims = axis_limits(sp, letter)
+    lmin, lmax = gr_log_scaled(sp, letter, lims)
+    return amin + (gr_log_scaled(sp, letter, v) - lmin) * (amax - amin) / (lmax - lmin)
+end
+
+# mirrors coordinates within the limits `lims` on the flipped axes
+gr_mirrored(sp, x, y, z, lims = map(l -> axis_limits(sp, l), (:x, :y, :z))) =
+    map((:x, :y, :z), (x, y, z), lims) do letter, v, (lo, hi)
+    sp[get_attr_symbol(letter, :axis)][:flip] ? (lo + hi) .- v : v
+end
+
+# where `wc3towc` and `gr_w3tondc` find a point of the data. The ticks place themselves on flipped axes
+gr_point3d(sp, x, y, z) = gr_mirrored(sp, gr_log_mapped(sp, x, y, z)...)
 
 # --------------------------------------------------------------------------------------
 # viewport plot area
@@ -1172,14 +1182,17 @@ end
 gr_set_gradient(series::Series) =
     (color = get_colorgradient(series)) ≢ nothing && gr_set_gradient(color)
 
-# GR colors a surface by where its z lies on the z axis, so pass that through `clims`
+# GR colors a surface by where its z lies on the z axis, flipped or not, so pass that through `clims`
 function gr_set_surface_gradient(series::Series, clims)
+    zaxis = series[:subplot][:zaxis]
     lo, hi = gr_z_axislims(series[:subplot])
     grad = get_colorgradient(series)
-    (grad ≡ nothing || !(clims[1] < clims[2]) || (lo, hi) == clims) && return
-    series[:subplot][:zaxis][:scale] ≡ :identity || return
+    (grad ≡ nothing || !(clims[1] < clims[2])) && return
+    flip, linear = zaxis[:flip], zaxis[:scale] ≡ :identity
+    flip || (linear && (lo, hi) != clims) || return
     for (i, t) in enumerate(range(0, 1; length = 256))
-        c = grad[clamp((lo + t * (hi - lo) - clims[1]) / (clims[2] - clims[1]), 0, 1)]
+        u = flip ? 1 - t : t
+        c = grad[linear ? clamp((lo + u * (hi - lo) - clims[1]) / (clims[2] - clims[1]), 0, 1) : u]
         GR.setcolorrep(999 + i, red(c), green(c), blue(c))
     end
     return
@@ -1588,7 +1601,8 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
         x, y = if PlotsBase.is3d(sp)
             x, y, z, val = locate_annotation(sp, ann...)
             GR.setwindow(-1, 1, -1, 1)
-            gr_w3tondc(sp, x, y, z)
+            GR.setscale(0)  # else `wctondc` flips the point once more
+            gr_w3tondc(gr_point3d(sp, x, y, z)...)
         else
             x, y, val = locate_annotation(sp, ann...)
             GR.wctondc(x, y)
@@ -2533,9 +2547,9 @@ function gr_add_series(sp, series)
     elseif st in (:surface, :wireframe, :mesh3d)
         GR.setwindow(-1, 1, -1, 1)
         if (log3d = any(l -> sp[get_attr_symbol(l, :axis)][:scale] ∈ _log_scales, (:x, :y, :z)))
-            # GR draws meshes without the log of the axes, so draw in log coordinates
+            # GR draws meshes without the log of the axes, so draw in log coordinates, keeping the flips
             scaleop = Int(GR.inqscale())
-            GR.setscale(0)
+            GR.setscale(scaleop & (GR.OPTION_FLIP_X | GR.OPTION_FLIP_Y | GR.OPTION_FLIP_Z))
             x, y, z = map((l, v) -> gr_log_scaled(sp, l, v), (:x, :y, :z), (x, y, z))
             gr_set_space3d(sp, true)
         end
@@ -2569,7 +2583,7 @@ function gr_add_series(sp, series)
             GR.savestate()
             GR.setwindow(-1, 1, -1, 1)
             GR.setscale(0)
-            p = gr_w3tondc(sp, xi, yi, _cycle(z, i))
+            p = gr_w3tondc(gr_point3d(sp, xi, yi, _cycle(z, i))...)
             GR.restorestate()
             p
         else
@@ -2654,7 +2668,7 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
             # `GR.drawarrow` is 2d, so it takes the path as projected onto the canvas, where
             # the window is `-1..1` as for the labels of the axes
             if arrowside ≢ :none
-                w = GR.wc3towc.(x[rng], y[rng], z[rng])
+                w = map((p...) -> GR.wc3towc(gr_point3d(series[:subplot], p...)...), x[rng], y[rng], z[rng])
                 window, scale = GR.inqwindow(), Int(GR.inqscale())
                 GR.setwindow(-1, 1, -1, 1)
                 GR.setscale(0)
@@ -2916,6 +2930,9 @@ end
 # unless the near and far planes are swapped; √3 is the extent `GR.setspace3d` uses
 function gr_polygonmesh3d(sp, x, y, z, cns, colors)
     ortho, d = gr_projections[sp[:projection_type]] == 1, √3
+    # `polygonmesh3d` leaves out the flips of the axes. Its coordinates come with the log of the axes applied
+    lims = map(l -> gr_log_scaled(sp, l, collect(axis_limits(sp, l))), (:x, :y, :z))
+    x, y, z = gr_mirrored(sp, x, y, z, lims)
     ortho && GR.setorthographicprojection(-d, d, -d, d, 2d, -2d)
     GR.polygonmesh3d(x, y, z, cns, signed.(gr_color.(colors)))
     ortho && GR.setorthographicprojection(-d, d, -d, d, -2d, 2d)
