@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
+  a png or svg compiles less, where only html was precompiled (#6300)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
