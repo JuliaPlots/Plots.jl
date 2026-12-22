@@ -1034,6 +1034,11 @@ end
         @test endswith(opts["extra x ticks"], "360.0,405.0}")
         fill = first(only(get_pgf_axes(plot(r, r; proj = :polar, fillrange = 0))).contents)
         @test occursin("(57.29577951308232,1)", sprint(PGFPlotsX.print_tex, fill))
+        # the radial axis starts at its lower limit
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5))
+        @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
+        @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
+        @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
         @test length(only(get_pgf_axes(plot(r; seriestype = :straightline, fillrange = 0))).contents) == 2
     end
 end
