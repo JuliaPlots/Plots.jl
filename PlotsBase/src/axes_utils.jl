@@ -139,7 +139,7 @@ const _si_prefixes = ("y", "z", "a", "f", "p", "n", "µ", "m", "", "k", "M", "G"
 
 # a value with the SI prefix of its thousands, as `500µ` or `1.5k`
 function si_label(v)
-    v = round(v; sigdigits = 12)
+    v = round(v; sigdigits = 8)
     (iszero(v) || !isfinite(v)) && return only(Showoff.showoff([v], :plain))
     k = clamp(floor(Int, log10(abs(v)) / 3), -8, 8)
     return only(Showoff.showoff([round(v / exp10(3k); sigdigits = 12)], :plain)) * _si_prefixes[k + 9]
