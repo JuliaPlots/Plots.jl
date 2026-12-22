@@ -137,6 +137,12 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     if plotattributes[:fill_z] ≢ nothing
         Commons.ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     end
+    # as are these by their `z`, where a palette gives categories
+    if stype in (:contour, :contour3d, :heatmap, :surface)
+        for k in (:linecolor, :fillcolor)
+            plotattributes[k] isa ColorPalette && (plotattributes[k] = Commons._as_gradient(plotattributes[k]))
+        end
+    end
 
     # scatter plots don't have a line, and have a shape unless `markershape = :none` is given
     if plotattributes[:seriestype] in (:scatter, :scatterbins, :scatterhist, :scatter3d)

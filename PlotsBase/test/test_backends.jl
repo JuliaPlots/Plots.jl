@@ -242,6 +242,17 @@ end
     end
 end
 
+@testset "a palette colors a contour, heatmap or surface by its values as categories" begin
+    x = range(-2, 2, 10)
+    for backend in (:gr, :pythonplot), f in (contour, contourf, contour3d, heatmap, surface)
+        haskey(TEST_BACKENDS, backend === :gr ? :GR : :PythonPlot) && with(backend) do
+            pl = f(x, x, (x, y) -> x^2 + y^2; c = palette(:tab10))
+            @test sprint(show, MIME("image/png"), pl) isa String
+            @test pl[1][1][f === contour || f === contour3d ? :linecolor : :fillcolor] isa PlotsBase.PlotUtils.CategoricalColorGradient
+        end
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -341,6 +352,57 @@ end
             return pl[1].minpad[3]
         end
         @test pad([-0.0004 0.0004]) > pad([0 1])
+    end
+end
+
+@testset "GR draws a colorbar with `:latex` labels or none" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        cbar(f; kw...) = png(heatmap([1 2; 3 4]; colorbar_formatter = f, kw...))
+        for side in (:right, :left, :top, :bottom)
+            # drawn as math, where spaces don't count, rather than between literal dollars
+            math(s) = cbar(x -> "\$$s$x$s\$"; colorbar = side)
+            @test math("") == math(" ")
+            @test math("") != cbar(x -> ""; colorbar = side)
+        end
+        # a command, which `GR.drawaxis` can't draw at all
+        times(n) = cbar(x -> "\$$x{\\times}$n\$")
+        @test times(1) != times(2)
+        @test cbar(:none) == cbar(x -> "")
+        polar(; kw...) = png(plot(1:3; proj = :polar, kw...))
+        # the angles have no labels either
+        @test polar(; formatter = :none) != polar(; yformatter = :none)
+    end
+end
+
+@testset "`formatter = :none` on PythonPlot" begin
+    z = [1 2; 3 4]
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        texts(labels) = [PythonPlot.pyconvert(String, l.get_text()) for l in labels]
+        pl = plot(["a", "b"], 1:2; formatter = :none)
+        PlotsBase.prepare_output(pl)
+        labels = [texts(pl[1].o.get_xticklabels()); texts(pl[1].o.get_yticklabels())]
+        @test !isempty(labels) && all(isempty, labels)
+        pl = heatmap(z; colorbar_formatter = :none)
+        PlotsBase.prepare_output(pl)
+        # the colorbar comes after the plot area
+        labels = texts(last(collect(pl.o.axes)).get_yticklabels())
+        @test !isempty(labels) && all(isempty, labels)
+    end
+end
+
+@testset "`formatter = :none` on Plotly" begin
+    z = [1 2; 3 4]
+    with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(["a", "b"], 1:2; formatter = :none))
+        for key in (:xaxis, :yaxis)
+            @test layout[key][:ticktext] == fill("", length(layout[key][:tickvals]))
+        end
+        pl = heatmap(z; colorbar_formatter = :none)
+        cbar = first(PlotsBase.plotly_series(pl))[:colorbar]
+        @test cbar[:ticktext] == fill("", length(cbar[:tickvals]))
+        layout = PlotsBase.plotly_layout(plot(1:3; proj = :polar, formatter = :none))
+        @test !layout[:polar][:angularaxis][:showticklabels] && !layout[:polar][:radialaxis][:showticklabels]
     end
 end
 
@@ -2042,6 +2104,45 @@ end
         pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
         show(IOBuffer(), MIME("image/png"), pl)
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end
+
+@testset "a formula with \\\\ row breaks is drawn one formula per line (#3883)" begin
+    @test PlotsBase.tex_rows(L"a_1 \\ b") == "\$a_1\$\n\$b\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{split}
+            Some\\
+            text
+        \end{split}
+        """
+    ) == "\$Some\$\n\$text\$"
+    @test PlotsBase.tex_rows(L"α \\ β") == "\$α\$\n\$β\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{aligned}
+        a &= b \\
+        c \& d +
+            e
+        \end{aligned}
+        """
+    ) == "\$a = b\$\n\$c \\& d + e\$"
+    @test PlotsBase.tex_rows(L"a_1") == "\$a_1\$" && PlotsBase.tex_rows("a \\\\ b") == "a \\\\ b"
+    @test PlotsBase.tex_rows(:auto) ≡ :auto
+    for t in (L"\begin{matrix} a \\ b \end{matrix}", "\$a\$ \\\\ \$b\$")
+        @test PlotsBase.tex_rows(t) == t
+    end
+    with(:gr) do
+        img(t) = (fn = tempname() * ".png"; png(plot(1:3; title = t), fn); load(fn))
+        img(L"a")  # the first render differs from the next ones
+        @test img(L"a_1 \\ b") == img(latexstring("a_1") * "\n" * latexstring("b"))
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; title = L"a_1 \\ b", xguide = L"x \\ y", label = L"c \\ d", annotation = (2, 2, L"e \\ f"))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(String, pl[1].o.title.get_text()) == "\$a_1\$\n\$b\$"
+        label = only(pl[1].o.get_legend().get_texts()).get_text()
+        @test PythonPlot.pyconvert(String, label) == "\$c\$\n\$d\$"
     end
 end
 
