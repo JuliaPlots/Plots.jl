@@ -572,8 +572,19 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     xaxis = sp[:xaxis]
     yaxis = sp[:yaxis]
 
-    α = 0:45:315
-    a = 90 .- rad2deg(sp[:theta_offset]) .+ (xaxis[:flip] ? -α : α)
+    # degrees every 45°, unless the angle ticks are given or turned off
+    θ, θlabels, θtext = if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
+        θ, labels = get_ticks(sp, xaxis, update = false)
+        # a full turn lands on the first tick again
+        keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
+        θ[keep], [_cycle(labels, i) for i in keep], gr_text
+    else
+        degrees = 0:45:315
+        f = xaxis[:formatter]
+        labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
+        deg2rad.(degrees), labels, text
+    end
+    a = 90 .- rad2deg.(gr_polar_theta.(Ref(sp), θ))
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
@@ -587,7 +598,7 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
             sp,
         )
         gr_set_transparency(xaxis[:foreground_color_grid], xaxis[:gridalpha])
-        for i in eachindex(α)
+        for i in eachindex(θ)
             GR.polyline([sinf[i], 0], [cosf[i], 0])
         end
     end
@@ -616,9 +627,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     # draw angular ticks
     if xaxis[:showaxis]
         GR.drawarc(-1, 1, -1, 1, 0, 359)
-        xaxis[:formatter] ≡ :none || for i in eachindex(α)
-            x, y = GR.wctondc(1.1sinf[i], 1.1cosf[i])
-            GR.textext(x, y, string((360 - α[i]) % 360, "^o"))
+        xaxis[:formatter] ≡ :none || for i in eachindex(θ)
+            θtext(GR.wctondc(1.1sinf[i], 1.1cosf[i])..., θlabels[i])
         end
     end
 
