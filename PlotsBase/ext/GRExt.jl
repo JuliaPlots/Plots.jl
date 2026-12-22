@@ -2845,18 +2845,19 @@ end
 
 function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
-    if (st = series[:seriestype]) ≡ :surface
-        gr_set_surface_gradient(series, clims)
-        if ndims(x) == ndims(y) == ndims(z) == 2
-            # gr3 takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
-            if all(==(x[1, :]), eachrow(x)) && all(==(y[:, 1]), eachcol(y))
-                x, y, z = x[1, :], y[:, 1], permutedims(z)
-            elseif all(==(x[:, 1]), eachcol(x)) && all(==(y[1, :]), eachrow(y))
-                x, y = x[:, 1], y[1, :]
-            else
-                return gr_draw_surface_cells(series, x, y, z, clims)
-            end
+    st = series[:seriestype]
+    st ≡ :surface && gr_set_surface_gradient(series, clims)
+    if st in (:surface, :wireframe) && ndims(x) == ndims(y) == ndims(z) == 2
+        # GR takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
+        if all(==(x[1, :]), eachrow(x)) && all(==(y[:, 1]), eachcol(y))
+            x, y, z = x[1, :], y[:, 1], permutedims(z)
+        elseif all(==(x[:, 1]), eachcol(x)) && all(==(y[1, :]), eachrow(y))
+            x, y = x[:, 1], y[1, :]
+        else
+            return gr_draw_surface_cells(series, x, y, z, clims)
         end
+    end
+    if st ≡ :surface
         gr_has_gaps(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
         fillalpha = get_fillalpha(series)
         fillcolor = get_fillcolor(series)
