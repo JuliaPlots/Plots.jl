@@ -450,6 +450,18 @@ end
 @testset "covellipse" begin
     pl = covellipse([0, 2], [2 1; 1 4]; n_std = 2, showaxes = true, label = "cov1")
     @test show(devnull, pl) isa Nothing
+
+    # an MvNormal in place of μ and Σ (#5392)
+    with(:gr) do
+        μ, Σ = [0.0, 2.0], [2.0 1.0; 1.0 4.0]
+        for (d, C) in ((MvNormal(μ, Σ), Σ), (MvNormal(μ, [2.0 0; 0 4]), [2 0; 0 4]), (MvNormalCanon(μ, inv(Σ)), inv(inv(Σ))))
+            m = d isa MvNormalCanon ? mean(d) : μ
+            pls = covellipse(d; n_std = 2, showaxes = true), covellipse(m, C; n_std = 2, showaxes = true)
+            a, b = (p[1].series_list for p in pls)
+            @test all(s[:x] ≈ t[:x] && s[:y] ≈ t[:y] for (s, t) in zip(a, b))
+        end
+        @test_throws "mean of length 2" covellipse(MvNormal(zeros(3), [2.0 0 0; 0 2 0; 0 0 2]))
+    end
 end
 
 @testset "ecdf" begin
