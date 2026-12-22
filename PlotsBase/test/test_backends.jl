@@ -806,6 +806,19 @@ end
         pl = plot(1:3; ticks = :native)
         drawn(pl)
         @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        pl = plot(1:3; xticks = :native, xformatter = x -> "v$x", yticks = :native, yformatter = :plain)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([1, 2])) == ["v1.0", "v2.0"]
+        fmt = pl[1].o.get_yaxis().get_major_formatter()
+        @test !PythonPlot.pyconvert(Bool, fmt._scientific)
+        days = Date(2020):Day(1):Date(2020, 1, 3)
+        pl = plot(days, 1:3; xticks = :native, xformatter = d -> "d$(day(d))", yformatter = :scientific, yticks = :native)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        x = Dates.value(Date(2020, 1, 2))
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([x])) == ["d2"]
+        @test PythonPlot.pyconvert(Vector{Int}, pl[1].o.get_yaxis().get_major_formatter()._powerlimits) == [0, 0]
         # only the first of the markers, a square of 5 vertices
         @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
     end

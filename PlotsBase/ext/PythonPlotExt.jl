@@ -1031,6 +1031,21 @@ let letter = axis[:letter]
     getproperty(ax, set_axis(letter, :lim))(axis_limits(sp, letter)...)
 end
 
+function _py_native_formatter(axis::Axis)
+    f = axis[:formatter]
+    if f isa Function && PlotsBase.is_explicit(axis.plotattributes, :formatter)
+        g = PlotsBase.typed_formatter(f, axis[:formatted])
+        return mpl.ticker.FuncFormatter((x, _) -> string(g(PythonCall.pyconvert(Float64, x))))
+    end
+    fmt = mpl.ticker.ScalarFormatter()
+    if f ≡ :plain
+        fmt.set_scientific(false)
+    elseif f ≡ :scientific
+        fmt.set_powerlimits((0, 0))
+    end
+    return fmt
+end
+
 function _py_set_ticks(sp, ax, ticks, letter)
     ticks ≡ :auto && return
     axis = getproperty(ax, get_attr_symbol(letter, :axis))
@@ -1418,7 +1433,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             if axis[:ticks] ≡ :native # it is easier to reset than to account for this
                 _py_set_lims(ax, sp, axis)
                 pyaxis.set_major_locator(mpl.ticker.AutoLocator())
-                pyaxis.set_major_formatter(mpl.ticker.ScalarFormatter())
+                pyaxis.set_major_formatter(_py_native_formatter(axis))
             elseif has_major_ticks
                 fontProperties = Dict(
                     "math_fontfamily" => _py_get_matching_math_font(axis[:tick_font_family]),

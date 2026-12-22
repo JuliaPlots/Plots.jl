@@ -119,6 +119,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
+  `:scientific` set how they are written, where they were always written by matplotlib (#1595)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
