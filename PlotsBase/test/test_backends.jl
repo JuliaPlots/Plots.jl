@@ -158,7 +158,7 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
             pl,
             tempname() * PlotsBase.ref_name(i),
         )
-        @test filesize(fn) > 1_000
+        @test filesize(fn) > (pkgname ≡ :unicodeplots ? 500 : 1_000)  # a small heatmap is a few lines of text
     end
     !(Sys.islinux() && is_latest("release")) && continue
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
