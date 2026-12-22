@@ -996,6 +996,12 @@ end
             @test occursin("shader={flat corner}", single) && !occursin("matrix plot", single)
         end
         @test occursin("mesh/rows={4}, mesh/cols={2}", tex([0, 1, 3, 7], [2, 5], [1 2 3]; seriestype = :heatmap))
+        # nor does it draw cells of different sizes, evenly spaced ones are left to it
+        meshed(x, y = [1, 2], z = [1 2 3; 4 5 6]; kw...) = occursin("shader={flat corner}", tex(x, y, z; seriestype = :heatmap, kw...))
+        @test meshed([0, 1, 3, 7], [0, 1, 2])
+        @test meshed([1, 2, 4]) && meshed([1, 2, 3], [1, 2, 4], [1 2 3; 4 5 6; 7 8 9])
+        @test meshed([1, 2, 3]; xscale = :log10) && !meshed([1, 10, 100]; xscale = :log10)
+        @test !meshed([1, 2, 3]) && !meshed([0, 1, 2, 3], [0, 1, 2]) && !meshed(0.0f0:0.1f0:0.2f0)
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
         @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
