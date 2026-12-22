@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- a `palette` colors the levels of a `contour`, `contour3d`, `heatmap` or `surface` as categories, as on GR, where
+  PGFPlotsX failed on these and PythonPlot on contours
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or

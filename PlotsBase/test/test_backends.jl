@@ -242,6 +242,17 @@ end
     end
 end
 
+@testset "a palette colors a contour, heatmap or surface by its values as categories" begin
+    x = range(-2, 2, 10)
+    for backend in (:gr, :pythonplot), f in (contour, contourf, contour3d, heatmap, surface)
+        haskey(TEST_BACKENDS, backend === :gr ? :GR : :PythonPlot) && with(backend) do
+            pl = f(x, x, (x, y) -> x^2 + y^2; c = palette(:tab10))
+            @test sprint(show, MIME("image/png"), pl) isa String
+            @test pl[1][1][f === contour || f === contour3d ? :linecolor : :fillcolor] isa PlotsBase.PlotUtils.CategoricalColorGradient
+        end
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
