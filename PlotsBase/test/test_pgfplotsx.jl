@@ -1008,6 +1008,22 @@ end
     end
 end
 
+@testset "PGFPlotsX runs dashes through neighboring segments drawn alike" begin
+    with(:pgfplotsx) do
+        paths(args...; kw...) = length(collect(eachmatch(r"\\addplot", String(last(create_plot(args...; kw...))))))
+        z = repeat(1:2, inner = 4)
+        @test paths(1:8; line_z = z, ls = :dash) == paths(1:8, 1:8, 1:8; line_z = z, ls = :dash) == 2
+        @test paths(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        @test paths(1:8; line_z = z) == 7
+        @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+        # a fill follows its line, while markers and arrows stay on each segment
+        @test paths(1:8; line_z = z, ls = :dash, fillrange = 0) == 2paths(1:8; line_z = z, ls = :dash)
+        @test paths(1:8; line_z = z, ls = :dash, marker = :circle) == paths(1:8; line_z = z, marker = :circle)
+        @test paths(1:8; line_z = z, ls = :dash, arrow = true) == paths(1:8; line_z = z, arrow = true)
+    end
+end
+
 @testset "PGFPlotsX positions legends, titles and colorbars, adds series code and scales colors of negative data" begin
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options

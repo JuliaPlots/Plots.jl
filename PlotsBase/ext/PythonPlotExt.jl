@@ -642,7 +642,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # add lines ?
     if st ∈ _py_line_series && maximum(series[:linewidth]) > 0
-        for (k, segment) in enumerate(series_segments(series, st; check = true))
+        segments = series_segments(series, st; check = true)
+        for (k, segment) in enumerate(DataSeries.join_segments(series, segments, clims, cbar_scale))
             i, rng = segment.attr_index, segment.range
             ax.plot(
                 map(arg -> arg[rng], xyargs)...;
