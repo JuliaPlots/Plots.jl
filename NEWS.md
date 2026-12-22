@@ -123,6 +123,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
+  gradient.
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
