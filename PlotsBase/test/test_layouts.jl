@@ -59,6 +59,12 @@ end
     plot!(pl, rand(10, 3))
     @test [length(sp.series_list) for sp in pl.subplots] == [3, 2, 0]
     @test length(plot(plot(1:2), plot(1:3); layout = (2, 1))) == 2
+    # a twin comes after the title
+    pl = plot(1:2; plot_title = "t")
+    plot!(twinx(pl), 1:3)
+    @test [length(sp.series_list) for sp in pl.subplots] == [1, 0, 1]
+    @test collect(pl) == pl.subplots[[1, 3]] && pl[end] ≡ pl.subplots[3]
+    @test_throws "displays the plot title" plot!(pl, 1:2; subplot = 2)
 end
 
 @testset "Plots.jl/issues/4083" begin
