@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
+  color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)

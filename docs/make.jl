@@ -416,6 +416,8 @@ function generate_graph_attr_markdown()
             "edgelabel_offset",
             "self_edge_size",
             "edge_label_box",
+            "edgecolor",
+            "edgestyle",
         ],
         Aliases = [
             "",
@@ -440,6 +442,8 @@ function generate_graph_attr_markdown()
             "edgelabeloffset, elo",
             "selfedgesize, ses",
             "edgelabelbox, edgelabel_box, elb",
+            "",
+            "",
         ],
         Default = [
             "2",
@@ -464,6 +468,8 @@ function generate_graph_attr_markdown()
             "0.0",
             "0.1",
             "true",
+            ":black",
+            ":solid",
         ],
         Description = [
             "The number of dimensions in the visualization.",
@@ -488,6 +494,8 @@ function generate_graph_attr_markdown()
             "The distance between edge labels and edges.",
             "The size of self edges.",
             "A box around edge labels that avoids intersections between edge labels and the edges that they are labeling.",
+            "The color of the edges: a single color, a vector or row matrix with one color per edge (in the order of `Graphs.edges`, by source then destination for a matrix graph), an `n × n` matrix whose `[s, d]` entry belongs to the edge from \$s\$ to \$d\$, an `(s, d) => color` dictionary, or a function `(s, d, w) -> color`. `edgewidth`, `edgestyle` and `edge_z` take the same forms.",
+            "The line style of the edges, given in the same forms as `edgecolor`.",
         ]
     )
     return open(joinpath(GEN_DIR, "graph_attributes.md"), "w") do md

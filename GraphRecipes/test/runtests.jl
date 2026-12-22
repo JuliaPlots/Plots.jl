@@ -120,6 +120,23 @@ end
         end
     end
 
+    # github.com/JuliaPlots/Plots.jl/issues/5251
+    @testset "edge attributes" begin
+        A = [0 1 1; 1 0 1; 1 1 0]
+        paths(key; kw...) = [s[key] for s in graphplot(A; kw...).series_list if s[:seriestype] ≡ :path]
+        colors = PlotsBase.plot_color.([:red, :green, :blue])
+        red = first(colors)
+        @test paths(:linecolor; edgecolor = colors) == colors
+        @test paths(:linecolor; edgecolor = permutedims(colors)) == colors
+        @test paths(:linewidth; edgewidth = [1, 2, 3]) == [1, 2, 3]
+        @test paths(:linestyle; edgestyle = [:dash, :dot, :solid]) == [:dash, :dot, :solid]
+        @test paths(:line_z; edge_z = [1, 2, 3]) == [1, 2, 3]
+        @test paths(:linecolor; edgecolor = colorant"red") == fill(red, 3)
+        @test paths(:linewidth; edgewidth = 3) == [3, 3, 3]
+        @test paths(:linecolor; edgecolor = [red]) == fill(red, 3)
+        @test_throws "got 2 values for 3 edges" graphplot(A; edgecolor = colors[1:2])
+    end
+
     @testset "stress" begin
         # summed over every pair of nodes, where it used to loop over the axes of `X`
         X = ([0.0, 1.0, 3.0], [0.0, 0.0, 0.0])

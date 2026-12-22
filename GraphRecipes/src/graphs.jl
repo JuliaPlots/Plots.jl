@@ -283,6 +283,10 @@ edgestyle = :solid
 trim = false
 ```
 
+`edgecolor`, `edgewidth`, `edgestyle` and `edge_z` take a single value, a vector or row matrix with one value per
+edge (in the order of `Graphs.edges`, by source then destination for a matrix `g`), an `n × n` matrix whose `[s, d]`
+entry belongs to the edge `s -> d`, an `(s, d) => value` dictionary, or a function `(s, d, w) -> value`.
+
 See the [documentation](https://docs.juliaplots.org/stable/GraphRecipes/introduction/) for
 more details.
 """
