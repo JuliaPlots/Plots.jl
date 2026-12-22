@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `boxplot` takes two quantiles as `whisker_range`, as `whisker_range = (0.05, 0.95)`, for the ends of the
+  whiskers, where it only took a multiple of the interquartile range (#5415)
 - StatsPlots: `covellipse` takes a 2d `MvNormal`, as `covellipse(MvNormal(μ, Σ))`, where it only took `μ` and `Σ`
   (#5392)
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as

@@ -558,6 +558,24 @@ end
         @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
         @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
     end
+
+    # whiskers at two quantiles (#5415)
+    with(:gr) do
+        y = collect(1.0:101)
+        box, out = boxplot(y; whisker_range = (0.05, 0.9))[1].series_list
+        @test extrema(filter(isfinite, box[:y])) == (6, 91)
+        @test out[:y] == [1:5; 92:101]
+        sl = boxplot(y; whisker_range = (0.05, 0.9), outliers = false)[1].series_list
+        @test !any(s -> s[:seriestype] ≡ :scatter, sl)
+        inner = boxplot(y; whisker_range = (0.4, 0.6))[1][1]
+        @test extrema(filter(isfinite, inner[:y])) == (26, 76)
+        w = [ones(100); 100]
+        ws = filter(isfinite, boxplot(y; weights = w, whisker_range = (0.05, 0.9))[1][1][:y])
+        @test collect(extrema(ws)) ≈ quantile(y, weights(w), [0.05, 0.9])
+        for r in ((5, 95), (0.9, 0.1), (0.1, 0.5, 0.9))
+            @test_throws ArgumentError boxplot(y; whisker_range = r)
+        end
+    end
 end
 
 @testset "groupedboxplot / groupeddotplot" begin
