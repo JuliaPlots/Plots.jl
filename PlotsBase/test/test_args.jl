@@ -57,6 +57,15 @@ foo = Foo(x, sin.(x))
     @test sp[:yaxis][:guide_font_size] == 20 && sp[:xaxis][:guide_font_size] == 11 && p[:plot_title_font_size] == 18
     @test plot(1:3; title = text("T", 12), title_font_size = 9)[1][:title_font_size] == 9
     @test occursin("#ff0000", sprint(show, MIME("image/svg+xml"), plot(1:3; title = text("T", 12, :red), xlabel = text("X", 10))))
+    p = plot(rand(10, 3); layout = 3, title = ["x" text("b", 20, :blue) text("c", :left)], xlabel = [text("X", 15) "q" "r"])
+    @test [sp[:title] for sp in p.subplots] == ["x", "b", "c"]
+    @test [sp[:title_font_size] for sp in p.subplots] == [14, 20, 14]
+    @test [sp[:title_font_color] for sp in p.subplots][2] == colorant"blue"
+    @test [sp[:title_font_halign] for sp in p.subplots][3] == :left
+    @test [sp[:xaxis][:guide] for sp in p.subplots] == ["X", "q", "r"]
+    @test [sp[:xaxis][:guide_font_size] for sp in p.subplots] == [15, 11, 11]
+    p = plot(rand(10, 2); layout = 2, title = permutedims([text("a", :red), text("b")]))
+    @test [sp[:title] for sp in p.subplots] == ["a", "b"] && p[1][:title_font_color] == colorant"red"
     @test_logs (:warn, "Skipped minorgrid arg foo.") plot(1:3; minorgrid = :foo)
 end
 
