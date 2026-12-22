@@ -415,10 +415,10 @@ if (color = get(series, :fillcolor, nothing)) |> is_valid_cgrad_color
 else
     nothing
 end
-# a single color fills the heatmap with that color, as in the other backends
-_py_heatmapcolormap(series::Series) =
-if (color = get(series, :fillcolor, nothing)) isa Colorant
-    _py_colormap(_py_cgrad([color, color], get_fillalpha(series)))
+# a single color fills a heatmap or surface with that color and a palette gives categories, as in the other backends
+_py_surfacecolormap(series::Series) =
+if (color = get(series, :fillcolor, nothing)) isa Union{Colorant, PlotUtils.ColorPalette}
+    _py_colormap(_py_cgrad(_as_gradient(color), get_fillalpha(series)))
 else
     _py_fillcolormap(series)
 end
@@ -807,7 +807,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             y,
             _py_mask_nans(z);
             # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
-            cmap = _py_heatmapcolormap(series),
+            cmap = _py_surfacecolormap(series),
             zorder,
             alpha = PlotsBase.heatmap_alpha(series, z),
             label,
@@ -926,7 +926,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                         _py_shading(series[:fillcolor], _py_handle_surface(series[:fill_z]))
                     extrakw[:shade] = false
                 else
-                    extrakw[:cmap] = _py_fillcolormap(series)
+                    extrakw[:cmap] = _py_surfacecolormap(series)
                 end
             end
             rstride, cstride = series[:stride]
@@ -951,7 +951,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     y,
                     z,
                     levelargs...;
-                    cmap = _py_fillcolormap(series),
+                    cmap = _py_surfacecolormap(series),
                     offset,  # where to draw the contour plane
                     zdir,
                 ) |> push_h
@@ -962,7 +962,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 x,
                 y,
                 z;
-                cmap = _py_fillcolormap(series),
+                cmap = _py_surfacecolormap(series),
                 edgecolor,
                 linewidth,
                 zorder,

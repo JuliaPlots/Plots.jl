@@ -995,6 +995,14 @@ end
         @test occursin("levels={-0.5,0.0,0.5}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = [-0.5, 0, 0.5]))
         # a number of levels spreads them over `clims`, pgfplots fails on levels beyond them
         @test occursin("levels={-2.0,-1.0,0.0,1.0,2.0}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, levels = 3, clims = (-2, 2)))
+        # the colorbar of filled contours has flat bands with edges at the levels
+        cbsamples(; kw...) = parse(Int, match(r"samples=\{(\d+)\}", tex(r, r, (x, y) -> x * y; seriestype = :contourf, kw...))[1])
+        @test cbsamples(levels = 3, clims = (-2, 2)) == 5  # four cells
+        @test cbsamples(levels = [-2, -1, 0, 0.5, 2], clims = (-2, 2)) == 9  # edges at multiples of 1/8
+        # the data reaches beyond the levels, the bar spans the data and the edges sit at 1/4, 3/8, 1/2, 9/16, 3/4
+        @test occursin("samples={17}", tex(-2:2, -2:2, (x, y) -> x * y; seriestype = :contourf, levels = [-2, -1, 0, 0.5, 2]))
+        @test occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :contourf))
+        @test !occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :heatmap))
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end

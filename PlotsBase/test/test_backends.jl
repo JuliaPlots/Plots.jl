@@ -220,6 +220,28 @@ end
     end
 end
 
+@testset "PythonPlot fills a surface with a single color" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for pl in (surface(rand(4, 4); c = :blue), surface(rand(4), rand(4), rand(4); c = :blue))
+            show(IOBuffer(), MIME("image/png"), pl)
+            cmap = first(pl[1][1][:serieshandle]).get_cmap()
+            colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.0, 0.5, 1.0])))
+            @test all(row -> row == [0, 0, 1, 1], eachrow(colors))
+        end
+    end
+end
+
+@testset "PythonPlot draws a heatmap with a palette in its categories" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(rand(1:4, 5, 5); c = palette(:tab10, 4))
+        show(IOBuffer(), MIME("image/png"), pl)
+        cmap = first(pl[1][1][:serieshandle]).get_cmap()
+        colors = PythonPlot.pyconvert(Matrix{Float64}, cmap(PythonPlot.pylist([0.1, 0.4, 0.6, 0.9])))
+        rgb = reduce(vcat, [Float64[c.r c.g c.b] for c in palette(:tab10, 4)])
+        @test colors[:, 1:3] ≈ rgb atol = 0.01
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -941,12 +963,14 @@ end
         plain = png(surface(x, y, z; kw...))
         @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
-        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
         r, θ = range(0, 1, 5), range(0, 2π, 9)
         X, Y = r .* cos.(θ'), r .* sin.(θ')
         Z = X .^ 2 .- Y .^ 2 .+ 2
-        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
+        plain = png(surface(X, Y, Z; kw...))
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) != plain
     end
 end
 
@@ -1189,6 +1213,27 @@ end
         c = PlotsBase.get_colorgradient(pl[1][1])[5 / 8]
         @test GR.inqcolor(1_000) == sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
         @test GR.inqcolor(1_052) == GR.inqcolor(1_255)
+    end
+end
+
+@testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        rgb(c) = sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
+        function colored_as(norm; kw...)
+            pl = surface(1:4, 1:4, (x, y) -> 10.0^x; zscale = :log10, kw...)
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            clims = PlotsBase.Commons.get_clims(sp)
+            GRExt.gr_set_gradient(sp[1])
+            GRExt.gr_set_surface_gradient(sp[1], clims)
+            # the color a third up the z axis, which is z = 10^(1 + 3 / 3) on the log axis
+            return GR.inqcolor(1_000 + 85) == rgb(PlotsBase.get_colorgradient(sp[1])[norm(clims)])
+        end
+        # a linear colorbar colors by z itself, as a heatmap does
+        @test colored_as(cl -> (10^2 - cl[1]) / (cl[2] - cl[1]))
+        @test !colored_as(cl -> 1 / 3)
+        @test colored_as(cl -> 1 / 3; colorbar_scale = :log10)
     end
 end
 
@@ -1953,6 +1998,18 @@ end
     end
 end
 
+@testset "GR leaves no file behind when drawing throws (#3513)" begin
+    with(:gr) do
+        pl = plot(1:3; annotations = (1, 2, 3, "a z coordinate in 2d"))
+        mktempdir() do dir
+            withenv("TMPDIR" => dir, "TMP" => dir, "TEMP" => dir) do
+                @test_throws Exception show(devnull, MIME("image/png"), pl)
+                @test isempty(readdir(dir))
+            end
+        end
+    end
+end
+
 @testset "GR draws only the heatmap cells within the axis limits (#2816)" begin
     GRExt = Base.get_extension(PlotsBase, :GRExt)
     e = 0.5:1:20.5
@@ -1970,5 +2027,8 @@ end
         a = rand(20, 20)
         @test png(heatmap(1:20, 1:20, z; fillalpha = a, kw...)) ==
             png(heatmap(1:10, 1:20, z[:, 1:10]; fillalpha = a[:, 1:10], kw...))
+        # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
+        kw = (; kw..., xflip = true)
+        @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
     end
 end
