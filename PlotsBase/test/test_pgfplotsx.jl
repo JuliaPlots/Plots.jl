@@ -532,6 +532,13 @@ with(:pgfplotsx) do
         @test occursin("µ", style["yticklabels"]) && !style["scaled y ticks"]
         axis = first(get_pgf_axes(plot(1:3, [1.0e-6, 1.0e-3, 1]; yscale = :log10, yformatter = :si)))
         @test axis["yticklabels"] == "{1µ,10µ,100µ,1m,10m,100m,1}"
+        # `:none` keeps the ticks without labels, also on a log axis
+        axis = first(get_pgf_axes(plot(1:3, [1, 10, 100]; yscale = :log10, formatter = :none)))
+        @test axis["xticklabels"] == "{,,,,}" && axis["yticklabels"] == "{,,}"
+        style = first(get_pgf_axes(heatmap([1 2; 3 4]; colorbar_formatter = :none)))["colorbar style"]
+        @test occursin(r"^\{,*\}$", style["yticklabels"])
+        axis = first(get_pgf_axes(plot(1:3; proj = :polar, formatter = :none)))
+        @test occursin(r"^\{,*\}$", axis["xticklabels"])
 
         # a log colorbar scale maps the colors, not only the labels
         z = reshape(collect(0.01:0.01:1), 10, 10)
@@ -1002,6 +1009,14 @@ end
     with(:pgfplotsx) do
         tex(args...; kw...) = String(last(create_plot(args...; kw...)))
         @test occursin("{Big title}", tex(plot(1:3), plot(1:3); plot_title = "Big title"))
+        let t = tex(plot(1:3), plot(1:3); plot_xlabel = "shared time", plot_ylabel = "shared value")
+            @test occursin("{shared value}", t)
+            # below the plots, so at a negative height
+            @test occursin(r"at \([\d.]+mm,-[\d.]+mm\) \{shared time\}", t)
+        end
+        let t = tex(plot(plot(1:3), plot(1:3; plot_title = "inner"); layout = (2, 1)))
+            @test occursin(r"at \([\d.]+mm,-[\d.]+mm\) \{inner\}", t)
+        end
         @test all(side -> occursin("Stealth", tex(1:3; arrow = arrow(:closed, side))), (:head, :tail, :both))
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
@@ -1018,6 +1033,16 @@ end
         @test !occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :heatmap))
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
+    end
+end
+
+@testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
+    with(:pgfplotsx) do
+        x = range(-2, 2, 10)
+        for f in (contour, contourf, contour3d, heatmap, surface)
+            pl = f(x, x, (x, y) -> x^2 + y^2; c = palette(:tab10))
+            @test occursin("piecewise const", sprint(show, MIME("application/x-tex"), pl))
+        end
     end
 end
 
@@ -1038,6 +1063,12 @@ end
         # a log scale leaves out what is not positive
         opts = axis_options(r, r, [-1 1 2; 3 4 5; 6 7 8]; seriestype = :heatmap, colorbar_scale = :log10)
         @test (opts["point meta min"], opts["point meta max"]) == (0, log10(8))
+        # its powers are labelled in math mode, whatever the formatter
+        for formatter in (:plain, identity)
+            cbar = axis_options(r, r, [1 10 100; 1 10 100; 1 10 100]; seriestype = :heatmap, colorbar_scale = :log10, colorbar_formatter = formatter)["colorbar style"]
+            @test cbar["yticklabels"] == "{\$10^{0}\$,\$10^{1}\$,\$10^{2}\$}"
+        end
+        @test axis_options(r; xscale = :log10, xticks = [1], xformatter = :plain)["xticklabels"] == "{\$10^{0}\$}"
 
         series = last(only(get_pgf_axes(plot(r; extra_kwargs = Dict(:series => Dict(:add => "\\node at (0,0) {x};"))))).contents)
         @test occursin("\\node at (0,0) {x};", sprint(PGFPlotsX.print_tex, series))
