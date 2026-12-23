@@ -472,8 +472,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             sp_w > 0mm && push!(axis_opt, "width" => string(ax_w))
             sp_h > 0mm && push!(axis_opt, "height" => string(ax_h))
             # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
-            # as must one with an inset in data coordinates, and the inset itself, for the two to line up
-            exact = PlotsBase.isdatainset(sp) || any(s -> parent(s) ≡ sp && PlotsBase.isdatainset(s), plt.inset_subplots)
+            # as must one with an inset in data coordinates, its twins and the inset itself, for them to line up
+            exact = PlotsBase.isdatainset(sp) || any(s -> PlotsBase.isdatainset(s) && s.parent ∈ PlotsBase.twins(sp), plt.inset_subplots)
             (exact || pgfx_bare_axis(sp)) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)

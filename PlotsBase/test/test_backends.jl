@@ -1743,6 +1743,11 @@ end
         end
         @test position(child) ≈ expected(position(parent))
         @test all(a -> haskey(a.options, "scale only axis"), (parent, child))
+        # a twin of the parent keeps to its size
+        pl = plot(1:3)
+        plot!(twinx(pl), 3:-1:1)
+        plot!(pl, 1:3; inset = (1, (x = (1, 2), y = (1, 2))), subplot = 3)
+        @test count("scale only axis", sprint(show, MIME("application/x-tex"), pl)) == 3
     end
     haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotly) do
         layout = PlotsBase.plotly_layout(inset())
