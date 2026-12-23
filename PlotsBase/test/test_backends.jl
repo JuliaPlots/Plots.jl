@@ -390,6 +390,26 @@ end
     end
 end
 
+@testset "GR draws the angle ticks of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        quarters = 0:(π / 2):(3π / 2)
+        given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
+        @test given != polar()
+        @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a full turn lands on the first tick, which keeps its label
+        @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
+        @test polar(; xformatter = x -> "a") != polar()
+        # the formatter takes radians
+        degrees = 0:45:315
+        @test polar(; xformatter = x -> string(round(Int, rad2deg(x)))) ==
+            polar(; xticks = (deg2rad.(degrees), string.(degrees)))
+        # no ticks, no spokes either
+        @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
+        @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
+    end
+end
+
 @testset "`formatter = :none` on PythonPlot" begin
     z = [1 2; 3 4]
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
