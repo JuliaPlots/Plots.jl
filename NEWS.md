@@ -136,6 +136,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
+  function as well, where LaTeX failed with `Missing $ inserted`
 - UnicodePlots backend: a `heatmap` shows every cell whatever the coordinates of its grid, where rows and columns came out
   black, as all of `heatmap(10:10:30, 10:10:20, z)`
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic

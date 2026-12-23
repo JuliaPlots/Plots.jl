@@ -398,7 +398,11 @@ function pgfx_colorbar_samples(levels, cmin, cmax)
 end
 
 PlotsBase.labelfunc(scale::Symbol, backend::PGFPlotsXBackend) =
+if scale in _log_scales
+    x -> "\$$(PlotsBase.labelfunc_tex(scale)(x))\$"  # a power needs math mode
+else
     PlotsBase.labelfunc_tex(scale)
+end
 
 pgfx_halign(k) = (left = "left", hcenter = "center", center = "center", right = "right")[k]
 
