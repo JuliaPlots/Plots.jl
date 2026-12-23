@@ -1031,6 +1031,11 @@ end
         @test occursin("samples={17}", tex(-2:2, -2:2, (x, y) -> x * y; seriestype = :contourf, levels = [-2, -1, 0, 0.5, 2]))
         @test occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :contourf))
         @test !occursin("colorbar sampled", tex(r, r, (x, y) -> x * y; seriestype = :heatmap))
+        # a categorical gradient keeps its last color, the bar has flat bands with edges at the categories
+        c = cgrad([:red, :green, :blue], [0.25, 0.5]; categorical = true)
+        categories = tex(r, r, (x, y) -> x * y; seriestype = :heatmap, c)
+        @test occursin("rgb(1.00000000)=(0.00000000,0.00000000,1.00000000)", categories)
+        @test occursin("samples={5}", categories)
         @test count("addplot", tex(1:3; fillrange = (0, [2, 2, 2]))) == count("addplot", tex(1:3, 1:3, 1:3; fillrange = 0)) == 2
         @test occursin("yticklabels={{10^{1},10^{2}}}", tex(1:3; yscale = :log10, yticks = ([1, 2], ["10^1", "10^2"])))
     end
