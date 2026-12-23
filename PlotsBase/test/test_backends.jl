@@ -351,6 +351,22 @@ end
     end
 end
 
+@testset "PythonPlot runs dashes through neighboring segments drawn alike" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function paths(args...; kw...)
+            pl = plot(args...; kw...)
+            show(IOBuffer(), MIME("image/png"), pl)
+            return PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+        end
+        z = repeat(1:2, inner = 4)
+        @test paths(1:8; line_z = z, ls = :dash) == 2
+        @test paths(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        @test paths(1:8; line_z = z) == 7
+        @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)

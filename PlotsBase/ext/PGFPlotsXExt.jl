@@ -782,6 +782,11 @@ end
 function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, opt)
     # treat segments
     segments = collect(series_segments(series, series[:seriestype]; check = true))
+    # markers and arrows are drawn with each segment, so those stay as they are
+    if opt[:markershape] ≡ :none && !(opt[:arrow] isa Arrow)
+        filled = opt[:fillrange] ≢ nothing
+        segments = DataSeries.join_segments(series, segments, get_clims(series[:subplot]); filled)
+    end
     for (k, segment) in enumerate(segments)
         i, rng = segment.attr_index, segment.range
         segment_opt = pgfx_linestyle(opt, i)

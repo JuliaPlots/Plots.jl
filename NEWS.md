@@ -136,6 +136,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
+  attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
