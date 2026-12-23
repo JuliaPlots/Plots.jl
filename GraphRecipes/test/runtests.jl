@@ -9,6 +9,7 @@ using StableRNGs
 using Logging
 using Graphs
 using Multigraphs
+using SimpleWeightedGraphs
 using Plots
 using Test
 using Gtk  # for popup
@@ -110,6 +111,15 @@ end
         end
     end
 
+    # github.com/JuliaPlots/Plots.jl/issues/5243
+    @testset "weights of a graph" begin
+        g = SimpleWeightedDiGraph([1, 2, 2], [2, 1, 3], [2.0, 5.0, 3.0])
+        @test GraphRecipes.get_source_destiny_weight(g) == ([1, 2, 2], [2, 1, 3], [2.0, 5.0, 3.0])
+        pl = graphplot(g; edgewidth = (s, d, w) -> w)
+        @test [s[:linewidth] for s in pl.series_list if s[:seriestype] ≡ :path] == [2, 5, 3]
+        @test GraphRecipes.get_source_destiny_weight(path_digraph(3))[3] == [1.0, 1.0]
+    end
+
     # github.com/JuliaPlots/Plots.jl/issues/5196
     @testset "no edges" begin
         nodes(pl) = only(s for s in pl.series_list if s[:seriestype] ≡ :scatter)[:x]
@@ -118,6 +128,23 @@ end
             @test length(nodes(graphplot(SimpleGraph(n)))) == n
             @test all(isfinite, nodes(graphplot(SimpleGraph(n))))
         end
+    end
+
+    # github.com/JuliaPlots/Plots.jl/issues/5251
+    @testset "edge attributes" begin
+        A = [0 1 1; 1 0 1; 1 1 0]
+        paths(key; kw...) = [s[key] for s in graphplot(A; kw...).series_list if s[:seriestype] ≡ :path]
+        colors = PlotsBase.plot_color.([:red, :green, :blue])
+        red = first(colors)
+        @test paths(:linecolor; edgecolor = colors) == colors
+        @test paths(:linecolor; edgecolor = permutedims(colors)) == colors
+        @test paths(:linewidth; edgewidth = [1, 2, 3]) == [1, 2, 3]
+        @test paths(:linestyle; edgestyle = [:dash, :dot, :solid]) == [:dash, :dot, :solid]
+        @test paths(:line_z; edge_z = [1, 2, 3]) == [1, 2, 3]
+        @test paths(:linecolor; edgecolor = colorant"red") == fill(red, 3)
+        @test paths(:linewidth; edgewidth = 3) == [3, 3, 3]
+        @test paths(:linecolor; edgecolor = [red]) == fill(red, 3)
+        @test_throws "got 2 values for 3 edges" graphplot(A; edgecolor = colors[1:2])
     end
 
     @testset "stress" begin

@@ -23,9 +23,9 @@
 
     # GR is used during tests and it correctly overrides `labelfunc`, but PGFPlotsX did not
     with(:pgfplotsx) do
-        @test PlotsBase.get_labels(:auto, 1:3, :log10) == ["10^{1}", "10^{2}", "10^{3}"]
-        @test PlotsBase.get_labels(:auto, 1:3, :log2) == ["2^{1}", "2^{2}", "2^{3}"]
-        @test PlotsBase.get_labels(:auto, 1:3, :ln) == ["e^{1}", "e^{2}", "e^{3}"]
+        @test PlotsBase.get_labels(:auto, 1:3, :log10) == ["\$10^{1}\$", "\$10^{2}\$", "\$10^{3}\$"]
+        @test PlotsBase.get_labels(:auto, 1:3, :log2) == ["\$2^{1}\$", "\$2^{2}\$", "\$2^{3}\$"]
+        @test PlotsBase.get_labels(:auto, 1:3, :ln) == ["\$e^{1}\$", "\$e^{2}\$", "\$e^{3}\$"]
         @test PlotsBase.get_labels(:latex, 1:3, :log10) ==
             ["\$10^{1}\$", "\$10^{2}\$", "\$10^{3}\$"]
         @test PlotsBase.get_labels(:latex, 1:3, :log2) ==
@@ -581,6 +581,16 @@ end
     # github.com/JuliaPlots/Plots.jl/issues/4475
     pl = plot(100:100:300, hcat([1, 2, 4], [-1, -2, -4]); yformatter = :none)
     @test pl[1][:yaxis][:formatter] ≡ :none
+    # each tick keeps its place with an empty label, and no room is left for the labels
+    pl = plot(["a", "b"], 1:2; formatter = :none)
+    for letter in (:x, :y)
+        ticks, labels = PlotsBase.get_ticks(pl[1], letter)
+        @test !isempty(ticks) && labels == fill("", length(ticks))
+        axis = pl[1][PlotsBase.Commons.get_attr_symbol(letter, :axis)]
+        @test PlotsBase.tick_padding(pl[1], axis) == 0PlotsBase.mm
+    end
+    ticks, labels = PlotsBase.get_colorbar_ticks(heatmap([1 2; 3 4]; colorbar_formatter = :none)[1])
+    @test !isempty(ticks) && labels == fill("", length(ticks))
 end
 
 @testset "formatters" begin
