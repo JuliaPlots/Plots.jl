@@ -136,6 +136,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
+  and `showaxis`, where they were written to keys plotly does not read.
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
