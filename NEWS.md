@@ -136,6 +136,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
+  projection, where the hidden faces covered them
 - `plot(p1, p2; plot_title = "t")` keeps the `plot_title` of each plot above it, within the new one, where only one of
   the titles was shown (#2689)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
