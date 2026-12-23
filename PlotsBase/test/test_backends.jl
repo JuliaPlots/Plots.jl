@@ -2173,6 +2173,23 @@ end
     end
 end
 
+@testset "GR draws a wireframe with matrices for x and y" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        u, v = range(0, 2π, 7), range(0, π, 5)
+        X = [cos(a) * sin(b) for b in v, a in u]
+        Y = [sin(a) * sin(b) for b in v, a in u]
+        Z = [cos(b) for b in v, a in u]
+        # a cell of a curvilinear grid each, filled with the background and outlined
+        @test count("fill=\"#ffffff\"", svg(wireframe(X, Y, Z))) ≥ 24
+        # a rectangular grid is drawn as from vectors
+        xs, ys, zs = 1:3, 1:4, [i + j^2 for j in 1:4, i in 1:3]
+        xg, yg = [i for j in ys, i in xs], [j for j in ys, i in xs]
+        lines(pl) = [m.match for m in eachmatch(r" (?:points|d)=\"[^\"]*\"", svg(pl))]
+        @test lines(wireframe(xg, yg, zs)) == lines(wireframe(xs, ys, zs))
+    end
+end
+
 @testset "GR draws the front faces of a mesh3d last" begin
     with(:gr) do
         cns = ([0, 0, 0, 1], [1, 2, 3, 2], [2, 3, 1, 3])
