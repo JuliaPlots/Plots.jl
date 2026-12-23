@@ -569,6 +569,12 @@ end
     # the histograms in the right column lie along y, github.com/JuliaPlots/Plots.jl/issues/5007
     right = filter(sp -> any(s -> s[:permute] ≢ :none, sp.series_list), pl.subplots)
     @test length(right) == 4 && all(sp -> first(xlims(sp)) == 0, right)
+
+    with(:gr) do
+        margins(pl) = [sp[:margin] for sp in pl.subplots]
+        @test all(==(PlotsBase.mm), margins(corrplot(M)))
+        @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
+    end
 end
 
 @testset "boxplot / dotplot / violin" begin

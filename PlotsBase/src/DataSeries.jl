@@ -292,6 +292,28 @@ function series_segments(series::Series, seriestype::Symbol = :path; check = fal
     return segments
 end
 
+# backends start the dashes anew at each path, so dashed neighbors drawn alike are joined into one
+function join_segments(series::Series, segments, clims, cbar_scale = :identity; filled = false)
+    look(i) = (
+        get_linestyle(series, i),
+        get_linewidth(series, i),
+        get_linecolor(series, clims, i, cbar_scale),
+        get_linealpha(series, i),
+        filled ? (get_fillcolor(series, clims, i, cbar_scale), get_fillstyle(series, i), get_fillalpha(series, i)) : nothing,
+    )
+    joined = SeriesSegment[]
+    for segment in segments
+        i, rng = segment.attr_index, segment.range
+        prev = isempty(joined) ? nothing : last(joined)
+        if prev ≢ nothing && last(prev.range) == first(rng) && get_linestyle(series, i) ≢ :solid && look(prev.attr_index) == look(i)
+            joined[end] = SeriesSegment(first(prev.range):last(rng), prev.attr_index)
+        else
+            push!(joined, segment)
+        end
+    end
+    return joined
+end
+
 PlotsBase.attr(series::Series, k::Symbol) = series.plotattributes[k]
 PlotsBase.attr!(series::Series, v, k::Symbol) = (series.plotattributes[k] = v)
 function PlotsBase.attr!(series::Series; kw...)

@@ -210,6 +210,8 @@ macro extension_static(be_type, be)
             push!(PlotsBase._initialized_backends, $be_sym)
             ccall(:jl_generating_output, Cint, ()) == 1 && return
             PlotsBase.extension_init($be_type())  # runtime init, incompatible with precompilation
+            # activate the default backend as soon as its package is loaded
+            PlotsBase.backend_name() ≡ :none && PlotsBase.default_backend_name() ≡ $be_sym && PlotsBase.default_backend()
             return @debug $("Initialized $be_type in PlotsBase; run `$be()` to activate it.")
         end
     end |> esc
