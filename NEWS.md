@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
+  plot with many colors, such as one with `marker_z`
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,

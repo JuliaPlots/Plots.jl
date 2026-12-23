@@ -613,6 +613,14 @@ end
     end
 end
 
+@testset "GR keeps the color of the outer circle of a polar plot" begin
+    with(:gr) do
+        # the many colors of the markers once took the color index of the circle
+        pl = plot(scatter(1:20; marker_z = 1:20), plot(1:3; proj = :polar))
+        @test occursin("#eeeeee", sprint(show, MIME("image/svg+xml"), pl))
+    end
+end
+
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
