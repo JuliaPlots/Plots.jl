@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
 - `plot_xlabel` and `plot_ylabel` add a label below and left of the subplots, as `plot_title` adds one above them, with
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
   `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
