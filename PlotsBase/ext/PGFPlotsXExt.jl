@@ -946,19 +946,25 @@ function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func
     z = opt[:z]
     # a mesh through the centers and the outer edges, shaded linearly between its points
     interpolate = series[:interpolate] && !ispolar(series) && opt[:x] isa AVec
+    # `matrix plot*` needs two rows and columns, a mesh through the edges of the cells takes any number
+    thin = !interpolate && 1 in size(z)
+    scale(letter) = series[:subplot][get_attr_symbol(letter, :axis)][:scale]
     if interpolate
-        scale(letter) = series[:subplot][get_attr_symbol(letter, :axis)][:scale]
         x, y, z = PlotsBase.heatmap_interpolation_grid(opt[:x], scale(:x), opt[:y], scale(:y), Array(z))
+    elseif thin
+        x, y = PlotsBase.heatmap_edges(opt[:x], scale(:x), opt[:y], scale(:y), size(z), ispolar(series))
+        z = Array(z)[[axes(z, 1); end], [axes(z, 2); end]]
     end
     push!(
         series_opt,
-        (interpolate ? "surf" : "matrix plot*") => nothing,
+        (interpolate || thin ? "surf" : "matrix plot*") => nothing,
         "mesh/rows" => length(x),
         "mesh/cols" => length(y),
         "point meta" => "\\thisrow{meta}",
         "opacity" => something(PlotsBase.uniform_fillalpha(series), 1.0),
     )
     interpolate && push!(series_opt, "shader" => "interp")
+    thin && push!(series_opt, "shader" => "flat corner")
     args = surface_to_vecs(x, y, z)
     sf = pgfx_colorbar_scale_func(series[:subplot])
     meta = map(r -> any(!isfinite, r) ? NaN : sf(r[3]), zip(args...))
