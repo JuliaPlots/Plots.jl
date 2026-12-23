@@ -136,6 +136,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- UnicodePlots backend: a `heatmap` shows every cell whatever the coordinates of its grid, where rows and columns came out
+  black, as all of `heatmap(10:10:30, 10:10:20, z)`
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
 - `plot(p1, p2; plot_title = "t")` keeps the `plot_title` of each plot above it, within the new one, where only one of

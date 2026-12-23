@@ -323,7 +323,23 @@ function addUnicodeSeries!(
             end
             return UnicodePlots.contourplot(x, y, z; kw..., levels)
         elseif st ≡ :heatmap
-            return UnicodePlots.heatmap(z; fix_ar = fix_ar, kw...)
+            # UnicodePlots places the cells at their indices, so the axis limits can only crop `z`
+            (cols, xs), (rows, ys) = map((x, y), (:x, :y), reverse(size(z))) do v, letter, n
+                # `v` holds the edges of the cells when it is longer than `z`
+                centers = length(v) > n ? (v[begin:(end - 1)] .+ v[(begin + 1):end]) ./ 2 : v
+                lmin, lmax = axis_limits(sp, letter)
+                shown = findall(c -> lmin ≤ c ≤ lmax, centers)
+                shown, centers[shown]
+            end
+            hm = UnicodePlots.heatmap(z[rows, cols]; fix_ar, kw..., xlim = (0, 0), ylim = (0, 0))
+            if !isempty(rows) && !isempty(cols)  # label the corners with the coordinates, not the indices
+                label(v) = UnicodePlots.nice_repr(v, hm)
+                UnicodePlots.label!(hm, :bl, label(first(xs)))
+                UnicodePlots.label!(hm, :br, label(last(xs)))
+                UnicodePlots.label!(hm, :l, 1, label(last(ys)))
+                UnicodePlots.label!(hm, :l, UnicodePlots.nrows(hm.graphics), label(first(ys)))
+            end
+            return hm
         end
     elseif st in (:surface, :wireframe)  # 3D
         colormap = get(se_kw, :colormap, :none)
