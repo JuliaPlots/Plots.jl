@@ -138,6 +138,7 @@
 ### Fixed
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
+- PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
   ignored unless `colorbar_ticks` were given.
