@@ -974,7 +974,7 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
             ArgumentError |>
             throw
     end
-    fill = if opt[:fill_z] ≡ nothing && !(opt[:fillcolor] isa AVec)
+    fill = if opt[:fill_z] ≡ nothing && !(opt[:fillcolor] isa Union{AVec, ColorPalette})
         ("patch table" => join(ptable .* "\\\\", "\n        "), "fill" => single_color(opt[:fillcolor]))
     else
         # a color for each face, after a header, as pgfplots takes a first row that isn't numeric for one
@@ -988,12 +988,14 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
             "mesh/color input" => "explicit",
         )
     end
+    lc = single_color(get_linecolor(series))
     push!(
         series_opt,
+        "color" => lc,
         "patch" => nothing,
         "table/row sep" => "\\\\",
         fill...,
-        "faceted color" => single_color(opt[:linecolor]),
+        "faceted color" => lc,
         "opacity" => something(get_fillalpha(series), 1.0),
         "draw opacity" => something(get_linealpha(series), 1.0),
     )

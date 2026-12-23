@@ -212,6 +212,19 @@ with(:pgfplotsx) do
         @test opt["fill"] isa PlotsBase.Colorant && opt["faceted color"] isa PlotsBase.Colorant
     end
 
+    @testset "mesh3d with a palette" begin
+        cols = [palette(:tab10)[i] for i in 1:2]
+        rgb(c) = "rgb=$(Float64(c.r)),$(Float64(c.g)),$(Float64(c.b))"
+        for (fill_z, faces) in ((nothing, cols), ([1, 2], [palette(:tab10)[1], palette(:tab10)[10]]))
+            pl = mesh3d([0, 1, 1, 0], [0, 0, 1, 1], zeros(4); connections = [(1, 2, 3), (1, 3, 4)], c = palette(:tab10), fill_z)
+            opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test split(opt["patch table with point meta"], r"\\\\\s*"; keepempty = false) ==
+                ["i j k c", "0 1 2 " * rgb(faces[1]), "0 2 3 " * rgb(faces[2])]
+            @test opt["color"] == opt["faceted color"] == PlotsBase.plot_color(cols[1])
+            @test occursin("patch table with point meta", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+
     @testset "mesh3d colored face by face (#3480)" begin
         pl = mesh3d(
             [0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5);

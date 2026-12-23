@@ -136,6 +136,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
 - UnicodePlots backend: a `heatmap` shows every cell whatever the coordinates of its grid, where rows and columns came out
