@@ -212,6 +212,19 @@ with(:pgfplotsx) do
         @test opt["fill"] isa PlotsBase.Colorant && opt["faceted color"] isa PlotsBase.Colorant
     end
 
+    @testset "mesh3d with a palette" begin
+        cols = [palette(:tab10)[i] for i in 1:2]
+        rgb(c) = "rgb=$(Float64(c.r)),$(Float64(c.g)),$(Float64(c.b))"
+        for (fill_z, faces) in ((nothing, cols), ([1, 2], [palette(:tab10)[1], palette(:tab10)[10]]))
+            pl = mesh3d([0, 1, 1, 0], [0, 0, 1, 1], zeros(4); connections = [(1, 2, 3), (1, 3, 4)], c = palette(:tab10), fill_z)
+            opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test split(opt["patch table with point meta"], r"\\\\\s*"; keepempty = false) ==
+                ["i j k c", "0 1 2 " * rgb(faces[1]), "0 2 3 " * rgb(faces[2])]
+            @test opt["color"] == opt["faceted color"] == PlotsBase.plot_color(cols[1])
+            @test occursin("patch table with point meta", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+
     @testset "mesh3d colored face by face (#3480)" begin
         pl = mesh3d(
             [0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5);
@@ -996,6 +1009,14 @@ end
     with(:pgfplotsx) do
         tex(args...; kw...) = String(last(create_plot(args...; kw...)))
         @test occursin("{Big title}", tex(plot(1:3), plot(1:3); plot_title = "Big title"))
+        let t = tex(plot(1:3), plot(1:3); plot_xlabel = "shared time", plot_ylabel = "shared value")
+            @test occursin("{shared value}", t)
+            # below the plots, so at a negative height
+            @test occursin(r"at \([\d.]+mm,-[\d.]+mm\) \{shared time\}", t)
+        end
+        let t = tex(plot(plot(1:3), plot(1:3; plot_title = "inner"); layout = (2, 1)))
+            @test occursin(r"at \([\d.]+mm,-[\d.]+mm\) \{inner\}", t)
+        end
         @test all(side -> occursin("Stealth", tex(1:3; arrow = arrow(:closed, side))), (:head, :tail, :both))
         r = 1:3
         @test occursin("thisrow{meta}", tex(r, r, (x, y) -> x + y; seriestype = :surface, colorbar_scale = :log10))
@@ -1042,6 +1063,12 @@ end
         # a log scale leaves out what is not positive
         opts = axis_options(r, r, [-1 1 2; 3 4 5; 6 7 8]; seriestype = :heatmap, colorbar_scale = :log10)
         @test (opts["point meta min"], opts["point meta max"]) == (0, log10(8))
+        # its powers are labelled in math mode, whatever the formatter
+        for formatter in (:plain, identity)
+            cbar = axis_options(r, r, [1 10 100; 1 10 100; 1 10 100]; seriestype = :heatmap, colorbar_scale = :log10, colorbar_formatter = formatter)["colorbar style"]
+            @test cbar["yticklabels"] == "{\$10^{0}\$,\$10^{1}\$,\$10^{2}\$}"
+        end
+        @test axis_options(r; xscale = :log10, xticks = [1], xformatter = :plain)["xticklabels"] == "{\$10^{0}\$}"
 
         series = last(only(get_pgf_axes(plot(r; extra_kwargs = Dict(:series => Dict(:add => "\\node at (0,0) {x};"))))).contents)
         @test occursin("\\node at (0,0) {x};", sprint(PGFPlotsX.print_tex, series))

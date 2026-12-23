@@ -355,6 +355,24 @@ const _plot_defaults = KW(
     :plot_title_font_rotation => 0.0,
     :plot_title_font_color => :match,
     :plot_titlevspan => 0.05,              # vertical span of the plot title, here 5%
+    :plot_xlabel => "",
+    :plot_xlabelindex => 0,
+    :plot_xlabel_font_size => 14,
+    :plot_xlabel_font_family => :match,
+    :plot_xlabel_font_halign => :hcenter,
+    :plot_xlabel_font_valign => :vcenter,
+    :plot_xlabel_font_rotation => 0.0,
+    :plot_xlabel_font_color => :match,
+    :plot_xlabelvspan => 0.05,             # vertical span of the plot x label, here 5%
+    :plot_ylabel => "",
+    :plot_ylabelindex => 0,
+    :plot_ylabel_font_size => 14,
+    :plot_ylabel_font_family => :match,
+    :plot_ylabel_font_halign => :hcenter,
+    :plot_ylabel_font_valign => :vcenter,
+    :plot_ylabel_font_rotation => 90.0,
+    :plot_ylabel_font_color => :match,
+    :plot_ylabelhspan => 0.05,             # horizontal span of the plot y label, here 5%
     :background_color => colorant"white",   # default for all backgrounds,
     :background_color_outside => :match,            # background outside grid,
     :foreground_color => :auto,             # default for all foregrounds, and title color,
@@ -525,7 +543,6 @@ const _suppress_warnings = Set{Symbol}(
         :primary,
         :smooth,
         :relative_bbox,
-        :force_minpad,
         :x_extrema,
         :y_extrema,
         :z_extrema,
@@ -554,6 +571,8 @@ const _magic_subplot_attrs = [
     :legend_font,
     :legend_title_font,
     :plot_title_font,
+    :plot_xlabel_font,
+    :plot_ylabel_font,
     :colorbar_title_font,
     :colorbar_tick_font,
     :annotation_font,
@@ -631,7 +650,11 @@ const _initial_axis_defaults = deepcopy(_axis_defaults)
 
 # to be able to reset font sizes to initial values
 const _initial_plt_fontsizes =
-    Dict(:plot_title_font_size => _plot_defaults[:plot_title_font_size])
+    Dict(
+    :plot_title_font_size => _plot_defaults[:plot_title_font_size],
+    :plot_xlabel_font_size => _plot_defaults[:plot_xlabel_font_size],
+    :plot_ylabel_font_size => _plot_defaults[:plot_ylabel_font_size],
+)
 
 const _initial_sp_fontsizes = Dict(
     :title_font_size => _subplot_defaults[:title_font_size],
@@ -1142,6 +1165,10 @@ const _match_map = Dict(
     :colorbar_tick_color => :foreground_color_subplot,
     :plot_title_font_family => :font_family,
     :plot_title_font_color => :foreground_color,
+    :plot_xlabel_font_family => :font_family,
+    :plot_xlabel_font_color => :foreground_color,
+    :plot_ylabel_font_family => :font_family,
+    :plot_ylabel_font_color => :foreground_color,
     :tick_font_color => :foreground_color_text,
     :guide_font_color => :foreground_color_guide,
     :annotation_font_family => :font_family_subplot,
