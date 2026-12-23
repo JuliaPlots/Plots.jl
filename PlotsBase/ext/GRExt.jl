@@ -157,6 +157,18 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_size,
         :plot_titlelocation,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :polar,
         :theta_offset,
         :aspect_ratio,
@@ -574,8 +586,19 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     xaxis = sp[:xaxis]
     yaxis = sp[:yaxis]
 
-    α = 0:45:315
-    a = 90 .- rad2deg(sp[:theta_offset]) .+ (xaxis[:flip] ? -α : α)
+    # degrees every 45°, unless the angle ticks are given or turned off
+    θ, θlabels, θtext = if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
+        θ, labels = get_ticks(sp, xaxis, update = false)
+        # a full turn lands on the first tick again
+        keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
+        θ[keep], [_cycle(labels, i) for i in keep], gr_text
+    else
+        degrees = 0:45:315
+        f = xaxis[:formatter]
+        labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
+        deg2rad.(degrees), labels, text
+    end
+    a = 90 .- rad2deg.(gr_polar_theta.(Ref(sp), θ))
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
@@ -589,7 +612,7 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
             sp,
         )
         gr_set_transparency(xaxis[:foreground_color_grid], xaxis[:gridalpha])
-        for i in eachindex(α)
+        for i in eachindex(θ)
             GR.polyline([sinf[i], 0], [cosf[i], 0])
         end
     end
@@ -618,9 +641,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     # draw angular ticks
     if xaxis[:showaxis]
         GR.drawarc(-1, 1, -1, 1, 0, 359)
-        xaxis[:formatter] ≡ :none || for i in eachindex(α)
-            x, y = GR.wctondc(1.1sinf[i], 1.1cosf[i])
-            GR.textext(x, y, string((360 - α[i]) % 360, "^o"))
+        xaxis[:formatter] ≡ :none || for i in eachindex(θ)
+            θtext(GR.wctondc(1.1sinf[i], 1.1cosf[i])..., θlabels[i])
         end
     end
 
@@ -2642,28 +2664,6 @@ function gr_draw_butt_segment(series, x, y, lw)
     return
 end
 
-# GR starts the dashes anew at each polyline, so dashed neighbors drawn alike are joined into one
-function gr_join_segments(series, segments, clims, filled)
-    look(i) = (
-        get_linestyle(series, i),
-        get_linewidth(series, i),
-        get_linecolor(series, clims, i, gr_colorbar_scale(series)),
-        get_linealpha(series, i),
-        filled ? (get_fillcolor(series, clims, i, gr_colorbar_scale(series)), get_fillstyle(series, i), get_fillalpha(series, i)) : nothing,
-    )
-    joined = DataSeries.SeriesSegment[]
-    for segment in segments
-        i, rng = segment.attr_index, segment.range
-        prev = isempty(joined) ? nothing : last(joined)
-        if prev ≢ nothing && last(prev.range) == first(rng) && get_linestyle(series, i) ≢ :solid && look(prev.attr_index) == look(i)
-            joined[end] = DataSeries.SeriesSegment(first(prev.range):last(rng), prev.attr_index)
-        else
-            push!(joined, segment)
-        end
-    end
-    return joined
-end
-
 function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     (x ≡ nothing || length(x) ≤ 1) && return
     if fillrange ≢ nothing  # prepare fill-in
@@ -2674,7 +2674,8 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     # draw the line(s)
     st = series[:seriestype]
     segments = series_segments(series, st; check = true)
-    for segment in gr_join_segments(series, segments, clims, fillrange ≢ nothing)
+    cbar_scale, filled = gr_colorbar_scale(series), fillrange ≢ nothing
+    for segment in DataSeries.join_segments(series, segments, clims, cbar_scale; filled)
         i, rng = segment.attr_index, segment.range
         isempty(rng) && continue
         is3d = st ≡ :path3d && z ≢ nothing
@@ -2961,10 +2962,20 @@ function gr_draw_surface(series, x, y, z, clims)
         facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
-        GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
+        gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
         throw(ArgumentError("Not handled !"))  # COV_EXCL_LINE
     end
+    return nothing
+end
+
+# GR draws the faces by ascending projected z, which in its orthographic projection puts the nearest first,
+# unless the near and far planes are swapped; √3 is the extent `GR.setspace3d` uses
+function gr_polygonmesh3d(sp, x, y, z, cns, colors)
+    ortho, d = gr_projections[sp[:projection_type]] == 1, √3
+    ortho && GR.setorthographicprojection(-d, d, -d, d, 2d, -2d)
+    GR.polygonmesh3d(x, y, z, cns, signed.(gr_color.(colors)))
+    ortho && GR.setorthographicprojection(-d, d, -d, d, -2d, 2d)
     return nothing
 end
 
@@ -2997,7 +3008,7 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end
-    GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
+    gr_polygonmesh3d(series[:subplot], vec(x), vec(y), vec(z), cns, colors)
     return nothing
 end
 
