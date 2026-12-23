@@ -1000,7 +1000,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
-    contour_opt = Options("labels" => opt[:contour_labels])
+    contour_opt = Options("labels" => DataSeries.has_contour_labels(series))
     # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
     if (lc = opt[:linecolor]) isa Colorant
         push!(contour_opt, "draw color" => lc)
@@ -1009,13 +1009,23 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
         push!(series_opt, "legend image post style" => Options("draw" => key))
     end
     push!(series_opt, "contour prepared" => contour_opt)
-    push!(
-        axis,
-        series_func(
-            merge(series_opt, pgfx_linestyle(opt)),
-            Table(Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])),
-        ),
-    )
+    contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
+    levels = Contour.level.(Contour.levels(contours))
+    texts = DataSeries.contour_label_texts(series, levels)
+    plot_opt = merge(series_opt, pgfx_linestyle(opt))
+    if texts ≡ nothing
+        push!(axis, series_func(plot_opt, Table(contours)))
+    else
+        # pgfplots writes the value of a level, so a text of its own takes a plot for that level
+        opt[:contour_labels] isa Function && (texts = map(t -> pgfx_sanitize_string(t isa AbstractString ? t : string(t)), texts))
+        drawn = filter(((cl, _),) -> !isempty(Contour.lines(cl)), collect(zip(Contour.levels(contours), texts)))
+        for (cl, text) in drawn
+            level_opt = merge(contour_opt, Options("label node code/.code" => "\\node {$text};"))
+            one = merge(plot_opt, Options("contour prepared" => level_opt, "forget plot" => nothing))
+            push!(axis, series_func(one, Table(Contour.ContourCollection([cl]))))
+        end
+        isempty(drawn) || delete!(axis.contents[end].options, "forget plot")
+    end
     return pgfx_add_legend!(axis, series, opt)
 end
 

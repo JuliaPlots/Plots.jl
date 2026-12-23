@@ -201,6 +201,25 @@ function contour_levels(series::Series, clims)
     end
     return levels
 end
+
+has_contour_labels(series::Series) = (l = series[:contour_labels]) isa Union{Function, AbstractVector} || l == true
+
+# the texts `contour_labels` gives for `levels`, or `nothing` to label them with their values
+function contour_label_texts(series::Series, levels)
+    labels = series[:contour_labels]
+    labels isa Function && return map(labels, levels)
+    labels isa AbstractVector || return nothing
+    length(labels) == length(levels) && return labels
+    @maxlog_warn "`contour_labels` has $(length(labels)) texts for $(length(levels)) levels, labelling them with their values"
+    return nothing
+end
+
+# for the backends which can only write the values of the levels
+function contour_value_labels(series::Series, backend)
+    series[:contour_labels] isa Union{Function, AbstractVector} &&
+        @maxlog_warn "$backend cannot draw the texts of `contour_labels`, it labels the levels with their values"
+    return has_contour_labels(series)
+end
 # -------------------------------------------------------
 Commons.get_size(series::Series) = Commons.get_size(series.plotattributes[:subplot])
 Commons.get_thickness_scaling(series::Series) =

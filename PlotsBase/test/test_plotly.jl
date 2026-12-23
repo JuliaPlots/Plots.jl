@@ -603,3 +603,10 @@ end
         @test length(PlotsBase.plotly_series(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 1))) == 2
     end
 end
+
+@testset "Plotly labels contour levels with their values for texts (#4531)" begin
+    with(:plotly) do
+        pl = contour(1:3, 1:3, (x, y) -> x + y; contour_labels = l -> "z=$l")
+        @test first(PlotsBase.plotly_series(pl))[:contours][:showlabels]
+    end
+end

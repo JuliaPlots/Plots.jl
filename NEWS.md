@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
+  text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
+  The other backends keep the values, with a warning (#4531)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
