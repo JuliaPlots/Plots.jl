@@ -130,6 +130,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
+  `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,

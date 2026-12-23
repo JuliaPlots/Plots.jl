@@ -1700,6 +1700,25 @@ end
     end
 end
 
+@testset "GR makes room for a guide across the plot from its tick labels" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        # the room taken before a colorbar and before an outer legend
+        function rooms(letter, side; kw...)
+            pl = scatter(1:3; marker_z = 1:3, kw...)
+            PlotsBase.prepare_output(pl)
+            return GRExt.gr_side_axes_width(pl[1], side), GRExt.gr_axes_side_extent(pl[1], letter, side)
+        end
+        @test all(>(0), rooms(:y, :right; ylabel = "y", yguide_position = :right))
+        @test all(>(0), rooms(:x, :top; xlabel = "x", xguide_position = :top))
+        @test rooms(:y, :right; yguide_position = :right) == (0, 0)
+        # the tick labels keep theirs on the other side
+        @test all(>(0), rooms(:y, :left; ylabel = "y", yguide_position = :right))
+        mirrored = rooms(:y, :right; ylabel = "y", ymirror = true)
+        @test all(0 .< rooms(:y, :right; ylabel = "y", ymirror = true, yguide_position = :left) .< mirrored)
+    end
+end
+
 @testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for ticks in (false, :none)
