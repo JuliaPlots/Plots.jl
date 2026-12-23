@@ -1699,6 +1699,20 @@ function wrap_power_labels(labels::AVec{<:AbstractString})
     return new_labels
 end
 
+# angles are given in radians and labelled in degrees, by default every 45° as on GR
+function pgfx_angle_ticks(sp, axis)
+    formatter = axis[:formatter]
+    vals = if axis[:ticks] ≡ :auto && !(formatter isa Function)
+        range(0, step = π / 4, length = 8)
+    else
+        vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
+        (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
+        vals
+    end
+    labs = [formatter ≡ :none ? "" : @sprintf("\$%g^\\circ\$", rad2deg(v)) for v in vals]
+    return vals, labs
+end
+
 # --------------------------------------------------------------------------------------
 function pgfx_axis!(opt::Options, sp::Subplot, letter)
     axis = sp[get_attr_symbol(letter, :axis)]
@@ -1803,14 +1817,13 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     end
 
     if axis[:ticks] ∉ (nothing, false, :none, :native) && framestyle ≢ :none
-        vals, labs =
-            ticks = get_ticks(sp, axis, formatter = latex_formatter(axis[:formatter]))
-        # pgfplot ignores ticks with angles below `90` when `xmin = 90`, so shift values
-        tick_values = if ispolar(sp) && letter ≡ :x
-            vcat(rad2deg.(vals[3:end]), 360, 405)
+        angles = ispolar(sp) && letter ≡ :x
+        vals, labs = ticks = if angles
+            pgfx_angle_ticks(sp, axis)
         else
-            vals
+            get_ticks(sp, axis, formatter = latex_formatter(axis[:formatter]))
         end
+        tick_values = angles ? rad2deg.(vals) : vals
         tick_labels = if axis[:showaxis]
             if is_log_scale && axis[:ticks] ≡ :auto && axis[:formatter] ∉ (:si, :none)
                 labels = wrap_power_labels(labs)
@@ -1820,12 +1833,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                     "\\(" * join(labels, "\\),\\(") * "\\)"
                 end
             else
-                labels = if ispolar(sp) && letter ≡ :x
-                    vcat(labs[3:end], axis[:formatter] ≡ :none ? ["", ""] : ["0", "45"])
-                else
-                    labs
-                end
-                join(is_log_scale ? wrap_power_labels(labels) : labels, ',')
+                join(is_log_scale ? wrap_power_labels(labs) : labs, ',')
             end
         else
             ""
@@ -1855,9 +1863,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         #       Unfortunately this conflicts with `:zerolines` framestyle hack.
         #       So minor ticks are not working with `:zerolines`.
         if (minor_ticks = get_minor_ticks(sp, axis, ticks)) ≢ nothing
-            if ispolar(sp) && letter ≡ :x
-                minor_ticks = vcat(rad2deg.(minor_ticks[3:end]), 360, 405)
-            end
+            angles && (minor_ticks = rad2deg.(minor_ticks))
             push!(
                 opt,
                 "extra $letter ticks" => curly(join(minor_ticks, ',')),

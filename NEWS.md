@@ -136,6 +136,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
+  the labels showed radians followed by `0` and `45` at the wrong places
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always

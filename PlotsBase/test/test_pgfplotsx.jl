@@ -1075,7 +1075,14 @@ end
 
         # polar axes take degrees, also for fills and minor ticks
         opts = axis_options(r, r; proj = :polar, minorticks = true)
-        @test endswith(opts["extra x ticks"], "360.0,405.0}")
+        @test startswith(opts["extra x ticks"], "{9.0,") && endswith(opts["extra x ticks"], ",351.0}")
+        # angles are labelled in degrees, every 45° unless ticks are given in radians
+        angles(; kw...) = (o = axis_options(r, r; proj = :polar, kw...); (o["xtick"], o["xticklabels"]))
+        degrees(v) = "{" * join(("\$$d^\\circ\$" for d in v), ',') * "}"
+        @test angles() == ("{0.0,45.0,90.0,135.0,180.0,225.0,270.0,315.0}", degrees(0:45:315))
+        @test angles(xticks = [0, π / 2, π]) == ("{0.0,90.0,180.0}", degrees(0:90:180))
+        @test angles(xticks = ([0, π], ["a", "b"])) == ("{0.0,180.0}", "{a,b}")
+        @test angles(xticks = [0, π], xformatter = x -> round(x; digits = 1)) == ("{0.0,180.0}", "{0.0,3.1}")
         fill = first(only(get_pgf_axes(plot(r, r; proj = :polar, fillrange = 0))).contents)
         @test occursin("(57.29577951308232,1)", sprint(PGFPlotsX.print_tex, fill))
         # the radial axis starts at its lower limit
