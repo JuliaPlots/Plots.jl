@@ -20,6 +20,9 @@ using ..Commons
 using ..Fonts
 using ..Ticks
 
+# whether a layout is a subplot which only displays a plot title or label, marked in its `:plot_text`
+is_plot_text(::AbstractLayout) = false
+
 # a single subplot
 mutable struct Subplot{T <: AbstractBackend} <: AbstractLayout
     parent::AbstractLayout
@@ -98,6 +101,8 @@ end |> PlotsBase.plot_color
 
 get_series_color(c::AbstractArray, sp::Subplot, n::Int, seriestype) =
     map(x -> get_series_color(x, sp, n, seriestype), c)
+
+is_plot_text(sp::Subplot) = haskey(sp.attr, :plot_text)
 
 colorbartitlefont(sp::Subplot) = font(;
     family = sp[:colorbar_title_font_family],

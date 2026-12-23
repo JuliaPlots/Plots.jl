@@ -70,11 +70,11 @@ end
 const DEFAULT_BACKEND =
     lowercase(Preferences.load_preference(PlotsBase, "default_backend", "gr"))
 
-function default_backend()
-    # environment variable preempts the `Preferences` based mechanism
-    name = get(ENV, "PLOTSBASE_DEFAULT_BACKEND", DEFAULT_BACKEND) |> lowercase |> Symbol
-    return backend(name)
-end
+# environment variable preempts the `Preferences` based mechanism
+default_backend_name() =
+    get(ENV, "PLOTSBASE_DEFAULT_BACKEND", DEFAULT_BACKEND) |> lowercase |> Symbol
+
+default_backend() = backend(default_backend_name())
 
 function set_default_backend!(
         backend::Union{Nothing, AbstractString, Symbol} = nothing;

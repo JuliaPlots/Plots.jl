@@ -55,6 +55,21 @@ end
             @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing
         end
 
+        # a `heatmap` leaves no cell black, whatever the coordinates of the grid
+        cells(args...; kw...) =
+            (pl = heatmap(args...; c = :viridis, kw...); show(io, pl); pl.o[1].graphics.colors)
+        z = [1 2 3; 4 5 6]
+        for colors in (cells(z), cells(10:10:30, 10:10:20, z), cells(0:3, 0:2, z))
+            @test size(colors) == (2, 3) && allunique(colors)
+        end
+        colors = cells(z; xlims = (1.5, 3.5))
+        @test size(colors) == (2, 2) && allunique(colors)
+        # its corners are labeled with the coordinates
+        pl = heatmap(10:10:30, 0.1:0.1:0.4, reshape(1:12, 4, 3))
+        show(io, pl)
+        @test [pl.o[1].decorations[k] for k in (:bl, :br)] == ["10", "30"]
+        @test [pl.o[1].labels_left[i] for i in 1:2] == ["0.4", "0.1"]
+
         pl = plot([1, 2], [3, 4])
         annotate!(pl, [(1.5, 3.2, PlotsBase.text("Test", :red, :center))])
         hline!(pl, [3.1])
@@ -143,7 +158,7 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
             pl,
             tempname() * PlotsBase.ref_name(i),
         )
-        @test filesize(fn) > 1_000
+        @test filesize(fn) > (pkgname ≡ :unicodeplots ? 500 : 1_000)  # a small heatmap is a few lines of text
     end
     !(Sys.islinux() && is_latest("release")) && continue
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
@@ -336,6 +351,22 @@ end
     end
 end
 
+@testset "PythonPlot runs dashes through neighboring segments drawn alike" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function paths(args...; kw...)
+            pl = plot(args...; kw...)
+            show(IOBuffer(), MIME("image/png"), pl)
+            return PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+        end
+        z = repeat(1:2, inner = 4)
+        @test paths(1:8; line_z = z, ls = :dash) == 2
+        @test paths(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        @test paths(1:8; line_z = z) == 7
+        @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)
@@ -372,6 +403,26 @@ end
         polar(; kw...) = png(plot(1:3; proj = :polar, kw...))
         # the angles have no labels either
         @test polar(; formatter = :none) != polar(; yformatter = :none)
+    end
+end
+
+@testset "GR draws the angle ticks of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        quarters = 0:(π / 2):(3π / 2)
+        given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
+        @test given != polar()
+        @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a full turn lands on the first tick, which keeps its label
+        @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
+        @test polar(; xformatter = x -> "a") != polar()
+        # the formatter takes radians
+        degrees = 0:45:315
+        @test polar(; xformatter = x -> string(round(Int, rad2deg(x)))) ==
+            polar(; xticks = (deg2rad.(degrees), string.(degrees)))
+        # no ticks, no spokes either
+        @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
+        @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
     end
 end
 
@@ -491,6 +542,29 @@ end
         svg = sprint(show, MIME("image/svg+xml"), plot(plot(1:3), plot(3:-1:1); plot_title = "Main title"))
         # no glyph above the top of the canvas
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
+    end
+end
+@testset "PythonPlot draws plot_xlabel and plot_ylabel" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; plot_xlabel = "shared time", plot_ylabel = "shared value")
+        PlotsBase.prepare_output(pl)
+        text(i) = PythonPlot.pyconvert(String, pl.subplots[i].o.texts[0].get_text())
+        @test text(pl[:plot_xlabelindex]) == "shared time" && text(pl[:plot_ylabelindex]) == "shared value"
+        rotation = pl.subplots[pl[:plot_ylabelindex]].o.texts[0].get_rotation()
+        @test PythonPlot.pyconvert(Float64, rotation) == 90
+    end
+end
+
+@testset "GR draws plot_xlabel and plot_ylabel" begin
+    with(:gr) do
+        # a font GR writes as svg text rather than as outlines
+        pl = plot(
+            plot(1:3), plot(3:-1:1); plot_xlabel = "shared time", plot_ylabel = "shared value",
+            plot_xlabel_font_family = "times", plot_ylabel_font_family = "times",
+        )
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test occursin("shared time</text>", svg)
+        @test occursin(r"rotate\(-90,[^>]*>shared value</text>", svg)
     end
 end
 @testset "GR draws a formula in a font of string precision as outlines (#5208)" begin
@@ -1607,6 +1681,31 @@ end
         z = reshape(range(0, 1; length = 9), 3, 3)
         @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
         @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+        @test occursin("set cbtics  ('0.0' 0.0, ", settings(heatmap(z)))
+        @test occursin("set cbrange [0.0:1.0]", settings(heatmap(z)))
+        @test occursin("set cbrange [-2.0:2.0]", settings(surface(z; clims = (-2, 2))))
+        @test occursin("set cbrange [0.0:3.0]", settings(heatmap(fill(3, 2, 2))))
+        log = settings(heatmap(1 .+ 99z; colorbar_scale = :log10))
+        @test occursin("set cbrange [1.0:100.0]", log) && occursin("set logscale cb 10.0", log)
+        @test occursin("set cbtics  ('10^{0}' 1.0, '10^{1}' 10.0, '10^{2}' 100.0)", log)
+        log = settings(heatmap(z; colorbar_scale = :log10))  # no log of 0
+        @test !occursin("set logscale cb", log) && !occursin("set cbtics  (", log)
+        @test occursin("set logscale cb 2.718281828459045", settings(heatmap(1 .+ 99z; colorbar_scale = :ln)))
+        @test !occursin("set cbtics  (", settings(heatmap(fill(3, 2, 2))))
+        @test !occursin("set rmargin", settings(heatmap(z)))
+        long = x -> "a long label"
+        @test occursin("set rmargin 11", settings(heatmap(z; colorbar_formatter = long)))
+        @test !occursin("set rmargin", settings(scatter(1:3; marker_z = 1:3, colorbar_formatter = long)))
+        # no log of `marker_z` values below 0
+        @test settings(scatter(1:3; marker_z = [-1, 1, 10], colorbar_scale = :log10)) isa String
+        # `marker_z` takes its colors on the scale of the colorbar
+        pl = scatter(1:3; marker_z = [1, 10, 100], markercolor = cgrad([:black, :white]), colorbar_scale = :log10)
+        PlotsBase.prepare_output(pl)
+        @test occursin("lc rgbcolor '#00808080'", first(pl.o.axes).plots[2].plotline)
+        fmt = settings(heatmap(z; colorbar_formatter = x -> "<$x>"))
+        @test occursin("set cbtics  ('<0.0>' 0.0, ", fmt)
+        @test occursin("'<1.0>' 1.0)", fmt)
+        @test occursin("set cbtics  ('' 0.0, ", settings(heatmap(z; colorbar_formatter = :none)))
     end
 end
 
