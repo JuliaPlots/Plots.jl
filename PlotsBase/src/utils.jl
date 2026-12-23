@@ -481,7 +481,7 @@ _for_axis(v::AbstractArray, letter) =
 _font_points(m::AbsoluteLength) = round(Int, Commons.to_points(m))
 _font_points(v::AbstractArray) = map(_font_points, v)
 
-const _plottext_attrs = (:title, :plot_title, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
+const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
 
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
@@ -655,6 +655,8 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             :title_font,
             :legend_title_font,
             :plot_title_font,
+            :plot_xlabel_font,
+            :plot_ylabel_font,
             :colorbar_title_font,
             :colorbar_tick_font,
             :legend_font,

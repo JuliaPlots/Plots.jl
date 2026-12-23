@@ -52,6 +52,82 @@ end
     @test pl[:plot_titleindex] == 5
 end
 
+@testset "Plot x and y labels" begin
+    pl = plot(rand(10, 4); layout = 4, plot_title = "T", plot_xlabel = "time", plot_ylabel = "value")
+    @test length(pl) == 4 && length(pl.subplots) == 7 && lastindex(pl) == 4
+    @test pl[:plot_title] == "T" && pl[:plot_xlabel] == "time" && pl[:plot_ylabel] == "value"
+    @test sort([pl[:plot_titleindex], pl[:plot_xlabelindex], pl[:plot_ylabelindex]]) == [5, 6, 7]
+    @test pl.subplots[pl[:plot_xlabelindex]][:title] == "time"
+    @test pl.subplots[pl[:plot_ylabelindex]][:title] == "value"
+    @test pl.subplots[pl[:plot_ylabelindex]][:title_font_rotation] == 90
+    @test pl[:plot_xlabelvspan] == 0.05 && pl[:plot_ylabelhspan] == 0.05
+    @test all(sp -> length(sp.series_list) == 1, pl.subplots[1:4])
+    @test PlotsBase.get_subplot(pl, (2, 1)) ≡ pl[3]
+    @test_throws ErrorException plot!(pl, rand(10); subplot = 6)
+    plot!(pl, rand(10, 4))
+    @test all(sp -> length(sp.series_list) == 2, pl.subplots[1:4])
+    @test all(sp -> isempty(sp.series_list), pl.subplots[5:7])
+
+    pl = plot(rand(10, 4); layout = 4, title = "A", titlelocation = :left, plot_xlabel = "time", plot_ylabel = "value")
+    @test [sp[:title] for sp in pl.subplots[5:6]] == ["time", "value"]
+    @test all(sp -> sp[:titlelocation] == (0.5, 0.5), pl.subplots[5:6])
+
+    # linking passes by the labels of a combined plot
+    pl = plot(plot(1:3; plot_xlabel = "x"), plot(1:9); layout = (2, 1), link = :x)
+    @test xlims(pl[1]) == xlims(pl[end])
+    pl = plot(1:3; plot_xlabel = "x", plot_xlabel_font_size = 20, plot_ylabelfontsize = 9, plot_ylabel = "y")
+    @test length(pl) == 1 && length(pl.subplots) == 3
+    @test pl[:plot_xlabel_font_size] == 20 && pl[:plot_ylabel_font_size] == 9
+    @test pl.subplots[pl[:plot_xlabelindex]][:title_font_size] == 20
+    @test pl[:plot_titleindex] == 0
+
+    pl = plot(1:3)
+    @test pl[:plot_xlabel] == "" && pl[:plot_xlabelindex] == 0 && length(pl.subplots) == 1
+    plot!(pl, plot_xlabel = "later")
+    @test pl[:plot_xlabelindex] == 2 && length(pl) == 1
+end
+
+@testset "Twins and insets next to the plot title and labels" begin
+    kw = (plot_title = "t", plot_xlabel = "x", plot_ylabel = "y")
+    pl = plot(1:2; kw...)
+    plot!(twinx(pl), 1:3)
+    plot!(pl, 1:4; inset = (1, bbox(0, 0, 0.5, 0.5)), subplot = 6)
+    @test [length(sp.series_list) for sp in pl.subplots] == [1, 0, 0, 0, 1, 1]
+    @test length(pl) == 3 && collect(pl) == pl.subplots[[1, 5, 6]] && pl[end] ≡ pl.subplots[6]
+    for i in 2:4
+        @test_throws "displays the plot title or a plot label" plot!(pl, 1:2; subplot = i)
+    end
+
+    pl = plot(1:3; kw...)
+    @test PlotsBase.get_subplot(pl, (1, 1)) ≡ pl[1]
+
+    pl = plot(1:10; link = :all, kw...)
+    @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(plot(1:10)[1])
+end
+
+@testset "Combined plots keep their own title and labels" begin
+    child(a, b) = plot(rand(5, 2); layout = 2, plot_title = "t$a", plot_xlabel = a, plot_ylabel = b)
+    texts(pl) = sort([sp[:title] for sp in pl.subplots if PlotsBase.is_plot_text(sp)])
+
+    pl = plot(child("a", "b"), child("c", "d"); layout = (2, 1), plot_ylabel = "all")
+    @test length(pl.subplots) == 11 && length(pl) == 4 && length(collect(pl)) == 4
+    @test texts(pl) == ["a", "all", "b", "c", "d", "ta", "tc"]
+    plot!(pl, rand(5, 4))
+    @test [length(sp.series_list) for sp in PlotsBase.Plots.data_subplots(pl)] == fill(2, 4)
+    plot!(pl; title = "s", plot_title = "outer")
+    @test texts(pl) == ["a", "all", "b", "c", "d", "outer", "ta", "tc"]
+    PlotsBase.prepare_output(pl)
+
+    # nothing of its own: each text of a child is shown once
+    pl = plot(child("a", "b"), plot(1:3))
+    @test texts(pl) == ["a", "b", "ta"] && length(pl) == 3
+    @test pl[:plot_title] == "" && pl[:plot_xlabel] == ""
+
+    nested = plot(pl, plot(1:3); plot_title = "n")
+    @test texts(nested) == ["a", "b", "n", "ta"] && length(nested) == 4
+    @test PlotsBase.get_subplot(nested, (1, 2)) ≡ nested.subplots[end - 1]
+end
+
 @testset "The plot title is not a data subplot (#4612)" begin
     pl = plot(rand(10, 2); layout = 2, plot_title = "t")
     @test length(pl) == 2 && lastindex(pl) == 2 && length(pl.subplots) == 3

@@ -118,6 +118,18 @@ end # testset
     D += D'
     pl = hclust(D, linkage = :single)
     @test show(devnull, pl) isa Nothing
+
+    # branches colored by cluster (#5434), merges being (1, 2), (3, (1, 2)), (4, 5) and the root
+    with(:gr) do
+        colors(; kw...) = [s[:linecolor] for s in plot(clustering; kw...)[1].series_list]
+        c = colors(; linecolor = [1 2 :black :gray])
+        first_color, second_color, black, gray = c
+        @test colors() == fill(black, 4)
+        @test colors(; k = 2) == [first_color, first_color, second_color, black]
+        @test colors(; h = 20) == [first_color, black, black, black]
+        @test colors(; k = 1) == fill(first_color, 4)
+        @test colors(; k = 2, linecolor = :gray) == [first_color, first_color, second_color, gray]
+    end
 end
 
 @testset "histogram" begin
@@ -557,6 +569,12 @@ end
     # the histograms in the right column lie along y, github.com/JuliaPlots/Plots.jl/issues/5007
     right = filter(sp -> any(s -> s[:permute] ≢ :none, sp.series_list), pl.subplots)
     @test length(right) == 4 && all(sp -> first(xlims(sp)) == 0, right)
+
+    with(:gr) do
+        margins(pl) = [sp[:margin] for sp in pl.subplots]
+        @test all(==(PlotsBase.mm), margins(corrplot(M)))
+        @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
+    end
 end
 
 @testset "boxplot / dotplot / violin" begin
