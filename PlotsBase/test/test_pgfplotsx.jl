@@ -1083,6 +1083,11 @@ end
         @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
         @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
         @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
+        # a circle in the middle of the plot area, which takes a layout to have a size
+        polar(size) = only(get_pgf_axes(first(create_plot(r, r; proj = :polar, size)))).options
+        wide, tall, square = polar((600, 300)), polar((300, 600)), polar((300, 300))
+        @test all(o -> o["width"] == o["height"], (wide, tall, square))
+        @test parse(Float64, chopsuffix(wide["xshift"], "mm")) > parse(Float64, chopsuffix(square["xshift"], "mm")) + 30
         @test length(only(get_pgf_axes(plot(r; seriestype = :straightline, fillrange = 0))).contents) == 2
     end
 end

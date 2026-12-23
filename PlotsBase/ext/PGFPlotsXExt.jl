@@ -463,6 +463,14 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             bpad = bottompad(sp) + sp[:bottom_margin]
             dx += lpad
             dy += tpad
+            axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
+            if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
+                # a circle in the middle of the plot area
+                side = min(axis_w, axis_h)
+                dx += (axis_w - side) / 2
+                dy += (axis_h - side) / 2
+                axis_w = axis_h = side
+            end
             title_cstr = plot_color(sp[:title_font_color])
             bgc_inside = plot_color(sp[:background_color_inside])
             update_clims(sp)
@@ -489,8 +497,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "xshift" => string(dx),
                 "yshift" => string(-dy),
             )
-            sp_w > 0mm && push!(axis_opt, "width" => string(sp_w - (rpad + lpad)))
-            sp_h > 0mm && push!(axis_opt, "height" => string(sp_h - (tpad + bpad)))
+            sp_w > 0mm && push!(axis_opt, "width" => string(axis_w))
+            sp_h > 0mm && push!(axis_opt, "height" => string(axis_h))
             # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
             pgfx_bare_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
