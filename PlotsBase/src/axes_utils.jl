@@ -83,7 +83,7 @@ end
 
 # a formatter given as a function labels the discrete values too
 discrete_labels(dvals, formatter::Function) = map(string ∘ formatter, dvals)
-discrete_labels(dvals, formatter) = string.(dvals)
+discrete_labels(dvals, formatter) = formatter ≡ :none ? fill("", length(dvals)) : string.(dvals)
 
 Commons.get_ticks(ticks::Symbol, cvals::T, dvals, alims, scale, formatter) where {T} =
 if ticks ≡ :none
@@ -130,7 +130,7 @@ elseif formatter ≡ :latex
         map(labelfunc_tex(scale), Showoff.showoff(scaled_ticks, :auto)),
     )
 elseif formatter ≡ :none
-    String[]
+    fill("", length(scaled_ticks))  # empty labels, a backend labels the ticks given none
 else
     throw(ArgumentError("Unknown formatter `:$formatter`, choose from `:auto`, `:plain`, `:scientific`, `:engineering`, `:si`, `:latex` and `:none`, or give a function"))
 end
@@ -139,7 +139,7 @@ const _si_prefixes = ("y", "z", "a", "f", "p", "n", "µ", "m", "", "k", "M", "G"
 
 # a value with the SI prefix of its thousands, as `500µ` or `1.5k`
 function si_label(v)
-    v = round(v; sigdigits = 12)
+    v = round(v; sigdigits = 8)
     (iszero(v) || !isfinite(v)) && return only(Showoff.showoff([v], :plain))
     k = clamp(floor(Int, log10(abs(v)) / 3), -8, 8)
     return only(Showoff.showoff([round(v / exp10(3k); sigdigits = 12)], :plain)) * _si_prefixes[k + 9]
@@ -613,3 +613,16 @@ function axis_drawing_info_3d(sp, letter)
         border_segments = border_segments,
     )
 end
+
+# a formula with `\\` row breaks, as `L"a \\ b"`, as one formula per line, for the backends that draw a line
+# break but not a formula row break
+function tex_rows(s::AbstractString)
+    (startswith(s, '$') && endswith(s, '$') && length(s) > 2 && occursin("\\\\", s)) || return s
+    body = replace(chop(s; head = 1, tail = 1), r"\\(?:begin|end)\{(?:split|aligned|gathered)\}" => "")
+    # matrices and the like need their rows, and `$a$ \\ $b$` is not one formula
+    occursin(r"\\begin|(?<!\\)\$", body) && return s
+    # `&` only aligns the rows
+    rows = (replace(strip(row), r"(?<!\\)&" => "", r"\s+" => " ") for row in split(body, "\\\\"))
+    return join(("\$" * row * "\$" for row in rows if !isempty(row)), '\n')
+end
+tex_rows(x) = x

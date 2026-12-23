@@ -581,6 +581,16 @@ end
     # github.com/JuliaPlots/Plots.jl/issues/4475
     pl = plot(100:100:300, hcat([1, 2, 4], [-1, -2, -4]); yformatter = :none)
     @test pl[1][:yaxis][:formatter] ≡ :none
+    # each tick keeps its place with an empty label, and no room is left for the labels
+    pl = plot(["a", "b"], 1:2; formatter = :none)
+    for letter in (:x, :y)
+        ticks, labels = PlotsBase.get_ticks(pl[1], letter)
+        @test !isempty(ticks) && labels == fill("", length(ticks))
+        axis = pl[1][PlotsBase.Commons.get_attr_symbol(letter, :axis)]
+        @test PlotsBase.tick_padding(pl[1], axis) == 0PlotsBase.mm
+    end
+    ticks, labels = PlotsBase.get_colorbar_ticks(heatmap([1 2; 3 4]; colorbar_formatter = :none)[1])
+    @test !isempty(ticks) && labels == fill("", length(ticks))
 end
 
 @testset "formatters" begin
@@ -795,6 +805,8 @@ end
 
 @testset "SI prefixes as tick labels (#2717)" begin
     @test PlotsBase.si_label.([0, 5.0e-4, 1.5e-3, 0.1 + 0.2, 2.5e6, -4.0e-9]) == ["0", "500µ", "1.5m", "300m", "2.5M", "-4n"]
+    @test PlotsBase.si_label.([999.99999999, -999.99999999, 999999.999999, 999.9999, 1000.0, 0.99999999999, 9.9999999999e-4]) ==
+        ["1k", "-1k", "1M", "999.9999", "1k", "1", "1m"]
     pl = plot(1:3, [1.0e-6, 1.0e-3, 1]; yscale = :log10, yformatter = :si)
     @test PlotsBase.get_ticks(pl[1], :y)[2] == ["1µ", "10µ", "100µ", "1m", "10m", "100m", "1"]
     @test all(endswith("µ"), PlotsBase.get_colorbar_ticks(heatmap(1.0e-6 .* [1 2; 3 4]; colorbar_formatter = :si)[1])[2])

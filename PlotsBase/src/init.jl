@@ -156,10 +156,16 @@ macro precompile_backend(backend_package)
                             show(devnull, pl)
                             if backend_name() ≡ :plotlyjs
                                 show(PipeBuffer(), MIME"text/html"(), pl)
-                                return  # FIXME: precompilation hang
+                                show(PipeBuffer(), MIME"application/vnd.plotly.v1+json"(), pl)
+                                plotlyjs_syncplot(pl)
+                                return  # image export starts a Kaleido process, which hangs precompilation
                             end
                             if backend_name() ≡ :pgfplotsx
-                                return  # FIXME: `Colors` extension issue for PFPlotsX
+                                # not loaded automatically while precompiling this extension
+                                pgfx = Base.UUID("8314cec4-20b6-5062-9cdb-752b83310925")
+                                Base.require(Base.PkgId(Base.uuid5(pgfx, "ColorsExt"), "ColorsExt"))
+                                show(PipeBuffer(), MIME"application/x-tex"(), pl)
+                                return
                             end
                             if backend_name() ≡ :unicodeplots
                                 savefig(pl, "$fn.txt")

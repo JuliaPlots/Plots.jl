@@ -137,6 +137,12 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     if plotattributes[:fill_z] ≢ nothing
         Commons.ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     end
+    # as are these by their `z`, where a palette gives categories
+    if stype in (:contour, :contour3d, :heatmap, :surface)
+        for k in (:linecolor, :fillcolor)
+            plotattributes[k] isa ColorPalette && (plotattributes[k] = Commons._as_gradient(plotattributes[k]))
+        end
+    end
 
     # scatter plots don't have a line, and have a shape unless `markershape = :none` is given
     if plotattributes[:seriestype] in (:scatter, :scatterbins, :scatterhist, :scatter3d)
@@ -454,18 +460,30 @@ _font_points(v::AbstractArray) = map(_font_points, v)
 
 const _plottext_attrs = (:title, :plot_title, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
 
-# a `PlotText` title or guide is its string, with the font attributes its font sets off the defaults
+_font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
+const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
+
+# a `PlotText` title or guide is its string, with the font attributes its font sets off the defaults,
+# and a row of them (one per subplot) is a row of strings with a row for each font attribute
 function _split_plottext!(plotattributes::AKW)
     dflt = font()
     for k in _plottext_attrs
-        (v = get(plotattributes, k, nothing)) isa PlotText || continue
-        plotattributes[k] = v.str
-        f = v.font
-        for p in (:family, :halign, :valign, :rotation, :color)
-            getfield(f, p) == getfield(dflt, p) && continue
-            get!(plotattributes, Symbol(k, :_font_, p), getfield(f, p))
+        v = get(plotattributes, k, nothing)
+        if v isa PlotText
+            plotattributes[k] = v.str
+            for p in _font_fields
+                getfield(v.font, p) == getfield(dflt, p) && continue
+                get!(plotattributes, _font_attr(k, p), getfield(v.font, p))
+            end
+        elseif v isa AbstractArray && any(x -> x isa PlotText, v)
+            plotattributes[k] = map(x -> x isa PlotText ? x.str : x, v)
+            for p in _font_fields
+                sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
+                any(sets, v) || continue
+                vals = map(x -> sets(x) ? getfield(x.font, p) : default(_font_attr(k, p)), v)
+                get!(plotattributes, _font_attr(k, p), vals)
+            end
         end
-        f.pointsize == dflt.pointsize || get!(plotattributes, Symbol(k, :_font_size), f.pointsize)
     end
     return plotattributes
 end
