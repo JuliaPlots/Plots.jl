@@ -145,6 +145,18 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_size,
         :plot_titlelocation,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :normalize,
         :weights,
         # :contours,
@@ -509,13 +521,15 @@ function plotly_layout(plt::Plot)
             plotattributes_out[Symbol("radialaxis$(spidx)")] =
                 plotly_polaraxis(sp, sp[:yaxis])
             x_domain, y_domain = plotly_domain(sp)
-            plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
+            polar = plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
                 :domain => KW(:x => x_domain, :y => y_domain),
                 :angularaxis => KW(
                     :rotation => rad2deg(sp[:theta_offset]),
                     :direction => sp[:xaxis][:flip] ? "clockwise" : "counterclockwise",
                 ),
             )
+            sp[:xaxis][:formatter] ≡ :none && (polar[:angularaxis][:showticklabels] = false)
+            sp[:yaxis][:formatter] ≡ :none && (polar[:radialaxis] = KW(:showticklabels => false))
         else
             x_domain, y_domain = plotly_domain(sp)
             if RecipesPipeline.is3d(sp)

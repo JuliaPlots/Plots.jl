@@ -189,7 +189,9 @@ function get_source_destiny_weight(g::Graphs.AbstractGraph)
         push!(source, Graphs.src(e))
         push!(destiny, Graphs.dst(e))
     end
-    return get_source_destiny_weight(source, destiny)
+    w = Graphs.weights(g)
+    weights = [float(w[s, d]) for (s, d) in zip(source, destiny)]
+    return get_source_destiny_weight(source, destiny, weights)
 end
 
 get_adjacency_matrix(g::Graphs.AbstractGraph) = adjacency_matrix(g)
@@ -240,7 +242,7 @@ const graph_aliases = Dict(
     graphplot(g; kwargs...)
 
 Visualize the graph `g`, where `g` represents a graph via a matrix or a
-`Graphs.graph`.
+`Graphs.graph`. The weight `w` of an edge `s -> d` of a graph is `Graphs.weights(g)[s, d]`.
 ## Keyword arguments
 ```
 dim = 2  # 3 when z is given
@@ -282,6 +284,10 @@ edgecolor = :black
 edgestyle = :solid
 trim = false
 ```
+
+`edgecolor`, `edgewidth`, `edgestyle` and `edge_z` take a single value, a vector or row matrix with one value per
+edge (in the order of `Graphs.edges`, by source then destination for a matrix `g`), an `n × n` matrix whose `[s, d]`
+entry belongs to the edge `s -> d`, an `(s, d) => value` dictionary, or a function `(s, d, w) -> value`.
 
 See the [documentation](https://docs.juliaplots.org/stable/GraphRecipes/introduction/) for
 more details.
