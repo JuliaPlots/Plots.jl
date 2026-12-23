@@ -508,6 +508,29 @@ end
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
     end
 end
+@testset "PythonPlot draws plot_xlabel and plot_ylabel" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; plot_xlabel = "shared time", plot_ylabel = "shared value")
+        PlotsBase.prepare_output(pl)
+        text(i) = PythonPlot.pyconvert(String, pl.subplots[i].o.texts[0].get_text())
+        @test text(pl[:plot_xlabelindex]) == "shared time" && text(pl[:plot_ylabelindex]) == "shared value"
+        rotation = pl.subplots[pl[:plot_ylabelindex]].o.texts[0].get_rotation()
+        @test PythonPlot.pyconvert(Float64, rotation) == 90
+    end
+end
+
+@testset "GR draws plot_xlabel and plot_ylabel" begin
+    with(:gr) do
+        # a font GR writes as svg text rather than as outlines
+        pl = plot(
+            plot(1:3), plot(3:-1:1); plot_xlabel = "shared time", plot_ylabel = "shared value",
+            plot_xlabel_font_family = "times", plot_ylabel_font_family = "times",
+        )
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test occursin("shared time</text>", svg)
+        @test occursin(r"rotate\(-90,[^>]*>shared value</text>", svg)
+    end
+end
 @testset "GR draws a formula in a font of string precision as outlines (#5208)" begin
     with(:gr) do
         svg(title) = sprint(show, MIME("image/svg+xml"), plot(1:3; title, title_font = (20, "times"), ticks = false))
@@ -2085,6 +2108,18 @@ end
                 plot(range(0, 2π, 8), 1 .+ rand(8); proj = :polar, fillrange = 0.5),
             )
             @test png(pl) isa String
+        end
+    end
+end
+
+@testset "GR draws the front faces of a mesh3d last" begin
+    with(:gr) do
+        cns = ([0, 0, 0, 1], [1, 2, 3, 2], [2, 3, 1, 3])
+        for projection_type in (:ortho, :persp)
+            pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = cns, c = [:red, :green, :blue, :orange], projection_type)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            drawn = [m[1] for m in eachmatch(r"fill=\"#(ff0000|008000|0000ff|ffa500)\"", svg)]
+            @test drawn == ["ff0000", "008000", "ffa500", "0000ff"]
         end
     end
 end

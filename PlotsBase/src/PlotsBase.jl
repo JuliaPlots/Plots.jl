@@ -147,6 +147,7 @@ include("DataSeries.jl")
 using .DataSeries
 include("Subplots.jl")
 using .Subplots
+import .Subplots: is_plot_text
 include("Axes.jl")
 using .Axes
 include("Surfaces.jl")

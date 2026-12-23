@@ -157,6 +157,18 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_size,
         :plot_titlelocation,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :polar,
         :theta_offset,
         :aspect_ratio,
@@ -2961,10 +2973,20 @@ function gr_draw_surface(series, x, y, z, clims)
         facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
-        GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
+        gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
         throw(ArgumentError("Not handled !"))  # COV_EXCL_LINE
     end
+    return nothing
+end
+
+# GR draws the faces by ascending projected z, which in its orthographic projection puts the nearest first,
+# unless the near and far planes are swapped; √3 is the extent `GR.setspace3d` uses
+function gr_polygonmesh3d(sp, x, y, z, cns, colors)
+    ortho, d = gr_projections[sp[:projection_type]] == 1, √3
+    ortho && GR.setorthographicprojection(-d, d, -d, d, 2d, -2d)
+    GR.polygonmesh3d(x, y, z, cns, signed.(gr_color.(colors)))
+    ortho && GR.setorthographicprojection(-d, d, -d, d, -2d, 2d)
     return nothing
 end
 
@@ -2997,7 +3019,7 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end
-    GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
+    gr_polygonmesh3d(series[:subplot], vec(x), vec(y), vec(z), cns, colors)
     return nothing
 end
 
