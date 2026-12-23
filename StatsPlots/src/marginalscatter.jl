@@ -65,6 +65,7 @@ marginalscatter(randn(1000), randn(1000))
             bottom_margin --> 0mm
             y := x
             xlims --> xlims
+            ylims := :auto  # limits given for `y` are not for the density
         end
         @series begin
             permute := (:x, :y)
@@ -72,6 +73,7 @@ marginalscatter(randn(1000), randn(1000))
             left_margin --> 0mm
             y := y
             ylims --> ylims
+            xlims := :auto
         end
     else
         seriestype := :scatter
@@ -83,7 +85,7 @@ marginalscatter(randn(1000), randn(1000))
             x := x
             y := ones(y |> size)
             xlims --> xlims
-            ylims --> (0.95, 1.05)
+            ylims := (0.95, 1.05)
         end
         # right scatter
         @series begin
@@ -92,6 +94,7 @@ marginalscatter(randn(1000), randn(1000))
             left_margin --> 0mm
             y := y
             x := ones(x |> size)
+            xlims := :auto
         end
     end
 end

@@ -145,6 +145,18 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_rotation,
         :plot_title_font_size,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :aspect_ratio,
         :normalize,
         :weights,
@@ -324,8 +336,8 @@ end
 
 curly(obj) = "{$(string(obj))}"
 
-# anything other than `Function`, `:plain` or `:latex` should map to `:latex` formatter instead
-latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si) ? formatter : :latex
+# anything other than `Function`, `:plain`, `:latex`, `:si` or `:none` should map to `:latex` formatter instead
+latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si, :none) ? formatter : :latex
 latex_formatter(formatter::Function) = formatter
 
 # values outside of the domain of a scale (`log` of a non-positive number) are handed over as
@@ -425,15 +437,21 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             bb2 = bbox(sp)
             dx, dy = bb2.x0
             sp_w, sp_h = width(bb2), height(bb2)
-            if sp[:subplot_index] == plt[:plot_titleindex]
-                x = dx + sp_w / 2 - 10mm  # FIXME: get rid of magic constant
-                y = dy + sp_h / 2
+            if PlotsBase.is_plot_text(sp)
+                is_title = sp.attr[:plot_text] ≡ :title
+                is_ylabel = sp.attr[:plot_text] ≡ :ylabel
+                # the tick labels reach into the column of the y label, so put its top on the left edge
+                x = is_ylabel ? dx : dx + sp_w / 2 - 10mm  # FIXME: get rid of magic constant
+                is_own_title = sp[:subplot_index] == plt[:plot_titleindex]
+                # y is negative below the top of the page, the plot title sits above it
+                y = (is_own_title ? 1 : -1) * (dy + sp_h / 2)
+                text_font = is_own_title ? plottitlefont(plt) : titlefont(sp)
                 pgfx_add_annotation!(
                     the_plot,
                     (x, y),
-                    PlotText(plt[:plot_title], plottitlefont(plt)),
+                    PlotText(is_own_title ? plt[:plot_title] : sp[:title], text_font),
                     pgfx_thickness_scaling(plt);
-                    options = Options("anchor" => "center"),
+                    options = Options("anchor" => is_ylabel ? "north" : "center"),
                     cs = "",
                 )
                 continue
@@ -1784,7 +1802,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             vals
         end
         tick_labels = if axis[:showaxis]
-            if is_log_scale && axis[:ticks] ≡ :auto && axis[:formatter] ≢ :si
+            if is_log_scale && axis[:ticks] ≡ :auto && axis[:formatter] ∉ (:si, :none)
                 labels = wrap_power_labels(labs)
                 if (lab = first(labels)) isa LaTeXString || pgfx_is_inline_math(lab)
                     join(labels, ',')
@@ -1793,7 +1811,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 end
             else
                 labels = if ispolar(sp) && letter ≡ :x
-                    vcat(labs[3:end], "0", "45")
+                    vcat(labs[3:end], axis[:formatter] ≡ :none ? ["", ""] : ["0", "45"])
                 else
                     labs
                 end
