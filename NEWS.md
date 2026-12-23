@@ -139,6 +139,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
+  inside it and over the angle labels
+- PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid

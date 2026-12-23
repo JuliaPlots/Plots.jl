@@ -1123,5 +1123,15 @@ end
         @test all(o -> o["width"] == o["height"], (wide, tall, square))
         @test parse(Float64, chopsuffix(wide["xshift"], "mm")) > parse(Float64, chopsuffix(square["xshift"], "mm")) + 30
         @test length(only(get_pgf_axes(plot(r; seriestype = :straightline, fillrange = 0))).contents) == 2
+        # the guides go below and left of the circle, or to the side given by `guide_position`
+        opts = axis_options(r, r; proj = :polar, xlabel = "a", ylabel = "r")
+        x, y = opts["xlabel style"], opts["ylabel style"]
+        @test (x["at"], x["anchor"], x["rotate"]) == ("{(0.5, 0)}", "north", 0)
+        @test (y["at"], y["anchor"], y["rotate"]) == ("{(0, 0.5)}", "south", 90)
+        @test opts["every axis x label/.style"] == ""
+        keys_in_order = collect(keys(opts.dict))
+        @test findfirst(==("every axis x label/.style"), keys_in_order) < findfirst(==("xlabel style"), keys_in_order)
+        opts = axis_options(r, r; proj = :polar, xguide_position = :top, yguide_position = :right)
+        @test (opts["xlabel style"]["at"], opts["ylabel style"]["at"]) == ("{(0.5, 1)}", "{(1, 0.5)}")
     end
 end

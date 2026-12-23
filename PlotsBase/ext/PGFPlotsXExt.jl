@@ -1237,6 +1237,22 @@ pgfx_get_yguide_pos(k::Symbol) = get(
     nothing,
 )
 
+# the guides of a polar plot go below and left of the circle, as on PythonPlot, clear of the angle labels
+function pgfx_polar_guide_pos(sp, letter)
+    axis = sp[get_attr_symbol(letter, :axis)]
+    far = axis[:guide_position] ≡ (letter ≡ :x ? :top : :right)
+    # the angle labels are wider than high
+    room = (letter ≡ :x ? 2 : 3.5) * sp[:xaxis][:tick_font_size] * pgfx_thickness_scaling(sp)
+    shift = "$(far ? room : -room)pt"
+    return if letter ≡ :x
+        along = get((left = 0, right = 1), axis[:guide_font_halign], 0.5)
+        ("at" => "{($along, $(Int(far)))}", "anchor" => far ? "south" : "north", "yshift" => shift)
+    else
+        along = get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5)
+        ("at" => "{($(Int(far)), $along)}", "anchor" => far ? "north" : "south", "xshift" => shift)
+    end
+end
+
 pgfx_get_legend_pos(k::AbstractString) = pgfx_get_legend_pos(Symbol(k))
 pgfx_get_legend_pos(t::Tuple{<:Real, <:Real}) = ("at" => curly(t), "anchor" => "north west")
 pgfx_get_legend_pos(nt::NamedTuple) = ("at" => curly(nt.at), "anchor" => string(nt.anchor))
@@ -1760,16 +1776,22 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     end
     along = "{(ticklabel cs:$(letter ≡ :y ? get((bottom = 0, top = 1), axis[:guide_font_valign], 0.5) : get((left = 0, right = 1), axis[:guide_font_halign], 0.5)))}"
 
+    # pgfplots slopes the x guide of a polar axis along the circle, cleared before the label style appends to it
+    ispolar(sp) && letter ≡ :x && push!(opt, "every axis x label/.style" => "")
+
     # add label font
     cstr = plot_color(axis[:guide_font_color])
     push!(
         opt,
         "$(letter)label style" => Options(
-            (labelpos ≡ nothing ? ("at" => along, "anchor" => "near ticklabel") : (labelpos => nothing,))...,
+            (
+                ispolar(sp) ? pgfx_polar_guide_pos(sp, letter) :
+                    labelpos ≡ nothing ? ("at" => along, "anchor" => "near ticklabel") : (labelpos => nothing,)
+            )...,
             "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
             "color" => cstr,
             "draw opacity" => alpha(cstr),
-            "rotate" => axis[:guide_font_rotation],
+            "rotate" => axis[:guide_font_rotation] + (ispolar(sp) && letter ≡ :y ? 90 : 0),
         ),
     )
     letter ≡ :x && pgfx_legend_below_labels(sp) && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
