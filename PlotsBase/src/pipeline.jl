@@ -322,7 +322,8 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
         sps isa Integer && sps > length(plt.subplots) && error(
             "a series asks for subplot $sps, but the plot has only $(length(data_sps)) subplot(s)",
         )
-        sps isa Integer && sps == plt[:plot_titleindex] && error("subplot $sps displays the plot title")
+        sps isa Integer && is_plot_text(plt.subplots[sps]) &&
+            error("subplot $sps displays the plot title or a plot label")
         sp = get_subplot(
             plt,
             _cycle(sps ≡ :auto ? data_sps : plt.subplots[sps], series_idx(kw_list, kw)),
@@ -357,10 +358,13 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
         sp_attrs[sp] = attr
     end
 
-    _add_plot_title!(plt)
+    _add_plot_texts!(plt)
     # override subplot/axis args.  `sp_attrs` take precedence
     for (idx, sp) in enumerate(plt.subplots)
-        attr = if !haskey(plotattributes, :subplot) || plotattributes[:subplot] == idx
+        # the plot title and labels take nothing from the call
+        attr = if is_plot_text(sp)
+            KW()
+        elseif !haskey(plotattributes, :subplot) || plotattributes[:subplot] == idx
             merge(plotattributes, get(sp_attrs, sp, KW()))
         else
             get(sp_attrs, sp, KW())
@@ -376,6 +380,7 @@ end
 series_idx(kw_list::AVec{KW}, kw::AKW) =
     Int(kw[:series_plotindex]) - Int(kw_list[1][:series_plotindex]) + 1
 
+# the plot title above the layout and the labels below and left of it, each in a subplot of its own
 function _add_plot_title!(plt)
     plot_title = plt[:plot_title]
     plot_titleindex = nothing
@@ -383,34 +388,90 @@ function _add_plot_title!(plt)
     if plot_title |> !isempty
         # make new subplot for plot title
         if plt[:plot_titleindex] == 0
-            the_layout = plt.layout
             vspan = plt[:plot_titlevspan]
-            plt.layout = grid(2, 1, heights = (vspan, 1 - vspan))
-            plt.layout.grid[1, 1] =
-                subplot = Subplot(plt.backend, parent = plt.layout[1, 1])
-            plt.layout.grid[2, 1] = the_layout
-            subplot.plt = plt
-            top =
-                plt.backend isa get(_backendType, :pythonplot, NoneBackend) ? nothing : 0mm
-            bot = 0mm
-            plt[:force_minpad] = nothing, top, nothing, bot
-            subplot[:subplot_index] = last(plt.subplots)[:subplot_index] + 1
-            plt[:plot_titleindex] = subplot[:subplot_index]
-            subplot[:framestyle] = :none
-            subplot[:margin] = 0px
-            subplot[:background_color_inside] = plt[:background_color]
-            push!(plt.subplots, subplot)
+            plt[:plot_titleindex] = _wrap_plot_text!(
+                plt, grid(2, 1, heights = (vspan, 1 - vspan)), (1, 1), (2, 1), :title,
+            )
         end
-
-        # propagate arguments plt[:plot_titleXXX] --> subplot[:titleXXX]
-        plot_titleindex = plt[:plot_titleindex]
-        subplot = plt.subplots[plot_titleindex]
-        for sym in filter(x -> startswith(string(x), "plot_title"), keys(_plot_defaults))
-            subplot[Symbol(string(sym)[(length("plot_") + 1):end])] = plt[sym]
-        end
+        plot_titleindex = _propagate_plot_text!(plt, "plot_title", plt[:plot_titleindex])
     end
 
     return plot_titleindex
+end
+
+function _add_plot_label!(plt, letter::Symbol)
+    name = Symbol(:plot_, letter, :label)
+    index = nothing
+    if !isempty(plt[name])
+        indexkey = Symbol(name, :index)
+        if plt[indexkey] == 0
+            if letter ≡ :x
+                vspan = plt[:plot_xlabelvspan]
+                g, text_pos, data_pos = grid(2, 1, heights = (1 - vspan, vspan)), (2, 1), (1, 1)
+            else
+                hspan = plt[:plot_ylabelhspan]
+                g, text_pos, data_pos = grid(1, 2, widths = (hspan, 1 - hspan)), (1, 1), (1, 2)
+            end
+            plt[indexkey] = _wrap_plot_text!(plt, g, text_pos, data_pos, Symbol(letter, :label))
+        end
+        index = _propagate_plot_text!(plt, string(name), plt[indexkey])
+        plt.subplots[index][:titlelocation] = (0.5, 0.5)
+    end
+    return index
+end
+
+# put a subplot for a plot text next to the layout of the plot, and return its index
+function _wrap_plot_text!(plt, wrapper, text_pos, data_pos, kind)
+    the_layout = plt.layout
+    plt.layout = wrapper
+    plt.layout.grid[text_pos...] =
+        subplot = Subplot(plt.backend, parent = plt.layout[text_pos...])
+    plt.layout.grid[data_pos...] = the_layout
+    subplot.plt = plt
+    subplot.attr[:plot_text] = kind
+    subplot[:subplot_index] = last(plt.subplots)[:subplot_index] + 1
+    subplot[:framestyle] = :none
+    subplot[:margin] = 0px
+    subplot[:background_color_inside] = plt[:background_color]
+    push!(plt.subplots, subplot)
+    return subplot[:subplot_index]
+end
+
+# propagate arguments plt[:plot_titleXXX] --> subplot[:titleXXX]
+function _propagate_plot_text!(plt, prefix, index)
+    subplot = plt.subplots[index]
+    for sym in filter(x -> startswith(string(x), prefix), keys(_plot_defaults))
+        subplot[Symbol("title", string(sym)[(length(prefix) + 1):end])] = plt[sym]
+    end
+    return index
+end
+
+function _add_plot_texts!(plt)
+    _add_plot_title!(plt)
+    _add_plot_label!(plt, :x)
+    _add_plot_label!(plt, :y)
+    return nothing
+end
+
+# no padding between a plot title or label and what it is put next to
+_force_text_minpad!(::AbstractLayout) = nothing
+function _force_text_minpad!(layout::GridLayout)
+    foreach(_force_text_minpad!, layout.grid)
+    i = findfirst(is_plot_text, layout.grid)
+    i ≡ nothing && return nothing
+    text = layout.grid[i]
+    pads = if (kind = text.attr[:plot_text]) ≡ :title
+        top = text.plt.backend isa get(_backendType, :pythonplot, NoneBackend) ? nothing : 0mm
+        (nothing, top, nothing, 0mm)
+    elseif kind ≡ :xlabel
+        (nothing, 0mm, nothing, 0mm)
+    else
+        (0mm, nothing, 0mm, nothing)
+    end
+    for child in layout.grid
+        child.minpad = Tuple(p ≡ nothing ? m : p for (p, m) in zip(pads, child.minpad))
+    end
+    return nothing
 end
 
 ## Series recipes
