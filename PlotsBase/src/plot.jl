@@ -198,8 +198,9 @@ function plot!(
             idx,
             false,
         )
-        haskey(plotattributes, :color_palette) && !is_plot_text(sp) &&
+        if haskey(plotattributes, :color_palette) && !is_plot_text(sp)
             foreach(series -> _recolor_series!(series, sp), series_list(sp))
+        end
     end
 
     # finish up
