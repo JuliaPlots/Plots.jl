@@ -139,6 +139,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: the plot button and the bins slider of `dataviewer` draw the chosen plot, where the button threw an
+  `UndefVarError` for `cdensity`, and errors for the column names as axis labels and legend entries (#5400)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
