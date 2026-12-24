@@ -224,6 +224,7 @@ end
     seriestype --> :line
     collect(keys(d)), collect(values(d))
 end
+
 # the series types drawing a function of two variables
 const _GRID_SERIESTYPES = (:contour, :contourf, :heatmap, :surface, :wireframe)
 
