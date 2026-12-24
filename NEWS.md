@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
+  text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
+  The other backends keep the values, with a warning (#4531)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
@@ -139,8 +142,19 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
+  `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
+- GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
+  plot with many colors, such as one with `marker_z`
+- GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
+  `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
+- A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
+  `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
+  one size and could stop short of the axis limits
+- Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
