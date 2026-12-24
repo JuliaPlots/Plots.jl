@@ -173,6 +173,7 @@
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
+- `@layout` takes a whole number of `w` or `h`, as `a{1w}`, where the plot threw a `MethodError` (#1238)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
