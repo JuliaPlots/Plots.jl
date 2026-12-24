@@ -37,7 +37,7 @@ end
 formatter_ticks(::typeof(RecipesPipeline.datetimeformatter), amin, amax) =
     optimize_datetime_ticks(amin, amax; k_min = 2, k_max = 4)
 
-function optimal_ticks_and_labels(ticks, alims, scale, formatter)
+function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
     amin, amax = alims
     typeformatter = formatter isa TypedFormatter ? formatter.type.formatter : formatter
 
@@ -65,8 +65,8 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
             scale,
         ) |> first |> t -> t .* m
     elseif typeof(ticks) <: Int
-        # NOTE: `axis_limits` expands the limits to the span returned here
-        optimize_int_ticks(sf(amin), sf(amax), ticks; scale) |> first
+        # NOTE: with `widen`, `axis_limits` expands the limits to the span returned here
+        optimize_int_ticks(sf(amin), sf(amax), ticks; scale, widen) |> first
     else
         map(sf, filter(t -> amin ≤ t ≤ amax, ticks))
     end
@@ -103,9 +103,9 @@ end
 
 Commons.get_ticks(ticks::AVec, cvals, dvals, args...) =
     optimal_ticks_and_labels(ticks, args...)
-Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter) =
+Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter, widen = false) =
 if isempty(dvals)
-    optimal_ticks_and_labels(ticks, alims, scale, formatter)
+    optimal_ticks_and_labels(ticks, alims, scale, formatter, widen)
 else
     n = length(dvals)
     rng = if ticks > 1

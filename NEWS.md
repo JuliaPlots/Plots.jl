@@ -147,6 +147,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `ticks = n` stays within limits which are not expanded to the ticks, as those of `xlims = (-3, 3)`, a colorbar or a
+  polar radius, with fewer than `n` ticks if need be, where ticks outside them were returned and GR drew their labels
 - `ticks = n` takes round ticks within the limits when `n` of them fit there, as `[0, 5, 10]` for `xticks = 3` on
   `plot(sin, 0, 10)`, where the limits were widened to `(-20, 20)` (#4632)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
