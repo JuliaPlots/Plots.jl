@@ -86,10 +86,11 @@ function _apply_to_elements(plotattributes, given, v::AVec)
             haskey(plotattributes, k) || (push!(taken, k); plotattributes[k] = given[k])
         end
         args = RecipesBase.apply_recipe(plotattributes, typeof(u), u)[1].args
-        (length(args) == 1 && typeof(args[1]) !== typeof(u)) || return u
+        new = length(args) == 1 && typeof(args[1]) !== typeof(u) ? args[1] : _as_function(u)
+        new ≡ u && return u
         warn_on_recipe_aliases!(plotattributes[:plot_object], plotattributes, :type, u)
         did_replace = true
-        return args[1]
+        return new
     end
     foreach(k -> delete!(plotattributes, k), taken)
     return did_replace ? w : v
