@@ -178,6 +178,11 @@ end
     @test all(c -> c isa PlotsBase.EmptyLayout, l.grid)
 end
 
+@testset "a whole length in curly brackets" begin
+    pl = plot(plot(1:2), plot(1:2); layout = @layout([a{1w}; b]))
+    @test pl.layout.widths == [1.0PlotsBase.pct]
+end
+
 @testset "Allowed grid widths/heights" begin
     @test_nowarn grid(2, 1, heights = [0.5, 0.5])
     @test_nowarn grid(4, 1, heights = [0.3, 0.3, 0.3, 0.1])
@@ -434,6 +439,42 @@ end
     plot!(pl, 1:3)
     @test !PlotsBase.is_explicit(pl.attr, :size)
     @test plot(plot!(twinx(plot(1:3)), 1:3), plot(1:3))[:size] == (600, 400)
+end
+
+@testset "an inset placed by data coordinates of its parent (#2359)" begin
+    # the edges of the inset in fractions of the plot area of its parent, from the left and from the top
+    function edges(pl)
+        PlotsBase.prepare_output(pl)
+        p, q = PlotsBase.plotarea(pl[1]), PlotsBase.plotarea(pl[2])
+        l(v) = (v - PlotsBase.left(p)) / PlotsBase.width(p)
+        t(v) = (v - PlotsBase.top(p)) / PlotsBase.height(p)
+        return [l(PlotsBase.left(q)), l(PlotsBase.right(q)), t(PlotsBase.top(q)), t(PlotsBase.bottom(q))]
+    end
+    function inset(; data = (x = (2, 4), y = (20, 50)), kw...)
+        pl = plot(1:10; xlims = (0, 10), ylims = (0, 100), kw...)
+        return plot!(pl, 1:3; inset = (1, data), subplot = 2)
+    end
+    @test edges(inset()) ≈ [0.2, 0.4, 0.5, 0.8]
+    @test edges(inset(; data = (y = (50, 20), x = (4, 2)))) ≈ [0.2, 0.4, 0.5, 0.8]
+    @test edges(inset(; xflip = true)) ≈ [0.6, 0.8, 0.5, 0.8]
+    @test edges(inset(; yflip = true)) ≈ [0.2, 0.4, 0.2, 0.5]
+    @test edges(inset(; data = (x = (10, 100), y = (1, 10)), xscale = :log10, yscale = :log10, xlims = (1, 1000), ylims = (0.1, 100))) ≈
+        [1 / 3, 2 / 3, 1 / 3, 2 / 3]
+    # it moves with the limits
+    pl = inset()
+    xlims!(pl, 0, 5; subplot = 1)
+    @test edges(pl) ≈ [0.4, 0.8, 0.5, 0.8]
+
+    @test_throws ArgumentError plot(1:3; inset = (x = (1, 2), y = (1, 2)))
+    @test_throws ArgumentError plot(1:3; inset = (1, (x = (1, 2), z = (1, 2))))
+    @test_throws ArgumentError PlotsBase.prepare_output(plot!(plot(1:3; proj = :polar), 1:3; inset = (1, (x = (1, 2), y = (1, 2))), subplot = 2))
+
+    # a lens takes its inset in data coordinates too
+    pl = plot(1:10; xlims = (0, 10), ylims = (0, 10))
+    lens!(pl, [1, 3], [1, 3]; inset = (1, (x = (5, 9), y = (1, 5))), subplot = 2)
+    @test edges(pl) ≈ [0.5, 0.9, 0.5, 0.9]
+    leader = pl[1].series_list[2]
+    @test 3 ≤ leader[:x][end] ≤ 5 && 1 ≤ leader[:y][end] ≤ 5
 end
 
 @testset "a palette given to combined plots recolors the automatic colors (#3429)" begin

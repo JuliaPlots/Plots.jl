@@ -64,6 +64,8 @@ Create inset (floating) subplots using the `inset_subplots` attribute. `inset_su
 
 Use `px`/`mm`/`inch` for absolute coords, `w`/`h` for percentage relative to the parent. Origin is top-left. `h_anchor`/`v_anchor` define what the `x`/`y` inputs of the bounding box refer to.
 
+With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the bounding box places the inset in the data coordinates of that subplot, so that it moves with the limits, as `inset = (1, (x = (2, 4), y = (20, 50)))`.
+
 ```@example layouts_2
 # boxplot is defined in StatsPlots
 using PlotsBase  # hide
