@@ -200,6 +200,20 @@ end
         end
     end
 
+    @testset "typed keywords (#4434)" begin
+        struct T9 end
+        RB.@recipe function f(::T9, ::T = 1; n::Int = 2, v::Union{Nothing, T} = nothing, req::AbstractString) where {T}
+            [n, v, req]
+        end
+        args(kw...) = only(RB.apply_recipe(KW(kw...), T9())).args
+        @test args(:req => "a") == ([2, nothing, "a"],)
+        @test args(:req => "a", :n => 3, :v => 4) == ([3, 4, "a"],)
+        @test_throws TypeError args(:req => "a", :n => 3.0)
+        @test_throws TypeError args(:req => "a", :v => 4.0)
+        @test_throws TypeError args(:req => :a)
+        @test_throws UndefKeywordError(:req) args()
+    end
+
     @testset "a body that ends by setting an attribute returns no arguments (#4426)" begin
         RB.@recipe function plot(t::T9, n::Integer)
             RB.@series begin

@@ -137,13 +137,7 @@ function create_kw_body(func_signature::Expr)
             # a keyword without a default is required, as it is for a function
             required = !Meta.isexpr(kwpair, :kw)
             k, v = required ? (kwpair, nothing) : kwpair.args
-            if isa(k, Expr) && k.head ≡ :(::)
-                k = k.args[1]
-                @warn """
-                Type annotations on keyword arguments not currently supported in recipes.
-                Type information has been discarded
-                """
-            end
+            k, T = Meta.isexpr(k, :(::)) ? k.args : (k, nothing)
             key = QuoteNode(k)
             src = :($RecipesBase._kw_key(plotattributes, $key))
             value = if required
@@ -152,6 +146,11 @@ function create_kw_body(func_signature::Expr)
                 :(get!(plotattributes, $src, $v))
             end
             push!(kw_body.args, :($k = $value))
+            # the error a function throws for a keyword of the wrong type
+            T ≡ nothing || push!(
+                kw_body.args,
+                :($k isa $T || throw($TypeError(Symbol("keyword argument"), $key, $T, $k))),
+            )
             push!(
                 cleanup_body.args,
                 :(

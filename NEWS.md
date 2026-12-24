@@ -25,6 +25,8 @@
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
   color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
+- `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
+  a function, where the type was discarded with a warning (#4434)
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
   `edgewidth = (s, d, w) -> w` and for the `:sfdp` and `:spectral` layouts, where every edge of a graph weighed 1
   (#5243)
@@ -164,12 +166,12 @@
   one with `using Plots`, where it only reported that no method of `plot` exists (#4431)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
-- GR and PythonPlot backends: a plot with `marker_z` and a legend draws with a `twinx`, where the legend threw an
-  `InexactError`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
+- GR and PythonPlot backends: a plot with `marker_z` and a legend draws with a `twinx`, where the legend threw an
+  `InexactError`
 - A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
   where it errored (#1517).
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
