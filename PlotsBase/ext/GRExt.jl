@@ -635,7 +635,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
 
     # prepare to draw ticks
     gr_set_transparency(1)
-    GR.setlinecolorind(90)
+    # by color, as the one GR keeps at an index is replaced once a plot takes many colors
+    gr_set_linecolor(RGB(14 / 15, 14 / 15, 14 / 15))
     GR.settextalign(GR.TEXT_HALIGN_CENTER, GR.TEXT_VALIGN_HALF)
 
     # draw angular ticks
