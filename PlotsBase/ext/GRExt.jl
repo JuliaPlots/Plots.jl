@@ -1020,6 +1020,35 @@ function gr_cbar_title_dist(sp, vp, title)
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
 
+# from the axes before the colorbar to the far end of its tick labels and title
+function gr_cbar_extent(sp, vp)
+    horizontal = gr_cbar_horizontal(sp)
+    across = horizontal ? height(vp) : width(vp)
+    extent = gr_cbar_reserved_width(sp, across)
+    GR.savestate()
+    if _has_ticks(sp[:colorbar_ticks])
+        gr_set_font(colorbartickfont(sp), sp)
+        l = (horizontal ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
+        extent = max(extent, gr_cbar_offset(sp) + gr_cbar_thickness(sp, across) + 0.01 + l)
+    end
+    title = gr_colorbar_title(sp)
+    if !isempty(title.str)
+        gr_set_font(title.font, sp)
+        dist = gr_cbar_title_dist(sp, vp, title) - gr_side_axes_width(sp, gr_cbar_side(sp))
+        extent = max(extent, dist + last(gr_text_size(title.str, title.font.rotation)))
+    end
+    GR.restorestate()
+    return extent
+end
+
+# what an outer legend on a side of the plot area goes beyond: the axes, and the colorbar there
+function gr_legend_clearance(sp, vp, letter, side)
+    twins = PlotsBase.twins(sp)
+    i = findfirst(hascolorbar, twins)
+    (i ≡ nothing || gr_cbar_side(twins[i]) ≢ side) && return gr_axes_side_extent(sp, letter, side)
+    return gr_side_axes_width(twins[i], side) + gr_cbar_extent(twins[i], vp)
+end
+
 # add the colorbar
 function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     GR.savestate()
@@ -1835,10 +1864,10 @@ function gr_legend_pos(sp::Subplot, leg, vp)
     elseif lp isa Tuple{<:Real, Symbol}
         axisclearance = if lp[2] ≡ :outer
             [
-                gr_axes_side_extent(sp, :y, :left),
-                gr_axes_side_extent(sp, :y, :right),
-                gr_axes_side_extent(sp, :x, :bottom),
-                gr_axes_side_extent(sp, :x, :top),
+                gr_legend_clearance(sp, vp, :y, :left),
+                gr_legend_clearance(sp, vp, :y, :right),
+                gr_legend_clearance(sp, vp, :x, :bottom),
+                gr_legend_clearance(sp, vp, :x, :top),
             ]
         else
             nothing
@@ -1852,13 +1881,13 @@ function gr_legend_pos(sp::Subplot, leg, vp)
 
     xpos = if occursin("left", leg_str)
         vp.xmin + if occursin("outer", leg_str)
-            -leg.pad - leg.w - leg.xoffset - gr_axes_side_extent(sp, :y, :left)
+            -leg.pad - leg.w - leg.xoffset - gr_legend_clearance(sp, vp, :y, :left)
         else
             leg.pad + leg.span + leg.xoffset
         end
     elseif occursin("right", leg_str)  # default / best
         vp.xmax + if occursin("outer", leg_str)  # per github.com/jheinen/GR.jl/blob/master/src/jlgr.jl#L525
-            leg.pad + leg.span + leg.xoffset + gr_axes_side_extent(sp, :y, :right)
+            leg.pad + leg.span + leg.xoffset + gr_legend_clearance(sp, vp, :y, :right)
         else
             -leg.pad - leg.w - leg.xoffset
         end
@@ -1867,13 +1896,13 @@ function gr_legend_pos(sp::Subplot, leg, vp)
     end
     ypos = if occursin("bottom", leg_str)
         vp.ymin + if lp ≡ :outerbottom
-            -leg.yoffset - leg.top - gr_axes_side_extent(sp, :x, :bottom)
+            -leg.yoffset - leg.top - gr_legend_clearance(sp, vp, :x, :bottom)
         else
             leg.yoffset + leg.bottom
         end
     elseif occursin("top", leg_str)  # default / best
         vp.ymax + if lp ≡ :outertop
-            leg.yoffset + leg.bottom + gr_axes_side_extent(sp, :x, :top)
+            leg.yoffset + leg.bottom + gr_legend_clearance(sp, vp, :x, :top)
         else
             -leg.yoffset - leg.top
         end

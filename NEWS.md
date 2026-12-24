@@ -139,6 +139,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
+  `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
