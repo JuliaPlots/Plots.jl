@@ -486,8 +486,8 @@ const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legen
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
 
-# a `Char` title or guide is a string, and a `PlotText` one is its string, with the font attributes its font sets off the defaults,
-# and a row of them (one per subplot) is a row of strings with a row for each font attribute
+# a `Char` title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
+# defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute
 function _split_plottext!(plotattributes::AKW)
     dflt = font()
     for k in _plottext_attrs
