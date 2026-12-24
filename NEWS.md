@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `plot!(p1, p2; inset = (1, bbox(...)))` places the plot `p2` as an inset of `p1`, where the plots were put side by
+  side and `inset` did nothing (#4066)
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)

@@ -95,6 +95,14 @@ sticks!(
 )
 ```
 
+An existing plot with one subplot can be placed as an inset too. It keeps its series, axes and colors, and the plot
+passed in is not changed:
+```julia
+p1 = plot(rand(10, 3))
+p2 = histogram(randn(100))
+plot!(p1, p2; inset = (1, bbox(0.6, 0.05, 0.35, 0.3)))
+```
+
 ### Adding subplots incrementally
 You can also combine multiple plots to a single plot. To do this, simply pass the variables holding the previous plots to the `plot` function:
 ```julia
