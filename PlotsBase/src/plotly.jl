@@ -215,7 +215,7 @@ const _plotly_markers = [
     :hline,
     :x,
 ]
-const _plotly_scales = [:identity, :log10]
+const _plotly_scales = [:identity, :ln, :log2, :log10]
 
 PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"  # COV_EXCL_LINE
 
@@ -272,12 +272,14 @@ plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
     :textangle => -ptxt.font.rotation,
 )
 
-plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
+plotly_scale(scale::Symbol) = scale ∈ _log_scales ? "log" : "-"
 
-# plotly places an annotation on a log axis by the log10 of its position
+# a log axis looks alike in any base, and plotly takes its positions as log10
+plotly_scale_func(scale::Symbol) = scale ∈ _log_scales ? log10 : identity
+
 plotly_annotation_position(sp, args...) = args
 function plotly_annotation_position(sp, x, y, txt)
-    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales ? (v > 0 ? log10(v) : NaN) : v
     return pos(x, :x), pos(y, :y), txt
 end
 
@@ -326,6 +328,14 @@ end
 
 # this method gets the start/end in percentage of the canvas for this axis direction
 function plotly_domain(sp::Subplot)
+    # an inset in data coordinates takes its place in the domain of its parent, which its colorbar narrows
+    if PlotsBase.isdatainset(sp)
+        (x0, x1), (y0, y1) = plotly_domain(sp.parent)
+        r = PlotsBase.inset_rect(sp)
+        x = [x0 + v.value * (x1 - x0) for v in (left(r), right(r))]
+        y = [y1 - v.value * (y1 - y0) for v in (bottom(r), top(r))]
+        return x, y
+    end
     figw, figh = sp.plt[:size]
     pcts = PlotsBase.bbox_to_pcts(sp.plotarea, figw * px, figh * px)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)
@@ -372,7 +382,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     lims = axis_limits(sp, letter)
 
     if axis[:ticks] ≢ :native || axis[:lims] ≢ :auto
-        ax[:range] = map(RecipesPipeline.scale_func(axis[:scale]), lims)
+        ax[:range] = map(plotly_scale_func(axis[:scale]), lims)
     end
 
     if !(axis[:ticks] in (nothing, :none, false))
@@ -414,14 +424,16 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     end
 
     # flip
-    axis[:flip] && haskey(ax, :range) && (ax[:range] = reverse(ax[:range]))
+    if axis[:flip]
+        haskey(ax, :range) ? (ax[:range] = reverse(ax[:range])) : (ax[:autorange] = "reversed")
+    end
 
     return ax
 end
 
 # the keys of a cartesian axis which plotly reads on a polar one
 const _plotly_polaraxis_keys = (
-    :visible, :type, :range, :showline, :linecolor, :linewidth, :showgrid, :gridcolor, :gridwidth,
+    :visible, :type, :range, :autorange, :showline, :linecolor, :linewidth, :showgrid, :gridcolor, :gridwidth,
     :ticks, :tickcolor, :tickwidth, :tickmode, :tickvals, :ticktext, :showticklabels, :tickfont, :tickangle,
 )
 
@@ -430,8 +442,7 @@ function plotly_polaraxis(sp::Subplot, axis::Axis)
     axis[:formatter] ≡ :none && (ax[:showticklabels] = false)
     if axis[:letter] ≡ :x
         # an angle has no range or scale, and plotly takes and labels it in degrees
-        delete!(ax, :range)
-        delete!(ax, :type)
+        foreach(k -> delete!(ax, k), (:range, :autorange, :type))
         unformatted = axis[:formatter] in (:auto, :none)
         if axis[:ticks] ≡ :auto && unformatted
             foreach(k -> delete!(ax, k), (:tickmode, :tickvals, :ticktext))
@@ -632,8 +643,8 @@ function plotly_layout(plt::Plot)
 
         # arrows
         if !RecipesPipeline.is3d(sp) && !ispolar(sp)
-            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
-            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            xscale = plotly_scale_func(sp[:xaxis][:scale])
+            yscale = plotly_scale_func(sp[:yaxis][:scale])
             for series in series_list(sp)
                 (a = series[:arrow]) isa PlotsBase.Arrow || continue
                 clims = get_clims(sp, series)
@@ -979,7 +990,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         plotattributes_out[:contours] = KW(
             :coloring => filled ? "fill" : "lines",
-            :showlabels => series[:contour_labels] == true,
+            :showlabels => DataSeries.contour_value_labels(series, "Plotly"),
         )
         plotattributes_out[:line] = KW(:width => series[:linewidth], :dash => string(get_linestyle(series)))
         # Plotly does not support arbitrary sets of contours

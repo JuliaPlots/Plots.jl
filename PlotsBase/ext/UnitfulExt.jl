@@ -35,29 +35,30 @@ Main recipe
     axisletter = plotattributes[:letter]   # x, y, or z
     clims_types = (:contour, :contourf, :heatmap, :surface)
     if axisletter ≡ :z && get(plotattributes, :seriestype, :nothing) ∈ clims_types
-        u = get(plotattributes, :zunit, _unit(eltype(x)))
+        u = resolve_unit!(plotattributes, :z, _unit(eltype(x)))
         ustripattribute!(plotattributes, :clims, u)
         append_cbar_unit_if_needed!(plotattributes, u)
     end
     fixaxis!(plotattributes, x, axisletter)
 end
 
+# the unit to show the data of an axis in: that of the subplot, unless it has no series yet and
+# the unit is given in this call, else the given one or that of the data
+function resolve_unit!(attr, axisletter, datau)
+    axisunit = Symbol(axisletter, :unit)   # xunit, yunit, zunit
+    sp = get(attr, :subplot, 1)
+    plt = attr[:plot_object]
+    if sp ≤ length(plt) && (plt.n > 0 || !haskey(attr, axisunit))
+        spu = getaxisunit(plt[sp][Symbol(axisletter, :axis)])
+        isnothing(spu) || return attr[axisunit] = spu
+    end
+    return get!(attr, axisunit, datau)
+end
+
 function fixaxis!(attr, x, axisletter)
     # Attribute keys
     err = Symbol(axisletter, :error)       # xerror, yerror, zerror
-    axisunit = Symbol(axisletter, :unit)   # xunit, yunit, zunit
-    axis = Symbol(axisletter, :axis)       # xaxis, yaxis, zaxis
-    u = get!(attr, axisunit, _unit(eltype(x)))  # get the unit
-    # if the subplot already exists with data, get its unit
-    sp = get(attr, :subplot, 1)
-    if sp ≤ length(attr[:plot_object]) && attr[:plot_object].n > 0
-        spu = getaxisunit(attr[:plot_object][sp][axis])
-        if !isnothing(spu)
-            u = spu
-        end
-        attr[axisunit] = u  # update the unit in the attributes
-        # get!(attr, axislabel, label)  # if label was not given as an argument, reuse
-    end
+    u = resolve_unit!(attr, axisletter, _unit(eltype(x)))
     # fix the attributes: labels, lims, ticks, marker/line stuff, etc.
     ustripattribute!(attr, err, u)
     if axisletter ≡ :y
@@ -77,7 +78,7 @@ end
 
 # Recipe for (x::AVec, y::AVec, z::Surface) types
 @recipe function f(x::AVec, y::AVec, z::AMat{T}) where {T <: Quantity}  # COV_EXCL_LINE
-    u = get(plotattributes, :zunit, _unit(eltype(z)))
+    u = resolve_unit!(plotattributes, :z, _unit(eltype(z)))
     ustripattribute!(plotattributes, :clims, u)
     z = fixaxis!(plotattributes, z, :z)
     append_cbar_unit_if_needed!(plotattributes, u)
@@ -87,15 +88,8 @@ end
 # Recipe for vectors of vectors
 @recipe function f(::Type{T}, x::T) where {T <: AVec{<:AVec{<:MissingOrQuantity}}}  # COV_EXCL_LINE
     axisletter = plotattributes[:letter]   # x, y, or z
-    unitsymbol = Symbol(axisletter, :unit)
-    axisunit = pop!(plotattributes, unitsymbol, _unit(eltype(first(x))))
-    map(
-        x -> (
-            plotattributes[unitsymbol] = axisunit;
-            fixaxis!(plotattributes, x, axisletter)
-        ),
-        x,
-    )
+    resolve_unit!(plotattributes, axisletter, _unit(eltype(first(x))))
+    map(x -> fixaxis!(plotattributes, x, axisletter), x)
 end
 
 # Recipe for bare units
@@ -189,6 +183,11 @@ function fixseriescolor!(attr, key)
         else
             u = ustripattribute!(attr, key)
         end
+    elseif sp ≤ length(attr[:plot_object]) && haskey(attr, key) && eltype(attr[key]) <: Quantity &&
+            !isnothing(getaxisunit(attr[:plot_object][sp][:zaxis]))
+        # a subplot without series can have a unit already
+        u = getaxisunit(attr[:plot_object][sp][:zaxis])
+        ustripattribute!(attr, key, u)
     else
         # Otherwise, get from the attribute
         u = ustripattribute!(attr, key)
