@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- The strip of `plot_title` grows with the lines and the font size of the title, and a top margin wider than the default
+  also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
