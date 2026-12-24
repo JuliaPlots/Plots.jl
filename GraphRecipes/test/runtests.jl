@@ -250,6 +250,14 @@ end
         @test plot(TreePlot(Leaf5239())) isa PlotsBase.Plot
     end
 
+    @testset "names over several lines" begin
+        extent(str) = GraphRecipes.annotation_extent(Dict(), (0, 0, str, 1))
+        @test extent("abcdefghij\nab\nabc")[1] == extent("abcdefghij")[1]
+        @test extent("abcdefghij\nab\nabc")[2] ≈ 3extent("abcdefghij")[2]
+        # round nodes only take the width
+        @test extent("a\nb\nc")[1][2] ≈ 1.3extent("a\nb\nc")[2][2]
+    end
+
     @testset "5287" begin
         widths(; kw...) = [
             maximum(s[:x]) - minimum(s[:x]) for s in graphplot(
