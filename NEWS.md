@@ -174,6 +174,8 @@
   flipped z axis keeps the colors of its values, where the gradient ran the other way
 - A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
   where it errored (#1517).
+- A legend finds its corner next to a series with matrices as `x` and `y`, as a `surface` or `heatmap` over a
+  curvilinear grid, where it threw a `MethodError`
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
