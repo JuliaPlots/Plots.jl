@@ -160,6 +160,8 @@
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
+- Calling a recipe without a plotting package loaded, as `graphplot(g)` after only `using GraphRecipes`, says to load
+  one with `using Plots`, where it only reported that no method of `plot` exists (#4431)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)

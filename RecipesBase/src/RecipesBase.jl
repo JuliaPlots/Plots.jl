@@ -26,6 +26,15 @@ const AKW = AbstractDict{Symbol, Any}
 function plot end
 function plot! end
 
+function __init__()
+    Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, kwargs
+        if (exc.f === plot || exc.f === plot!) && isempty(methods(exc.f))
+            print(io, "\nLoad a plotting package to draw this, for example with `using Plots`.")
+        end
+    end
+    return nothing
+end
+
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.animate since RecipesBase is the common
 # dependency of the Plots ecosystem. Plots.jl will handle the basic cases, while
