@@ -275,11 +275,12 @@ end
 # special handling... xmin/xmax with parametric function(s)
 @recipe function f(f::Function, xmin::Number, xmax::Number)  # COV_EXCL_LINE
     xscale, yscale = map(sym -> get(plotattributes, sym, :identity), (:xscale, :yscale))
-    _scaled_adapted_grid(f, xscale, yscale, xmin, xmax)
+    _scaled_adapted_grid(f, xscale, yscale, xmin, xmax, get(plotattributes, :ylims, nothing))
 end
 @recipe function f(fs::AbstractArray{F}, xmin::Number, xmax::Number) where {F <: Function}  # COV_EXCL_LINE
     xscale, yscale = map(sym -> get(plotattributes, sym, :identity), (:xscale, :yscale))
-    unzip(_scaled_adapted_grid.(vec(fs), xscale, yscale, xmin, xmax))
+    ylims = get(plotattributes, :ylims, nothing)
+    unzip(_scaled_adapted_grid.(vec(fs), xscale, yscale, xmin, xmax, Ref(ylims)))
 end
 @recipe f(fx::FuncOrFuncs{F}, fy::FuncOrFuncs{G}, u::AVec) where {F <: Function, G <: Function} =
     _map_funcs(fx, u), _map_funcs(fy, u)
@@ -330,9 +331,19 @@ end
 
 @specialize
 
-function _scaled_adapted_grid(f, xscale, yscale, xmin, xmax)
+function _scaled_adapted_grid(f, xscale, yscale, xmin, xmax, ylims = nothing)
     (xf, xinv), (yf, yinv) =
         map(s -> (scale_func(s), inverse_scale_func(s)), (xscale, yscale))
-    xs, ys = PlotUtils.adapted_grid(yf ∘ _nan_missing ∘ f ∘ xinv, xf.((xmin, xmax)))
+    g = yf ∘ _nan_missing ∘ f ∘ xinv
+    lo, hi = ylims isa Tuple{Real, Real} ? extrema(yf.(ylims)) : (-Inf, Inf)
+    xs, ys = if isfinite(hi - lo)
+        # curvature is relative to the range of the values, which a pole far beyond `ylims` blows up
+        values = Dict{Float64, Float64}()
+        clamped(x) = (v = values[x] = g(x); clamp(v, 2lo - hi, 2hi - lo))
+        xs, _ = PlotUtils.adapted_grid(clamped, xf.((xmin, xmax)))
+        xs, [get(values, x, NaN) for x in xs]  # `NaN` where `g` threw a `DomainError`
+    else
+        PlotUtils.adapted_grid(g, xf.((xmin, xmax)))
+    end
     return xinv.(xs), yinv.(ys)
 end

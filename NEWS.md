@@ -154,6 +154,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
+  ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
