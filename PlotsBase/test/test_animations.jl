@@ -134,6 +134,26 @@ end
     @test filesize(fn) > 1_000
 end
 
+@testset "a frame leaves no figure for IJulia to show (#1786)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # as in IJulia, where `display` draws the figures
+        shown = PythonPlot.isjulia_display[]
+        PythonPlot.isjulia_display[] = true
+        try
+            PlotsBase.closeall()
+            pl = plot(1:3)
+            anim = Animation()
+            frame(anim, pl)
+            frame(anim, plot(3:-1:1))
+            @test length(PythonPlot.pyplot.get_fignums()) == 0
+            # a closed figure can still be drawn
+            @test show(IOBuffer(), MIME("image/png"), pl) === nothing
+        finally
+            PythonPlot.isjulia_display[] = shown
+        end
+    end
+end
+
 @testset "coverage" begin
     @test animate([1:2, 2:3]; variable_palette = true, show_msg = false) isa
         PlotsBase.AnimationFile

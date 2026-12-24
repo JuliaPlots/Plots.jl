@@ -25,8 +25,11 @@ Add a plot (the current plot if not specified) to an existing animation
 function frame(anim::Animation, plt::P = current()) where {P <: AbstractPlot}
     filename = Printf.format(Printf.Format(ANIM_PATTERN), length(anim.frames) + 1)
     png(plt, joinpath(anim.dir, filename))
+    _frame_saved(plt)
     return push!(anim.frames, filename)
 end
+
+_frame_saved(::AbstractPlot) = nothing  # backends release what drawing a frame left open
 
 anim_filename(ext, parent = tmpdir_name()) = if isijulia()
     "tmp"

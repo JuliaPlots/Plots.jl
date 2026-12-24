@@ -152,6 +152,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
+  frame as a still image above the animation (#1786)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
