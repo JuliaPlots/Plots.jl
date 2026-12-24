@@ -66,7 +66,7 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
             k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
             k_max = 8, # maximum number of ticks
             scale,
-        ) |> first |> t -> unique(t .* m .+ shift)
+        ) |> first |> t -> iszero(shift) ? t .* m : unique(t .* m .+ shift)
     elseif typeof(ticks) <: Int
         # NOTE: `axis_limits` expands the limits to the span returned here
         optimize_int_ticks(sf(amin), sf(amax), ticks; scale) |> first
