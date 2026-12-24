@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Features
+- `@layout` takes a layout made earlier with `$`, as `@layout [a; $l]`, where that was a syntax error (#3280)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

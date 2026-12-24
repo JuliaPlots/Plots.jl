@@ -586,6 +586,10 @@ elseif isrow(expr)
     end
 elseif expr.head ≡ :curly
     create_grid_curly(expr)
+elseif expr.head ≡ :$
+    esc(only(expr.args))  # an existing layout
+elseif expr.head ≡ :vect
+    esc(Expr(:vect, map(x -> Meta.isexpr(x, :$) ? only(x.args) : x, expr.args)...))
 else
     esc(expr)  # if it's something else, just return that (might be an existing layout?)
 end
@@ -663,6 +667,7 @@ create_grid(s::Symbol) = :((label = $(QuoteNode(s)), blank = $(s ≡ :_)))
 Generate the subplots layout from a matrix of symbols (where subplots can span multiple rows or columns).
 Precise sizing can be achieved with curly brackets, otherwise the free space is equally split between the plot areas of subplots.
 You can use the `_` character (underscore) to ignore plots in the layout (blank plots).
+A layout made earlier is placed into a new one with `\$`, as `@layout [a; \$l]`.
 
 # Examples
 
