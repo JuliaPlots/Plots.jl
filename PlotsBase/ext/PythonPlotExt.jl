@@ -649,7 +649,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # add lines ?
     if st ∈ _py_line_series && maximum(series[:linewidth]) > 0
-        for (k, segment) in enumerate(series_segments(series, st; check = true))
+        segments = series_segments(series, st; check = true)
+        for (k, segment) in enumerate(DataSeries.join_segments(series, segments, clims, cbar_scale))
             i, rng = segment.attr_index, segment.range
             ax.plot(
                 map(arg -> arg[rng], xyargs)...;
@@ -1178,21 +1179,37 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
         # title
         if (title = sp[:title]) |> !isempty  # support symbols
-            loc = lowercase(string(sp[:titlelocation]))
-            func = getproperty(
-                ax, if loc == "left"
-                    :_left_title
-                elseif loc == "right"
-                    :_right_title
-                else
-                    :title
-                end
-            )
-            func.set_text(PlotsBase.tex_rows(string(title)))
-            func.set_fontsize(_py_thickness_scale(plt, sp[:title_font_size]))
-            func.set_family(sp[:title_font_family])
-            func.set_math_fontfamily(_py_get_matching_math_font(sp[:title_font_family]))
-            func.set_color(_py_color(sp[:title_font_color]))
+            if PlotsBase.is_plot_text(sp) && (xy = sp[:titlelocation]) isa Tuple
+                halign, valign = sp[:title_font_halign], sp[:title_font_valign]
+                ax.text(
+                    xy..., PlotsBase.tex_rows(string(title));
+                    transform = ax.transAxes,
+                    horizontalalignment = halign ≡ :hcenter ? "center" : string(halign),
+                    verticalalignment = valign ≡ :vcenter ? "center" : string(valign),
+                    rotation = sp[:title_font_rotation],
+                    fontsize = _py_thickness_scale(plt, sp[:title_font_size]),
+                    family = sp[:title_font_family],
+                    math_fontfamily = _py_get_matching_math_font(sp[:title_font_family]),
+                    color = _py_color(sp[:title_font_color]),
+                    clip_on = false,
+                )
+            else
+                loc = lowercase(string(sp[:titlelocation]))
+                func = getproperty(
+                    ax, if loc == "left"
+                        :_left_title
+                    elseif loc == "right"
+                        :_right_title
+                    else
+                        :title
+                    end
+                )
+                func.set_text(PlotsBase.tex_rows(string(title)))
+                func.set_fontsize(_py_thickness_scale(plt, sp[:title_font_size]))
+                func.set_family(sp[:title_font_family])
+                func.set_math_fontfamily(_py_get_matching_math_font(sp[:title_font_family]))
+                func.set_color(_py_color(sp[:title_font_color]))
+            end
         end
 
         # add the colorbar legend
