@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- An inset can be placed in data coordinates of its parent subplot, as
+  `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
+  relative to the plot area or in lengths. `lens!` takes it too (#2359)
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)
@@ -16,6 +19,8 @@
   of each of them (#2689)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
+- `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
+  so that those of each row do (#1564)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
@@ -142,8 +147,10 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
-  `ArgumentError` (#4046)
+- GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
+  `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
+- GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
+  plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
@@ -156,6 +163,8 @@
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
+- A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
+  where it errored (#1517).
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
@@ -165,6 +174,8 @@
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
   inside it and over the angle labels
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
+  `ArgumentError` (#4046)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
