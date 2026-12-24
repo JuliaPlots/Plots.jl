@@ -139,6 +139,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
+  one size and could stop short of the axis limits
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
