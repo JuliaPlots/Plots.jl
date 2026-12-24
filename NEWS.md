@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
+  `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
