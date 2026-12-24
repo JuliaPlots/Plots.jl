@@ -481,7 +481,7 @@ function plotly_scene_aspect(sp::Subplot)
         manual(ar...)  # matches `PythonPlot`'s `set_box_aspect(ratio)`
     elseif ar isa Number && ar == 1
         # equal units on every axis: size the box by the axis spans themselves, measured
-        # in the same scale `plotly_axis` reports the range in, so that a log axis is
+        # in the same scale `plotly_axis` reports the range in, so that a `:log10` axis is
         # compared by decades rather than by its raw data span
         spans = axis_spans(sp)
         manual((spans ./ maximum(spans))...)
