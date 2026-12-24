@@ -635,7 +635,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
 
     # prepare to draw ticks
     gr_set_transparency(1)
-    GR.setlinecolorind(90)
+    # by color, as the one GR keeps at an index is replaced once a plot takes many colors
+    gr_set_linecolor(RGB(14 / 15, 14 / 15, 14 / 15))
     GR.settextalign(GR.TEXT_HALIGN_CENTER, GR.TEXT_VALIGN_HALF)
 
     # draw angular ticks
@@ -873,7 +874,7 @@ gr_side_axes_width(sp, side) = maximum(PlotsBase.twins(sp)) do s
     ax = s[vertical ? :yaxis : :xaxis]
     positive = vertical ? :right : :top
     ticks = ax[:mirror] == (side ≡ positive)
-    guide = gr_has_guide_distance(s, ax) ? mirrored(ax, positive) == (side ≡ positive) : ticks
+    guide = mirrored(ax, positive) == (side ≡ positive) && !isempty(get_guide(ax))
     ticks || guide || return 0.0
     return 12px / gr_unit(s) + gr_axis_extent(s, ax, vertical ? first : last, ticks, guide)
 end
@@ -1405,7 +1406,6 @@ function gr_guide_distance(sp, ax)
     return gr_extra_distance(sp, key, :guide_distance)
 end
 
-gr_has_guide_distance(sp, ax) = gr_guide_distance(sp, ax) ≢ :auto && !isempty(get_guide(ax))
 gr_guide_extent(sp, ax, guide, distance) =
     distance / gr_unit(sp) + last(gr_text_size(guide, ax[:guide_font_rotation]))
 
@@ -1605,6 +1605,15 @@ end
 function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     if PlotsBase.istwin(sp)
         vp = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
+        return vp, gr_get_legend_geometry(vp, sp)
+    end
+    # an inset in data coordinates takes its place in the plot area of its parent as drawn
+    if PlotsBase.isdatainset(sp)
+        p = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
+        r = PlotsBase.inset_rect(sp)
+        x(v) = p.xmin + v.value * (p.xmax - p.xmin)
+        y(v) = p.ymax - v.value * (p.ymax - p.ymin)
+        vp = GRViewport(x(left(r)), x(right(r)), y(bottom(r)), y(top(r)))
         return vp, gr_get_legend_geometry(vp, sp)
     end
     vp = gr_update_viewport_cbar!(gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas), sp)
@@ -1845,7 +1854,7 @@ function gr_axis_side_extent(sp, axis, side)
     isx = axis[:letter] ≡ :x
     positive = isx ? :top : :right
     guide = mirrored(axis, positive) == (side ≡ positive)
-    ticks = gr_has_guide_distance(sp, axis) ? axis[:mirror] == (side ≡ positive) : guide
+    ticks = axis[:mirror] == (side ≡ positive)
     guide || ticks || return 0.0
     return gr_axis_extent(sp, axis, isx ? last : first, ticks, guide)
 end
