@@ -980,7 +980,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         plotattributes_out[:contours] = KW(
             :coloring => filled ? "fill" : "lines",
-            :showlabels => series[:contour_labels] == true,
+            :showlabels => DataSeries.contour_value_labels(series, "Plotly"),
         )
         plotattributes_out[:line] = KW(:width => series[:linewidth], :dash => string(get_linestyle(series)))
         # Plotly does not support arbitrary sets of contours

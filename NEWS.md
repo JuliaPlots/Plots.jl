@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
+  text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
+  The other backends keep the values, with a warning (#4531)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
