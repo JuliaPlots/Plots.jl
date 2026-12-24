@@ -40,6 +40,7 @@ end
     grid(x, y) = (x, y)  # fake `grid` function for `Plots`
     @test RB.@layout([a b; c]) isa Matrix
     @test RB.@layout([a{0.3w}; b{0.2h}]) isa Matrix
+    @test first(RB.@layout([a{1w}; b])).width ≡ 1.0
     @test RB.@layout([a{0.3w} [grid(3, 3); b{0.2h}]]) isa Matrix
     @test RB.@layout([_ ° _; ° ° °; ° ° °]) isa Matrix
 end

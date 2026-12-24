@@ -178,6 +178,11 @@ end
     @test all(c -> c isa PlotsBase.EmptyLayout, l.grid)
 end
 
+@testset "a whole length in curly brackets" begin
+    pl = plot(plot(1:2), plot(1:2); layout = @layout([a{1w}; b]))
+    @test pl.layout.widths == [1.0PlotsBase.pct]
+end
+
 @testset "Allowed grid widths/heights" begin
     @test_nowarn grid(2, 1, heights = [0.5, 0.5])
     @test_nowarn grid(4, 1, heights = [0.3, 0.3, 0.3, 0.1])

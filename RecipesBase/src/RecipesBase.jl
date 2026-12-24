@@ -562,7 +562,7 @@ function add_layout_pct!(kw::AKW, v::Expr, idx::Integer, nidx::Integer)
         num = v.args[2]
         if length(v.args) == 3 && isa(num, Number)
             if (units = v.args[3]) ∈ (:h, :w)
-                return kw[units] = num
+                return kw[units] = float(num)
             end
         end
     end
