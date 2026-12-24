@@ -667,15 +667,36 @@ function gaston_parse_axes_attrs(
     end
     push!(settings, border > 0 ? "set border $border back" : "unset border")
 
+    # the range and scale of the palette, also without a colorbar
+    lo, hi = get_clims(sp)
+    if lo ≤ hi  # false without colored series
+        lo == hi && ((lo, hi) = lo == 0 ? (0.0, 1.0) : minmax(0.0, lo))  # gnuplot rejects an empty range, so as on GR
+        push!(settings, "set cbrange [$lo:$hi]")
+        scale = gaston_cb_scale(sp, (lo, hi))
+        scale ≡ :identity || push!(settings, "set logscale cb $(float(_log_scale_bases[scale]))")
+    end
+
     if hascolorbar(sp)
         push!(
             settings,
             "set colorbox",
-            "set cbtics border offset 1 $(gaston_font(colorbartitlefont(sp)))",
+            "set cbtics border offset 0 $(gaston_font(colorbartitlefont(sp); align = false))",  # centered labels cover the bar
         )
         cticks = sp[:colorbar_ticks]
-        cticks ≡ :native ||
-            gaston_set_ticks!(settings, cticks ∈ (:auto, :none, nothing, false) ? cticks : get_colorbar_ticks(sp), :cb, "", "", "")
+        # gnuplot places them itself on a log scale it has to draw linear, and on a range which `get_clims` leaves empty
+        native = cticks ≡ :native || cticks ≡ :auto && (
+            (sp[:colorbar_scale] ∈ _log_scales && !(first(get_clims(sp)) > 0)) ||
+                (sp[:colorbar_formatter] ≡ :auto && !(<(get_clims(sp)...)))
+        )
+        if !native
+            ticks = cticks ∈ (:none, nothing, false) ? cticks : get_colorbar_ticks(sp)
+            gaston_set_ticks!(settings, ticks, :cb, "", "", "")
+            # gnuplot leaves room for its own labels only, about 6 characters, not for longer ones it is given
+            width = ticks isa Tuple ? maximum(l -> textwidth(replace(l, r"[\^{}]" => "")), last(ticks); init = 0) : 0
+            # without a colorbar drawn the margin would stay empty
+            boxed = any(s -> s[:seriestype] ∈ (:surface, :heatmap) || isfilledcontour(s), series_list(sp))
+            boxed && width > 6 && push!(settings, "set rmargin $(4 + 3width ÷ 5)")
+        end
     else
         push!(settings, "unset colorbox")
     end
@@ -796,10 +817,13 @@ end
 # Helpers
 # --------------------------------------------
 
+# the scale of the palette, linear unless the whole range has a log
+gaston_cb_scale(sp, (lo, hi)) = sp[:colorbar_scale] ∈ _log_scales && 0 < lo < hi ? sp[:colorbar_scale] : :identity
+
 gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
 
 gaston_lc_ls_lw(series::Series, clims, i::Int) = (
-    gaston_color(get_linecolor(series, clims, i), get_linealpha(series, i)),
+    gaston_color(get_linecolor(series, clims, i, gaston_cb_scale(series[:subplot], clims)), get_linealpha(series, i)),
     gaston_linestyle(get_linestyle(series, i)),
     get_linewidth(series, i),
 )
@@ -810,7 +834,7 @@ function gaston_mk_ms_mc(series::Series, clims, i::Int)
     mc = if ma == 0
         gaston_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
     else
-        gaston_color(get_markercolor(series, clims, i), ma)
+        gaston_color(get_markercolor(series, clims, i, gaston_cb_scale(series[:subplot], clims)), ma)
     end
     return gaston_marker(_cycle(series[:markershape], i), ma), 0.2_cycle(series[:markersize], i), mc
 end
