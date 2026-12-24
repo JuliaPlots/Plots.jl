@@ -296,6 +296,23 @@ end
     end
 end
 
+@testset "GR draws the start of a text too long for GKS (#2318)" begin
+    with(:gr) do
+        pl = plot(1:3; xlabel = "word "^100)
+        err = mktemp() do path, io
+            redirect_stderr(() -> show(IOBuffer(), MIME("image/png"), pl), io)
+            flush(io)
+            read(path, String)
+        end
+        @test !occursin("too long", err)
+    end
+    cut = Base.get_extension(PlotsBase, :GRExt).gr_cut_lines
+    @test cut("a"^499) == "a"^499
+    @test cut("a"^600 * "\nb") == "a"^499 * "\nb"
+    # whole characters only
+    @test cut("é"^300) == "é"^249
+end
+
 @testset "GR takes the alpha of a marker color (#3144)" begin
     with(:gr) do
         opacities(pl) = [m[1] for m in eachmatch(r"<(?:circle|path)[^>]* fill=\"#ff0000\"[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
