@@ -154,6 +154,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
+  where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
