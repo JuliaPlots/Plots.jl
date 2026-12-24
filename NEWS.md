@@ -139,6 +139,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `plotattr` and the attribute pages of the docs describe every attribute, where font, `plot_title` and a few other
+  attributes had no description and `plotattr` threw a `KeyError` for them. The subplot attribute page is split into
+  sections as Legend and Colorbar, and the search of the docs links each attribute to its section (#5648)
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
