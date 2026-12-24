@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
+  where it was as wide as all the lines together and one line high (#5333)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
