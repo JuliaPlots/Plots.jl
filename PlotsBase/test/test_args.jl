@@ -66,6 +66,9 @@ foo = Foo(x, sin.(x))
     @test [sp[:xaxis][:guide_font_size] for sp in p.subplots] == [15, 11, 11]
     p = plot(rand(10, 2); layout = 2, title = permutedims([text("a", :red), text("b")]))
     @test [sp[:title] for sp in p.subplots] == ["a", "b"] && p[1][:title_font_color] == colorant"red"
+    p = plot(rand(10, 2); layout = 2, title = ['a' 'b'], xlabel = 'x', plot_title = 'p')
+    @test [sp[:title] for sp in p.subplots[1:2]] == ["a", "b"] && p[:plot_title] == "p"
+    @test p[1][:xaxis][:guide] ≡ "x"
     @test_logs (:warn, "Skipped minorgrid arg foo.") plot(1:3; minorgrid = :foo)
 end
 

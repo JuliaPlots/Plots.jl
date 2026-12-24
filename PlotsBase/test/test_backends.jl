@@ -43,6 +43,11 @@ end
 
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
+        # no marker on the bars, but their annotations are written
+        str = sprint(show, MIME("text/plain"), bar(1:3; series_annotations = ["one", "two", "three"]))
+        @test !occursin('⚬', str)
+        @test !occursin('⚬', sprint(show, MIME("text/plain"), bar(1:3)))
+        @test all(a -> occursin(a, str), ("one", "two", "three"))
 
         # a `Shape` marker falls back to a circle
         circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
@@ -291,6 +296,23 @@ end
     end
 end
 
+@testset "GR draws the start of a text too long for GKS (#2318)" begin
+    with(:gr) do
+        pl = plot(1:3; xlabel = "word "^100)
+        err = mktemp() do path, io
+            redirect_stderr(() -> show(IOBuffer(), MIME("image/png"), pl), io)
+            flush(io)
+            read(path, String)
+        end
+        @test !occursin("too long", err)
+    end
+    cut = Base.get_extension(PlotsBase, :GRExt).gr_cut_lines
+    @test cut("a"^499) == "a"^499
+    @test cut("a"^600 * "\nb") == "a"^499 * "\nb"
+    # whole characters only
+    @test cut("é"^300) == "é"^249
+end
+
 @testset "GR takes the alpha of a marker color (#3144)" begin
     with(:gr) do
         opacities(pl) = [m[1] for m in eachmatch(r"<(?:circle|path)[^>]* fill=\"#ff0000\"[^>]* fill-opacity=\"([\d.]+)\"", sprint(show, MIME("image/svg+xml"), pl))]
@@ -423,6 +445,24 @@ end
         # no ticks, no spokes either
         @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
         @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
+    end
+end
+
+@testset "GR draws the guides of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        @test polar(; xlabel = "a") != polar(; xlabel = "b")
+        @test polar(; ylabel = "a") != polar(; ylabel = "b")
+        @test polar(; xlabel = "a") != polar(; xlabel = "a", xguide_position = :top)
+        @test polar(; ylabel = "a") != polar(; ylabel = "a", yguide_position = :right)
+        # room for long angle labels next to the y guide
+        function left(; kw...)
+            pl = plot(1:3; proj = :polar, kw...)
+            show(devnull, MIME("image/png"), pl)
+            return pl[1].minpad[1]
+        end
+        room(labels) = (xticks = (0:(π / 2):(3π / 2), labels); left(; xticks, ylabel = "a") - left(; xticks))
+        @test room(["east end", "north end", "western side", "south end"]) > 2 * room(["a", "b", "c", "d"])
     end
 end
 
@@ -1742,6 +1782,37 @@ end
         z = [exp(-x^2 - y^2) for y in -2:0.5:2, x in -2:0.5:2]
         @test occursin(r"set cntrlabel font \"[^\"]*\" start \d+ interval \d+", settings(contour(z; contour_labels = true)))
         @test !occursin("cntrlabel", settings(contour(z)))
+    end
+end
+
+@testset "Gaston draws an inset in its bbox" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        # the sides of the pixels of one color, as fractions of the image
+        function extent(pl, drawn)
+            fn = tempname() * ".png"
+            png(pl, fn)
+            img = FileIO.load(fn)
+            found = findall(drawn, img)
+            (top, left), (bottom, right) = Tuple.(extrema(found))
+            h, w = size(img)
+            return [left / w, right / w, top / h, bottom / h]
+        end
+        isred(c) = red(c) > 0.8 && green(c) < 0.4 && blue(c) < 0.4
+        isblue(c) = blue(c) > 0.8 && red(c) < 0.4 && green(c) < 0.4
+        kw = (; legend = false, grid = false)
+        parent = plot(1:10; lc = :black, kw...)
+        x1, x2, y1, y2 = extent(plot!(parent, 1:3; inset = (1, bbox(0.2, 0.2, 0.2, 0.3)), subplot = 2, lc = :red, kw...), isred)
+        @test 0.2 < x1 < x2 < 0.5
+        @test 0.2 < y1 < y2 < 0.55
+        @test x2 - x1 > 0.1
+        # in the second of two subplots, one of two insets
+        pl = plot(plot(1:10; lc = :black), plot(1:10; lc = :black); kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.5, 0.5, 0.4, 0.4)), subplot = 3, lc = :red, kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.05, 0.05, 0.4, 0.4)), subplot = 4, lc = RGB(0, 0, 1), kw...)
+        x1, x2, y1, y2 = extent(pl, isred)
+        @test 0.7 < x1 < x2 < 1 && 0.4 < y1 < y2 < 0.9
+        x1, x2, y1, y2 = extent(pl, isblue)
+        @test 0.5 < x1 < x2 < 0.8 && y2 < 0.5
     end
 end
 
