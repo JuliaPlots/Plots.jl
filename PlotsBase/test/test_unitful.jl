@@ -471,7 +471,7 @@ end
         @test pl[1][1][:x] == 1000:1000:3000
         @test maximum(pl[1][1][:z]) == 9.0e6
         @test pl[1][:zaxis][:unit] == u"mm^2"
-        @test string(pl[1][:colorbar_title]) == "mm²"
+        @test string(pl[1][:colorbar_title]) == string(u"mm^2")
     end
     pl = scatter!(plot(; kw...), x, x; marker_z = x .* x)
     @test pl[1][1][:x] == 1000:1000:3000 && pl[1][1][:marker_z] == [1, 4, 9] .* 1.0e6
