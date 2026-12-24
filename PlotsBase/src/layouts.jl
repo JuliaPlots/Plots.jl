@@ -164,13 +164,33 @@ function update_child_bboxes!(layout::GridLayout, minimum_perimeter = [0mm, 0mm,
     return
 end
 
+# an inset placed by data coordinates of its parent, `(x = (x1, x2), y = (y1, y2))`
+isdatainset(sp) = sp.parent isa Subplot && sp[:relative_bbox] isa NamedTuple
+
+# the part of its parent's plot area an inset covers, data coordinates taken at the current limits
+inset_rect(sp) = isdatainset(sp) ? data_rect(sp.parent, sp[:relative_bbox]) : sp[:relative_bbox]
+
+function data_rect(sp, (; x, y))
+    (RecipesPipeline.is3d(sp) || ispolar(sp)) &&
+        throw(ArgumentError("an inset in data coordinates needs a 2d cartesian parent"))
+    function fractions(values, lims, axis)
+        f = RecipesPipeline.scale_func(axis[:scale])
+        lo, hi = f.(lims)
+        t = @. (f(values) - lo) / (hi - lo)
+        return minmax((axis[:flip] ? 1 .- t : t)...)
+    end
+    x1, x2 = fractions(x, xlims(sp), sp[:xaxis])
+    y1, y2 = fractions(y, ylims(sp), sp[:yaxis])
+    return bbox(x1, 1 - y2, x2 - x1, y2 - y1)
+end
+
 """
 For each inset (floating) subplot, resolve the relative position
 to absolute canvas coordinates, relative to the parent's plotarea.
 """
 update_inset_bboxes!(plt::Plot) =
     for sp in plt.inset_subplots
-    p_area = Measures.resolve(plotarea(sp.parent), sp[:relative_bbox])
+    p_area = Measures.resolve(plotarea(sp.parent), inset_rect(sp))
     plotarea!(sp, p_area)
     # NOTE: `lens` example, `pgfplotsx` for non-regression
     bbox!(
