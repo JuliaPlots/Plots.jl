@@ -962,7 +962,16 @@ function _make_hist(
         invs = map(s -> s in _log_scales ? RecipesPipeline.inverse_scale_func(s) : identity, scales)
         h = StatsBase.Histogram(map((f, e) -> f.(e), invs, h.edges), h.weights, h.closed, h.isdensity)
     end
-    return LinearAlgebra.normalize!(h, mode = _hist_norm_mode(normed))
+    mode = _hist_norm_mode(normed)
+    N == 2 && mode in (:x, :y) && return _normalize_slices!(h, mode)
+    return LinearAlgebra.normalize!(h; mode)
+end
+
+# `:y` makes the weights along y sum to one, for each bin of x, and `:x` the other way round
+function _normalize_slices!(h, mode)
+    totals = sum(h.weights, dims = mode ≡ :y ? 2 : 1)
+    h.weights ./= ifelse.(iszero.(totals), one(eltype(totals)), totals)
+    return h
 end
 
 @nospecialize
@@ -1258,21 +1267,28 @@ lens!(args...; kwargs...) = plot!(args...; seriestype = :lens, kwargs...)
 export lens!
 @recipe function f(::Type{Val{:lens}}, plt::AbstractPlot)  # COV_EXCL_LINE
     sp_index, inset_bbox = plotattributes[:inset_subplots]
-    width(inset_bbox) isa Commons.Length{:w, <:Real} ||
+    inset_bbox isa NamedTuple || width(inset_bbox) isa Commons.Length{:w, <:Real} ||
         throw(ArgumentError("Inset bounding box needs to in relative coordinates."))
     sp = plt.subplots[sp_index]
     xscale = sp[:xaxis][:scale]
     yscale = sp[:yaxis][:scale]
     xl1, xl2 = xlims(sp)
-    xls1, xls2 = RecipesPipeline.scale_func(xscale).((xl1, xl2))
-    bbx1 = xls1 + left(inset_bbox).value * (xls2 - xls1)
-    bbx2 = bbx1 + width(inset_bbox).value * (xls2 - xls1)
     yl1, yl2 = ylims(sp)
-    yls1, yls2 = RecipesPipeline.scale_func(yscale).((yl1, yl2))
-    bby1 = yls1 + (1 - bottom(inset_bbox).value) * (yls2 - yls1)
-    bby2 = bby1 + height(inset_bbox).value * (yls2 - yls1)
-    bbx = bbx1 + width(inset_bbox).value * (xls2 - xls1) / 2 * (sp[:xaxis][:flip] ? -1 : 1)
-    bby = bby1 + height(inset_bbox).value * (yls2 - yls1) / 2 * (sp[:yaxis][:flip] ? -1 : 1)
+    # the center and size of the inset in scaled data coordinates
+    if inset_bbox isa NamedTuple
+        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_bbox.x)...)
+        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_bbox.y)...)
+        bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
+    else
+        xls1, xls2 = RecipesPipeline.scale_func(xscale).((xl1, xl2))
+        bbx1 = xls1 + left(inset_bbox).value * (xls2 - xls1)
+        bbx2 = bbx1 + width(inset_bbox).value * (xls2 - xls1)
+        yls1, yls2 = RecipesPipeline.scale_func(yscale).((yl1, yl2))
+        bby1 = yls1 + (1 - bottom(inset_bbox).value) * (yls2 - yls1)
+        bby2 = bby1 + height(inset_bbox).value * (yls2 - yls1)
+        bbx = bbx1 + width(inset_bbox).value * (xls2 - xls1) / 2 * (sp[:xaxis][:flip] ? -1 : 1)
+        bby = bby1 + height(inset_bbox).value * (yls2 - yls1) / 2 * (sp[:yaxis][:flip] ? -1 : 1)
+    end
     lens_index = last(plt.subplots)[:subplot_index] + 1
     x1, x2 = plotattributes[:x]
     y1, y2 = plotattributes[:y]
