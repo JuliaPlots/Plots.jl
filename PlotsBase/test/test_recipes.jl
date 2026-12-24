@@ -195,6 +195,21 @@ end
     end
 end
 
+@testset "histogram2d normalized along one direction (#1564)" begin
+    # no sample has x in the middle bin
+    x, y = [0.5, 0.5, 0.5, 2.5], [0.5, 0.5, 1.5, 1.5]
+    bins = (0:3, 0:2)
+    z(; kw...) = histogram2d(x, y; bins, kw...)[1][1][:z].surf
+    @test isequal(z(normalize = :y), [2 / 3 NaN NaN; 1 / 3 NaN 1])
+    @test isequal(z(normalize = :x), [1 NaN NaN; 0.5 NaN 0.5])
+    @test z(normalize = :y, show_empty_bins = true) ≈ [2 / 3 0 0; 1 / 3 0 1]
+    @test isequal(z(normalize = :y, weights = [1, 1, 6, 5]), [0.25 NaN NaN; 0.75 NaN 1])
+    pl = histogram2d(x, y; bins, normalize = :y)
+    @test PlotsBase.get_clims(pl[1]) == (1 / 3, 1)
+    pl = histogram3d(x, y; bins, normalize = :y)
+    @test maximum(s -> maximum(s[:z]), pl[1].series_list) == 1
+end
+
 @testset "complex numbers" begin
     # each column of a complex matrix is a series in the complex plane, #4989
     pl = plot([[1 + 0.5im, 0.5 + 1im] [2 + 2im, 3 + 3im]])
