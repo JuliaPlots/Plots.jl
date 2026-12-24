@@ -37,6 +37,9 @@
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
+- `formatter = :offset`, as `yformatter = :offset`, takes a common offset and power of ten out of the tick labels and
+  writes them with the guide, as `(×1e-12 +10)`, where ticks of data such as `10 .+ 1e-13 .* (1:10)` all read alike
+  (#2341, #5201)
 - `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
 - Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
   `10pt` or `4mm`, turned into points (#4350)
@@ -176,15 +179,19 @@
   flipped z axis keeps the colors of its values, where the gradient ran the other way
 - A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
   where it errored (#1517).
+- Units given to an empty plot, as `plot(; xunit = u"mm")`, apply to the series added to it, where they were replaced
+  by the units of the data (#4793)
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
+- `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
+  where it was as wide as all the lines together and one line high (#5333)
 - `@layout` takes a whole number of `w` or `h`, as `a{1w}`, where the plot threw a `MethodError` (#1238)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
-- GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
-  wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
+- StatsPlots: `violin` and `density` keep their shape with values far from the rest, where one outlier left a coarse
+  or empty plot (#1389)
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
   inside it and over the angle labels
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
@@ -196,6 +203,8 @@
 - Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
+- GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
+  wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
@@ -204,10 +213,14 @@
   and `showaxis`, where they were written to keys plotly does not read.
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
+- PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
+  they threw a `MethodError` (#2290).
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
   ignored unless `colorbar_ticks` were given.
+- Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
+  linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
