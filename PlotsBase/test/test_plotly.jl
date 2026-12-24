@@ -649,6 +649,13 @@ end
     end
 end
 
+@testset "Plotly labels contour levels with their values for texts (#4531)" begin
+    with(:plotly) do
+        pl = contour(1:3, 1:3, (x, y) -> x + y; contour_labels = l -> "z=$l")
+        @test first(PlotsBase.plotly_series(pl))[:contours][:showlabels]
+    end
+end
+
 @testset "Plotly flips axes with native ticks" begin
     with(:plotly) do
         layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
