@@ -58,6 +58,7 @@ with(:unicodeplots) do
     if UnicodePlots.get_font_face() ≢ nothing
         @test_save :png
     end
+    @test_throws "cannot write `application/pdf`" PlotsBase.pdf(plot(1:3), IOBuffer())
 end
 
 if Sys.isunix()
@@ -159,6 +160,21 @@ end
     @test_throws ArgumentError savefig(pl, first(splitext(fn)); overwrite = false)  # with the extension added
     @test_throws ArgumentError with(() -> savefig(pl, fn), PlotsBase.SAVEFIG_OVERWRITE => false)
     @test with(() -> savefig(pl, fn; overwrite = true), PlotsBase.SAVEFIG_OVERWRITE => false) == fn
+end
+
+@testset "several plots as pages of one pdf (#2908)" begin
+    with(:gr) do
+        pls = [plot(1:2), plot(1:3, size = (300, 500))]
+        fn = savefig(pls, tempname() * ".pdf")
+        @test count(r"/Type\s*/Page\b", String(read(fn))) == 2
+        @test endswith(savefig(pls, tempname()), ".pdf")
+        @test_throws ArgumentError savefig(pls, fn; overwrite = false)
+        @test_throws ArgumentError savefig(pls, tempname() * ".png")
+        @test_throws ArgumentError savefig(empty(pls), fn)
+    end
+    with(:unicodeplots) do
+        @test_throws ArgumentError savefig([plot(1:2)], tempname() * ".pdf")
+    end
 end
 
 @testset "size error handling" begin

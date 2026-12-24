@@ -17,6 +17,8 @@
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
   `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
   of each of them (#2689)
+- `savefig([p1, p2], "plots.pdf")` saves several plots as the pages of one pdf, each with its own size, for GR, where
+  each plot needed a file of its own (#2908)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
 - `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
@@ -152,14 +154,14 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
-  frame as a still image above the animation (#1786)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
+  of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
@@ -211,6 +213,8 @@
   bars of `background_color` (#4353)
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
+- PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
+  frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
