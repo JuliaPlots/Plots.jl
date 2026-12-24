@@ -269,6 +269,8 @@ for mime in (
         if haskey(io, :juno_plotsize)
             showjuno(io, m, plt)
         else
+            hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)}) ||
+                throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`"))
             prepare_output(plt)
             Base.invokelatest(_show, io, m, plt)
         end

@@ -144,6 +144,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
+  of the internal `_show` (#4440)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
