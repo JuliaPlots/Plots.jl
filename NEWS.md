@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- An inset can be placed in data coordinates of its parent subplot, as
+  `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
+  relative to the plot area or in lengths. `lens!` takes it too (#2359)
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)

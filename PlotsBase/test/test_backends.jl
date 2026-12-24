@@ -1914,6 +1914,58 @@ end
     end
 end
 
+@testset "an inset in data coordinates follows the plot area as drawn (#2359)" begin
+    # a colorbar and an aspect ratio narrow the plot area of the parent
+    function inset(; kw...)
+        pl = plot(1:10; xlims = (0, 10), ylims = (0, 10), zcolor = 1:10, m = :circle, colorbar = true, kw...)
+        plot!(pl, 1:3; inset = (1, (x = (2, 4), y = (5, 8))), subplot = 2)
+        PlotsBase.prepare_output(pl)
+        return pl
+    end
+    expected(p) = [p[1] + 0.2 * p[3], p[2] + 0.5 * p[4], 0.2 * p[3], 0.3 * p[4]]
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        for kw in ((;), (; aspect_ratio = 2))
+            pl = inset(; kw...)
+            w, h = pl[:size] .* PlotsBase.px
+            canvas = GRExt.GRViewport(0.0, 1.0, 0.0, h / w)
+            vp(sp) = (v = first(GRExt.gr_plotarea_viewport(sp, w, h, canvas)); [v.xmin, v.ymin, v.xmax - v.xmin, v.ymax - v.ymin])
+            @test vp(pl[2]) ≈ expected(vp(pl[1]))
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = inset()
+        sprint(show, MIME("image/png"), pl)
+        position(sp) = PythonPlot.pyconvert(Vector{Float64}, sp.o.get_position(original = false).bounds)
+        @test position(pl[2]) ≈ expected(position(pl[1]))
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        pl = inset()
+        PlotsBase._update_plot_object(pl)
+        parent, child = Base.get_extension(PlotsBase, :PGFPlotsXExt).pgfx_axes(pl.o)
+        # an axis in mm from the bottom left, `yshift` being that of its top
+        function position(axis)
+            v(key) = parse(Float64, chopsuffix(axis.options[key], "mm"))
+            return [v("xshift"), v("yshift") - v("height"), v("width"), v("height")]
+        end
+        @test position(child) ≈ expected(position(parent))
+        @test all(a -> haskey(a.options, "scale only axis"), (parent, child))
+        # a twin of the parent keeps to its size
+        pl = plot(1:3)
+        plot!(twinx(pl), 3:-1:1)
+        plot!(pl, 1:3; inset = (1, (x = (1, 2), y = (1, 2))), subplot = 3)
+        @test count("scale only axis", sprint(show, MIME("application/x-tex"), pl)) == 3
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotly) do
+        layout = PlotsBase.plotly_layout(inset())
+        function position(i)
+            (x0, x1), (y0, y1) = layout[Symbol(:xaxis, i)][:domain], layout[Symbol(:yaxis, i)][:domain]
+            return [x0, y0, x1 - x0, y1 - y0]
+        end
+        @test position(2) ≈ expected(position(1))
+    end
+end
+
 @testset "texts of contour labels (#4531)" begin
     z = [x + y for x in 1:10, y in 1:10]
     clab(contour_labels) = contour(1:10, 1:10, z; levels = [5, 10, 15], contour_labels)
