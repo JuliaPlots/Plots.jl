@@ -2021,6 +2021,17 @@ end
     end
 end
 
+@testset "legend of twins with a series colored by values" begin
+    for be in (:gr, :pythonplot)
+        be ≡ :pythonplot && !haskey(TEST_BACKENDS, :PythonPlot) && continue
+        with(be) do
+            pl = scatter(1:3; marker_z = 1:3, label = "a")
+            plot!(twinx(pl), 3:-1:1; label = "b")
+            @test sprint(show, MIME("image/png"), pl) isa String
+        end
+    end
+end
+
 @testset "PythonPlot keeps the minor ticks of the x axis" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:4; minorgrid = true, xminorticks = 1, yminorticks = 3)

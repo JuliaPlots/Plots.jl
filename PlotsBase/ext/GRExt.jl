@@ -1818,7 +1818,7 @@ function gr_add_legend(sp, leg, viewport_area)
 
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
-            clims = gr_clims(sp, series)
+            clims = gr_clims(series[:subplot], series)
             lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
                 get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)

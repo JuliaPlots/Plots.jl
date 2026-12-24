@@ -164,6 +164,8 @@
   one with `using Plots`, where it only reported that no method of `plot` exists (#4431)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
+- GR and PythonPlot backends: a plot with `marker_z` and a legend draws with a `twinx`, where the legend threw an
+  `InexactError`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
