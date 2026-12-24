@@ -1031,6 +1031,20 @@ end
     end
 end
 
+@testset "Plotly draws a volume (#3194)" begin
+    with(:plotly) do
+        pl = plot(collect(reshape(1:24, 2, 3, 4)), (0, 1), (0, 2), (0, 3))
+        trace = only(PlotsBase.Plotly.plotly_series(pl))
+        @test trace[:type] == "volume"
+        @test trace[:x][1:13] == [fill(0, 12); 1]
+        @test trace[:y][1:5] == [0, 0, 0, 0, 1]
+        @test trace[:z][1:5] == [0, 1, 2, 3, 0]
+        @test trace[:value][1:5] == [1, 7, 13, 19, 3]
+        @test !trace[:showlegend] && !trace[:showscale]
+        @test PlotsBase.xlims(pl) == (0, 1)
+    end
+end
+
 @testset "GR draws a volume (#4689)" begin
     with(:gr) do
         svg(v...) = sprint(show, MIME("image/svg+xml"), plot(v...; seriestype = :volume))
