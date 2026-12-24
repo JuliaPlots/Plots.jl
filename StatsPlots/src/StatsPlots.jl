@@ -15,7 +15,7 @@ using AbstractFFTs: fft, ifft
 using Interpolations
 using NaNMath
 
-import Clustering: Hclust, nnodes
+import Clustering: Hclust, cutree, nnodes
 import KernelDensity
 
 @recipe f(k::KernelDensity.UnivariateKDE) = k.x, k.density

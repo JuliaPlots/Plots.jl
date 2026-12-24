@@ -66,6 +66,10 @@ const _arg_desc = KW(
     # plot args
     :plot_title => (AStr, "Whole plot title (not to be confused with the title for individual subplots)."),
     :plot_titlevspan => (Real, "Vertical span of the whole plot title (fraction of the plot height)."),
+    :plot_xlabel => (AStr, "Whole plot x label, below the subplots (not to be confused with the x label of individual subplots)."),
+    :plot_xlabelvspan => (Real, "Vertical span of the whole plot x label (fraction of the plot height)."),
+    :plot_ylabel => (AStr, "Whole plot y label, left of the subplots (not to be confused with the y label of individual subplots)."),
+    :plot_ylabelhspan => (Real, "Horizontal span of the whole plot y label (fraction of the plot width)."),
     :background_color => (ColorType, " Base color for all backgrounds."),
     :background_color_outside => (ColorType, "Color outside the plot area(s) (`:match` matches `:background_color`)."),
     :foreground_color => (ColorType, "Base color for all foregrounds."),

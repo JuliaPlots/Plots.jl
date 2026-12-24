@@ -401,15 +401,22 @@ function link_axes!(axes::Axis...)
     return
 end
 
-# the subplot or grid in a cell, through the grids of one cell that composing plots wraps them in
+# the subplot or grid in a cell, through the grids of one cell that composing plots wraps them in,
+# and through the grids which put a plot title or label next to it
 function unwrap_cell(l)
-    while l isa GridLayout && size(l) == (1, 1)
-        l = l[1, 1]
+    while l isa GridLayout
+        if any(is_plot_text, l.grid)
+            l = l.grid[findfirst(!is_plot_text, l.grid)]
+        elseif size(l) == (1, 1)
+            l = l[1, 1]
+        else
+            break
+        end
     end
     return l
 end
 
-leaf_subplots(l::Subplot) = [l]
+leaf_subplots(l::Subplot) = is_plot_text(l) ? Subplot[] : [l]
 leaf_subplots(l::GridLayout) = mapreduce(leaf_subplots, vcat, l.grid; init = Subplot[])
 leaf_subplots(l::AbstractLayout) = Subplot[]
 
@@ -424,7 +431,7 @@ function link_axes!(cells::AbstractVector{AbstractLayout}, axissym::Symbol)
         end
         return
     end
-    axs = [sp.attr[axissym] for sp in cells if sp isa Subplot]
+    axs = [sp.attr[axissym] for sp in cells if sp isa Subplot && !is_plot_text(sp)]
     return isempty(axs) || link_axes!(axs...)
 end
 
