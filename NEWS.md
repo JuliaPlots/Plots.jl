@@ -25,6 +25,8 @@
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
   color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
+- `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
+  a function, where the type was discarded with a warning (#4434)
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
   `edgewidth = (s, d, w) -> w` and for the `:sfdp` and `:spectral` layouts, where every edge of a graph weighed 1
   (#5243)
@@ -153,13 +155,22 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
+  both were left out
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
+- An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
+  convert MyFun to series data for plotting" (#1087)
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
+- Calling a recipe without a plotting package loaded, as `graphplot(g)` after only `using GraphRecipes`, says to load
+  one with `using Plots`, where it only reported that no method of `plot` exists (#4431)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
+- GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
+  printed `String is too long in routine TEXT` (#2318)
+- UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
@@ -170,19 +181,25 @@
   projection, where the hidden faces covered them
 - `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
   where it was as wide as all the lines together and one line high (#5333)
+- `@layout` takes a whole number of `w` or `h`, as `a{1w}`, where the plot threw a `MethodError` (#1238)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
   inside it and over the angle labels
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
+  `ArgumentError` (#4046)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
+- Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
+- The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
+  bars of `background_color` (#4353)
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always

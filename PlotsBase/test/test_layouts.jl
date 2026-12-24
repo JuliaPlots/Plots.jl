@@ -50,6 +50,10 @@ end
     plot!(pl, plot_title = "My new title")
     @test pl[:plot_title] == "My new title"
     @test pl[:plot_titleindex] == 5
+
+    # the strip of the title is part of the outside of the plot
+    pl = plot(1:3; plot_title = "T", plot_xlabel = "x", background_color_outside = :yellow)
+    @test all(sp -> sp[:background_color_inside] == RGBA(colorant"yellow"), pl.subplots[2:3])
 end
 
 @testset "Plot x and y labels" begin
@@ -176,6 +180,11 @@ end
         @test plot(rand(3, 2); layout = wl).layout.widths[1] == 0.3PlotsBase.pct
     end
     @test all(c -> c isa PlotsBase.EmptyLayout, l.grid)
+end
+
+@testset "a whole length in curly brackets" begin
+    pl = plot(plot(1:2), plot(1:2); layout = @layout([a{1w}; b]))
+    @test pl.layout.widths == [1.0PlotsBase.pct]
 end
 
 @testset "Allowed grid widths/heights" begin
