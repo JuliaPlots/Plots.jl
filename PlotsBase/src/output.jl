@@ -298,15 +298,6 @@ function inline end  # for IJulia
 function hdf5plot_write end
 function hdf5plot_read end
 
-"""
-Add extra jupyter mimetypes to display_dict based on the plot backed.
-
-The default is nothing, except for plotly based backends, where it
-adds data for `application/vnd.plotly.v1+json` that is used in
-frontends like jupyterlab and nteract.
-"""
-_ijulia__extra_mime_info!(::Plot, out::Dict) = out
-
 # Atom PlotPane
 function showjuno(io::IO, m, plt)
     dpi = plt[:dpi]

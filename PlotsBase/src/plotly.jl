@@ -1629,12 +1629,4 @@ PlotsBase._show(io::IO, ::MIME"text/html", plt::Plot{PlotlyBackend}) =
 
 PlotsBase._display(plt::Plot{PlotlyBackend}) = PlotsBase.standalone_html_window(plt)  # COV_EXCL_LINE
 
-# COV_EXCL_START
-function _ijulia__extra_mime_info!(plt::Plot{PlotlyBackend}, out::Dict)
-    out["application/vnd.plotly.v1+json"] =
-        Dict(:data => plotly_series(plt), :layout => plotly_layout(plt))
-    return out
-end
-# COV_EXCL_STOP
-
 end

@@ -31,7 +31,11 @@ function _ijulia_display_dict(plt::Plot)
         mime = get(() -> error("Unsupported output type $output_type"), _ijulia_mimes, output_type)
         out[mime] = istextmime(mime) ? sprint(show, MIME(mime), plt) :
             Base64.base64encode(show, MIME(mime), plt)
-        output_type ≡ :html && PlotsBase._ijulia__extra_mime_info!(plt, out)
+    end
+    # JupyterLab does not run the script of the html output, it draws plotly plots from their json
+    json = MIME("application/vnd.plotly.v1+json")
+    if haskey(out, "text/html") && showable(json, plt)
+        out[string(json)] = last(IJulia.display_mimejson(json, plt))
     end
     return out
 end
