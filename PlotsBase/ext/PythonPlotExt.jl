@@ -1605,6 +1605,21 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
         PlotsBase.istwin(sp) &&
             ax.set_axes_locator(PythonCall.pyfunc((_, _) -> sp.parent.o.get_position(original = false)))
 
+        # and so does an inset in data coordinates, over its part of that area. One with a colorbar
+        # is left to the divider which places the two
+        if PlotsBase.isdatainset(sp) && !hascolorbar(sp)
+            r = PlotsBase.inset_rect(sp)
+            ax.set_axes_locator(
+                PythonCall.pyfunc() do _, _
+                    p = sp.parent.o.get_position(original = false)
+                    x0, y0, pw, ph = PythonCall.pyconvert(NTuple{4, Float64}, p.bounds)
+                    mpl.transforms.Bbox.from_bounds(
+                        x0 + left(r).value * pw, y0 + (1 - bottom(r).value) * ph, width(r).value * pw, height(r).value * ph,
+                    )
+                end,
+            )
+        end
+
         # link axes
         x_ax_link, y_ax_link = xaxis.sps[1].o, yaxis.sps[1].o
         if Bool(ax != x_ax_link)  # twinx
