@@ -954,6 +954,25 @@ end
     end
 end
 
+@testset "GR puts an outer legend beyond the colorbar on the same side" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        for side in (:right, :left, :top, :bottom)
+            pl = scatter(1:10; marker_z = 1:10, label = "a", legend = Symbol(:outer, side), colorbar = side, colorbar_title = "z")
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            vp, leg = GRExt.gr_plotarea_viewport(sp, 600PlotsBase.px, 400PlotsBase.px, canvas)
+            cb = GRExt.gr_set_viewport_cmap(sp, vp)
+            x, y = GRExt.gr_legend_pos(sp, leg, vp)
+            side ≡ :right && @test x - leg.space - leg.span > cb.xmax
+            side ≡ :left && @test x + leg.textw < cb.xmin
+            side ≡ :top && @test y - leg.bottom > cb.ymax
+            side ≡ :bottom && @test y + leg.top < cb.ymin
+        end
+    end
+end
+
 @testset "GR places legends and colorbar titles on each side" begin
     with(:gr) do
         svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
