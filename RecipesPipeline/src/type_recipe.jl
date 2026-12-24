@@ -54,18 +54,40 @@ function _apply_type_recipe(plotattributes, v::AbstractArray, letter)
             return Float64[]
         end
         x = first(smv)
+        given = copy(plotattributes)
         args = RecipesBase.apply_recipe(plotattributes, typeof(x), x)[1].args
         warn_on_recipe_aliases!(plt, plotattributes, :type, x)
-        postprocess_axis_attrs!(plt, plotattributes, letter)
-        return if length(args) in (2, 3) && all(arg -> arg isa Function, args)
+        u = if length(args) in (2, 3) && all(arg -> arg isa Function, args)
             numfunc, fmt... = args
             Formatted(_numeric(numfunc, v), fmt...)
         else
-            v
+            _apply_to_elements(plotattributes, given, v)
         end
+        postprocess_axis_attrs!(plt, plotattributes, letter)
+        return u
     end
     postprocess_axis_attrs!(plt, plotattributes, letter)
     return w
+end
+
+# the elements which a type recipe turns into something else, as `[MyType(a), [1, 2]]`, take it one by one
+_apply_to_elements(plotattributes, given, v) = v
+function _apply_to_elements(plotattributes, given, v::AVec)
+    did_replace, taken = false, Set{Symbol}()
+    w = map(v) do u
+        u isa DataPoint && return u
+        # as in `_apply_type_recipes`, each element gets the keywords which the one before took
+        for k in keys(given)
+            haskey(plotattributes, k) || (push!(taken, k); plotattributes[k] = given[k])
+        end
+        args = RecipesBase.apply_recipe(plotattributes, typeof(u), u)[1].args
+        (length(args) == 1 && typeof(args[1]) !== typeof(u)) || return u
+        warn_on_recipe_aliases!(plotattributes[:plot_object], plotattributes, :type, u)
+        did_replace = true
+        return args[1]
+    end
+    foreach(k -> delete!(plotattributes, k), taken)
+    return did_replace ? w : v
 end
 
 # Specialisation to apply type recipes on a vector of vectors. The type recipe can either
