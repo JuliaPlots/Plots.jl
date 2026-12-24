@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `groupedbar` with a `group` keeps the error bars of a matrix `y` with their bars when `yerror` is a matrix
+  of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
