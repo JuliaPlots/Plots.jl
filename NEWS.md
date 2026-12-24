@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `seriestype = :pixel` draws a dot per point, a `scatter` with `markershape = :pixel` or, on backends without that
+  marker, with tiny circles. PythonPlot draws the `:pixel` marker at the size of a pixel, where it was a square of
+  `markersize` with a stroke (#2859)
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)

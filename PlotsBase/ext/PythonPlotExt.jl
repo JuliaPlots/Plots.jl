@@ -704,11 +704,14 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             args = x[rng], y[rng]
             RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
+            shape = _cycle(series[:markershape], i)
+            # matplotlib scales its "," marker like any other
+            pixel = shape ≡ :pixel
             ax.scatter(
                 args...;
                 zorder = zorder + 0.5,
-                marker = _py_marker(_cycle(series[:markershape], i)),
-                s = _py_thickness_scale(plt, _cycle(series[:markersize], i)) .^ 2,
+                marker = _py_marker(shape),
+                s = pixel ? (72 / DPI)^2 : _py_thickness_scale(plt, _cycle(series[:markersize], i)) .^ 2,
                 facecolors = _py_color(
                     get_markercolor(series, i, cbar_scale),
                     get_markeralpha(series, i),
@@ -717,7 +720,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     get_markerstrokecolor(series, i),
                     get_markerstrokealpha(series, i),
                 ),
-                linewidths = _py_thickness_scale(plt, get_markerstrokewidth(series, i)),
+                linewidths = pixel ? 0 : _py_thickness_scale(plt, get_markerstrokewidth(series, i)),
                 linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
                 label,
                 extrakw...,
