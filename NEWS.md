@@ -153,6 +153,8 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
+  both were left out
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
