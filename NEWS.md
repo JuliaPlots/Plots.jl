@@ -184,6 +184,8 @@
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
   inside it and over the angle labels
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
+  `ArgumentError` (#4046)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
