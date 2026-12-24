@@ -175,6 +175,14 @@ It has the following options:
 
 These can also be passed using the `extra_plot_kwargs` keyword.
 
+The header only applies to html. To typeset `LaTeX` strings in the png, svg and pdf files of `plotlyjs`, restart its
+exporter once per session, which then loads `MathJax` from the internet:
+
+```julia
+import PlotlyJS
+PlotlyJS.PlotlyKaleido.restart(mathjax = true)
+```
+
 ```@example backends
 using LaTeXStrings
 plotlyjs()
