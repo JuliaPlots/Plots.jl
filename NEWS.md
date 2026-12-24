@@ -139,6 +139,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
+  `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
