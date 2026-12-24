@@ -43,6 +43,11 @@ end
 
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
+        # no marker on the bars, but their annotations are written
+        str = sprint(show, MIME("text/plain"), bar(1:3; series_annotations = ["one", "two", "three"]))
+        @test !occursin('⚬', str)
+        @test !occursin('⚬', sprint(show, MIME("text/plain"), bar(1:3)))
+        @test all(a -> occursin(a, str), ("one", "two", "three"))
 
         # a `Shape` marker falls back to a circle
         circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
@@ -423,6 +428,24 @@ end
         # no ticks, no spokes either
         @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
         @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
+    end
+end
+
+@testset "GR draws the guides of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        @test polar(; xlabel = "a") != polar(; xlabel = "b")
+        @test polar(; ylabel = "a") != polar(; ylabel = "b")
+        @test polar(; xlabel = "a") != polar(; xlabel = "a", xguide_position = :top)
+        @test polar(; ylabel = "a") != polar(; ylabel = "a", yguide_position = :right)
+        # room for long angle labels next to the y guide
+        function left(; kw...)
+            pl = plot(1:3; proj = :polar, kw...)
+            show(devnull, MIME("image/png"), pl)
+            return pl[1].minpad[1]
+        end
+        room(labels) = (xticks = (0:(π / 2):(3π / 2), labels); left(; xticks, ylabel = "a") - left(; xticks))
+        @test room(["east end", "north end", "western side", "south end"]) > 2 * room(["a", "b", "c", "d"])
     end
 end
 
@@ -1911,6 +1934,58 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "an inset in data coordinates follows the plot area as drawn (#2359)" begin
+    # a colorbar and an aspect ratio narrow the plot area of the parent
+    function inset(; kw...)
+        pl = plot(1:10; xlims = (0, 10), ylims = (0, 10), zcolor = 1:10, m = :circle, colorbar = true, kw...)
+        plot!(pl, 1:3; inset = (1, (x = (2, 4), y = (5, 8))), subplot = 2)
+        PlotsBase.prepare_output(pl)
+        return pl
+    end
+    expected(p) = [p[1] + 0.2 * p[3], p[2] + 0.5 * p[4], 0.2 * p[3], 0.3 * p[4]]
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        for kw in ((;), (; aspect_ratio = 2))
+            pl = inset(; kw...)
+            w, h = pl[:size] .* PlotsBase.px
+            canvas = GRExt.GRViewport(0.0, 1.0, 0.0, h / w)
+            vp(sp) = (v = first(GRExt.gr_plotarea_viewport(sp, w, h, canvas)); [v.xmin, v.ymin, v.xmax - v.xmin, v.ymax - v.ymin])
+            @test vp(pl[2]) ≈ expected(vp(pl[1]))
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = inset()
+        sprint(show, MIME("image/png"), pl)
+        position(sp) = PythonPlot.pyconvert(Vector{Float64}, sp.o.get_position(original = false).bounds)
+        @test position(pl[2]) ≈ expected(position(pl[1]))
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        pl = inset()
+        PlotsBase._update_plot_object(pl)
+        parent, child = Base.get_extension(PlotsBase, :PGFPlotsXExt).pgfx_axes(pl.o)
+        # an axis in mm from the bottom left, `yshift` being that of its top
+        function position(axis)
+            v(key) = parse(Float64, chopsuffix(axis.options[key], "mm"))
+            return [v("xshift"), v("yshift") - v("height"), v("width"), v("height")]
+        end
+        @test position(child) ≈ expected(position(parent))
+        @test all(a -> haskey(a.options, "scale only axis"), (parent, child))
+        # a twin of the parent keeps to its size
+        pl = plot(1:3)
+        plot!(twinx(pl), 3:-1:1)
+        plot!(pl, 1:3; inset = (1, (x = (1, 2), y = (1, 2))), subplot = 3)
+        @test count("scale only axis", sprint(show, MIME("application/x-tex"), pl)) == 3
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotly) do
+        layout = PlotsBase.plotly_layout(inset())
+        function position(i)
+            (x0, x1), (y0, y1) = layout[Symbol(:xaxis, i)][:domain], layout[Symbol(:yaxis, i)][:domain]
+            return [x0, y0, x1 - x0, y1 - y0]
+        end
+        @test position(2) ≈ expected(position(1))
     end
 end
 

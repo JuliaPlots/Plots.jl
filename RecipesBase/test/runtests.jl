@@ -17,6 +17,13 @@ struct Dummy end
 
 RB.@recipe function plot(t::Dummy, args...) end
 
+@testset "error without a plotting package" begin
+    for f in (RB.plot, RB.plot!)
+        err = @test_throws MethodError f(Dummy())
+        @test occursin("using Plots", sprint(showerror, err.value))
+    end
+end
+
 @testset "coverage" begin
     @test !RB.group_as_matrix(nothing)
     @test RB.apply_recipe(KW(:foo => 1)) == ()
@@ -40,6 +47,7 @@ end
     grid(x, y) = (x, y)  # fake `grid` function for `Plots`
     @test RB.@layout([a b; c]) isa Matrix
     @test RB.@layout([a{0.3w}; b{0.2h}]) isa Matrix
+    @test first(RB.@layout([a{1w}; b])).width ≡ 1.0
     @test RB.@layout([a{0.3w} [grid(3, 3); b{0.2h}]]) isa Matrix
     @test RB.@layout([_ ° _; ° ° °; ° ° °]) isa Matrix
 end
