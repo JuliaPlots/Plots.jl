@@ -159,9 +159,15 @@ end
             # add a new series
             di = copy(plotattributes)
             xi, yi, zi = xs[mod1(i, mx)], ys[mod1(i, my)], zs[mod1(i, mz)]
-            di[:x], di[:y], di[:z] = _compute_xyz(xi, yi, zi, nice_error)
+            x, y, z = _compute_xyz(xi, yi, zi, nice_error)
 
-            push!(series_list, RecipeData(di, ()))
+            if yi isa Function && isnothing(z) && eltype(y) <: Complex
+                # the recipes ran before `y` was known, so run those for complex values now
+                push!(series_list, RecipeData(di, (x, y)))
+            else
+                di[:x], di[:y], di[:z] = x, y, z
+                push!(series_list, RecipeData(di, ()))
+            end
         end
     end
     nothing  # don't add a series for the main block

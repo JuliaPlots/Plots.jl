@@ -464,6 +464,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             dx += lpad
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
+            PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
                 side = min(axis_w, axis_h)
@@ -500,7 +501,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             sp_w > 0mm && push!(axis_opt, "width" => string(axis_w))
             sp_h > 0mm && push!(axis_opt, "height" => string(axis_h))
             # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
-            pgfx_bare_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
+            # as must one with an inset in data coordinates, its twins and the inset itself, for them to line up
+            exact = PlotsBase.isdatainset(sp) || any(s -> PlotsBase.isdatainset(s) && s.parent ∈ PlotsBase.twins(sp), plt.inset_subplots)
+            (exact || pgfx_bare_axis(sp)) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -1676,6 +1679,19 @@ function pgfx_sanitize_string(s::AbstractString)
             Latexify.latexify(c; parse = false)
         end
     end |> join |> LaTeXString
+end
+
+# the axis of an inset in data coordinates, within that of its parent, which the margins make
+# smaller than the plot area
+function pgfx_data_inset_box(sp)
+    p, r = sp.parent, PlotsBase.inset_rect(sp)
+    pa = plotarea(p)
+    w = width(pa) - p[:left_margin] - p[:right_margin]
+    h = height(pa) - p[:top_margin] - p[:bottom_margin]
+    return (
+        left(pa) + p[:left_margin] + left(r).value * w, top(pa) + p[:top_margin] + top(r).value * h,
+        width(r).value * w, height(r).value * h,
+    )
 end
 
 function pgfx_sanitize_plot!(plt)

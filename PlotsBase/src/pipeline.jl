@@ -295,6 +295,9 @@ function _plot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
             else
                 plt.layout
             end
+            bb isa NamedTuple && !(parent isa Subplot && issetequal(keys(bb), (:x, :y))) && throw(
+                ArgumentError("an inset in data coordinates is given as `(subplot, (x = (x1, x2), y = (y1, y2)))`, got $inset"),
+            )
             sp = Subplot(backend(); parent)
             sp.plt = plt
             push!(plt.subplots, sp)
