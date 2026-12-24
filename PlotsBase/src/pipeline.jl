@@ -174,9 +174,10 @@ RecipesPipeline.type_alias(::Plot, st) = get(Commons._typeAliases, st, st)
 ## Plot setup
 
 function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
+    given = haskey(plotattributes, :extra_kwargs)  # popped by `_plot_setup`, the plot keeps it
     _plot_setup(plt, plotattributes, kw_list)
     _subplot_setup(plt, plotattributes, kw_list)
-    isempty(kw_list) && _extra_kwargs_without_series!(plt, plotattributes)
+    isempty(kw_list) && _extra_kwargs_without_series!(plt, plotattributes, given)
     return nothing
 end
 
@@ -184,9 +185,10 @@ end
 _merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], extra)
 
 # with no series to go through, as in `plot!(pl; kw...)`
-function _extra_kwargs_without_series!(plt::Plot, plotattributes::AKW)
+function _extra_kwargs_without_series!(plt::Plot, plotattributes::AKW, given::Bool)
     kw = plt[:extra_kwargs]
     plot_extra, sp_extra = if kw isa AbstractDict
+        given || return nothing  # a `Dict` from an earlier call is not for every subplot
         get(kw, :plot, KW()), get(kw, :subplot, KW())
     else
         unknown = filter(

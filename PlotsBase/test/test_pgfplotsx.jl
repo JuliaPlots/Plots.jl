@@ -880,6 +880,11 @@ with(:pgfplotsx) do
         plot!(pl; extra_kwargs = Dict(:subplot => Dict("axis line shift" => "10pt"), :plot => Dict(:test => "me")))
         @test haskey(only(get_pgf_axes(pl)).options.dict, "axis line shift")
         @test pl[:extra_plot_kwargs] == Dict(:test => "me")
+
+        pl = plot(1:3, layout = 2)
+        plot!(pl, 1:3; subplot = 2, extra_kwargs = Dict(:subplot => Dict("a" => 1)))
+        title!(pl, "t")
+        @test isempty(pl[1][:extra_kwargs])
     end
 
     @testset "Titlefonts" begin
