@@ -326,6 +326,14 @@ end
 
 # this method gets the start/end in percentage of the canvas for this axis direction
 function plotly_domain(sp::Subplot)
+    # an inset in data coordinates takes its place in the domain of its parent, which its colorbar narrows
+    if PlotsBase.isdatainset(sp)
+        (x0, x1), (y0, y1) = plotly_domain(sp.parent)
+        r = PlotsBase.inset_rect(sp)
+        x = [x0 + v.value * (x1 - x0) for v in (left(r), right(r))]
+        y = [y1 - v.value * (y1 - y0) for v in (bottom(r), top(r))]
+        return x, y
+    end
     figw, figh = sp.plt[:size]
     pcts = PlotsBase.bbox_to_pcts(sp.plotarea, figw * px, figh * px)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)

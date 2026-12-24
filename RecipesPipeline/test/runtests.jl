@@ -144,6 +144,39 @@ end
 
     @test _apply_type_recipe(plotattributes, Test2.([1, 2, 3]), :x) == Test2.([1, 2, 3])
     @test _apply_type_recipe(plotattributes, [Test2.([1, 2, 3])], :x) == [[3.0, 4.0, 5.0]]
+
+    # elements which are series of their own take their type recipe one by one (#4000)
+    struct Test3
+        v::Vector{Int}
+    end
+    @recipe f(::Type{Test3}, t::Test3) = t.v
+
+    for v in ([Test3([1, 2]), Test3([3])], [[1, 2], Test3([3])], Any[Test3([1, 2]), [3]])
+        @test _apply_type_recipe(plotattributes, v, :y) == [[1, 2], [3]]
+    end
+    v = Any[1, missing, [3]]
+    @test _apply_type_recipe(plotattributes, v, :y) ≡ v
+    v = [:a, :b]
+    @test _apply_type_recipe(plotattributes, v, :y) ≡ v
+end
+
+@testset "callable objects are functions (#1087)" begin
+    struct Callable end
+    (::Callable)(x) = 2x
+    struct Callable2 end
+    (::Callable2)(x, y) = x + y
+    struct NotCallable end
+    plotattributes = Dict{Symbol, Any}(:plot_object => nothing)
+
+    f = _apply_type_recipe(plotattributes, Callable(), :x)
+    @test f isa Function && f(1.5) == 3.0
+    f = _apply_type_recipe(plotattributes, Callable2(), :z)
+    @test f isa Function && f(1, 2) == 3
+    fs = _apply_type_recipe(plotattributes, [Callable(), sin], :x)
+    @test all(f -> f isa Function, fs) && fs[1](1.5) == 3.0 && fs[2] ≡ sin
+    for v in (NotCallable(), Float64, identity, 1, "a", :a, 1:3, [NotCallable()])
+        @test _apply_type_recipe(plotattributes, v, :x) ≡ v
+    end
 end
 
 @testset "_prepare_series_data" begin
