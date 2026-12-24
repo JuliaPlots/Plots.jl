@@ -547,10 +547,13 @@ gr_is_textext(s) =
 # GR.textext rejects a second script that is not in braces ("duplicate expression")
 gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{\2}")
 
+# GKS draws nothing of a line of 500 bytes or more
+gr_cut_lines(s) = join((ncodeunits(l) < 500 ? l : l[1:prevind(l, thisind(l, 500))] for l in split(s, '\n')), '\n')
+
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
-    s = PlotsBase.tex_rows(s)
+    s = gr_cut_lines(PlotsBase.tex_rows(s))
     coords =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
@@ -567,7 +570,7 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
-    s = PlotsBase.tex_rows(s)
+    s = gr_cut_lines(PlotsBase.tex_rows(s))
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
