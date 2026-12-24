@@ -1049,7 +1049,12 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
     )
     # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
     push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
-    return pgfx_add_series!(axis, series_opt, series, series_func, opt)
+    opt[:x] isa AVec && return pgfx_add_series!(axis, series_opt, series, series_func, opt)
+    # a table of points on a grid needs its size when `x` and `y` are matrices
+    nrows, ncols = size(opt[:z].surf)
+    push!(series_opt, "mesh/rows" => ncols, "mesh/cols" => nrows)
+    push!(axis, series_func(series_opt, Table(surface_to_vecs(opt[:x], opt[:y], opt[:z])...)))
+    return pgfx_add_legend!(axis, series, opt)
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
@@ -1174,7 +1179,7 @@ pgfx_series_arguments(series, opt, range) =
     map(a -> a[range], pgfx_series_arguments(series, opt))
 pgfx_series_arguments(series, opt) =
 if (st = series[:seriestype]) in (:contour, :contour3d)
-    opt[:x], opt[:y], handle_surface(opt[:z])
+    map(handle_surface, (opt[:x], opt[:y], opt[:z]))
 elseif st in (:heatmap, :surface, :wireframe)
     surface_to_vecs(opt[:x], opt[:y], opt[:z])
 elseif RecipesPipeline.is3d(st)

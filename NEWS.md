@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
+  they threw a `BoundsError` or a `MethodError` (#2290).
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
