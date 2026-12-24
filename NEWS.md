@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
+  a function, where the type was discarded with a warning (#4434).
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
