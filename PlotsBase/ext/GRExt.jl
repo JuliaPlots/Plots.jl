@@ -547,10 +547,13 @@ gr_is_textext(s) =
 # GR.textext rejects a second script that is not in braces ("duplicate expression")
 gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{\2}")
 
+# GKS draws nothing of a line of 500 bytes or more
+gr_cut_lines(s) = join((ncodeunits(l) < 500 ? l : l[1:prevind(l, thisind(l, 500))] for l in split(s, '\n')), '\n')
+
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
-    s = PlotsBase.tex_rows(s)
+    s = gr_cut_lines(PlotsBase.tex_rows(s))
     coords =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
@@ -567,7 +570,7 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
-    s = PlotsBase.tex_rows(s)
+    s = gr_cut_lines(PlotsBase.tex_rows(s))
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
@@ -581,13 +584,10 @@ gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, seri
 # the angle at which a polar subplot draws `θ`, counterclockwise from the right
 gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
 
-function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
-    GR.savestate()
+function gr_polar_angle_ticks(sp)
     xaxis = sp[:xaxis]
-    yaxis = sp[:yaxis]
-
     # degrees every 45°, unless the angle ticks are given or turned off
-    θ, θlabels, θtext = if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
+    return if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
         θ, labels = get_ticks(sp, xaxis, update = false)
         # a full turn lands on the first tick again
         keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
@@ -598,6 +598,36 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
         labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
         deg2rad.(degrees), labels, text
     end
+end
+
+# where PythonPlot has them: the x guide below the circle and the y guide, turned, left of it
+function gr_label_polar_axis(sp, letter, circle, box)
+    ax = sp[get_attr_symbol(letter, :axis)]
+    isempty(PlotsBase.get_guide(ax)) && return
+    gap = 9px / gr_unit(sp)
+    rotation = float(ax[:guide_font_rotation])
+    if letter ≡ :x
+        top = mirrored(ax, :top)
+        xpos = xposition(circle, position(ax[:guide_font_halign]))
+        ypos = top ? box.ymax + gap : box.ymin - gap
+        halign, valign = alignment(ax[:guide_font_halign]), top ? :bottom : :top
+    else
+        rotation += 90
+        right = mirrored(ax, :right)
+        xpos = right ? box.xmax + gap : box.xmin - gap
+        ypos = yposition(circle, position(ax[:guide_font_valign]))
+        halign, valign = alignment(ax[:guide_font_valign]), right ? :top : :bottom
+    end
+    gr_set_font(guidefont(ax), sp; rotation, halign, valign)
+    return gr_text(xpos, ypos, PlotsBase.get_guide(ax))
+end
+
+function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
+    GR.savestate()
+    xaxis = sp[:xaxis]
+    yaxis = sp[:yaxis]
+
+    θ, θlabels, θtext = gr_polar_angle_ticks(sp)
     a = 90 .- rad2deg.(gr_polar_theta.(Ref(sp), θ))
     sinf = sind.(a)
     cosf = cosd.(a)
@@ -635,7 +665,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
 
     # prepare to draw ticks
     gr_set_transparency(1)
-    GR.setlinecolorind(90)
+    # by color, as the one GR keeps at an index is replaced once a plot takes many colors
+    gr_set_linecolor(RGB(14 / 15, 14 / 15, 14 / 15))
     GR.settextalign(GR.TEXT_HALIGN_CENTER, GR.TEXT_VALIGN_HALF)
 
     # draw angular ticks
@@ -651,6 +682,20 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
         r = (rtick_values[i] - rmin) / (rmax - rmin)
         (r ≤ 1 && r ≥ 0) && gr_text(GR.wctondc(0.05, r)..., _cycle(rtick_labels, i))
     end
+
+    # the guides stand clear of the circle and of its angle labels
+    circle = GRViewport(first.(GR.wctondc.((-1, 1), 0))..., last.(GR.wctondc.(0, (-1, 1)))...)
+    box = GRViewport(circle.xmin, circle.xmax, circle.ymin, circle.ymax)
+    if xaxis[:showaxis] && xaxis[:formatter] ≢ :none
+        gr_set_font(tickfont(xaxis), sp)
+        for i in eachindex(θ)
+            x, y = GR.wctondc(1.1sinf[i], 1.1cosf[i])
+            w, h = gr_text_size(θlabels[i]) ./ 2
+            box.xmin, box.xmax = min(box.xmin, x - w), max(box.xmax, x + w)
+            box.ymin, box.ymax = min(box.ymin, y - h), max(box.ymax, y + h)
+        end
+    end
+    foreach(letter -> gr_label_polar_axis(sp, letter, circle, box), (:x, :y))
     GR.restorestate()
     return nothing
 end
@@ -873,7 +918,7 @@ gr_side_axes_width(sp, side) = maximum(PlotsBase.twins(sp)) do s
     ax = s[vertical ? :yaxis : :xaxis]
     positive = vertical ? :right : :top
     ticks = ax[:mirror] == (side ≡ positive)
-    guide = gr_has_guide_distance(s, ax) ? mirrored(ax, positive) == (side ≡ positive) : ticks
+    guide = mirrored(ax, positive) == (side ≡ positive) && !isempty(get_guide(ax))
     ticks || guide || return 0.0
     return 12px / gr_unit(s) + gr_axis_extent(s, ax, vertical ? first : last, ticks, guide)
 end
@@ -937,11 +982,13 @@ function gr_set_viewport_cmap(sp::Subplot, vp::GRViewport)
     return GRViewport(args...)
 end
 
-function gr_set_viewport_polar(vp)
+function gr_set_viewport_polar(sp, vp)
     x_ctr = xcenter(vp)
     dist = vp.ymax - 0.05width(vp)
     y_ctr = 0.5(vp.ymin + dist)
     r = 0.5NaNMath.min(width(vp), dist - vp.ymin)
+    # the angle labels sit at 1.1r, a guide goes beyond them
+    all(l -> isempty(PlotsBase.get_guide(sp[l])), (:xaxis, :yaxis)) || (r /= 1.1)
     GR.setviewport(x_ctr - r, x_ctr + r, y_ctr - r, y_ctr + r)
     GR.setwindow(-1, 1, -1, 1)
     GR.setscale(0)
@@ -1405,7 +1452,6 @@ function gr_guide_distance(sp, ax)
     return gr_extra_distance(sp, key, :guide_distance)
 end
 
-gr_has_guide_distance(sp, ax) = gr_guide_distance(sp, ax) ≢ :auto && !isempty(get_guide(ax))
 gr_guide_extent(sp, ax, guide, distance) =
     distance / gr_unit(sp) + last(gr_text_size(guide, ax[:guide_font_rotation]))
 
@@ -1536,6 +1582,12 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
                 else
                     padding[guide_side][] += 1mm + last(gr_text_size(guide)) * unit
                 end
+                # half of an angle label reaches past the circle, on the side of the y guide too
+                if ispolar(sp) && ax[:letter] ≡ :y && xaxis[:showaxis] && xaxis[:formatter] ≢ :none
+                    gr_set_tickfont(sp, xaxis)
+                    widths = first.(gr_text_size.(gr_polar_angle_ticks(sp)[2]))
+                    padding[guide_side][] += maximum(widths, init = 0.0) / 2 * unit
+                end
             end
             # the outermost tick labels overhang the ends of the axis (#3223)
             if ax[:showaxis] && ax[:rotation] == 0 && !isempty(first(tc))
@@ -1607,6 +1659,15 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
         vp = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
         return vp, gr_get_legend_geometry(vp, sp)
     end
+    # an inset in data coordinates takes its place in the plot area of its parent as drawn
+    if PlotsBase.isdatainset(sp)
+        p = first(gr_plotarea_viewport(sp.parent, w, h, vp_canvas))
+        r = PlotsBase.inset_rect(sp)
+        x(v) = p.xmin + v.value * (p.xmax - p.xmin)
+        y(v) = p.ymax - v.value * (p.ymax - p.ymin)
+        vp = GRViewport(x(left(r)), x(right(r)), y(bottom(r)), y(top(r)))
+        return vp, gr_get_legend_geometry(vp, sp)
+    end
     vp = gr_update_viewport_cbar!(gr_viewport_from_bbox(sp, plotarea(sp), w, h, vp_canvas), sp)
     leg = gr_get_legend_geometry(vp, sp)
     # the legend of a twin, or one it shares, takes room from the plot area they share
@@ -1668,7 +1729,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
     end
 
     if gr_polar_heatmap(sp)
-        gr_set_viewport_polar(vp_plt)
+        gr_set_viewport_polar(sp, vp_plt)
         gr_polaraxes(axis_limits(sp, :y)..., sp)
     end
 
@@ -1845,7 +1906,7 @@ function gr_axis_side_extent(sp, axis, side)
     isx = axis[:letter] ≡ :x
     positive = isx ? :top : :right
     guide = mirrored(axis, positive) == (side ≡ positive)
-    ticks = gr_has_guide_distance(sp, axis) ? axis[:mirror] == (side ≡ positive) : guide
+    ticks = axis[:mirror] == (side ≡ positive)
     guide || ticks || return 0.0
     return gr_axis_extent(sp, axis, isx ? last : first, ticks, guide)
 end
@@ -2103,7 +2164,7 @@ end
 
 gr_set_window(sp, vp) =
 if ispolar(sp)
-    gr_set_viewport_polar(vp)
+    gr_set_viewport_polar(sp, vp)
 else
     x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
     zok = if (needs_3d = needs_any_3d_axes(sp))
@@ -2203,7 +2264,7 @@ function gr_draw_axes(sp, vp)
         foreach(letter -> gr_draw_axis_grid_3d(sp, letter, vp), (:x, :y, :z))
         foreach(letter -> gr_draw_axis_3d(sp, letter, vp), (:x, :y, :z))
     elseif ispolar(sp)
-        r = gr_set_viewport_polar(vp)
+        r = gr_set_viewport_polar(sp, vp)
         gr_fill_polararea(sp)
         # rmin, rmax = GR.adjustrange(ignorenan_minimum(r), ignorenan_maximum(r))
         rmin, rmax = axis_limits(sp, :y)
