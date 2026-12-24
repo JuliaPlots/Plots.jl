@@ -512,7 +512,7 @@ function gaston_seriesconf!(
     elseif st ∈ (:contour, :contour3d)
         filled = isfilledcontour(series)
         curveconf *= filled ? "w pm3d" : "w lines"
-        if series[:contour_labels] == true
+        if DataSeries.contour_value_labels(series, "Gaston")
             gsp.settings *= "; set cntrlabel font \",7\" start 12 interval 60"
             push!(extra_curves, "w labels notitle")
         end
