@@ -139,6 +139,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
@@ -319,7 +320,6 @@
   formatter, as `Date`s get whole days, months or years, so a package can define a method for the formatter of its
   type recipe (#3475)
 
-- UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 ### Fixed
 - `histogram` of complex numbers counts them over the complex plane, as `histogram2d` of their real and imaginary
   parts, where it counted the imaginary parts alone under axes named `Re(x)` and `Im(x)` (#4280)
