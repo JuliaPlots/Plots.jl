@@ -1042,6 +1042,8 @@ end
         @test trace[:value][1:5] == [1, 7, 13, 19, 3]
         @test !trace[:showlegend] && !trace[:showscale]
         @test PlotsBase.xlims(pl) == (0, 1)
+        thin = plot(rand(1, 3, 4); seriestype = :volume)
+        @test only(PlotsBase.Plotly.plotly_series(thin))[:x] == zeros(12)
     end
 end
 

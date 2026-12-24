@@ -901,7 +901,7 @@ as_gradient(grad, α) = cgrad(alpha = α)
 function plotly_volume(series::Series, plotattributes_out::KW)
     vol = series[:y]
     xs, ys, zs = map(
-        (e, n) -> range(e..., length = n),
+        (e, n) -> range(first(e), n == 1 ? first(e) : last(e), n),
         (vol.x_extents, vol.y_extents, vol.z_extents),
         size(vol.v),
     )
