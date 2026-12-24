@@ -1407,6 +1407,19 @@ end
         @test paths(X .^ 2 .- Y .^ 2) - paths(fill(NaN, size(X))) == 4 * 8
     end
 end
+
+@testset "GR draws a surface standing at a constant x or y (#5447)" begin
+    with(:gr) do
+        t, c, z = [j for i in 1:2, j in 1:5], fill(7, 2, 5), [i == 1 ? 0 : j for i in 1:2, j in 1:5]
+        svg(x, y, z; kw...) =
+            sprint(show, MIME("image/svg+xml"), surface(x, y, z; zlims = (0, 5), clims = (0, 5), kw...))
+        paths(x, y, z; kw...) = count("<path", svg(x, y, z; kw...))
+        for (x, y) in ((t, c), (c, t)), fillalpha in (0.5, 1)
+            @test paths(x, y, z; fillalpha) - paths(x, y, fill(NaN, 2, 5); fillalpha = 0.5) == 4
+        end
+    end
+end
+
 @testset "GR colors a series left out of the colorbar by its own range (#1669)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

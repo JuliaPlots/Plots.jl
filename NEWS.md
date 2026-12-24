@@ -147,6 +147,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
+  wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
