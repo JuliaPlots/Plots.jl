@@ -43,6 +43,11 @@ end
 
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
+        # no marker on the bars, but their annotations are written
+        str = sprint(show, MIME("text/plain"), bar(1:3; series_annotations = ["one", "two", "three"]))
+        @test !occursin('⚬', str)
+        @test !occursin('⚬', sprint(show, MIME("text/plain"), bar(1:3)))
+        @test all(a -> occursin(a, str), ("one", "two", "three"))
 
         # a `Shape` marker falls back to a circle
         circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
@@ -423,6 +428,24 @@ end
         # no ticks, no spokes either
         @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
         @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
+    end
+end
+
+@testset "GR draws the guides of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        @test polar(; xlabel = "a") != polar(; xlabel = "b")
+        @test polar(; ylabel = "a") != polar(; ylabel = "b")
+        @test polar(; xlabel = "a") != polar(; xlabel = "a", xguide_position = :top)
+        @test polar(; ylabel = "a") != polar(; ylabel = "a", yguide_position = :right)
+        # room for long angle labels next to the y guide
+        function left(; kw...)
+            pl = plot(1:3; proj = :polar, kw...)
+            show(devnull, MIME("image/png"), pl)
+            return pl[1].minpad[1]
+        end
+        room(labels) = (xticks = (0:(π / 2):(3π / 2), labels); left(; xticks, ylabel = "a") - left(; xticks))
+        @test room(["east end", "north end", "western side", "south end"]) > 2 * room(["a", "b", "c", "d"])
     end
 end
 
