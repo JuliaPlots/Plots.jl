@@ -692,6 +692,14 @@ end
     end
 end
 
+@testset "GR keeps the color of the outer circle of a polar plot" begin
+    with(:gr) do
+        # the many colors of the markers once took the color index of the circle
+        pl = plot(scatter(1:20; marker_z = 1:20), plot(1:3; proj = :polar))
+        @test occursin("#eeeeee", sprint(show, MIME("image/svg+xml"), pl))
+    end
+end
+
 @testset "GR draws the polar axes over a polar heatmap (#5759)" begin
     with(:gr) do
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
@@ -956,6 +964,25 @@ end
         pts = [parse.(Float64, m.captures) for t in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg) for m in eachmatch(r"([\d.]+) ([\d.]+)", t.match)]
         (x0, x1), (y0, y1) = extrema(first.(pts)), extrema(last.(pts))
         @test y1 - y0 > 0.2(x1 - x0)  # slanted as the axis, where a level guide is as high as its letters
+    end
+end
+
+@testset "GR puts an outer legend beyond the colorbar on the same side" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        canvas = GRExt.GRViewport(0.0, 1.0, 0.0, 2 / 3)
+        for side in (:right, :left, :top, :bottom)
+            pl = scatter(1:10; marker_z = 1:10, label = "a", legend = Symbol(:outer, side), colorbar = side, colorbar_title = "z")
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            vp, leg = GRExt.gr_plotarea_viewport(sp, 600PlotsBase.px, 400PlotsBase.px, canvas)
+            cb = GRExt.gr_set_viewport_cmap(sp, vp)
+            x, y = GRExt.gr_legend_pos(sp, leg, vp)
+            side ≡ :right && @test x - leg.space - leg.span > cb.xmax
+            side ≡ :left && @test x + leg.textw < cb.xmin
+            side ≡ :top && @test y - leg.bottom > cb.ymax
+            side ≡ :bottom && @test y + leg.top < cb.ymin
+        end
     end
 end
 
@@ -1804,6 +1831,25 @@ end
     end
 end
 
+@testset "GR makes room for a guide across the plot from its tick labels" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        # the room taken before a colorbar and before an outer legend
+        function rooms(letter, side; kw...)
+            pl = scatter(1:3; marker_z = 1:3, kw...)
+            PlotsBase.prepare_output(pl)
+            return GRExt.gr_side_axes_width(pl[1], side), GRExt.gr_axes_side_extent(pl[1], letter, side)
+        end
+        @test all(>(0), rooms(:y, :right; ylabel = "y", yguide_position = :right))
+        @test all(>(0), rooms(:x, :top; xlabel = "x", xguide_position = :top))
+        @test rooms(:y, :right; yguide_position = :right) == (0, 0)
+        # the tick labels keep theirs on the other side
+        @test all(>(0), rooms(:y, :left; ylabel = "y", yguide_position = :right))
+        mirrored = rooms(:y, :right; ylabel = "y", ymirror = true)
+        @test all(0 .< rooms(:y, :right; ylabel = "y", ymirror = true, yguide_position = :left) .< mirrored)
+    end
+end
+
 @testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for ticks in (false, :none)
@@ -1870,6 +1916,28 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "texts of contour labels (#4531)" begin
+    z = [x + y for x in 1:10, y in 1:10]
+    clab(contour_labels) = contour(1:10, 1:10, z; levels = [5, 10, 15], contour_labels)
+    text(l) = "z=$(round(Int, l))"
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        texts(pl) = (PlotsBase.prepare_output(pl); sort!(unique([PythonPlot.pyconvert(String, t.get_text()) for t in pl[1].o.texts])))
+        @test texts(clab(text)) == ["z=10", "z=15", "z=5"]
+        @test texts(clab(["low", "mid", "high"])) == ["high", "low", "mid"]
+        @test texts(clab(["low"])) == texts(clab(true))
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        tex = sprint(show, MIME("application/x-tex"), clab(["10%", "mid_1", "high"]))
+        @test all(t -> occursin("\\node {$t};", tex), ("10\\%", "mid\\_1", "high"))
+        @test occursin("\\node {z=15};", sprint(show, MIME("application/x-tex"), clab(text)))
+    end
+    # GR only writes the values of the levels
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        @test png(clab(text)) == png(clab(true)) != png(clab(false))
     end
 end
 

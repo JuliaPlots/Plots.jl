@@ -121,6 +121,31 @@ end
     @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
 end
 
+@testset "A type recipe applies to the elements of a vector (#4000)" begin
+    struct WrappedSeries
+        v::Vector{Int}
+    end
+    @recipe f(::Type{WrappedSeries}, w::WrappedSeries) = w.v
+    a, b = [1, 2, 3], [4, 5, 6]
+    wa, wb = WrappedSeries(a), WrappedSeries(b)
+    for pl in (plot([wa, wb]), plot(1:3, [wa, wb]), plot(1:3, [a, wb]), plot([wa, wb], [a, b]))
+        @test pl.n == 2
+        @test pl[1][2][:y] in (a, b)
+    end
+    @test [s[:y] for s in plot(1:3, [a, wb]).series_list] == [a, b]
+    # each element gets the keywords of the type recipe
+    struct OffsetSeries
+        v::Vector{Int}
+    end
+    @recipe function f(::Type{OffsetSeries}, o::OffsetSeries; offset = 0)
+        o.v .+ offset
+    end
+    for v in ([OffsetSeries(a), OffsetSeries(b)], [a .+ 1, OffsetSeries(b)])
+        pl = @test_logs plot(v; offset = 1)
+        @test [s[:y] for s in pl.series_list] == [a .+ 1, b .+ 1]
+    end
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
@@ -205,6 +230,18 @@ end
     pl = plot(1:2, [1 + 2im, 3 + 4im])
     @test pl[1][1][:y] == [1, 3] && pl[1][1][:z] == [2, 4]
     @test pl[1][:zaxis][:guide] == "Im(y)"
+    # also when `y` is given as a function, #1517
+    t = range(0, 4pi, 50)
+    pl = plot(t, s -> exp(im * s))
+    @test pl[1][1][:seriestype] ≡ :path3d && pl[1][1][:x] == t
+    @test pl[1][1][:y] ≈ cos.(t) && pl[1][1][:z] ≈ sin.(t)
+    @test pl[1][:yaxis][:guide] == "Re(y)" && pl[1][:zaxis][:guide] == "Im(y)"
+    pl = plot(t, [s -> exp(im * s), s -> 2im * s]; label = ["a" "b"])
+    @test [s[:label] for s in pl[1].series_list] == ["a", "b"]
+    @test pl[1][2][:y] == zero(t) && pl[1][2][:z] == 2t
+    # a real function stays in 2d
+    pl = plot(t, sin)
+    @test pl[1][1][:seriestype] ≡ :path && pl[1][1][:z] ≡ nothing
 end
 
 @testset "lens!" begin
