@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `plot!` without data changes the labels, colors, lines, markers and fills of the series already drawn, as
+  `plot!(label = ["a" "b"])` or `plot!(linecolor = :red, subplot = 2)`, where it did nothing without a message (#2054,
+  #2851)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
