@@ -17,27 +17,21 @@ function _init_ijulia_plotting()
     return ENV["MPLBACKEND"] = "Agg"
 end
 
+const _ijulia_mimes = (
+    txt = "text/plain",
+    png = "image/png",
+    svg = "image/svg+xml",
+    html = "text/html",
+    pdf = "application/pdf",
+)
+
 function _ijulia_display_dict(plt::Plot)
-    output_type = PlotsBase.html_output_type(plt)
     out = Dict()
-    if output_type ≡ :txt
-        mime = "text/plain"
-        out[mime] = sprint(show, MIME(mime), plt)
-    elseif output_type ≡ :png
-        mime = "image/png"
-        out[mime] = Base64.base64encode(show, MIME(mime), plt)
-    elseif output_type ≡ :svg
-        mime = "image/svg+xml"
-        out[mime] = sprint(show, MIME(mime), plt)
-    elseif output_type ≡ :html
-        mime = "text/html"
-        out[mime] = sprint(show, MIME(mime), plt)
-        PlotsBase._ijulia__extra_mime_info!(plt, out)
-    elseif output_type ≡ :pdf
-        mime = "application/pdf"
-        out[mime] = Base64.base64encode(show, MIME(mime), plt)
-    else
-        error("Unsupported output type $output_type")
+    for output_type in PlotsBase.html_output_types(plt)
+        mime = get(() -> error("Unsupported output type $output_type"), _ijulia_mimes, output_type)
+        out[mime] = istextmime(mime) ? sprint(show, MIME(mime), plt) :
+            Base64.base64encode(show, MIME(mime), plt)
+        output_type ≡ :html && PlotsBase._ijulia__extra_mime_info!(plt, out)
     end
     return out
 end

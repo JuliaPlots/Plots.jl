@@ -80,7 +80,7 @@ const _arg_desc = KW(
     :layout => (Union{Integer, NTuple{2, Integer}, AbstractLayout}, "Number of subplot, grid dimensions, layout (for example `grid(2,2)`), or the return from the `@layout` macro. This builds the layout of subplots."),
     :link => (Symbol, "How/whether to link axis limits between subplots. Values: `:none`, `:x` (x axes are linked by columns), `:y` (y axes are linked by rows), `:both` (x and y are linked), `:all` (every subplot is linked together regardless of layout position)."),
     :overwrite_figure => (Bool, "Should we reuse the same GUI window/figure when plotting (true) or open a new one (false)."),
-    :html_output_format => (Symbol, "When writing html output, what is the format?  `:png` and `:svg` are currently supported."),
+    :html_output_format => (Symbol, "The format of html output, `:png` or `:svg`. IJulia also takes `:pdf`, `:html`, `:txt` and several formats, as `(:svg, :pdf)`."),
     :tex_output_standalone => (Bool, "When writing tex output, should the source include a preamble for a standalone document class."),
     :inset_subplots => (AVec{NTuple{2, Any}}, "Optionally pass a vector of (parent,bbox) tuples which are the parent layout and the relative bounding box of inset subplots."),
     :dpi => (Real, "Dots Per Inch of output figures. Raster output scales with it from the default 100, so `dpi = 300` gives a png three times as wide and as high."),

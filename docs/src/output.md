@@ -19,6 +19,9 @@ This can be changed by the `html_output_format` attribute, with alias `fmt`:
 plot(rand(10); fmt = :png)
 ```
 
+Several formats put all of them in the notebook and the frontend picks one, as `default(fmt = (:svg, :pdf))` to show
+the svg and use the pdf when the notebook is converted to pdf.
+
 ### savefig / format
 `Plots` support 2 different versions per save-command.
 Command `savefig` chooses file type automatically based on the file extension.

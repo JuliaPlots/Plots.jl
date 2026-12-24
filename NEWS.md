@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `fmt` takes several formats in IJulia, as `fmt = (:svg, :pdf)` to show the svg and keep a pdf in the notebook for
+  its conversion to pdf (#4288)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)

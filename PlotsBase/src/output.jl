@@ -214,8 +214,15 @@ const _best_html_output_type = KW(
     :gr => :png,
 )
 
-function html_output_type(plt::Plot)
-    output_type = Symbol(plt.attr[:html_output_format])
+# `html_output_format` takes one format or several, of which an html page shows the first
+function html_output_types(plt::Plot)
+    formats = plt.attr[:html_output_format]
+    formats isa Union{Tuple, AbstractVector} || (formats = (formats,))
+    return map(f -> _html_output_type(plt, Symbol(f)), formats)
+end
+html_output_type(plt::Plot) = first(html_output_types(plt))
+
+function _html_output_type(plt::Plot, output_type::Symbol)
     output_type ≡ :auto || return output_type
     output_type = get(_best_html_output_type, backend_name(plt.backend), :svg)
     # unicodeplots needs FreeType and FileIO for png
