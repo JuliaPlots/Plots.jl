@@ -60,7 +60,7 @@ A simple table showing which format is supported by which backend
 
 | format   | backends                                                              |
 | :------- | :-------------------------------------------------------------------- |
-| `eps`    | `plotlyjs`, `pythonplot`                                              |
+| `eps`    | `gr`, `plotlyjs`, `pythonplot`                                        |
 | `html`   | `plotly`, `plotlyjs `                                                 |
 | `json`   | `plotly`, `plotlyjs`                                                  |
 | `pdf`    | `gr`, `pythonplot`, `plotlyjs`, `pgfplotsx`, `gaston`                 |
