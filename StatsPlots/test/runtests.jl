@@ -118,6 +118,18 @@ end # testset
     D += D'
     pl = hclust(D, linkage = :single)
     @test show(devnull, pl) isa Nothing
+
+    # branches colored by cluster (#5434), merges being (1, 2), (3, (1, 2)), (4, 5) and the root
+    with(:gr) do
+        colors(; kw...) = [s[:linecolor] for s in plot(clustering; kw...)[1].series_list]
+        c = colors(; linecolor = [1 2 :black :gray])
+        first_color, second_color, black, gray = c
+        @test colors() == fill(black, 4)
+        @test colors(; k = 2) == [first_color, first_color, second_color, black]
+        @test colors(; h = 20) == [first_color, black, black, black]
+        @test colors(; k = 1) == fill(first_color, 4)
+        @test colors(; k = 2, linecolor = :gray) == [first_color, first_color, second_color, gray]
+    end
 end
 
 @testset "histogram" begin
@@ -314,6 +326,20 @@ end
     end
 end
 
+@testset "given limits are not those of the marginal counts" begin
+    x, y = 1:100, 1:100
+    with(:gr) do
+        for f in (marginalhist, marginalscatter), density in (false, true)
+            count_lims(; kw...) = (pl = f(x, y; density, kw...); (ylims(pl[1]), xlims(pl[3])))
+            pl = f(x, y; density, xlims = (20, 60), ylims = (30, 70))
+            @test (xlims(pl[1]), xlims(pl[2]), ylims(pl[2]), ylims(pl[3])) == ((20, 60), (20, 60), (30, 70), (30, 70))
+            top, right = count_lims(; xlims = (20, 60), ylims = (30, 70))
+            # a density keeps to the part in view, so its limits can differ from the default ones
+            @test density ? max(last(top), last(right)) < 0.1 : (top, right) == count_lims()
+        end
+    end
+end
+
 @testset "marginalscatter" begin
     rng = StableRNG(1337)
     pl = marginalscatter(rand(rng, 100), rand(rng, 100))
@@ -333,8 +359,47 @@ end
     ps = [pdf(k, a, b) for (a, b) in zip(x, x + y)]
     @test pl[2][1][:levels] ≈ quantile(ps, range(0.1, 0.9, length = 9))
 
-    # github.com/JuliaPlots/Plots.jl/issues/5310 and 5384
-    @test_throws "group" marginalkde(x, y; group = repeat(["a", "b"], 512))
+    # the right density lies along y, starting at 0
+    with(:gr) do
+        side = marginalkde(x, x + y)
+        @test xlims(side[3])[1] == 0
+        @test xlims(side[3])[2] ≈ 1.1 * maximum(StatsPlots.KernelDensity.kde(x + y).density)
+        @test ylims(side[3]) == ylims(side[2])
+    end
+
+    # github.com/JuliaPlots/Plots.jl/issues/5310
+    with(:gr) do
+        g = repeat(["b", "a"], 512)
+        x2 = x .+ 10 .* (g .== "b")
+        gpl = marginalkde(x2, y; group = g)
+        @test show(devnull, MIME("image/png"), gpl) isa Nothing
+        @test length.(getproperty.(gpl.subplots, :series_list)) == [2, 2, 2]
+        @test [s[:label] for s in gpl[2].series_list] == ["a", "b"]
+        @test all(s -> isempty(s[:label]), [gpl[1].series_list; gpl[3].series_list])
+        colors = [s[:linecolor] for s in gpl[2].series_list]
+        @test allunique(colors)
+        for i in (1, 3)
+            @test [s[:linecolor] for s in gpl[i].series_list] == colors
+        end
+        rows = marginalkde(x2, y; group = g, label = ["A" "B"], linestyle = [:solid :dash])
+        @test [s[:label] for s in rows[2].series_list] == ["A", "B"]
+        for sp in rows.subplots
+            @test [s[:linestyle] for s in sp.series_list] == [:solid, :dash]
+        end
+        # the axes hold every group
+        alone = [marginalkde(x2[g .== l], y[g .== l]) for l in ("a", "b")]
+        @test xlims(gpl[2]) == (xlims(alone[1][2])[1], xlims(alone[2][2])[2])
+        @test ylims(gpl[2])[1] == minimum(p -> ylims(p[2])[1], alone)
+        @test ylims(gpl[2])[2] == maximum(p -> ylims(p[2])[2], alone)
+        @test ylims(gpl[1])[2] == maximum(p -> ylims(p[1])[2], alone)
+        @test xlims(gpl[3])[2] == maximum(p -> xlims(p[3])[2], alone)
+        # groups added later take new colors
+        marginalkde!(gpl, x2, y; group = g)
+        @test allunique(s[:linecolor] for s in gpl[2].series_list)
+        @test [s[:linecolor] for s in gpl[1].series_list] ==
+            [s[:linecolor] for s in gpl[2].series_list]
+    end
+    # github.com/JuliaPlots/Plots.jl/issues/5384
     @test_throws "has only 1 subplot" marginalkde!(plot(), x, y)
     @test marginalkde!(pl, x, y) isa PlotsBase.Plot
 end
@@ -450,6 +515,18 @@ end
 @testset "covellipse" begin
     pl = covellipse([0, 2], [2 1; 1 4]; n_std = 2, showaxes = true, label = "cov1")
     @test show(devnull, pl) isa Nothing
+
+    # an MvNormal in place of μ and Σ (#5392)
+    with(:gr) do
+        μ, Σ = [0.0, 2.0], [2.0 1.0; 1.0 4.0]
+        for (d, C) in ((MvNormal(μ, Σ), Σ), (MvNormal(μ, [2.0 0; 0 4]), [2 0; 0 4]), (MvNormalCanon(μ, inv(Σ)), inv(inv(Σ))))
+            m = d isa MvNormalCanon ? mean(d) : μ
+            pls = covellipse(d; n_std = 2, showaxes = true), covellipse(m, C; n_std = 2, showaxes = true)
+            a, b = (p[1].series_list for p in pls)
+            @test all(s[:x] ≈ t[:x] && s[:y] ≈ t[:y] for (s, t) in zip(a, b))
+        end
+        @test_throws "mean of length 2" covellipse(MvNormal(zeros(3), [2.0 0 0; 0 2 0; 0 0 2]))
+    end
 end
 
 @testset "ecdf" begin
@@ -492,6 +569,12 @@ end
     # the histograms in the right column lie along y, github.com/JuliaPlots/Plots.jl/issues/5007
     right = filter(sp -> any(s -> s[:permute] ≢ :none, sp.series_list), pl.subplots)
     @test length(right) == 4 && all(sp -> first(xlims(sp)) == 0, right)
+
+    with(:gr) do
+        margins(pl) = [sp[:margin] for sp in pl.subplots]
+        @test all(==(PlotsBase.mm), margins(corrplot(M)))
+        @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
+    end
 end
 
 @testset "boxplot / dotplot / violin" begin
@@ -545,6 +628,24 @@ end
         ys = filter(isfinite, boxplot(y; weights = w)[1][1][:y])
         @test all(q -> any(≈(q), ys), quantile(y, weights(w), [0.25, 0.5, 0.75]))
         @test !any(q -> any(≈(q), ys), quantile(y, [0.25, 0.75]))
+    end
+
+    # whiskers at two quantiles (#5415)
+    with(:gr) do
+        y = collect(1.0:101)
+        box, out = boxplot(y; whisker_range = (0.05, 0.9))[1].series_list
+        @test extrema(filter(isfinite, box[:y])) == (6, 91)
+        @test out[:y] == [1:5; 92:101]
+        sl = boxplot(y; whisker_range = (0.05, 0.9), outliers = false)[1].series_list
+        @test !any(s -> s[:seriestype] ≡ :scatter, sl)
+        inner = boxplot(y; whisker_range = (0.4, 0.6))[1][1]
+        @test extrema(filter(isfinite, inner[:y])) == (26, 76)
+        w = [ones(100); 100]
+        ws = filter(isfinite, boxplot(y; weights = w, whisker_range = (0.05, 0.9))[1][1][:y])
+        @test collect(extrema(ws)) ≈ quantile(y, weights(w), [0.05, 0.9])
+        for r in ((5, 95), (0.9, 0.1), (0.1, 0.5, 0.9))
+            @test_throws ArgumentError boxplot(y; whisker_range = r)
+        end
     end
 end
 

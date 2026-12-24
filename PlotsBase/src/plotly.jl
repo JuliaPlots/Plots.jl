@@ -145,6 +145,18 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_size,
         :plot_titlelocation,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :normalize,
         :weights,
         # :contours,
@@ -402,19 +414,34 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     end
 
     # flip
-    axis[:flip] && (ax[:range] = reverse(ax[:range]))
+    axis[:flip] && haskey(ax, :range) && (ax[:range] = reverse(ax[:range]))
 
     return ax
 end
 
-function plotly_polaraxis(sp::Subplot, axis::Axis)
-    ax = KW(:visible => axis[:showaxis], :showline => axis[:grid])
+# the keys of a cartesian axis which plotly reads on a polar one
+const _plotly_polaraxis_keys = (
+    :visible, :type, :range, :showline, :linecolor, :linewidth, :showgrid, :gridcolor, :gridwidth,
+    :ticks, :tickcolor, :tickwidth, :tickmode, :tickvals, :ticktext, :showticklabels, :tickfont, :tickangle,
+)
 
+function plotly_polaraxis(sp::Subplot, axis::Axis)
+    ax = filter(kv -> first(kv) in _plotly_polaraxis_keys, plotly_axis(axis, sp))
+    axis[:formatter] ≡ :none && (ax[:showticklabels] = false)
     if axis[:letter] ≡ :x
-        ax[:range] = rad2deg.(axis_limits(sp, :x))
-    else
-        ax[:range] = axis_limits(sp, :y)
-        ax[:orientation] = -90
+        # an angle has no range or scale, and plotly takes and labels it in degrees
+        delete!(ax, :range)
+        delete!(ax, :type)
+        unformatted = axis[:formatter] in (:auto, :none)
+        if axis[:ticks] ≡ :auto && unformatted
+            foreach(k -> delete!(ax, k), (:tickmode, :tickvals, :ticktext))
+        elseif haskey(ax, :tickvals)
+            ax[:tickvals] = rad2deg.(ax[:tickvals])
+            if unformatted && !(axis[:ticks] isa Tuple)
+                # plotly leaves the degree sign out of ticks given as an array
+                ax[:ticktext] = PlotsBase.Showoff.showoff(ax[:tickvals], :auto) .* "°"
+            end
+        end
     end
     return ax
 end
@@ -504,17 +531,14 @@ function plotly_layout(plt::Plot)
         sp[:framestyle] = _plotly_framestyle(sp[:framestyle])
 
         if ispolar(sp)
-            plotattributes_out[Symbol("angularaxis$(spidx)")] =
-                plotly_polaraxis(sp, sp[:xaxis])
-            plotattributes_out[Symbol("radialaxis$(spidx)")] =
-                plotly_polaraxis(sp, sp[:yaxis])
             x_domain, y_domain = plotly_domain(sp)
+            angularaxis = plotly_polaraxis(sp, sp[:xaxis])
+            angularaxis[:rotation] = rad2deg(sp[:theta_offset])
+            angularaxis[:direction] = sp[:xaxis][:flip] ? "clockwise" : "counterclockwise"
             plotattributes_out[Symbol("polar$(spidx == 1 ? "" : spidx)")] = KW(
                 :domain => KW(:x => x_domain, :y => y_domain),
-                :angularaxis => KW(
-                    :rotation => rad2deg(sp[:theta_offset]),
-                    :direction => sp[:xaxis][:flip] ? "clockwise" : "counterclockwise",
-                ),
+                :angularaxis => angularaxis,
+                :radialaxis => plotly_polaraxis(sp, sp[:yaxis]),
             )
         else
             x_domain, y_domain = plotly_domain(sp)
