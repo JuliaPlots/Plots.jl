@@ -21,8 +21,13 @@ function _apply_type_recipe(plotattributes, v, letter)
     rdvec = RecipesBase.apply_recipe(plotattributes, typeof(v), v)
     warn_on_recipe_aliases!(plotattributes[:plot_object], plotattributes, :type, v)
     postprocess_axis_attrs!(plt, plotattributes, letter)
-    return rdvec[1].args[1]
+    w = rdvec[1].args[1]
+    return w ≡ v ? _as_function(v) : w
 end
+
+# an object that no recipe converted and that can be called is plotted as a function
+_as_function(v) = isempty(methods(v)) ? v : (args...) -> v(args...)
+_as_function(v::Union{Function, Type, Number, AbstractString, Symbol, AbstractArray}) = v
 
 # `missing` or a `NaN` marking a break between segments is no element of the type, so it is a gap
 _isgap(x) = ismissing(x) || x isa AbstractFloat && isnan(x)
@@ -81,10 +86,11 @@ function _apply_to_elements(plotattributes, given, v::AVec)
             haskey(plotattributes, k) || (push!(taken, k); plotattributes[k] = given[k])
         end
         args = RecipesBase.apply_recipe(plotattributes, typeof(u), u)[1].args
-        (length(args) == 1 && typeof(args[1]) !== typeof(u)) || return u
+        new = length(args) == 1 && typeof(args[1]) !== typeof(u) ? args[1] : _as_function(u)
+        new ≡ u && return u
         warn_on_recipe_aliases!(plotattributes[:plot_object], plotattributes, :type, u)
         did_replace = true
-        return args[1]
+        return new
     end
     foreach(k -> delete!(plotattributes, k), taken)
     return did_replace ? w : v
