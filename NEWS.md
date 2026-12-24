@@ -154,6 +154,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
+  `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a

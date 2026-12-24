@@ -529,3 +529,14 @@ end
     plot!(pl, 3:-1:1; subplot = 2)
     @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
 end
+
+@testset "combined plots take no seriestype which needs a recipe (#2171)" begin
+    with(:gr) do
+        h = histogram([1, 2, 2])
+        @test_throws "cannot be made :histogram" histogram(h, h)
+        @test_throws "cannot be made :bar" plot(h, h; seriestype = [:path :bar])
+        z = heatmap([1 2; 3 4])
+        @test all(s -> s[:seriestype] ≡ :contour, plot(z, z; seriestype = :contour).series_list)
+        @test length(plot(h, h; seriestype = :auto).subplots) == 2
+    end
+end

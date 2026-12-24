@@ -130,6 +130,13 @@ function plot!(
     foreach(p -> p isa PlaceHolder || push!(plts, p), plts_tail)
     n = length(plts)
 
+    # no recipe runs on the series of a plot again, so a type which needs one would not be drawn
+    for st in vcat(get(plotattributes, :seriestype, :auto))
+        st in (:auto, nothing) || seriestype_supported(st) ≡ :native || throw(
+            ArgumentError("the series of a plot cannot be made :$st, combine plots with `plot` without it"),
+        )
+    end
+
     # compute the layout
     layout = layout_attrs(plotattributes, n)[1]
     grid_size = haskey(plotattributes, :size) ? nothing : grid_plots_size(layout, plts)
