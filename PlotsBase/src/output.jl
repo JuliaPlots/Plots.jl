@@ -225,7 +225,8 @@ end
 _do_plot_show(plt, showval::Bool) = showval && gui(plt)
 function _do_plot_show(plt, showval::Symbol)
     showval ≡ :gui && gui(plt)
-    return showval in (:inline, :ijulia) && inline(plt)
+    # `inline` only has a method with IJulia loaded, as not in the notebooks of VS Code
+    return showval in (:inline, :ijulia) && (applicable(inline, plt) ? inline(plt) : display(plt))
 end
 
 # ---------------------------------------------------------
