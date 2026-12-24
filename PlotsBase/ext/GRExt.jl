@@ -1022,12 +1022,17 @@ end
 
 # the alpha of what a gradient colorbar stands for, opaque where it varies along the series
 function gr_colorbar_alpha(series)
-    key = if series[:seriestype] in (:heatmap, :surface) || series[:fill_z] ≢ nothing
+    # in the order in which `get_colorgradient` picks the gradient
+    key = if (st = series[:seriestype]) in (:heatmap, :surface)
         :fillalpha
+    elseif st ≡ :wireframe
+        :linealpha
+    elseif series[:marker_z] ≢ nothing
+        :markeralpha
     elseif series[:line_z] ≢ nothing
         :linealpha
     else
-        :markeralpha
+        :fillalpha
     end
     return (α = series[key]) isa AbstractArray ? nothing : α
 end

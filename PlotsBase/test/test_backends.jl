@@ -956,16 +956,20 @@ end
 
 @testset "GR fades a gradient colorbar by the alpha of what it stands for" begin
     with(:gr) do
-        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
-        line(; kw...) = svg(plot(1:5; line_z = 1:5, kw...))
-        markers(; kw...) = svg(scatter(1:5; marker_z = 1:5, kw...))
+        # not svg, where GR leaves the alpha of the colorbar out
+        png_(pl) = sprint(show, MIME("image/png"), pl)
+        line(; kw...) = png_(plot(1:5; line_z = 1:5, legend = false, kw...))
+        markers(; kw...) = png_(scatter(1:5; marker_z = 1:5, legend = false, kw...))
         # the fill alpha is not that of lines and markers
         @test line(fillalpha = 0.2) == line()
         @test markers(fillalpha = 0.2) == markers()
         # nothing but the colorbar is drawn here
+        bare = (; markersize = 0, markerstrokewidth = 0)
+        both = (; marker_z = 1:5, shape = :circle, linewidth = 0, bare...)
         @test line(linewidth = 0, linealpha = 0.2) != line(linewidth = 0)
-        @test markers(markersize = 0, markerstrokewidth = 0, markeralpha = 0.2) !=
-            markers(markersize = 0, markerstrokewidth = 0)
+        @test markers(; markeralpha = 0.2, bare...) != markers(; bare...)
+        # the gradient is that of the markers where a series has both
+        @test line(; markeralpha = 0.2, both...) != line(; both...)
     end
 end
 
