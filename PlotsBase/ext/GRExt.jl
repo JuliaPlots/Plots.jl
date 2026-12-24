@@ -3243,38 +3243,46 @@ end
 
 # ----------------------------------------------------------------
 
+# draw each of `plts` as a page of one file
+function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
+    filepath = tempname() * "." * fmt
+    # workaround  windows bug github.com/JuliaLang/julia/issues/46989
+    touch(filepath)
+    try
+        withenv("GKS_ENCODING" => "utf8") do
+            # ensure that the canvas' workstation viewport ist set
+            gr_display(first(plts), dpi_factor, false)
+
+            GR.beginprint(filepath)
+            gr_printing_pdf[] = fmt in ("pdf", "ps")
+            try
+                for (i, plt) in enumerate(plts)
+                    i > 1 && gr_display(plt, dpi_factor, false)  # the size of its page
+                    gr_display(plt, dpi_factor)
+                end
+            finally
+                gr_printing_pdf[] = false
+                GR.endprint()
+            end
+        end
+        write(io, read(filepath, String))
+    finally
+        rm(filepath)
+    end
+    return nothing
+end
+
 for (mime, fmt) in (
         "application/pdf" => "pdf",
         "image/png" => "png",
         "application/postscript" => "ps",
         "image/svg+xml" => "svg",
     )
-    @eval function PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend})
-        dpi_factor = $fmt == "png" ? plt[:dpi] / DPI : 1
-        filepath = tempname() * "." * $fmt
-        # workaround  windows bug github.com/JuliaLang/julia/issues/46989
-        touch(filepath)
-        try
-            withenv("GKS_ENCODING" => "utf8") do
-                # ensure that the canvas' workstation viewport ist set
-                gr_display(plt, dpi_factor, false)
-
-                GR.beginprint(filepath)
-                gr_printing_pdf[] = $fmt in ("pdf", "ps")
-                try
-                    gr_display(plt, dpi_factor)
-                finally
-                    gr_printing_pdf[] = false
-                    GR.endprint()
-                end
-            end
-            write(io, read(filepath, String))
-        finally
-            rm(filepath)
-        end
-        return nothing
-    end
+    @eval PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend}) =
+        gr_print(io, $fmt, (plt,), $fmt == "png" ? plt[:dpi] / DPI : 1)
 end
+
+PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts)
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline
