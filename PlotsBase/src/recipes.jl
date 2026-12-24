@@ -962,7 +962,16 @@ function _make_hist(
         invs = map(s -> s in _log_scales ? RecipesPipeline.inverse_scale_func(s) : identity, scales)
         h = StatsBase.Histogram(map((f, e) -> f.(e), invs, h.edges), h.weights, h.closed, h.isdensity)
     end
-    return LinearAlgebra.normalize!(h, mode = _hist_norm_mode(normed))
+    mode = _hist_norm_mode(normed)
+    N == 2 && mode in (:x, :y) && return _normalize_slices!(h, mode)
+    return LinearAlgebra.normalize!(h; mode)
+end
+
+# `:y` makes the weights along y sum to one, for each bin of x, and `:x` the other way round
+function _normalize_slices!(h, mode)
+    totals = sum(h.weights, dims = mode ≡ :y ? 2 : 1)
+    h.weights ./= ifelse.(iszero.(totals), one(eltype(totals)), totals)
+    return h
 end
 
 @nospecialize
