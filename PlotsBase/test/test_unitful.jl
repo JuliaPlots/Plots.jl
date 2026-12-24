@@ -461,7 +461,6 @@ end
     @test yguide(pl) == "m"
 end
 
-# https://github.com/jw3126/UnitfulRecipes.jl/issues/79
 @testset "units of an empty plot (#4793)" begin
     x = (1:3)u"m"
     z = x .* x'
@@ -485,6 +484,7 @@ end
     @test pl[1][1][:x] == 100:100:300 && pl[1][1][:y] == 1000:1000:3000
 end
 
+# https://github.com/jw3126/UnitfulRecipes.jl/issues/79
 @testset "Annotate" begin
     pl = plot([0, 1]u"s", [0, 1]u"m")
     annotate!(pl, [0.25]u"s", [0.5]u"m", text("annotation"))
