@@ -529,7 +529,18 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     return axis
 end
 
-get_guide(axis::Axis) = if isnothing(axis[:guide])
+function get_guide(axis::Axis)
+    guide = unit_guide(axis)
+    axis[:formatter] ≡ :offset || return guide
+    sp = first(axis.sps)
+    # UnicodePlots writes the limits and no tick labels
+    PlotsBase.backend_name(sp.plt.backend) ≡ :unicodeplots && return guide
+    note = PlotsBase.tick_offset_note(sp, axis)
+    isempty(note) && return guide
+    return isempty(string(guide)) ? note : "$guide ($note)"
+end
+
+unit_guide(axis::Axis) = if isnothing(axis[:guide])
     ""
 elseif isnothing(axis[:unit]) || axis[:unitformat] ≡ :nounit || isempty(string(axis[:unit]))
     axis[:guide]
