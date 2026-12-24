@@ -154,6 +154,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `errorline` with `errortype = :sem` divides by the square root of the number of values at each `x`,
+  where `NaN` values were counted, which made the error too small
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
