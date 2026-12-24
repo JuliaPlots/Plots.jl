@@ -573,6 +573,10 @@ end
     pl = corrplot([M[:, 1], M[:, 2]])
     @test length(pl.subplots) == 4
     @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
+    pl = cornerplot([M[:, 1], M[:, 2]]; label = ["a", "b"])
+    scatters = [sp for sp in pl.subplots if sp.series_list[1][:seriestype] ≡ :scatter]
+    @test [(sp[:xaxis][:guide], sp[:yaxis][:guide]) for sp in scatters] == [("", "a"), ("", ""), ("a", "b"), ("b", "")]
+    @test scatters[2][1][:x] == M[:, 2] && scatters[2][1][:y] == M[:, 1]
 
     # `colorbar` gives one bar, for the correlations, next to the panels, github.com/JuliaPlots/Plots.jl/issues/5470
     pl = corrplot(M; colorbar = true)
