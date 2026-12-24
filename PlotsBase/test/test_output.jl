@@ -161,6 +161,21 @@ end
     @test with(() -> savefig(pl, fn; overwrite = true), PlotsBase.SAVEFIG_OVERWRITE => false) == fn
 end
 
+@testset "several plots as pages of one pdf (#2908)" begin
+    with(:gr) do
+        pls = [plot(1:2), plot(1:3, size = (300, 500))]
+        fn = savefig(pls, tempname() * ".pdf")
+        @test count(r"/Type\s*/Page\b", String(read(fn))) == 2
+        @test endswith(savefig(pls, tempname()), ".pdf")
+        @test_throws ArgumentError savefig(pls, fn; overwrite = false)
+        @test_throws ArgumentError savefig(pls, tempname() * ".png")
+        @test_throws ArgumentError savefig(empty(pls), fn)
+    end
+    with(:unicodeplots) do
+        @test_throws ArgumentError savefig([plot(1:2)], tempname() * ".pdf")
+    end
+end
+
 @testset "size error handling" begin
     plt = plot(size = ())
     @test_throws ArgumentError savefig(plt, tempname())
