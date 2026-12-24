@@ -36,7 +36,7 @@
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
 - `formatter = :offset`, as `yformatter = :offset`, takes a common offset and power of ten out of the tick labels and
-  writes them with the guide, as `(×1e-7 +10)`, where ticks of data such as `10 .+ 1e-13 .* (1:10)` all read alike
+  writes them with the guide, as `(×1e-12 +10)`, where ticks of data such as `10 .+ 1e-13 .* (1:10)` all read alike
   (#2341, #5201)
 - `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
 - Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
