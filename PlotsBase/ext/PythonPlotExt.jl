@@ -898,7 +898,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         ) |> push_h
         # the labels take the colors of the lines, which would hide them on the bands of a fill
         labelcolors = series[:fillrange] ≡ nothing ? nothing : [_py_color(sp[:foreground_color_subplot])]
-        series[:contour_labels] ≡ true && ax.clabel(handle, handle.levels; colors = labelcolors)
+        if DataSeries.has_contour_labels(series)
+            levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
+            texts = DataSeries.contour_label_texts(series, levels)
+            fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
+            ax.clabel(handle, handle.levels; colors = labelcolors, fmt...)
+        end
 
         # contour fills
         if series[:fillrange] ≢ nothing
@@ -1599,6 +1604,21 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
         # a twin takes the plot area of its subplot as drawn, narrowed by a colorbar or the aspect ratio
         PlotsBase.istwin(sp) &&
             ax.set_axes_locator(PythonCall.pyfunc((_, _) -> sp.parent.o.get_position(original = false)))
+
+        # and so does an inset in data coordinates, over its part of that area. One with a colorbar
+        # is left to the divider which places the two
+        if PlotsBase.isdatainset(sp) && !hascolorbar(sp)
+            r = PlotsBase.inset_rect(sp)
+            ax.set_axes_locator(
+                PythonCall.pyfunc() do _, _
+                    p = sp.parent.o.get_position(original = false)
+                    x0, y0, pw, ph = PythonCall.pyconvert(NTuple{4, Float64}, p.bounds)
+                    mpl.transforms.Bbox.from_bounds(
+                        x0 + left(r).value * pw, y0 + (1 - bottom(r).value) * ph, width(r).value * pw, height(r).value * ph,
+                    )
+                end,
+            )
+        end
 
         # link axes
         x_ax_link, y_ax_link = xaxis.sps[1].o, yaxis.sps[1].o

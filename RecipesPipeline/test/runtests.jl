@@ -144,6 +144,20 @@ end
 
     @test _apply_type_recipe(plotattributes, Test2.([1, 2, 3]), :x) == Test2.([1, 2, 3])
     @test _apply_type_recipe(plotattributes, [Test2.([1, 2, 3])], :x) == [[3.0, 4.0, 5.0]]
+
+    # elements which are series of their own take their type recipe one by one (#4000)
+    struct Test3
+        v::Vector{Int}
+    end
+    @recipe f(::Type{Test3}, t::Test3) = t.v
+
+    for v in ([Test3([1, 2]), Test3([3])], [[1, 2], Test3([3])], Any[Test3([1, 2]), [3]])
+        @test _apply_type_recipe(plotattributes, v, :y) == [[1, 2], [3]]
+    end
+    v = Any[1, missing, [3]]
+    @test _apply_type_recipe(plotattributes, v, :y) ≡ v
+    v = [:a, :b]
+    @test _apply_type_recipe(plotattributes, v, :y) ≡ v
 end
 
 @testset "_prepare_series_data" begin
