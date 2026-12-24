@@ -215,7 +215,7 @@ const _plotly_markers = [
     :hline,
     :x,
 ]
-const _plotly_scales = [:identity, :log10]
+const _plotly_scales = [:identity, :ln, :log2, :log10]
 
 PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"  # COV_EXCL_LINE
 
@@ -272,12 +272,14 @@ plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
     :textangle => -ptxt.font.rotation,
 )
 
-plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
+plotly_scale(scale::Symbol) = scale ∈ _log_scales ? "log" : "-"
 
-# plotly places an annotation on a log axis by the log10 of its position
+# a log axis looks alike in any base, and plotly takes its positions as log10
+plotly_scale_func(scale::Symbol) = scale ∈ _log_scales ? log10 : identity
+
 plotly_annotation_position(sp, args...) = args
 function plotly_annotation_position(sp, x, y, txt)
-    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales ? (v > 0 ? log10(v) : NaN) : v
     return pos(x, :x), pos(y, :y), txt
 end
 
@@ -380,7 +382,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     lims = axis_limits(sp, letter)
 
     if axis[:ticks] ≢ :native || axis[:lims] ≢ :auto
-        ax[:range] = map(RecipesPipeline.scale_func(axis[:scale]), lims)
+        ax[:range] = map(plotly_scale_func(axis[:scale]), lims)
     end
 
     if !(axis[:ticks] in (nothing, :none, false))
@@ -641,8 +643,8 @@ function plotly_layout(plt::Plot)
 
         # arrows
         if !RecipesPipeline.is3d(sp) && !ispolar(sp)
-            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
-            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            xscale = plotly_scale_func(sp[:xaxis][:scale])
+            yscale = plotly_scale_func(sp[:yaxis][:scale])
             for series in series_list(sp)
                 (a = series[:arrow]) isa PlotsBase.Arrow || continue
                 clims = get_clims(sp, series)
