@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
+  linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
