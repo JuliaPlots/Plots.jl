@@ -43,6 +43,11 @@ end
 
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
+        # no marker on the bars, but their annotations are written
+        str = sprint(show, MIME("text/plain"), bar(1:3; series_annotations = ["one", "two", "three"]))
+        @test !occursin('⚬', str)
+        @test !occursin('⚬', sprint(show, MIME("text/plain"), bar(1:3)))
+        @test all(a -> occursin(a, str), ("one", "two", "three"))
 
         # a `Shape` marker falls back to a circle
         circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
