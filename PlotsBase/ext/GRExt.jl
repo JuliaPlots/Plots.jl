@@ -1020,6 +1020,18 @@ function gr_cbar_title_dist(sp, vp, title)
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
 
+# the alpha of what a gradient colorbar stands for, opaque where it varies along the series
+function gr_colorbar_alpha(series)
+    key = if series[:seriestype] in (:heatmap, :surface) || series[:fill_z] ≢ nothing
+        :fillalpha
+    elseif series[:line_z] ≢ nothing
+        :linealpha
+    else
+        :markeralpha
+    end
+    return (α = series[key]) isa AbstractArray ? nothing : α
+end
+
 # add the colorbar
 function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     GR.savestate()
@@ -1035,7 +1047,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
-        gr_set_transparency(_cbar_unique(PlotsBase.uniform_fillalpha.(series), "fill alpha"))
+        gr_set_transparency(_cbar_unique(gr_colorbar_alpha.(series), "alpha"))
         if horizontal
             GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
         else

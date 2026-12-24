@@ -954,6 +954,21 @@ end
     end
 end
 
+@testset "GR fades a gradient colorbar by the alpha of what it stands for" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        line(; kw...) = svg(plot(1:5; line_z = 1:5, kw...))
+        markers(; kw...) = svg(scatter(1:5; marker_z = 1:5, kw...))
+        # the fill alpha is not that of lines and markers
+        @test line(fillalpha = 0.2) == line()
+        @test markers(fillalpha = 0.2) == markers()
+        # nothing but the colorbar is drawn here
+        @test line(linewidth = 0, linealpha = 0.2) != line(linewidth = 0)
+        @test markers(markersize = 0, markerstrokewidth = 0, markeralpha = 0.2) !=
+            markers(markersize = 0, markerstrokewidth = 0)
+    end
+end
+
 @testset "GR places legends and colorbar titles on each side" begin
     with(:gr) do
         svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
