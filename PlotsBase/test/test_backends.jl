@@ -1887,6 +1887,28 @@ end
     end
 end
 
+@testset "texts of contour labels (#4531)" begin
+    z = [x + y for x in 1:10, y in 1:10]
+    clab(contour_labels) = contour(1:10, 1:10, z; levels = [5, 10, 15], contour_labels)
+    text(l) = "z=$(round(Int, l))"
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        texts(pl) = (PlotsBase.prepare_output(pl); sort!(unique([PythonPlot.pyconvert(String, t.get_text()) for t in pl[1].o.texts])))
+        @test texts(clab(text)) == ["z=10", "z=15", "z=5"]
+        @test texts(clab(["low", "mid", "high"])) == ["high", "low", "mid"]
+        @test texts(clab(["low"])) == texts(clab(true))
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        tex = sprint(show, MIME("application/x-tex"), clab(["10%", "mid_1", "high"]))
+        @test all(t -> occursin("\\node {$t};", tex), ("10\\%", "mid\\_1", "high"))
+        @test occursin("\\node {z=15};", sprint(show, MIME("application/x-tex"), clab(text)))
+    end
+    # GR only writes the values of the levels
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        @test png(clab(text)) == png(clab(true)) != png(clab(false))
+    end
+end
+
 @testset "PythonPlot draws one legend for twins at the same position (#2417)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:2; label = "a")

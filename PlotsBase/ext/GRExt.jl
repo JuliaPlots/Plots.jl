@@ -2932,11 +2932,11 @@ function gr_draw_contour(series, x, y, z, clims)
         # GR leaves what is below the lowest level blank, so values below it take its color
         h = float(h)
         h[1] = min(h[1], ignorenan_minimum(z))
-        GR.contourf(x, y, h, z, Int(series[:contour_labels] == true))
+        GR.contourf(x, y, h, z, Int(DataSeries.contour_value_labels(series, "GR")))
     else
         black = plot_color(:black)
         coff = plot_color(series[:linecolor]) in (black, [black]) ? 0 : 1_000
-        GR.contour(x, y, h, z, coff + Int(series[:contour_labels] == true))
+        GR.contour(x, y, h, z, coff + Int(DataSeries.contour_value_labels(series, "GR")))
     end
     return nothing
 end

@@ -121,6 +121,31 @@ end
     @test first(sizes(@test_nowarn plot(v, 1:3; kwsize = 8))) == 8
 end
 
+@testset "A type recipe applies to the elements of a vector (#4000)" begin
+    struct WrappedSeries
+        v::Vector{Int}
+    end
+    @recipe f(::Type{WrappedSeries}, w::WrappedSeries) = w.v
+    a, b = [1, 2, 3], [4, 5, 6]
+    wa, wb = WrappedSeries(a), WrappedSeries(b)
+    for pl in (plot([wa, wb]), plot(1:3, [wa, wb]), plot(1:3, [a, wb]), plot([wa, wb], [a, b]))
+        @test pl.n == 2
+        @test pl[1][2][:y] in (a, b)
+    end
+    @test [s[:y] for s in plot(1:3, [a, wb]).series_list] == [a, b]
+    # each element gets the keywords of the type recipe
+    struct OffsetSeries
+        v::Vector{Int}
+    end
+    @recipe function f(::Type{OffsetSeries}, o::OffsetSeries; offset = 0)
+        o.v .+ offset
+    end
+    for v in ([OffsetSeries(a), OffsetSeries(b)], [a .+ 1, OffsetSeries(b)])
+        pl = @test_logs plot(v; offset = 1)
+        @test [s[:y] for s in pl.series_list] == [a .+ 1, b .+ 1]
+    end
+end
+
 @testset "Series" begin
     pl = plot(1:3, yerror = 1)
     @test plot(pl[1][1])[1][1][:primary] == true
