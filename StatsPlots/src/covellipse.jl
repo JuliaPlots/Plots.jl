@@ -1,9 +1,11 @@
 """
     covellipse(μ, Σ; showaxes=false, n_std=1, n_ellipse_vertices=100)
+    covellipse(d::MvNormal; kw...)
 
 Plot a confidence ellipse of the 2×2 covariance matrix `Σ`, centered at `μ`.
 The ellipse is the contour line of a Gaussian density function with mean `μ`
 and variance `Σ` at `n_std` standard deviations.
+A 2-dimensional `MvNormal` from Distributions.jl can be given in place of its mean and covariance.
 If `showaxes` is true, the two axes of the ellipse are also plotted.
 """
 @userplot CovEllipse
@@ -34,7 +36,9 @@ function _covellipse_args(
     λ, U = eigen(Σ)
     return μ, n_std * U * diagm(.√λ)
 end
+_covellipse_args((d,)::Tuple{AbstractMvNormal}; n_std::Real) =
+    _covellipse_args((mean(d), cov(d)); n_std)
 _covellipse_args(args; n_std) = error(
     "Wrong inputs for covellipse: $(typeof.(args)). " *
-        "Expected real-valued vector μ, real-valued matrix Σ.",
+        "Expected real-valued vector μ, real-valued matrix Σ, or an MvNormal.",
 )

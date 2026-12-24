@@ -39,6 +39,13 @@ Sys.isunix() && with(:plotly) do
         @test ann[:textangle] == -90
     end
 
+    @testset "Plot x and y labels" begin
+        pl = plot(plot(1:3), plot(1:3); plot_xlabel = "shared time", plot_ylabel = "shared value")
+        anns = Dict(a[:text] => a for a in PlotsBase.plotly_layout(pl)[:annotations])
+        @test haskey(anns, "shared time") && haskey(anns, "shared value")
+        @test get(anns["shared time"], :textangle, 0) == 0 && anns["shared value"][:textangle] == -90
+    end
+
     @testset "Annotations on a log axis (#2604)" begin
         pl = plot([1, 10, 100], [1, 10, 1000]; xscale = :log10, yscale = :log10, series_annotations = ["a", "b", "c"])
         annotate!(pl, 10, 100, "d")

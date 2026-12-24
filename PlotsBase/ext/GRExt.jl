@@ -157,6 +157,18 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :plot_title_font_size,
         :plot_titlelocation,
         :plot_titlevspan,
+        :plot_xlabel,
+        :plot_xlabel_font_color,
+        :plot_xlabel_font_family,
+        :plot_xlabel_font_rotation,
+        :plot_xlabel_font_size,
+        :plot_xlabelvspan,
+        :plot_ylabel,
+        :plot_ylabel_font_color,
+        :plot_ylabel_font_family,
+        :plot_ylabel_font_rotation,
+        :plot_ylabel_font_size,
+        :plot_ylabelhspan,
         :polar,
         :theta_offset,
         :aspect_ratio,
@@ -538,6 +550,7 @@ gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
+    s = PlotsBase.tex_rows(s)
     coords =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
@@ -554,6 +567,7 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
+    s = PlotsBase.tex_rows(s)
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
@@ -572,8 +586,19 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     xaxis = sp[:xaxis]
     yaxis = sp[:yaxis]
 
-    α = 0:45:315
-    a = 90 .- rad2deg(sp[:theta_offset]) .+ (xaxis[:flip] ? -α : α)
+    # degrees every 45°, unless the angle ticks are given or turned off
+    θ, θlabels, θtext = if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
+        θ, labels = get_ticks(sp, xaxis, update = false)
+        # a full turn lands on the first tick again
+        keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
+        θ[keep], [_cycle(labels, i) for i in keep], gr_text
+    else
+        degrees = 0:45:315
+        f = xaxis[:formatter]
+        labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
+        deg2rad.(degrees), labels, text
+    end
+    a = 90 .- rad2deg.(gr_polar_theta.(Ref(sp), θ))
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
@@ -587,7 +612,7 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
             sp,
         )
         gr_set_transparency(xaxis[:foreground_color_grid], xaxis[:gridalpha])
-        for i in eachindex(α)
+        for i in eachindex(θ)
             GR.polyline([sinf[i], 0], [cosf[i], 0])
         end
     end
@@ -616,9 +641,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     # draw angular ticks
     if xaxis[:showaxis]
         GR.drawarc(-1, 1, -1, 1, 0, 359)
-        xaxis[:formatter] ≡ :none || for i in eachindex(α)
-            x, y = GR.wctondc(1.1sinf[i], 1.1cosf[i])
-            GR.textext(x, y, string((360 - α[i]) % 360, "^o"))
+        xaxis[:formatter] ≡ :none || for i in eachindex(θ)
+            θtext(GR.wctondc(1.1sinf[i], 1.1cosf[i])..., θlabels[i])
         end
     end
 
@@ -680,7 +704,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
         GR.savestate()
         GR.setwindow(-1, 1, -1, 1)
         GR.setscale(0)
-        gr_w3tondc(xi, yi, zi)
+        gr_w3tondc(gr_point3d(series[:subplot], xi, yi, zi)...)
     end
     f = msize / sum(get_size(series))
 
@@ -789,15 +813,25 @@ function gr_w3tondc(x, y, z)
     return GR.wctondc(xw, yw)  # x, y
 end
 
-# on a log axis `polyline3d` maps the log of a value onto the axis limits, `wc3towc` does not
-gr_w3tondc(sp::Subplot, x, y, z) = gr_w3tondc(
-    map((:x, :y, :z), (x, y, z)) do letter, v
-        sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales || return v
-        amin, amax = lims = axis_limits(sp, letter)
-        lmin, lmax = gr_log_scaled(sp, letter, lims)
-        amin + (gr_log_scaled(sp, letter, v) - lmin) * (amax - amin) / (lmax - lmin)
-    end...,
-)
+# `polyline3d` applies the log and the flips of the axes, `wc3towc` does neither. On a log axis the log of a value is
+# mapped onto the axis limits, as `polyline3d` does
+gr_w3tondc(sp::Subplot, x, y, z) = gr_w3tondc(gr_log_mapped(sp, x, y, z)...)
+
+gr_log_mapped(sp, x, y, z) = map((:x, :y, :z), (x, y, z)) do letter, v
+    sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales || return v
+    amin, amax = lims = axis_limits(sp, letter)
+    lmin, lmax = gr_log_scaled(sp, letter, lims)
+    return amin + (gr_log_scaled(sp, letter, v) - lmin) * (amax - amin) / (lmax - lmin)
+end
+
+# mirrors coordinates within the limits `lims` on the flipped axes
+gr_mirrored(sp, x, y, z, lims = map(l -> axis_limits(sp, l), (:x, :y, :z))) =
+    map((:x, :y, :z), (x, y, z), lims) do letter, v, (lo, hi)
+    sp[get_attr_symbol(letter, :axis)][:flip] ? (lo + hi) .- v : v
+end
+
+# where `wc3towc` and `gr_w3tondc` find a point of the data. The ticks place themselves on flipped axes
+gr_point3d(sp, x, y, z) = gr_mirrored(sp, gr_log_mapped(sp, x, y, z)...)
 
 # --------------------------------------------------------------------------------------
 # viewport plot area
@@ -1188,14 +1222,30 @@ end
 gr_set_gradient(series::Series) =
     (color = get_colorgradient(series)) ≢ nothing && gr_set_gradient(color)
 
-# GR colors a surface by where its z lies on the z axis, so pass that through `clims`
+# where the values `z` lie along the colorbar, from 0 to 1
+function gr_colorbar_fractions(sp, z, clims)
+    scale = sp[:colorbar_scale]
+    sf = scale_inverse_scale_func(scale)[1]
+    f(v) = scale ≡ :identity || v > 0 ? sf(v) : NaN
+    fz = f.(z)
+    finite = filter(isfinite, fz)
+    isempty(finite) && return zero(fz)
+    lo, hi = map((c, g) -> isfinite(f(c)) ? f(c) : g(finite), clims, (minimum, maximum))
+    return map(v -> isfinite(v) && lo < hi ? clamp((v - lo) / (hi - lo), 0, 1) : 0.0, fz)
+end
+
+# GR colors a surface by where its z lies on the z axis, flipped or not, so pass that through the colorbar
 function gr_set_surface_gradient(series::Series, clims)
-    lo, hi = gr_z_axislims(series[:subplot])
+    sp = series[:subplot]
+    lo, hi = gr_z_axislims(sp)
     grad = get_colorgradient(series)
-    (grad ≡ nothing || !(clims[1] < clims[2]) || (lo, hi) == clims) && return
-    series[:subplot][:zaxis][:scale] ≡ :identity || return
-    for (i, t) in enumerate(range(0, 1; length = 256))
-        c = grad[clamp((lo + t * (hi - lo) - clims[1]) / (clims[2] - clims[1]), 0, 1)]
+    zscale, flip = sp[:zaxis][:scale], sp[:zaxis][:flip]
+    (grad ≡ nothing || !(clims[1] < clims[2]) || (!flip && (lo, hi) == clims && zscale ≡ sp[:colorbar_scale])) && return
+    zf, zi = scale_inverse_scale_func(zscale)[1:2]
+    flip && ((lo, hi) = (hi, lo))
+    z = zi.(range(zf(lo), zf(hi); length = 256))
+    for (i, t) in enumerate(gr_colorbar_fractions(sp, z, clims))
+        c = grad[t]
         GR.setcolorrep(999 + i, red(c), green(c), blue(c))
     end
     return
@@ -1604,7 +1654,8 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
         x, y = if PlotsBase.is3d(sp)
             x, y, z, val = locate_annotation(sp, ann...)
             GR.setwindow(-1, 1, -1, 1)
-            gr_w3tondc(sp, x, y, z)
+            GR.setscale(0)  # else `wctondc` flips the point once more
+            gr_w3tondc(gr_point3d(sp, x, y, z)...)
         else
             x, y, val = locate_annotation(sp, ann...)
             GR.wctondc(x, y)
@@ -2549,9 +2600,9 @@ function gr_add_series(sp, series)
     elseif st in (:surface, :wireframe, :mesh3d)
         GR.setwindow(-1, 1, -1, 1)
         if (log3d = any(l -> sp[get_attr_symbol(l, :axis)][:scale] ∈ _log_scales, (:x, :y, :z)))
-            # GR draws meshes without the log of the axes, so draw in log coordinates
+            # GR draws meshes without the log of the axes, so draw in log coordinates, keeping the flips
             scaleop = Int(GR.inqscale())
-            GR.setscale(0)
+            GR.setscale(scaleop & (GR.OPTION_FLIP_X | GR.OPTION_FLIP_Y | GR.OPTION_FLIP_Z))
             x, y, z = map((l, v) -> gr_log_scaled(sp, l, v), (:x, :y, :z), (x, y, z))
             gr_set_space3d(sp, true)
         end
@@ -2585,7 +2636,7 @@ function gr_add_series(sp, series)
             GR.savestate()
             GR.setwindow(-1, 1, -1, 1)
             GR.setscale(0)
-            p = gr_w3tondc(sp, xi, yi, _cycle(z, i))
+            p = gr_w3tondc(gr_point3d(sp, xi, yi, _cycle(z, i))...)
             GR.restorestate()
             p
         else
@@ -2634,7 +2685,9 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
 
     # draw the line(s)
     st = series[:seriestype]
-    for segment in series_segments(series, st; check = true)
+    segments = series_segments(series, st; check = true)
+    cbar_scale, filled = gr_colorbar_scale(series), fillrange ≢ nothing
+    for segment in DataSeries.join_segments(series, segments, clims, cbar_scale; filled)
         i, rng = segment.attr_index, segment.range
         isempty(rng) && continue
         is3d = st ≡ :path3d && z ≢ nothing
@@ -2670,7 +2723,7 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
             # `GR.drawarrow` is 2d, so it takes the path as projected onto the canvas, where
             # the window is `-1..1` as for the labels of the axes
             if arrowside ≢ :none
-                w = GR.wc3towc.(x[rng], y[rng], z[rng])
+                w = map((p...) -> GR.wc3towc(gr_point3d(series[:subplot], p...)...), x[rng], y[rng], z[rng])
                 window, scale = GR.inqwindow(), Int(GR.inqscale())
                 GR.setwindow(-1, 1, -1, 1)
                 GR.setscale(0)
@@ -2861,18 +2914,19 @@ end
 
 function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
-    if (st = series[:seriestype]) ≡ :surface
-        gr_set_surface_gradient(series, clims)
-        if ndims(x) == ndims(y) == ndims(z) == 2
-            # gr3 takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
-            if all(==(x[1, :]), eachrow(x)) && all(==(y[:, 1]), eachcol(y))
-                x, y, z = x[1, :], y[:, 1], permutedims(z)
-            elseif all(==(x[:, 1]), eachcol(x)) && all(==(y[1, :]), eachrow(y))
-                x, y = x[:, 1], y[1, :]
-            else
-                return gr_draw_surface_cells(series, x, y, z, clims)
-            end
+    st = series[:seriestype]
+    st ≡ :surface && gr_set_surface_gradient(series, clims)
+    if st in (:surface, :wireframe) && ndims(x) == ndims(y) == ndims(z) == 2
+        # GR takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
+        if all(==(x[1, :]), eachrow(x)) && all(==(y[:, 1]), eachcol(y))
+            x, y, z = x[1, :], y[:, 1], permutedims(z)
+        elseif all(==(x[:, 1]), eachcol(x)) && all(==(y[1, :]), eachrow(y))
+            x, y = x[:, 1], y[1, :]
+        else
+            return gr_draw_surface_cells(series, x, y, z, clims)
         end
+    end
+    if st ≡ :surface
         gr_has_gaps(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
         fillalpha = get_fillalpha(series)
         fillcolor = get_fillcolor(series)
@@ -2921,10 +2975,23 @@ function gr_draw_surface(series, x, y, z, clims)
         facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
-        GR.polygonmesh3d(x, y, z, vcat(cns...), signed.(gr_color.(facecolor)))
+        gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
         throw(ArgumentError("Not handled !"))  # COV_EXCL_LINE
     end
+    return nothing
+end
+
+# GR draws the faces by ascending projected z, which in its orthographic projection puts the nearest first,
+# unless the near and far planes are swapped; √3 is the extent `GR.setspace3d` uses
+function gr_polygonmesh3d(sp, x, y, z, cns, colors)
+    ortho, d = gr_projections[sp[:projection_type]] == 1, √3
+    # `polygonmesh3d` leaves out the flips of the axes. Its coordinates come with the log of the axes applied
+    lims = map(l -> gr_log_scaled(sp, l, collect(axis_limits(sp, l))), (:x, :y, :z))
+    x, y, z = gr_mirrored(sp, x, y, z, lims)
+    ortho && GR.setorthographicprojection(-d, d, -d, d, 2d, -2d)
+    GR.polygonmesh3d(x, y, z, cns, signed.(gr_color.(colors)))
+    ortho && GR.setorthographicprojection(-d, d, -d, d, -2d, 2d)
     return nothing
 end
 
@@ -2935,9 +3002,7 @@ gr_has_gaps(sp, x, y, z) =
 
 function gr_draw_surface_cells(series, x, y, z, clims)
     fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
-    zf = filter(isfinite, z)
-    isempty(zf) && return nothing
-    clims = map((c, f) -> isfinite(c) ? c : f(zf), gr_log_scaled(series[:subplot], :z, clims), (minimum, maximum))
+    any(isfinite, z) || return nothing
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
@@ -2952,10 +3017,14 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         GR.setborderwidth(get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
-        colors = map(c -> plot_color(get(fillgrad, sum(z[c]) / 4, clims), fillalpha), cells)
+        # `z` is in the coordinates of its axis
+        sp = series[:subplot]
+        zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
+        fractions = gr_colorbar_fractions(sp, [zi(sum(z[c]) / 4) for c in cells], clims)
+        colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end
-    GR.polygonmesh3d(vec(x), vec(y), vec(z), cns, signed.(gr_color.(colors)))
+    gr_polygonmesh3d(series[:subplot], vec(x), vec(y), vec(z), cns, colors)
     return nothing
 end
 
@@ -3095,21 +3164,25 @@ for (mime, fmt) in (
         filepath = tempname() * "." * $fmt
         # workaround  windows bug github.com/JuliaLang/julia/issues/46989
         touch(filepath)
-        withenv("GKS_ENCODING" => "utf8") do
-            # ensure that the canvas' workstation viewport ist set
-            gr_display(plt, dpi_factor, false)
+        try
+            withenv("GKS_ENCODING" => "utf8") do
+                # ensure that the canvas' workstation viewport ist set
+                gr_display(plt, dpi_factor, false)
 
-            GR.beginprint(filepath)
-            gr_printing_pdf[] = $fmt in ("pdf", "ps")
-            try
-                gr_display(plt, dpi_factor)
-            finally
-                gr_printing_pdf[] = false
-                GR.endprint()
+                GR.beginprint(filepath)
+                gr_printing_pdf[] = $fmt in ("pdf", "ps")
+                try
+                    gr_display(plt, dpi_factor)
+                finally
+                    gr_printing_pdf[] = false
+                    GR.endprint()
+                end
             end
+            write(io, read(filepath, String))
+        finally
+            rm(filepath)
         end
-        write(io, read(filepath, String))
-        return rm(filepath)
+        return nothing
     end
 end
 

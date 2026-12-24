@@ -55,6 +55,21 @@ end
             @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing
         end
 
+        # a `heatmap` leaves no cell black, whatever the coordinates of the grid
+        cells(args...; kw...) =
+            (pl = heatmap(args...; c = :viridis, kw...); show(io, pl); pl.o[1].graphics.colors)
+        z = [1 2 3; 4 5 6]
+        for colors in (cells(z), cells(10:10:30, 10:10:20, z), cells(0:3, 0:2, z))
+            @test size(colors) == (2, 3) && allunique(colors)
+        end
+        colors = cells(z; xlims = (1.5, 3.5))
+        @test size(colors) == (2, 2) && allunique(colors)
+        # its corners are labeled with the coordinates
+        pl = heatmap(10:10:30, 0.1:0.1:0.4, reshape(1:12, 4, 3))
+        show(io, pl)
+        @test [pl.o[1].decorations[k] for k in (:bl, :br)] == ["10", "30"]
+        @test [pl.o[1].labels_left[i] for i in 1:2] == ["0.4", "0.1"]
+
         pl = plot([1, 2], [3, 4])
         annotate!(pl, [(1.5, 3.2, PlotsBase.text("Test", :red, :center))])
         hline!(pl, [3.1])
@@ -143,7 +158,7 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
             pl,
             tempname() * PlotsBase.ref_name(i),
         )
-        @test filesize(fn) > 1_000
+        @test filesize(fn) > (pkgname ≡ :unicodeplots ? 500 : 1_000)  # a small heatmap is a few lines of text
     end
     !(Sys.islinux() && is_latest("release")) && continue
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
@@ -242,6 +257,17 @@ end
     end
 end
 
+@testset "a palette colors a contour, heatmap or surface by its values as categories" begin
+    x = range(-2, 2, 10)
+    for backend in (:gr, :pythonplot), f in (contour, contourf, contour3d, heatmap, surface)
+        haskey(TEST_BACKENDS, backend === :gr ? :GR : :PythonPlot) && with(backend) do
+            pl = f(x, x, (x, y) -> x^2 + y^2; c = palette(:tab10))
+            @test sprint(show, MIME("image/png"), pl) isa String
+            @test pl[1][1][f === contour || f === contour3d ? :linecolor : :fillcolor] isa PlotsBase.PlotUtils.CategoricalColorGradient
+        end
+    end
+end
+
 @testset "PythonPlot draws a 3d inset with a colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
@@ -294,6 +320,53 @@ end
     end
 end
 
+@testset "GR runs dashes through neighboring segments drawn alike" begin
+    with(:gr) do
+        dashed(args...; kw...) = count(
+            r"<polyline[^>]*stroke-dasharray", sprint(show, MIME("image/svg+xml"), plot(args...; framestyle = :none, grid = false, legend = false, colorbar = false, kw...))
+        )
+        z = repeat(1:2, inner = 4)
+        @test dashed(1:8; line_z = z, ls = :dash) == 2
+        @test dashed(1:8, 1:8, 1:8; line_z = z, ls = :dash) == 2
+        @test dashed(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        # not across a gap
+        @test dashed([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        # nor into a segment of another style
+        @test dashed(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+    end
+end
+
+@testset "GR draws contour3d lines in a single color" begin
+    with(:gr) do
+        x = range(-3, 3, length = 30)
+        function strokes(; kw...)
+            pl = contour3d(x, x, (x, y) -> exp(-(x^2 + y^2)); colorbar = false, framestyle = :none, grid = false, kw...)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            return unique(m[1] for m in eachmatch(r"<polyline[^>]*stroke:#(\w{6})", svg))
+        end
+        @test strokes(c = :blue) == ["0000ff"]
+        @test strokes(lc = :red) == ["ff0000"]
+        @test strokes(c = :blue, lc = :match) == ["0000ff"]
+        @test length(strokes()) > 2
+    end
+end
+
+@testset "PythonPlot runs dashes through neighboring segments drawn alike" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function paths(args...; kw...)
+            pl = plot(args...; kw...)
+            show(IOBuffer(), MIME("image/png"), pl)
+            return PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+        end
+        z = repeat(1:2, inner = 4)
+        @test paths(1:8; line_z = z, ls = :dash) == 2
+        @test paths(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        @test paths(1:8; line_z = z) == 7
+        @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
+        @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+    end
+end
+
 @testset "GR scales the room for text once by thickness_scaling (#4094)" begin
     with(:gr) do
         pad(ts) = (pl = plot(1:3; ylabel = "y", thickness_scaling = ts); PlotsBase.prepare_output(pl); pl[1].minpad[1].value)
@@ -330,6 +403,26 @@ end
         polar(; kw...) = png(plot(1:3; proj = :polar, kw...))
         # the angles have no labels either
         @test polar(; formatter = :none) != polar(; yformatter = :none)
+    end
+end
+
+@testset "GR draws the angle ticks of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        quarters = 0:(π / 2):(3π / 2)
+        given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
+        @test given != polar()
+        @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a full turn lands on the first tick, which keeps its label
+        @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
+        @test polar(; xformatter = x -> "a") != polar()
+        # the formatter takes radians
+        degrees = 0:45:315
+        @test polar(; xformatter = x -> string(round(Int, rad2deg(x)))) ==
+            polar(; xticks = (deg2rad.(degrees), string.(degrees)))
+        # no ticks, no spokes either
+        @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
+        @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
     end
 end
 
@@ -449,6 +542,29 @@ end
         svg = sprint(show, MIME("image/svg+xml"), plot(plot(1:3), plot(3:-1:1); plot_title = "Main title"))
         # no glyph above the top of the canvas
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
+    end
+end
+@testset "PythonPlot draws plot_xlabel and plot_ylabel" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; plot_xlabel = "shared time", plot_ylabel = "shared value")
+        PlotsBase.prepare_output(pl)
+        text(i) = PythonPlot.pyconvert(String, pl.subplots[i].o.texts[0].get_text())
+        @test text(pl[:plot_xlabelindex]) == "shared time" && text(pl[:plot_ylabelindex]) == "shared value"
+        rotation = pl.subplots[pl[:plot_ylabelindex]].o.texts[0].get_rotation()
+        @test PythonPlot.pyconvert(Float64, rotation) == 90
+    end
+end
+
+@testset "GR draws plot_xlabel and plot_ylabel" begin
+    with(:gr) do
+        # a font GR writes as svg text rather than as outlines
+        pl = plot(
+            plot(1:3), plot(3:-1:1); plot_xlabel = "shared time", plot_ylabel = "shared value",
+            plot_xlabel_font_family = "times", plot_ylabel_font_family = "times",
+        )
+        svg = sprint(show, MIME("image/svg+xml"), pl)
+        @test occursin("shared time</text>", svg)
+        @test occursin(r"rotate\(-90,[^>]*>shared value</text>", svg)
     end
 end
 @testset "GR draws a formula in a font of string precision as outlines (#5208)" begin
@@ -879,6 +995,19 @@ end
         pl = plot(1:3; ticks = :native)
         drawn(pl)
         @test length(PythonPlot.pyconvert(Vector{Float64}, pl[1].o.get_xticks())) > 3
+        pl = plot(1:3; xticks = :native, xformatter = x -> "v$x", yticks = :native, yformatter = :plain)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([1, 2])) == ["v1.0", "v2.0"]
+        fmt = pl[1].o.get_yaxis().get_major_formatter()
+        @test !PythonPlot.pyconvert(Bool, fmt._scientific)
+        days = Date(2020):Day(1):Date(2020, 1, 3)
+        pl = plot(days, 1:3; xticks = :native, xformatter = d -> "d$(day(d))", yformatter = :scientific, yticks = :native)
+        drawn(pl)
+        fmt = pl[1].o.get_xaxis().get_major_formatter()
+        x = Dates.value(Date(2020, 1, 2))
+        @test PythonPlot.pyconvert(Vector{String}, fmt.format_ticks([x])) == ["d2"]
+        @test PythonPlot.pyconvert(Vector{Int}, pl[1].o.get_yaxis().get_major_formatter()._powerlimits) == [0, 0]
         # only the first of the markers, a square of 5 vertices
         @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
     end
@@ -1001,12 +1130,14 @@ end
         plain = png(surface(x, y, z; kw...))
         @test png(surface(10 .^ x, y, z; xscale = :log10, kw...)) == plain
         @test png(surface(x, 10 .^ y, z; yscale = :log10, kw...)) == plain
-        @test png(surface(x, y, 10 .^ z; zscale = :log10, kw...)) == plain
+        @test png(surface(x, y, 10 .^ z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
         @test png(surface(10 .^ x, y, z; kw...)) != plain
         r, θ = range(0, 1, 5), range(0, 2π, 9)
         X, Y = r .* cos.(θ'), r .* sin.(θ')
         Z = X .^ 2 .- Y .^ 2 .+ 2
-        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) == png(surface(X, Y, Z; kw...))
+        plain = png(surface(X, Y, Z; kw...))
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, colorbar_scale = :log10, kw...)) == plain
+        @test png(surface(X, Y, 10 .^ Z; zscale = :log10, kw...)) != plain
     end
 end
 
@@ -1023,6 +1154,22 @@ end
         pl = surface(1:3, 1:3, (a, b) -> a + b - 3; zscale = :log10, kw...)
         @test pl[1][:zaxis][:extrema].emin == 1
         @test png(pl) != png(surface(1:3, 1:3, (a, b) -> NaN; zscale = :log10, kw...))
+    end
+end
+
+@testset "PythonPlot sizes the margins of native ticks by the labels drawn" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        area(; kw...) = (pl = plot(1:3, 1000 .* (1:3); kw...); show(devnull, MIME("image/png"), pl); PlotsBase.plotarea(pl[1]))
+        for kw in ((;), (xscale = :log10,), (xflip = true, yflip = true))
+            bb, native = area(; kw...), area(; xticks = :native, yticks = :native, kw...)
+            @test PlotsBase.width(native) > 0.9PlotsBase.width(bb)
+            @test PlotsBase.height(native) > 0.9PlotsBase.height(bb)
+        end
+        # the offset above the y axis needs room too
+        pl = plot(1.0e7 .* (1:3); yticks = :native)
+        show(devnull, MIME("image/png"), pl)
+        offset = pl[1].o.yaxis.get_offset_text().get_window_extent()
+        @test PythonPlot.pyconvert(Float64, offset.y1) <= PythonPlot.pyconvert(Float64, pl[1].o.figure.bbox.y1)
     end
 end
 
@@ -1249,6 +1396,27 @@ end
         c = PlotsBase.get_colorgradient(pl[1][1])[5 / 8]
         @test GR.inqcolor(1_000) == sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
         @test GR.inqcolor(1_052) == GR.inqcolor(1_255)
+    end
+end
+
+@testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        rgb(c) = sum(round.(Int, 255 .* (red(c), green(c), blue(c))) .* (1, 256, 65_536))
+        function colored_as(norm; kw...)
+            pl = surface(1:4, 1:4, (x, y) -> 10.0^x; zscale = :log10, kw...)
+            PlotsBase.prepare_output(pl)
+            sp = pl[1]
+            clims = PlotsBase.Commons.get_clims(sp)
+            GRExt.gr_set_gradient(sp[1])
+            GRExt.gr_set_surface_gradient(sp[1], clims)
+            # the color a third up the z axis, which is z = 10^(1 + 3 / 3) on the log axis
+            return GR.inqcolor(1_000 + 85) == rgb(PlotsBase.get_colorgradient(sp[1])[norm(clims)])
+        end
+        # a linear colorbar colors by z itself, as a heatmap does
+        @test colored_as(cl -> (10^2 - cl[1]) / (cl[2] - cl[1]))
+        @test !colored_as(cl -> 1 / 3)
+        @test colored_as(cl -> 1 / 3; colorbar_scale = :log10)
     end
 end
 
@@ -1513,6 +1681,31 @@ end
         z = reshape(range(0, 1; length = 9), 3, 3)
         @test occursin("set cbtics  ('lo' 0.2, 'hi' 0.5)", settings(heatmap(z; colorbar_ticks = ([0.2, 0.5], ["lo", "hi"]))))
         @test occursin("unset cbtics", settings(heatmap(z; colorbar_ticks = nothing)))
+        @test occursin("set cbtics  ('0.0' 0.0, ", settings(heatmap(z)))
+        @test occursin("set cbrange [0.0:1.0]", settings(heatmap(z)))
+        @test occursin("set cbrange [-2.0:2.0]", settings(surface(z; clims = (-2, 2))))
+        @test occursin("set cbrange [0.0:3.0]", settings(heatmap(fill(3, 2, 2))))
+        log = settings(heatmap(1 .+ 99z; colorbar_scale = :log10))
+        @test occursin("set cbrange [1.0:100.0]", log) && occursin("set logscale cb 10.0", log)
+        @test occursin("set cbtics  ('10^{0}' 1.0, '10^{1}' 10.0, '10^{2}' 100.0)", log)
+        log = settings(heatmap(z; colorbar_scale = :log10))  # no log of 0
+        @test !occursin("set logscale cb", log) && !occursin("set cbtics  (", log)
+        @test occursin("set logscale cb 2.718281828459045", settings(heatmap(1 .+ 99z; colorbar_scale = :ln)))
+        @test !occursin("set cbtics  (", settings(heatmap(fill(3, 2, 2))))
+        @test !occursin("set rmargin", settings(heatmap(z)))
+        long = x -> "a long label"
+        @test occursin("set rmargin 11", settings(heatmap(z; colorbar_formatter = long)))
+        @test !occursin("set rmargin", settings(scatter(1:3; marker_z = 1:3, colorbar_formatter = long)))
+        # no log of `marker_z` values below 0
+        @test settings(scatter(1:3; marker_z = [-1, 1, 10], colorbar_scale = :log10)) isa String
+        # `marker_z` takes its colors on the scale of the colorbar
+        pl = scatter(1:3; marker_z = [1, 10, 100], markercolor = cgrad([:black, :white]), colorbar_scale = :log10)
+        PlotsBase.prepare_output(pl)
+        @test occursin("lc rgbcolor '#00808080'", first(pl.o.axes).plots[2].plotline)
+        fmt = settings(heatmap(z; colorbar_formatter = x -> "<$x>"))
+        @test occursin("set cbtics  ('<0.0>' 0.0, ", fmt)
+        @test occursin("'<1.0>' 1.0)", fmt)
+        @test occursin("set cbtics  ('' 0.0, ", settings(heatmap(z; colorbar_formatter = :none)))
     end
 end
 
@@ -1980,6 +2173,72 @@ end
     end
 end
 
+@testset "GR draws a wireframe with matrices for x and y" begin
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        u, v = range(0, 2π, 7), range(0, π, 5)
+        X = [cos(a) * sin(b) for b in v, a in u]
+        Y = [sin(a) * sin(b) for b in v, a in u]
+        Z = [cos(b) for b in v, a in u]
+        # a cell of a curvilinear grid each, filled with the background and outlined
+        @test count("fill=\"#ffffff\"", svg(wireframe(X, Y, Z))) ≥ 24
+        # a rectangular grid is drawn as from vectors
+        xs, ys, zs = 1:3, 1:4, [i + j^2 for j in 1:4, i in 1:3]
+        xg, yg = [i for j in ys, i in xs], [j for j in ys, i in xs]
+        lines(pl) = [m.match for m in eachmatch(r" (?:points|d)=\"[^\"]*\"", svg(pl))]
+        @test lines(wireframe(xg, yg, zs)) == lines(wireframe(xs, ys, zs))
+    end
+end
+
+@testset "GR draws the front faces of a mesh3d last" begin
+    with(:gr) do
+        cns = ([0, 0, 0, 1], [1, 2, 3, 2], [2, 3, 1, 3])
+        for projection_type in (:ortho, :persp)
+            pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = cns, c = [:red, :green, :blue, :orange], projection_type)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            drawn = [m[1] for m in eachmatch(r"fill=\"#(ff0000|008000|0000ff|ffa500)\"", svg)]
+            @test drawn == ["ff0000", "008000", "ffa500", "0000ff"]
+        end
+    end
+end
+
+@testset "GR mirrors meshes, markers, annotations and arrows on flipped 3d axes" begin
+    with(:gr) do
+        # the faces, markers, arrows and annotations in the order they are drawn
+        function drawn(pl)
+            svg = sprint(show, MIME("image/svg+xml"), pl)
+            pattern = r"<path [^>]*?fill=\"#(?:ff0000|008000|0000ff|ffa500)\"[^>]*?/>|<polyline [^>]*?stroke:#0000ff;[^>]*?/>"
+            return [m.match for m in eachmatch(pattern, replace(svg, r"clip-path=\"[^\"]*\" " => ""))]
+        end
+        x, y, z = [0, 1, 0, 0], [0, 0, 1, 0], [1, 1, 1, 10]
+        connections, c = ([0, 0, 0, 1], [1, 2, 3, 2], [2, 3, 1, 3]), [:red, :green, :blue, :orange]
+        mesh(x, y, z; kw...) = mesh3d(x, y, z; connections, c, kw...)
+        @test drawn(mesh(x, y, z; xflip = true, yflip = true)) == drawn(mesh(1 .- x, 1 .- y, z))
+        @test drawn(mesh(x, y, z; zflip = true)) == drawn(mesh(x, y, 11 .- z))
+        @test drawn(mesh(x, y, z; zscale = :log10, zflip = true)) == drawn(mesh(x, y, 10 ./ z; zscale = :log10))
+        markers(x, z; kw...) = scatter3d(
+            x, [0, 0, 1], z; marker = Shape([(-1, -1), (1, -1), (-1, 1)]), c = :blue, xlims = (0, 1),
+            series_annotations = [text("a", :red), text("b", :red), text("c", :red)], annotations = (x[2], 1, z[2], text("d", :green)), kw...
+        )
+        @test drawn(markers([0, 1, 0.2], [1, 2, 4]; xflip = true)) == drawn(markers([1, 0, 0.8], [1, 2, 4]))
+        arrow(x; kw...) = plot3d(x, [0, 0, 1], [0, 0, 1]; arrow = true, c = :blue, xlims = (0, 1), kw...)
+        @test drawn(arrow([0, 1, 0.8]; xflip = true)) == drawn(arrow([1, 0, 0.2]))
+        # a log axis keeps the flip of a surface too
+        xs, ys, zs = 1:3, 1:3, [i^2 + j^2 for i in 1:3, j in 1:3]
+        # the paths which aren't black or white are the cells
+        faces(pl) = sort([m.match for m in eachmatch(r"d=\"[^\"]*\" fill=\"#(?!000000|ffffff)[0-9a-f]{6}\"", sprint(show, MIME("image/svg+xml"), pl))])
+        surf(xs, zs; kw...) = surface(xs, ys, zs; zscale = :log10, fillalpha = 0.5, framestyle = :none, colorbar = false, kw...)
+        @test faces(surf(xs, zs; xflip = true)) == faces(surf(xs, reverse(zs; dims = 2)))
+        # a cell keeps its color on a flipped z axis
+        colors(pl) = sort([parse.(Int, (m[1], m[2], m[3]); base = 16) for m in eachmatch(r"fill=\"#(?!000000|ffffff)(..)(..)(..)\"", sprint(show, MIME("image/svg+xml"), pl))])
+        for zscale in (:identity, :log10)
+            # within a step of the 256 colors
+            flipped, plain = colors(surf(xs, zs; zscale, zflip = true)), colors(surf(xs, zs; zscale))
+            @test all(((a, b),) -> maximum(abs.(a .- b)) ≤ 3, zip(flipped, plain))
+        end
+    end
+end
+
 @testset "PythonPlot draws log colorbar scales, hatched shapes, a right title and contours of given colors" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pc(T, x) = PythonPlot.pyconvert(T, x)
@@ -2010,6 +2269,57 @@ end
         pl = plot(1:10; marker = :circle, markevery = 3, label = "a")
         show(IOBuffer(), MIME("image/png"), pl)
         @test PythonPlot.pyconvert(String, only(pl[1].o.get_legend().legend_handles).get_marker()) == "o"
+    end
+end
+
+@testset "a formula with \\\\ row breaks is drawn one formula per line (#3883)" begin
+    @test PlotsBase.tex_rows(L"a_1 \\ b") == "\$a_1\$\n\$b\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{split}
+            Some\\
+            text
+        \end{split}
+        """
+    ) == "\$Some\$\n\$text\$"
+    @test PlotsBase.tex_rows(L"α \\ β") == "\$α\$\n\$β\$"
+    @test PlotsBase.tex_rows(
+        L"""
+        \begin{aligned}
+        a &= b \\
+        c \& d +
+            e
+        \end{aligned}
+        """
+    ) == "\$a = b\$\n\$c \\& d + e\$"
+    @test PlotsBase.tex_rows(L"a_1") == "\$a_1\$" && PlotsBase.tex_rows("a \\\\ b") == "a \\\\ b"
+    @test PlotsBase.tex_rows(:auto) ≡ :auto
+    for t in (L"\begin{matrix} a \\ b \end{matrix}", "\$a\$ \\\\ \$b\$")
+        @test PlotsBase.tex_rows(t) == t
+    end
+    with(:gr) do
+        img(t) = (fn = tempname() * ".png"; png(plot(1:3; title = t), fn); load(fn))
+        img(L"a")  # the first render differs from the next ones
+        @test img(L"a_1 \\ b") == img(latexstring("a_1") * "\n" * latexstring("b"))
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; title = L"a_1 \\ b", xguide = L"x \\ y", label = L"c \\ d", annotation = (2, 2, L"e \\ f"))
+        PlotsBase.prepare_output(pl)
+        @test PythonPlot.pyconvert(String, pl[1].o.title.get_text()) == "\$a_1\$\n\$b\$"
+        label = only(pl[1].o.get_legend().get_texts()).get_text()
+        @test PythonPlot.pyconvert(String, label) == "\$c\$\n\$d\$"
+    end
+end
+
+@testset "GR leaves no file behind when drawing throws (#3513)" begin
+    with(:gr) do
+        pl = plot(1:3; annotations = (1, 2, 3, "a z coordinate in 2d"))
+        mktempdir() do dir
+            withenv("TMPDIR" => dir, "TMP" => dir, "TEMP" => dir) do
+                @test_throws Exception show(devnull, MIME("image/png"), pl)
+                @test isempty(readdir(dir))
+            end
+        end
     end
 end
 

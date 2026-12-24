@@ -28,3 +28,12 @@ for pkg in TEST_PACKAGES
         show(devnull, pl)
     end
 end
+
+@testset "default backend package is loaded by `using Plots`" begin
+    for pkg in TEST_PACKAGES
+        be = TEST_BACKENDS[pkg]
+        script = "using Plots; exit(Plots.PlotsBase.backend_name() ≡ :$be ? 0 : 1)"
+        cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $script`
+        @test success(addenv(cmd, "PLOTSBASE_DEFAULT_BACKEND" => string(be)))
+    end
+end

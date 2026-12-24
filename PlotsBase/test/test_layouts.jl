@@ -52,6 +52,82 @@ end
     @test pl[:plot_titleindex] == 5
 end
 
+@testset "Plot x and y labels" begin
+    pl = plot(rand(10, 4); layout = 4, plot_title = "T", plot_xlabel = "time", plot_ylabel = "value")
+    @test length(pl) == 4 && length(pl.subplots) == 7 && lastindex(pl) == 4
+    @test pl[:plot_title] == "T" && pl[:plot_xlabel] == "time" && pl[:plot_ylabel] == "value"
+    @test sort([pl[:plot_titleindex], pl[:plot_xlabelindex], pl[:plot_ylabelindex]]) == [5, 6, 7]
+    @test pl.subplots[pl[:plot_xlabelindex]][:title] == "time"
+    @test pl.subplots[pl[:plot_ylabelindex]][:title] == "value"
+    @test pl.subplots[pl[:plot_ylabelindex]][:title_font_rotation] == 90
+    @test pl[:plot_xlabelvspan] == 0.05 && pl[:plot_ylabelhspan] == 0.05
+    @test all(sp -> length(sp.series_list) == 1, pl.subplots[1:4])
+    @test PlotsBase.get_subplot(pl, (2, 1)) ≡ pl[3]
+    @test_throws ErrorException plot!(pl, rand(10); subplot = 6)
+    plot!(pl, rand(10, 4))
+    @test all(sp -> length(sp.series_list) == 2, pl.subplots[1:4])
+    @test all(sp -> isempty(sp.series_list), pl.subplots[5:7])
+
+    pl = plot(rand(10, 4); layout = 4, title = "A", titlelocation = :left, plot_xlabel = "time", plot_ylabel = "value")
+    @test [sp[:title] for sp in pl.subplots[5:6]] == ["time", "value"]
+    @test all(sp -> sp[:titlelocation] == (0.5, 0.5), pl.subplots[5:6])
+
+    # linking passes by the labels of a combined plot
+    pl = plot(plot(1:3; plot_xlabel = "x"), plot(1:9); layout = (2, 1), link = :x)
+    @test xlims(pl[1]) == xlims(pl[end])
+    pl = plot(1:3; plot_xlabel = "x", plot_xlabel_font_size = 20, plot_ylabelfontsize = 9, plot_ylabel = "y")
+    @test length(pl) == 1 && length(pl.subplots) == 3
+    @test pl[:plot_xlabel_font_size] == 20 && pl[:plot_ylabel_font_size] == 9
+    @test pl.subplots[pl[:plot_xlabelindex]][:title_font_size] == 20
+    @test pl[:plot_titleindex] == 0
+
+    pl = plot(1:3)
+    @test pl[:plot_xlabel] == "" && pl[:plot_xlabelindex] == 0 && length(pl.subplots) == 1
+    plot!(pl, plot_xlabel = "later")
+    @test pl[:plot_xlabelindex] == 2 && length(pl) == 1
+end
+
+@testset "Twins and insets next to the plot title and labels" begin
+    kw = (plot_title = "t", plot_xlabel = "x", plot_ylabel = "y")
+    pl = plot(1:2; kw...)
+    plot!(twinx(pl), 1:3)
+    plot!(pl, 1:4; inset = (1, bbox(0, 0, 0.5, 0.5)), subplot = 6)
+    @test [length(sp.series_list) for sp in pl.subplots] == [1, 0, 0, 0, 1, 1]
+    @test length(pl) == 3 && collect(pl) == pl.subplots[[1, 5, 6]] && pl[end] ≡ pl.subplots[6]
+    for i in 2:4
+        @test_throws "displays the plot title or a plot label" plot!(pl, 1:2; subplot = i)
+    end
+
+    pl = plot(1:3; kw...)
+    @test PlotsBase.get_subplot(pl, (1, 1)) ≡ pl[1]
+
+    pl = plot(1:10; link = :all, kw...)
+    @test PlotsBase.xlims(pl[1]) == PlotsBase.xlims(plot(1:10)[1])
+end
+
+@testset "Combined plots keep their own title and labels" begin
+    child(a, b) = plot(rand(5, 2); layout = 2, plot_title = "t$a", plot_xlabel = a, plot_ylabel = b)
+    texts(pl) = sort([sp[:title] for sp in pl.subplots if PlotsBase.is_plot_text(sp)])
+
+    pl = plot(child("a", "b"), child("c", "d"); layout = (2, 1), plot_ylabel = "all")
+    @test length(pl.subplots) == 11 && length(pl) == 4 && length(collect(pl)) == 4
+    @test texts(pl) == ["a", "all", "b", "c", "d", "ta", "tc"]
+    plot!(pl, rand(5, 4))
+    @test [length(sp.series_list) for sp in PlotsBase.Plots.data_subplots(pl)] == fill(2, 4)
+    plot!(pl; title = "s", plot_title = "outer")
+    @test texts(pl) == ["a", "all", "b", "c", "d", "outer", "ta", "tc"]
+    PlotsBase.prepare_output(pl)
+
+    # nothing of its own: each text of a child is shown once
+    pl = plot(child("a", "b"), plot(1:3))
+    @test texts(pl) == ["a", "b", "ta"] && length(pl) == 3
+    @test pl[:plot_title] == "" && pl[:plot_xlabel] == ""
+
+    nested = plot(pl, plot(1:3); plot_title = "n")
+    @test texts(nested) == ["a", "b", "n", "ta"] && length(nested) == 4
+    @test PlotsBase.get_subplot(nested, (1, 2)) ≡ nested.subplots[end - 1]
+end
+
 @testset "The plot title is not a data subplot (#4612)" begin
     pl = plot(rand(10, 2); layout = 2, plot_title = "t")
     @test length(pl) == 2 && lastindex(pl) == 2 && length(pl.subplots) == 3
@@ -59,6 +135,12 @@ end
     plot!(pl, rand(10, 3))
     @test [length(sp.series_list) for sp in pl.subplots] == [3, 2, 0]
     @test length(plot(plot(1:2), plot(1:3); layout = (2, 1))) == 2
+    # a twin comes after the title
+    pl = plot(1:2; plot_title = "t")
+    plot!(twinx(pl), 1:3)
+    @test [length(sp.series_list) for sp in pl.subplots] == [1, 0, 1]
+    @test collect(pl) == pl.subplots[[1, 3]] && pl[end] ≡ pl.subplots[3]
+    @test_throws "displays the plot title" plot!(pl, 1:2; subplot = 2)
 end
 
 @testset "Plots.jl/issues/4083" begin
@@ -352,4 +434,53 @@ end
     plot!(pl, 1:3)
     @test !PlotsBase.is_explicit(pl.attr, :size)
     @test plot(plot!(twinx(plot(1:3)), 1:3), plot(1:3))[:size] == (600, 400)
+end
+
+@testset "a palette given to combined plots recolors the automatic colors (#3429)" begin
+    keys = (:seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor)
+    colors(pl) = [s[k] for s in pl.series_list for k in keys]
+    pal(i) = PlotsBase.plot_color(palette(:Dark2)[i])
+    make(; kw...) = (
+        plot(1:3, [1 2; 2 3; 3 4]; fillrange = 0, kw...),
+        bar(1:3; yerror = 0.1, kw...),
+        scatter(1:3; markerstrokecolor = :auto, kw...),
+        pie(1:3; kw...),
+        plot!(twinx(plot(1:3; kw...)), 3:-1:1),
+        plot!(plot(1:3; kw...), 3:-1:1; inset = bbox(0.1, 0.1, 0.3, 0.3), subplot = 2, kw...),
+    )
+    plts = make()
+    before = colors.(plts)
+    pl = plot(plts...; palette = :Dark2)
+    @test colors(pl) == colors(plot(make(; palette = :Dark2)...))
+    @test colors.(plts) == before
+
+    p1, p2 = plot(1:3), plot(1:3)
+    @test plot(p1, p2)[2][1][:linecolor] == p2[1][1][:linecolor]
+    nested = plot(plot(p1, p2), p1; palette = :Dark2)
+    @test all(sp -> sp[1][:linecolor] == pal(1), nested.subplots)
+    kept = plot(plot(p1, p2; palette = :Dark2), p1)
+    @test kept[1][1][:linecolor] == pal(1) != kept[3][1][:linecolor]
+    rows = plot(p1, p2; palette = [:Dark2 :Set1])
+    @test rows[2][1][:linecolor] == PlotsBase.plot_color(palette(:Set1)[1])
+
+    # colors which were given stay
+    red = PlotsBase.plot_color(:red)
+    given = plot(1:3; c = :red)
+    indexed = plot(1:3; c = 2)
+    line = plot(1:3; linecolor = 3, marker = :circle)
+    changed = plot(1:3)
+    changed[1][1][:linecolor] = red
+    pl = plot(given, indexed, line, changed, plot(1:3; line_z = 1:3); palette = :Dark2)
+    @test pl[1][1][:linecolor] == red
+    @test pl[2][1][:linecolor] == indexed[1][1][:linecolor]
+    @test pl[3][1][:linecolor] == line[1][1][:linecolor]
+    @test pl[3][1][:markercolor] == pal(1)
+    @test pl[4][1][:linecolor] == red
+    @test pl[4][1][:fillcolor] == pal(1)
+    @test pl[5][1][:linecolor] isa ColorGradient
+    @test plot(p1, p2; palette = :Dark2, linecolor = :red)[1][1][:linecolor] == :red
+
+    pl = plot!(p1, p2; palette = :Dark2)
+    plot!(pl, 3:-1:1; subplot = 2)
+    @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
 end
