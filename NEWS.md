@@ -4,8 +4,9 @@
 ## Unreleased
 
 ### Features
-- `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
-  so that those of each row do (#1564).
+- PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
+  text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
+  The other backends keep the values, with a warning (#4531)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
@@ -15,6 +16,8 @@
   of each of them (#2689)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
+- `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
+  so that those of each row do (#1564)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
@@ -141,6 +144,11 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
+  `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
+  one size and could stop short of the axis limits
+- Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
