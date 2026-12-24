@@ -83,14 +83,19 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     # update series color
     scolor = plotattributes[:seriescolor]
     stype = plotattributes[:seriestype]
+    # the colors taken from the palette, which a palette given to combined plots replaces
+    from_palette = scolor ≡ :auto && !Commons.like_surface(stype) ? [:seriescolor] : Symbol[]
     plotattributes[:seriescolor] = scolor = get_series_color(scolor, sp, plotIndex, stype)
 
     # update other colors (`linecolor`, `markercolor`, `fillcolor`) <- for grep
     for s in (:line, :marker, :fill)
         csym, asym = Symbol(s, :color), Symbol(s, :alpha)
+        black_border = Commons.has_black_border_for_default(stype) && s ≡ :line
+        follows = plotattributes[csym] ≡ :match || plotattributes[csym] ≡ :auto && !black_border
+        follows && !isempty(from_palette) && push!(from_palette, csym)
         plotattributes[csym] = if plotattributes[csym] ≡ :auto
             plot_color(
-                if Commons.has_black_border_for_default(stype) && s ≡ :line
+                if black_border
                     sp[:foreground_color_subplot]
                 else
                     scolor
@@ -104,6 +109,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     end
 
     # update markerstrokecolor
+    msc = plotattributes[:markerstrokecolor]
+    if msc ≡ :auto && :markercolor in from_palette || msc ≡ nothing && :seriescolor in from_palette
+        push!(from_palette, :markerstrokecolor)
+    end
     plotattributes[:markerstrokecolor] = if plotattributes[:markerstrokecolor] ≡ :match
         plot_color(sp[:foreground_color_subplot])
     elseif plotattributes[:markerstrokecolor] ≡ :auto
@@ -116,6 +125,8 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
             stype,
         )
     end
+
+    plotattributes[:auto_colors] = KW(k => plotattributes[k] for k in from_palette)
 
     if (sa = plotattributes[:series_annotations]) isa SeriesAnnotations
         plotattributes[:series_annotations] = Annotations.match_color(sa, sp[:annotation_font_color])
@@ -162,6 +173,18 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     Commons._replace_linewidth(plotattributes)
     return plotattributes
 end
+
+# the colors a series took from the palette of its subplot, taken again unless changed since
+function _recolor_series!(series::Series, sp::Subplot)
+    auto_colors = get(series, :auto_colors, nothing)
+    (auto_colors ≡ nothing || isempty(auto_colors)) && return nothing
+    color = get_series_color(:auto, sp, series[:series_index], series[:seriestype])
+    for (k, old) in auto_colors
+        series[k] == old && (series[k] = auto_colors[k] = color)
+    end
+    return nothing
+end
+
 """
 1-row matrices will give an element
 multi-row matrices will give a column
@@ -458,7 +481,7 @@ _for_axis(v::AbstractArray, letter) =
 _font_points(m::AbsoluteLength) = round(Int, Commons.to_points(m))
 _font_points(v::AbstractArray) = map(_font_points, v)
 
-const _plottext_attrs = (:title, :plot_title, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
+const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
 
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
@@ -632,6 +655,8 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             :title_font,
             :legend_title_font,
             :plot_title_font,
+            :plot_xlabel_font,
+            :plot_ylabel_font,
             :colorbar_title_font,
             :colorbar_tick_font,
             :legend_font,
