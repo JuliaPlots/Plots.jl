@@ -898,7 +898,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         ) |> push_h
         # the labels take the colors of the lines, which would hide them on the bands of a fill
         labelcolors = series[:fillrange] ≡ nothing ? nothing : [_py_color(sp[:foreground_color_subplot])]
-        series[:contour_labels] ≡ true && ax.clabel(handle, handle.levels; colors = labelcolors)
+        if DataSeries.has_contour_labels(series)
+            levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
+            texts = DataSeries.contour_label_texts(series, levels)
+            fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
+            ax.clabel(handle, handle.levels; colors = labelcolors, fmt...)
+        end
 
         # contour fills
         if series[:fillrange] ≢ nothing

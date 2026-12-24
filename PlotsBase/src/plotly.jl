@@ -422,14 +422,16 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     end
 
     # flip
-    axis[:flip] && haskey(ax, :range) && (ax[:range] = reverse(ax[:range]))
+    if axis[:flip]
+        haskey(ax, :range) ? (ax[:range] = reverse(ax[:range])) : (ax[:autorange] = "reversed")
+    end
 
     return ax
 end
 
 # the keys of a cartesian axis which plotly reads on a polar one
 const _plotly_polaraxis_keys = (
-    :visible, :type, :range, :showline, :linecolor, :linewidth, :showgrid, :gridcolor, :gridwidth,
+    :visible, :type, :range, :autorange, :showline, :linecolor, :linewidth, :showgrid, :gridcolor, :gridwidth,
     :ticks, :tickcolor, :tickwidth, :tickmode, :tickvals, :ticktext, :showticklabels, :tickfont, :tickangle,
 )
 
@@ -438,8 +440,7 @@ function plotly_polaraxis(sp::Subplot, axis::Axis)
     axis[:formatter] ≡ :none && (ax[:showticklabels] = false)
     if axis[:letter] ≡ :x
         # an angle has no range or scale, and plotly takes and labels it in degrees
-        delete!(ax, :range)
-        delete!(ax, :type)
+        foreach(k -> delete!(ax, k), (:range, :autorange, :type))
         unformatted = axis[:formatter] in (:auto, :none)
         if axis[:ticks] ≡ :auto && unformatted
             foreach(k -> delete!(ax, k), (:tickmode, :tickvals, :ticktext))
@@ -987,7 +988,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         plotattributes_out[:contours] = KW(
             :coloring => filled ? "fill" : "lines",
-            :showlabels => series[:contour_labels] == true,
+            :showlabels => DataSeries.contour_value_labels(series, "Plotly"),
         )
         plotattributes_out[:line] = KW(:width => series[:linewidth], :dash => string(get_linestyle(series)))
         # Plotly does not support arbitrary sets of contours

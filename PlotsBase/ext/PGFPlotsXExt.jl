@@ -949,25 +949,30 @@ function pgfx_add_series!(::Val{:heatmap}, axis, series_opt, series, series_func
     z = opt[:z]
     # a mesh through the centers and the outer edges, shaded linearly between its points
     interpolate = series[:interpolate] && !ispolar(series) && opt[:x] isa AVec
-    # `matrix plot*` needs two rows and columns, a mesh through the edges of the cells takes any number
-    thin = !interpolate && 1 in size(z)
     scale(letter) = series[:subplot][get_attr_symbol(letter, :axis)][:scale]
+    function uneven(letter)
+        v = opt[letter]
+        f, = scale_inverse_scale_func(scale(letter))
+        return v isa AVec && !PlotsBase.is_uniformly_spaced(f.(v); tol = 1.0e-4)
+    end
+    # `matrix plot*` draws cells of one size and needs two rows and columns, a mesh through the edges takes any
+    mesh = !interpolate && (1 in size(z) || uneven(:x) || uneven(:y))
     if interpolate
         x, y, z = PlotsBase.heatmap_interpolation_grid(opt[:x], scale(:x), opt[:y], scale(:y), Array(z))
-    elseif thin
+    elseif mesh
         x, y = PlotsBase.heatmap_edges(opt[:x], scale(:x), opt[:y], scale(:y), size(z), ispolar(series))
         z = Array(z)[[axes(z, 1); end], [axes(z, 2); end]]
     end
     push!(
         series_opt,
-        (interpolate || thin ? "surf" : "matrix plot*") => nothing,
+        (interpolate || mesh ? "surf" : "matrix plot*") => nothing,
         "mesh/rows" => length(x),
         "mesh/cols" => length(y),
         "point meta" => "\\thisrow{meta}",
         "opacity" => something(PlotsBase.uniform_fillalpha(series), 1.0),
     )
     interpolate && push!(series_opt, "shader" => "interp")
-    thin && push!(series_opt, "shader" => "flat corner")
+    mesh && push!(series_opt, "shader" => "flat corner")
     args = surface_to_vecs(x, y, z)
     sf = pgfx_colorbar_scale_func(series[:subplot])
     meta = map(r -> any(!isfinite, r) ? NaN : sf(r[3]), zip(args...))
@@ -1051,7 +1056,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
-    contour_opt = Options("labels" => opt[:contour_labels])
+    contour_opt = Options("labels" => DataSeries.has_contour_labels(series))
     # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
     if (lc = opt[:linecolor]) isa Colorant
         push!(contour_opt, "draw color" => lc)
@@ -1060,13 +1065,23 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
         push!(series_opt, "legend image post style" => Options("draw" => key))
     end
     push!(series_opt, "contour prepared" => contour_opt)
-    push!(
-        axis,
-        series_func(
-            merge(series_opt, pgfx_linestyle(opt)),
-            Table(Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])),
-        ),
-    )
+    contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
+    levels = Contour.level.(Contour.levels(contours))
+    texts = DataSeries.contour_label_texts(series, levels)
+    plot_opt = merge(series_opt, pgfx_linestyle(opt))
+    if texts ≡ nothing
+        push!(axis, series_func(plot_opt, Table(contours)))
+    else
+        # pgfplots writes the value of a level, so a text of its own takes a plot for that level
+        opt[:contour_labels] isa Function && (texts = map(t -> pgfx_sanitize_string(t isa AbstractString ? t : string(t)), texts))
+        drawn = filter(((cl, _),) -> !isempty(Contour.lines(cl)), collect(zip(Contour.levels(contours), texts)))
+        for (cl, text) in drawn
+            level_opt = merge(contour_opt, Options("label node code/.code" => "\\node {$text};"))
+            one = merge(plot_opt, Options("contour prepared" => level_opt, "forget plot" => nothing))
+            push!(axis, series_func(one, Table(Contour.ContourCollection([cl]))))
+        end
+        isempty(drawn) || delete!(axis.contents[end].options, "forget plot")
+    end
     return pgfx_add_legend!(axis, series, opt)
 end
 
