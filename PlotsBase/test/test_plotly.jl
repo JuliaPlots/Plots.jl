@@ -484,6 +484,8 @@ Sys.isunix() && with(:plotly) do
 
         polar = polar_layout(plot(1:5; proj = :polar, xflip = true, ticks = :native))
         @test polar[:angularaxis][:direction] == "clockwise"
+        polar = polar_layout(plot(1:5; proj = :polar, flip = true, ticks = :native))
+        @test polar[:radialaxis][:autorange] == "reversed" && !haskey(polar[:angularaxis], :autorange)
 
         polar = polar_layout(plot(plot(), plot(1:5; proj = :polar, ylims = (0, 8))), :polar2)
         @test polar[:radialaxis][:range] == (0, 8)
@@ -651,5 +653,20 @@ end
     with(:plotly) do
         pl = contour(1:3, 1:3, (x, y) -> x + y; contour_labels = l -> "z=$l")
         @test first(PlotsBase.plotly_series(pl))[:contours][:showlabels]
+    end
+end
+
+@testset "Plotly flips axes with native ticks" begin
+    with(:plotly) do
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        l = layout(plot(1:3; ticks = :native, flip = true))
+        for k in (:xaxis, :yaxis)
+            @test l[k][:autorange] == "reversed" && !haskey(l[k], :range)
+        end
+        # given limits are a range, which is reversed itself
+        ax = layout(plot(1:3; xticks = :native, xlims = (0, 4), xflip = true))[:xaxis]
+        @test ax[:range] == (4, 0) || ax[:range] == [4, 0]
+        @test !haskey(ax, :autorange)
+        @test layout(plot3d(1:3, 1:3, 1:3; ticks = :native, zflip = true))[:scene][:zaxis][:autorange] == "reversed"
     end
 end
