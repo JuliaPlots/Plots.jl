@@ -149,8 +149,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- A `Symbol` title or axis label, as `xlabel = :time`, is drawn as a string, where the backends threw a `MethodError`
-  or an `ArgumentError`
+- A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
+  `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
+  threw a `MethodError` or an `ArgumentError` (#839)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
