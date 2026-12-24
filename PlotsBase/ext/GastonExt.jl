@@ -129,13 +129,17 @@ end
 
 function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
     # initialize all the subplots first
-    foreach(sp -> gaston_init_subplot!(plt, sp), unique(plt.inset_subplots))
-
+    # twins go first, each with the whole of its own cell
+    foreach(sp -> gaston_init_subplot!(plt, sp), filter(PlotsBase.istwin, unique(plt.inset_subplots)))
     if length(plt.subplots) > 0
         n, sps = gaston_get_subplots(0, plt.subplots, plt.layout)
     end
 
     r, c = gaston_init_subplots!(plt, sps)
+    # the insets of the whole figure, those of a subplot follow it
+    for isp in unique(plt.inset_subplots)
+        isp.parent isa Subplot || gaston_init_subplot!(plt, isp)
+    end
     plt.o.multiplot = "layout $r,$c columnsfirst"
 
     # then add the series (curves in gaston)
@@ -162,6 +166,45 @@ function PlotsBase._update_plot_object(plt::Plot{GastonBackend})
     # respect the layout ratio
     dat = gaston_multiplot_pos_size(plt.layout, (0, 0, 1, 1))
     gaston_multiplot_pos_size!(dat)
+    gaston_inset_pos_size!(plt)
+    return nothing
+end
+
+# only gnuplot knows where the plot area of a subplot is, as variables which hold until the next one is drawn
+function gaston_inset_pos_size!(plt)
+    saved = Set{Subplot}()
+    for isp in unique(plt.inset_subplots)
+        (PlotsBase.istwin(isp) || isempty(isp.o.plots)) && continue
+        p = isp.parent
+        anchored = p isa Subplot && !isempty(p.o.plots)
+        pa, ia = anchored ? plotarea(p) : plt.layout.bbox, plotarea(isp)
+        name = anchored ? "sp$(p[:subplot_index])" : ""
+        # a margin at the given fraction of the parent plot area, from its left or bottom
+        at(f, a) = anchored ? "at screen $(name)_$(a)0 + $f * ($(name)_$(a)1 - $(name)_$(a)0)" : "at screen $f"
+        settings = [
+            "reset",
+            isp.o.settings,
+            "set lmargin $(at((left(ia) - left(pa)) / width(pa), :x))",
+            "set rmargin $(at((right(ia) - left(pa)) / width(pa), :x))",
+            "set bmargin $(at((bottom(pa) - bottom(ia)) / height(pa), :y))",
+            "set tmargin $(at((bottom(pa) - top(ia)) / height(pa), :y))",
+        ]
+        # as on GR, an inset hides what it covers
+        bg = gaston_color(isp[:background_color_inside])
+        push!(settings, "set object 1 rectangle from graph 0,0 to graph 1,1 behind fc $bg fs solid noborder")
+        if anchored && p ∉ saved
+            push!(saved, p)
+            # the two ends come in either order, as on a flipped axis
+            box = vec(
+                map(Iterators.product(("X", "Y"), ((0, "<"), (1, ">")))) do (A, (k, op))
+                    lo, hi = "GPVAL_TERM_$(A)MIN", "GPVAL_TERM_$(A)MAX"
+                    "$(name)_$(lowercase(A))$k = ($lo $op $hi ? $lo : $hi) * GPVAL_TERM_SCALE / GPVAL_TERM_$(A)SIZE"
+                end
+            )
+            prepend!(settings, box)
+        end
+        isp.o.settings = join(settings, "; ")
+    end
     return nothing
 end
 
@@ -279,6 +322,9 @@ function gaston_init_subplot!(
         sp.o = Gaston.Axis(settings, Gaston.Plot[], dims == 3)
     end
     push!(plt.o, obj)  # add new Axis ≡ subplot
+    for isp in unique(plt.inset_subplots)
+        sp ≢ nothing && isp.parent ≡ sp && !PlotsBase.istwin(isp) && gaston_init_subplot!(plt, isp)
+    end
     return nothing
 end
 
