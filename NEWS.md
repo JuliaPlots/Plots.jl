@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
+  `ArgumentError` (#4046)
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
