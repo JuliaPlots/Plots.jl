@@ -195,6 +195,24 @@ end
     end
 end
 
+@testset "a function of two variables without a grid (#3946)" begin
+    f(x, y) = x + 2y
+    for (plotf, st) in ((surface, :surface), (contour, :contour), (contourf, :contour), (heatmap, :heatmap), (wireframe, :wireframe))
+        s = plotf(f)[1][1]
+        @test s[:seriestype] ≡ st
+        @test extrema(s[:x]) == extrema(s[:y]) == (-5, 5)
+        @test s[:z].surf == [f(x, y) for y in s[:y], x in s[:x]]
+        s = plotf(f, 0, 1, 2, 3)[1][1]
+        @test extrema(s[:x]) == (0, 1) && extrema(s[:y]) == (2, 3)
+    end
+    s = heatmap(f; xlims = (0, 1), ylims = (2, 3))[1][1]
+    @test extrema(s[:x]) == (0, 1) && extrema(s[:y]) == (2, 3)
+    pl = scatter([1, 2], [3, 4])
+    contour!(pl, f)
+    @test extrema(pl[1][2][:x]) == (1, 2)
+    @test extrema(plot(sin)[1][1][:x]) == (-5, 5)
+end
+
 @testset "complex numbers" begin
     # each column of a complex matrix is a series in the complex plane, #4989
     pl = plot([[1 + 0.5im, 0.5 + 1im] [2 + 2im, 3 + 3im]])

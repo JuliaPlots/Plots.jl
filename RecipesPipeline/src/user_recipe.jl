@@ -224,21 +224,43 @@ end
     seriestype --> :line
     collect(keys(d)), collect(values(d))
 end
+# the series types drawing a function of two variables
+const _GRID_SERIESTYPES = (:contour, :contourf, :heatmap, :surface, :wireframe)
+
+# the range of a function of two variables given without one, as the current range of the axis
+function _grid_range(plt, plotattributes, letter)
+    lims = get(plotattributes, Symbol(letter, :lims), :auto)
+    lmin, lmax = if lims isa Union{Tuple, AbstractVector}
+        lims
+    else
+        try
+            get_axis_limits(plt, letter)
+        catch
+            (-5, 5)
+        end
+    end
+    return range(lmin, lmax, length = 50)
+end
+
 # function without range... use the current range of the x-axis
 @recipe function f(f::FuncOrFuncs{F}) where {F <: Function}  # COV_EXCL_LINE
     plt = plotattributes[:plot_object]
-    xmin, xmax = if haskey(plotattributes, :xlims)
-        plotattributes[:xlims]
+    if f isa Function && get(plotattributes, :seriestype, :path) in _GRID_SERIESTYPES
+        _grid_range(plt, plotattributes, :x), _grid_range(plt, plotattributes, :y), f
     else
-        try
-            get_axis_limits(plt, :x)
-        catch
-            xinv = inverse_scale_func(get(plotattributes, :xscale, :identity))
-            xm = PlotUtils.tryrange(f, xinv.([-5, -1, 0, 0.01]))
-            xm, PlotUtils.tryrange(f, filter(x -> x > xm, xinv.([5, 1, 0.99, 0, -0.01])))
+        xmin, xmax = if haskey(plotattributes, :xlims)
+            plotattributes[:xlims]
+        else
+            try
+                get_axis_limits(plt, :x)
+            catch
+                xinv = inverse_scale_func(get(plotattributes, :xscale, :identity))
+                xm = PlotUtils.tryrange(f, xinv.([-5, -1, 0, 0.01]))
+                xm, PlotUtils.tryrange(f, filter(x -> x > xm, xinv.([5, 1, 0.99, 0, -0.01])))
+            end
         end
+        f, xmin, xmax
     end
-    f, xmin, xmax
 end
 
 # --------------------------------
@@ -261,6 +283,12 @@ end
     z = Surface(zf, x, y)  # TODO: replace with SurfaceFunction when supported
     # values that are not numbers, as the `(u, v)` of a quiver, stay a Surface for the series recipe
     x, y, eltype(z.surf) <: Number ? z.surf : z
+end
+
+# a function of two variables over ranges of x and y
+@recipe function f(f::Function, xmin::Number, xmax::Number, ymin::Number, ymax::Number)  # COV_EXCL_LINE
+    seriestype --> :surface
+    range(xmin, xmax, length = 50), range(ymin, ymax, length = 50), f
 end
 
 # surface-like... matrix grid

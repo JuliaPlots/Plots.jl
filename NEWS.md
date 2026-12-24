@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `surface`, `contour`, `contourf`, `heatmap` and `wireframe` take a function of two variables without a grid, as
+  `surface(f)` over the current limits (-5 to 5 for a new plot) or `surface(f, xmin, xmax, ymin, ymax)` (#3946).
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)
