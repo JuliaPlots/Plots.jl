@@ -3166,8 +3166,8 @@ function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
             GR.beginprint(filepath)
             gr_printing_pdf[] = fmt in ("pdf", "ps")
             try
-                for plt in plts
-                    gr_display(plt, dpi_factor, false)  # the size of its page
+                for (i, plt) in enumerate(plts)
+                    i > 1 && gr_display(plt, dpi_factor, false)  # the size of its page
                     gr_display(plt, dpi_factor)
                 end
             finally
