@@ -1329,6 +1329,8 @@ end
 
 function pgfx_get_legend_style(sp)
     cstr = plot_color(sp[:legend_background_color])
+    lp = sp[:legend_position]
+    lp ≡ :best && (lp = PlotsBase._guess_best_legend_position(lp, sp))
     return merge(
         pgfx_linestyle(
             pgfx_thickness_scaling(sp),
@@ -1349,7 +1351,7 @@ function pgfx_get_legend_style(sp)
                     "west",
                 ),
             ),
-            pgfx_get_legend_pos(sp[:legend_position])...,
+            pgfx_get_legend_pos(lp)...,
             pgfx_outer_bottom_pos(sp)...,
         ),
     )
@@ -2009,7 +2011,7 @@ end
 # to fit ticks, tick labels, guides, colorbars, etc.
 PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) = sp.minpad =
 if (leg = sp[:legend_position]) in
-        (:best, :outertopright, :outerright, :outerbottomright) ||
+        (:outertopright, :outerright, :outerbottomright) ||
         (leg isa Tuple && leg[1] ≥ 1)
     (0mm, 0mm, 5mm, 0mm)
 else

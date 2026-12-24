@@ -1083,6 +1083,7 @@ end
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options
         r = 1:3
+        @test axis_options(r)["legend style"]["at"] == "(0.02, 0.98)"  # `:best`, away from the data
         @test axis_options(r; legend_position = (0.2, 0.3))["legend style"]["at"] == "{(0.2, 0.3)}"
         @test axis_options(r; legend_position = (30, :inner))["legend style"]["anchor"] == "north east"
         title = axis_options(r; title = "a", titlelocation = (at = (0.2, 0.9), anchor = :north))["title style"]
