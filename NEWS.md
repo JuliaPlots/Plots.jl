@@ -139,6 +139,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
+  where it errored (#1517).
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
