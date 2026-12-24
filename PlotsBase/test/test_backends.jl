@@ -999,6 +999,8 @@ end
         both = (; marker_z = 1:5, shape = :circle, linewidth = 0, bare...)
         @test line(linewidth = 0, linealpha = 0.2) != line(linewidth = 0)
         @test markers(; markeralpha = 0.2, bare...) != markers(; bare...)
+        # hidden markers keep their colorbar
+        @test markers(; markeralpha = 0, bare...) == markers(; bare...)
         # the gradient is that of the markers where a series has both
         @test line(; markeralpha = 0.2, both...) != line(; both...)
     end

@@ -1064,7 +1064,8 @@ function gr_cbar_title_dist(sp, vp, title)
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
 
-# the alpha of what a gradient colorbar stands for, opaque where it varies along the series
+# the alpha of what a gradient colorbar stands for, opaque where it varies along the series, or hides it as `graphplot`
+# does with the markers under its nodes
 function gr_colorbar_alpha(series)
     # in the order in which `get_colorgradient` picks the gradient
     key = if (st = series[:seriestype]) in (:heatmap, :surface)
@@ -1078,7 +1079,8 @@ function gr_colorbar_alpha(series)
     else
         :fillalpha
     end
-    return (α = series[key]) isa AbstractArray ? nothing : α
+    α = series[key]
+    return α isa AbstractArray || α == 0 ? nothing : α
 end
 
 # from the axes before the colorbar to the far end of its tick labels and title
