@@ -450,8 +450,6 @@ end
     with(:gr) do
         y = randn(StableRNG(1337), 200)
         far = [y; 1000]
-        # the shape of the bunch near zero is that of the violin without the outlier
-        nbulk(pl) = count(v -> -2 < v < 2, pl[1][1][:y])
         for plotfunc in (violin, density)
             letter = plotfunc ≡ violin ? :y : :x
             pl = plotfunc(far; trim = false)
