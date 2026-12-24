@@ -9,10 +9,15 @@ using ..Dates
 
 const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
 
-# `(ticks, viewmin, viewmax)`: `n` ticks only fit the wider span `viewmin, viewmax`, which
-# `axis_limits` expands the limits to, else the outermost ticks are clipped
+# `(ticks, viewmin, viewmax)`: round ticks within `smin, smax` if `n` of them fit there, else they only fit the wider span
+# `viewmin, viewmax`, which `axis_limits` expands the limits to, else the outermost ticks are clipped
 function optimize_int_ticks(smin, smax, n::Int; scale = :identity)
-    n > 1 && return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+    if n > 1
+        # `k_min = n` would warn when there are no `n` such ticks
+        ticks, = optimize_ticks(smin, smax; k_min = 2, k_max = max(n, 3), k_ideal = n, granularity_weight = 10.0, scale)
+        length(ticks) == n && (scale ∉ _log_scales || all(isinteger, ticks)) && return ticks, smin, smax
+        return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+    end
     ticks, = optimize_ticks(smin, smax; scale)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
 end

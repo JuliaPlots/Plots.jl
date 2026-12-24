@@ -147,6 +147,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `ticks = n` takes round ticks within the limits when `n` of them fit there, as `[0, 5, 10]` for `xticks = 3` on
+  `plot(sin, 0, 10)`, where the limits were widened to `(-20, 20)` (#4632)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a

@@ -111,6 +111,15 @@ end
         @test all(amin .≤ ticks .≤ amax)
     end
 
+    # round ticks within the limits are preferred to wider limits (#4632)
+    for n in 2:6
+        pl = plot(sin, 0, 10; xticks = n)
+        @test PlotsBase.xlims(pl) == PlotsBase.xlims(plot(sin, 0, 10))
+        @test length(first(PlotsBase.get_ticks(pl[1], :x))) == n
+    end
+    # asking whether such ticks exist does not warn
+    @test_logs foreach(n -> PlotsBase.Ticks.optimize_int_ticks(-3.33, 3.33, n), 2:10)
+
     # user limits win over the tick count, `limits_modifiers = :none` does not
     pl = plot(sin, -π, π; xticks = 5, xlims = (-3, 3))
     @test PlotsBase.xlims(pl) == (-3, 3)
