@@ -10,15 +10,21 @@ function violin_coords(
         bandwidth = KernelDensity.default_bandwidth(y),
         kernel = Normal,
     )
+    # 200 points over values far apart would be too coarse to show the density of each bunch
+    lo, hi = PlotsBase.ignorenan_extrema(y)
+    fine = 4(hi - lo) / bandwidth
+    npoints = fine > 200 ? ceil(Int, min(fine, 2^16)) : 200
     kd =
-        wts ≡ nothing ? KernelDensity.kde(y; npoints = 200, bandwidth, kernel) :
-        KernelDensity.kde(y; weights = weights(wts), npoints = 200, bandwidth, kernel)
-    if trim
-        xmin, xmax = PlotsBase.ignorenan_extrema(y)
-        inside = Bool[xmin ≤ x ≤ xmax for x in kd.x]
-        return (kd.density[inside], kd.x[inside])
+        wts ≡ nothing ? KernelDensity.kde(y; npoints, bandwidth, kernel) :
+        KernelDensity.kde(y; weights = weights(wts), npoints, bandwidth, kernel)
+    inside = trim ? Bool[lo ≤ x ≤ hi for x in kd.x] : trues(length(kd.x))
+    density, x = kd.density[inside], kd.x[inside]
+    if npoints > 200 && !isempty(density)  # leave out the inside of the empty stretches
+        full = density .> 1.0e-6 * maximum(density)
+        keep = [i == 1 || i == length(full) || any(view(full, (i - 1):(i + 1))) for i in eachindex(full)]
+        density, x = density[keep], x[keep]
     end
-    return kd.density, kd.x
+    return density, x
 end
 
 get_quantiles(quantiles::AbstractVector) = quantiles
