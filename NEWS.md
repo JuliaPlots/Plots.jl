@@ -319,6 +319,7 @@
   formatter, as `Date`s get whole days, months or years, so a package can define a method for the formatter of its
   type recipe (#3475)
 
+- UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 ### Fixed
 - `histogram` of complex numbers counts them over the complex plane, as `histogram2d` of their real and imaginary
   parts, where it counted the imaginary parts alone under axes named `Re(x)` and `Im(x)` (#4280)
