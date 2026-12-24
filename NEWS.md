@@ -139,6 +139,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
+  every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - A `palette` given when combining plots, as `plot(p1, p2; palette = :Dark2)`, recolors the series whose colors were
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,

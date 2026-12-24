@@ -42,10 +42,11 @@ function _ijulia_display_dict(plt::Plot)
     return out
 end
 
-if IJulia.inited
-    _init_ijulia_plotting()
-    IJulia.display_dict(plt::Plot) = _ijulia_display_dict(plt)
-end
+# only the formats of `html_output_format`, where `IJulia` sends every format the plot can be shown in
+IJulia.display_dict(plt::Plot) = _ijulia_display_dict(plt)
+
+# `inited` is `false` during precompilation
+__init__() = IJulia.inited && _init_ijulia_plotting()
 
 # IJulia only... inline display
 function PlotsBase.inline(plt::Plot = PlotsBase.current())
