@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `formatter = :offset`, as `yformatter = :offset`, takes a common offset and power of ten out of the tick labels and
+  writes them with the guide, as `(×1e-7 +10)`, where ticks of data such as `10 .+ 1e-13 .* (1:10)` all read alike
+  (#2341, #5201)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)

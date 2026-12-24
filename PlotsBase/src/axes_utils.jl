@@ -54,16 +54,19 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter)
 
     # get a list of well-laid-out ticks
     scaled_ticks = if ticks ≡ nothing
+        # `:offset` places round ticks on what it leaves of the limits
+        shift = formatter ≡ :offset && noop ? first(tick_offset((amin, amax))) : 0.0
+        lo, hi = sf(amin) - shift, sf(amax) - shift
         # `optimize_ticks` finds no ticks for limits below about 1e-15 (#3830)
-        a = max(abs(sf(amin)), abs(sf(amax)))
+        a = max(abs(lo), abs(hi))
         m = 0 < a < 1.0e-10 ? exp10(floor(log10(a))) : 1.0
         optimize_ticks(
-            sf(amin) / m,
-            sf(amax) / m;
+            lo / m,
+            hi / m;
             k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
             k_max = 8, # maximum number of ticks
             scale,
-        ) |> first |> t -> t .* m
+        ) |> first |> t -> unique(t .* m .+ shift)
     elseif typeof(ticks) <: Int
         # NOTE: `axis_limits` expands the limits to the span returned here
         optimize_int_ticks(sf(amin), sf(amax), ticks; scale) |> first
@@ -129,10 +132,45 @@ elseif formatter ≡ :latex
         l -> string("\$", replace(l, '×' => "\\times"), "\$"),
         map(labelfunc_tex(scale), Showoff.showoff(scaled_ticks, :auto)),
     )
+elseif formatter ≡ :offset
+    scale ∈ _log_scales && return get_labels(:auto, scaled_ticks, scale)
+    offset, exponent = tick_offset(scaled_ticks)
+    values = (scaled_ticks .- offset) ./ exp10(exponent)
+    # drop the digits which are only rounding noise of the ticks
+    noise = 4 * Base.eps(float(maximum(abs, scaled_ticks; init = 0.0))) / exp10(exponent)
+    digits = noise > 0 ? clamp(floor(Int, -log10(noise)), 1, 12) : 12
+    get_labels(:plain, round.(values; digits), scale)
 elseif formatter ≡ :none
     fill("", length(scaled_ticks))  # empty labels, a backend labels the ticks given none
 else
-    throw(ArgumentError("Unknown formatter `:$formatter`, choose from `:auto`, `:plain`, `:scientific`, `:engineering`, `:si`, `:latex` and `:none`, or give a function"))
+    throw(ArgumentError("Unknown formatter `:$formatter`, choose from `:auto`, `:plain`, `:scientific`, `:engineering`, `:si`, `:offset`, `:latex` and `:none`, or give a function"))
+end
+
+# the offset and the power of ten which `formatter = :offset` takes out of the tick labels
+function tick_offset(ticks)
+    vals = filter(isfinite, ticks)
+    isempty(vals) && return 0.0, 0
+    lo, hi = extrema(vals)
+    offset = 0.0
+    if lo < hi && (lo > 0 || hi < 0)
+        m = exp10(ceil(Int, log10(hi - lo)))
+        common = trunc((lo > 0 ? lo : hi) / m)
+        # only worth it when it saves digits
+        abs(common) ≥ 1000 && (offset = round(common * m; sigdigits = 15))
+    end
+    largest = maximum(v -> abs(v - offset), vals)
+    exponent = largest > 0 ? floor(Int, log10(largest)) : 0
+    return offset, abs(exponent) < 4 ? 0 : exponent
+end
+
+# what was taken out of the tick labels, as `×1e-8 +10`, to be written with the guide
+function tick_offset_note(sp, axis)
+    (axis[:scale] ∈ _log_scales || !isempty(axis[:discrete_values]) || axis[:ticks] isa Tuple) && return ""
+    offset, exponent = tick_offset(first(get_ticks(sp, axis)))
+    number(x) = replace(string(x), r"\.0(?=$|e)" => "")
+    factor = exponent == 0 ? "" : "×1e$exponent"
+    shift = iszero(offset) ? "" : (offset > 0 ? "+" : "") * number(offset)
+    return join(filter(!isempty, [factor, shift]), " ")
 end
 
 const _si_prefixes = ("y", "z", "a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E", "Z", "Y")
