@@ -155,10 +155,14 @@ function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0
     position = annotation[1:2]
     plot_size = get(p, :size, (600, 400))
     fontsize = annotation[4]
-    xextent_length = width_scalar * (600 / plot_size[1]) * fontsize * max(length(str), 1)^0.8
-    xextent = [position[1] - xextent_length, position[1] + xextent_length]
-    yextent_length = height_scalar * (400 / plot_size[2]) * fontsize
+    lines = split(str, '\n')
+    yextent_length = height_scalar * (400 / plot_size[2]) * fontsize * length(lines)
     yextent = [position[2] - yextent_length, position[2] + yextent_length]
+    xextent_length =
+        width_scalar * (600 / plot_size[1]) * fontsize * max(maximum(length, lines), 1)^0.8
+    # round nodes are sized by the width alone, which has to clear the corners of the lines
+    length(lines) > 1 && (xextent_length = max(xextent_length, 1.3yextent_length))
+    xextent = [position[1] - xextent_length, position[1] + xextent_length]
 
     return [xextent, yextent]
 end

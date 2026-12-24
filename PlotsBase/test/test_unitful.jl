@@ -461,6 +461,29 @@ end
     @test yguide(pl) == "m"
 end
 
+@testset "units of an empty plot (#4793)" begin
+    x = (1:3)u"m"
+    z = x .* x'
+    kw = (xunit = u"mm", yunit = u"mm", zunit = u"mm^2")
+    for f! in (contour!, heatmap!, surface!)
+        pl = plot(; kw...)
+        f!(pl, x, x, z)
+        @test pl[1][1][:x] == 1000:1000:3000
+        @test maximum(pl[1][1][:z]) == 9.0e6
+        @test pl[1][:zaxis][:unit] == u"mm^2"
+        @test string(pl[1][:colorbar_title]) == string(u"mm^2")
+    end
+    pl = scatter!(plot(; kw...), x, x; marker_z = x .* x)
+    @test pl[1][1][:x] == 1000:1000:3000 && pl[1][1][:marker_z] == [1, 4, 9] .* 1.0e6
+    pl = plot!(plot(; kw...), [x, 2x], [x, 2x])
+    @test pl[1][2][:x] == 2000:2000:6000
+    pl = plot!(plot(; layout = 2, kw...), x, x; subplot = 2)
+    @test pl[2][1][:y] == 1000:1000:3000
+    # the units given along with the data win over those of the empty plot
+    pl = plot!(plot(; kw...), x, x; xunit = u"cm")
+    @test pl[1][1][:x] == 100:100:300 && pl[1][1][:y] == 1000:1000:3000
+end
+
 # https://github.com/jw3126/UnitfulRecipes.jl/issues/79
 @testset "Annotate" begin
     pl = plot([0, 1]u"s", [0, 1]u"m")
