@@ -142,6 +142,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Calling a recipe without a plotting package loaded, as `graphplot(g)` after only `using GraphRecipes`, says to load
+  one with `using Plots`, where it only reported that no method of `plot` exists (#4431)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
