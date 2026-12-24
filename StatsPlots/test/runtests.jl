@@ -446,6 +446,25 @@ end
     @df df groupedviolin(:x, :y; group = :g)
 end
 
+@testset "violin with values far apart" begin
+    with(:gr) do
+        y = randn(StableRNG(1337), 200)
+        far = [y; 1000]
+        # the shape of the bunch near zero is that of the violin without the outlier
+        nbulk(pl) = count(v -> -2 < v < 2, pl[1][1][:y])
+        for plotfunc in (violin, density)
+            letter = plotfunc ≡ violin ? :y : :x
+            pl = plotfunc(far; trim = false)
+            vals = filter(isfinite, pl[1][1][letter])
+            @test count(v -> -2 < v < 2, vals) > 20
+            @test maximum(vals) ≥ 1000
+            @test length(vals) < 2000  # the empty stretch is left out
+        end
+        weighted = violin(far; weights = ones(201))[1][1][:y]
+        @test count(v -> -2 < v < 2, weighted) > 20
+    end
+end
+
 @testset "violin sides and numeric groups" begin
     with(:gr) do
         y = randn(StableRNG(1337), 100)
