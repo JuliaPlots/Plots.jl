@@ -176,6 +176,8 @@
   flipped z axis keeps the colors of its values, where the gradient ran the other way
 - A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
   where it errored (#1517).
+- Units given to an empty plot, as `plot(; xunit = u"mm")`, apply to the series added to it, where they were replaced
+  by the units of the data (#4793)
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
