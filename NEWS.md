@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- The plotly html output fills the width of its page or cell with `extra_plot_kwargs = Dict(:responsive => true)`,
+  keeping the height of `size`, where it had the width of `size` in pixels (#4775)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)

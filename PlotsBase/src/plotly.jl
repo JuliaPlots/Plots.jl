@@ -769,8 +769,6 @@ function plotly_legend_pos(v::Tuple{S, Symbol}) where {S <: Real}
     )
 end
 
-plotly_layout_json(plt::Plot) = JSON.json(plotly_layout(plt), 4)
-
 plotly_colorscale(cg::ColorGradient, α = nothing) =
     map(v -> [v, rgba_string(plot_color(cg.colors[v], α))], cg.values)
 plotly_colorscale(c::AbstractVector{<:Colorant}, α = nothing) =
@@ -1565,9 +1563,11 @@ function plotly_html_head(plt::Plot)
 end
 
 function plotly_html_body(plt, style = nothing)
+    responsive = style ≡ nothing && get(plt[:extra_plot_kwargs], :responsive, false)
     if style ≡ nothing
         w, h = plt[:size]
-        style = "width:$(w)px;height:$(h)px;"
+        width = responsive ? "100%" : "$(w)px"
+        style = "width:$width;height:$(h)px;"
     end
 
     requirejs_prefix = requirejs_suffix = ""
@@ -1596,7 +1596,7 @@ function plotly_html_body(plt, style = nothing)
         ;(()=> {
         function plots_jl_plotly_$unique_tag() {
             $requirejs_prefix
-            $(js_body(plt, unique_tag))
+            $(js_body(plt, unique_tag; responsive))
             $requirejs_suffix
         }
         let plotlyloader = window.document.createElement("script")
@@ -1609,10 +1609,16 @@ function plotly_html_body(plt, style = nothing)
     """
 end
 
-js_body(
-    plt::Plot,
-    unique_tag,
-) = "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(plotly_layout_json(plt)));"
+function js_body(plt::Plot, unique_tag; responsive = false)
+    layout = plotly_layout(plt)
+    config = ""
+    if responsive
+        # plotly only fills the width of the div when the layout has none
+        delete!(layout, :width)
+        config = ", {responsive: true}"
+    end
+    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(JSON.json(layout, 4))$config);"
+end
 
 plotly_show_js(io::IO, plot::Plot) =
     JSON.print(io, Dict(:data => plotly_series(plot), :layout => plotly_layout(plot)))

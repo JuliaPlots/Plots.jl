@@ -133,6 +133,20 @@ end
     end
 end
 
+@testset "responsive plotly html" begin
+    with(:plotly) do
+        html(pl) = sprint(show, MIME("text/html"), pl)
+        s = html(plot(1:2; size = (300, 200), extra_plot_kwargs = KW(:responsive => true)))
+        @test occursin("width:100%;height:200px;", s)
+        @test occursin("{responsive: true}", s)
+        @test !occursin(r"\"width\": ?300\b", s)
+        s = html(plot(1:2; size = (300, 200)))
+        @test occursin("width:300px;height:200px;", s)
+        @test occursin(r"\"width\": ?300\b", s)
+        @test !occursin("{responsive: true}", s)
+    end
+end
+
 @testset "title location and gap" begin
     with(:gr) do
         for loc in (:left, :center, :right)
