@@ -1785,6 +1785,37 @@ end
     end
 end
 
+@testset "Gaston draws an inset in its bbox" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        # the sides of the pixels of one color, as fractions of the image
+        function extent(pl, drawn)
+            fn = tempname() * ".png"
+            png(pl, fn)
+            img = FileIO.load(fn)
+            found = findall(drawn, img)
+            (top, left), (bottom, right) = Tuple.(extrema(found))
+            h, w = size(img)
+            return [left / w, right / w, top / h, bottom / h]
+        end
+        isred(c) = red(c) > 0.8 && green(c) < 0.4 && blue(c) < 0.4
+        isblue(c) = blue(c) > 0.8 && red(c) < 0.4 && green(c) < 0.4
+        kw = (; legend = false, grid = false)
+        parent = plot(1:10; lc = :black, kw...)
+        x1, x2, y1, y2 = extent(plot!(parent, 1:3; inset = (1, bbox(0.2, 0.2, 0.2, 0.3)), subplot = 2, lc = :red, kw...), isred)
+        @test 0.2 < x1 < x2 < 0.5
+        @test 0.2 < y1 < y2 < 0.55
+        @test x2 - x1 > 0.1
+        # in the second of two subplots, one of two insets
+        pl = plot(plot(1:10; lc = :black), plot(1:10; lc = :black); kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.5, 0.5, 0.4, 0.4)), subplot = 3, lc = :red, kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.05, 0.05, 0.4, 0.4)), subplot = 4, lc = RGB(0, 0, 1), kw...)
+        x1, x2, y1, y2 = extent(pl, isred)
+        @test 0.7 < x1 < x2 < 1 && 0.4 < y1 < y2 < 0.9
+        x1, x2, y1, y2 = extent(pl, isblue)
+        @test 0.5 < x1 < x2 < 0.8 && y2 < 0.5
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
