@@ -53,10 +53,33 @@ _update_inset_padding!(sp::Subplot) =
     sp.minpad = max.(sp.minpad, isp.minpad)
 end
 
+# the fixed sides of the padding of a subplot, `nothing` for those to measure
+function fixed_padding(sp)
+    istwin(sp) && (sp = sp.parent)
+    sides = (:left, :top, :right, :bottom)
+    # an inset takes its plot area from `inset`
+    padding = sp ∈ sp.plt.inset_subplots ? nothing : sp[Commons._PADDING_ATTR]
+    padding ≡ nothing && return map(_ -> nothing, sides)
+    padding isa NamedTuple && keys(padding) ⊆ sides ||
+        throw(ArgumentError("`$(Commons._PADDING_ATTR)` takes a `NamedTuple` with keys among $sides, got $padding"))
+    return map(side -> get(padding, side, nothing), sides)
+end
+
+# margins go inside the padding, so a fixed side has none
+function free_margins(sp)
+    margins = (sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin])
+    return map((p, m) -> p ≡ nothing ? m : 0mm, fixed_padding(sp), margins)
+end
+
+_fix_padding!(::AbstractLayout) = nothing
+_fix_padding!(sp::Subplot) = sp.minpad = map(something, fixed_padding(sp), sp.minpad)
+
 # leftpad, toppad, rightpad, bottompad
 function _update_min_padding!(layout::GridLayout)
     map(_update_min_padding!, layout.grid)
     map(_update_inset_padding!, layout.grid)
+    # after the insets, so that a twin axis doesn't widen a fixed side
+    foreach(_fix_padding!, layout.grid)
     layout.minpad = compute_minpad(
         layout.grid[:, 1],
         layout.grid[1, :],
