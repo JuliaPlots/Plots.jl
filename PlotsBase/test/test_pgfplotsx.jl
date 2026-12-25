@@ -1195,6 +1195,9 @@ with(:pgfplotsx) do
         @test occursin(title_font, base) && occursin("\\fontsize{28 pt}", fonts2)
         lines = tex(; scaling = (lines = 3,))
         @test occursin("line width={6}", lines) && occursin(title_font, lines)
+        # the ticks, which pgfplots draws at a width of its own
+        width = "line width={$(0.2 * 3)}"
+        @test occursin(width, lines) && !occursin(width, base)
         markers = tex(; scaling = (markers = 2,))
         @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
     end

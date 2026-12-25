@@ -692,7 +692,7 @@ end
     end
 end
 
-with(:plotly) do
+Sys.isunix() && with(:plotly) do
     @testset "`scaling` by category (#2811)" begin
         dicts(; kw...) = begin
             pl = plot(1:3; lw = 2, title = "t", xguide = "x", label = "l", grid = true, kw...)

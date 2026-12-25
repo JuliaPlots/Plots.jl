@@ -603,6 +603,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
 
                 # tick marks
                 tick_color, tick_width = colorbar_tick_line(sp)
+                if tick_width ≡ :auto && get_category_scaling(sp, :lines) != 1
+                    push!(colorbar_style, "$(letter)tick style" => pgfx_width(sp, tick_width, 0.2))
+                end
                 tick_width ≡ :auto || push!(
                     colorbar_style,
                     "$(letter)tick style" => pgfx_linestyle(
@@ -624,6 +627,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
 
                 # border around the bar
                 border_color, border_width = colorbar_border(sp)
+                if border_width ≡ :auto && get_category_scaling(sp, :lines) != 1
+                    push!(colorbar_style, "axis line style" => pgfx_width(sp, border_width, 0.4))  # `thin`
+                end
                 border_width ≡ :auto || push!(
                     colorbar_style,
                     "axis line style" => pgfx_linestyle(
@@ -1482,6 +1488,13 @@ pgfx_bare_axis(sp) = isempty(sp[:title]) && all((:x, :y)) do letter
     axis[:ticks] in (nothing, false, :none) && isempty(PlotsBase.get_guide(axis))
 end
 
+# a width left to pgfplots is only spelled out to scale it
+pgfx_width(sp, w, default) = if w ≡ :auto
+    (lines = get_category_scaling(sp, :lines)) == 1 ? Options() : Options("line width" => lines * default)
+else
+    Options("line width" => pgfx_scaling(sp, :lines) * w)
+end
+
 pgfx_scaling(x::Union{Plot, Subplot, Series}, category) = get_scaling(x, category)
 pgfx_scaling(plotattributes, category) = get_scaling(Series(plotattributes), category)
 
@@ -1789,7 +1802,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         "$(letter)label" => PlotsBase.get_guide(axis),
         "$(letter) tick style" => merge(
             Options("color" => color(tick_color), "opacity" => alpha(tick_color)),
-            (w = axis[:tick_line_width]) ≡ :auto ? Options() : Options("line width" => pgfx_scaling(sp, :lines) * w),
+            pgfx_width(sp, axis[:tick_line_width], 0.2),  # pgfplots draws ticks `very thin`
         ),
         "$(letter) tick label style" => Options(
             "color" => color(tick_color),
