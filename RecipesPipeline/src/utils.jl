@@ -108,7 +108,7 @@ end
 default_extents(::Type{T}) where {T} = (zero(T), one(T))
 
 function Volume(
-        v::Array{T, 3},
+        v::AbstractArray{T, 3},
         x_extents = default_extents(T),
         y_extents = default_extents(T),
         z_extents = default_extents(T),
