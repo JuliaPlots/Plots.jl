@@ -33,6 +33,14 @@ plotattr("size")  # specific attribute example
 For example, `plotattr("levels")` shows the contour levels attribute. To see every
 attribute available to a contour plot, call `plotattr(:Series)` and `plotattr(:Plot)`.
 
+To find an attribute, search the names and descriptions with a string or a `Regex`. `plotattr`
+also describes magic arguments and series types:
+```julia
+plotattr(search = "limit")
+plotattr("marker")
+plotattr("scatter")
+```
+
 !!! note
     Do not forget to enclose the attribute you are attempting to use with double quotes!
 
