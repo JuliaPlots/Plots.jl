@@ -215,6 +215,14 @@ end
         m = MixtureModel([Normal(0, 1), Normal(3, 1)])
         @test length(plot(m)[1].series_list) == 2  # one per component
         @test length(plot(m; components = false)[1].series_list) == 1
+
+        # the components are drawn with their weights
+        c, w = [Normal(0, 1), Normal(4, 2)], [0.2, 0.8]
+        ys(; kw...) = [s[:y] for s in plot(MixtureModel(c, w); kw...)[1].series_list]
+        @test maximum.(ys()) ≈ w .* pdf.(c, mean.(c)) rtol = 1.0e-2
+        @test last.(ys(func = cdf)) ≈ w rtol = 1.0e-3
+        @test last.(ys(func = ccdf)) ≈ [0, 0] atol = 1.0e-3
+        @test maximum(only(ys(components = false))) ≈ maximum(x -> pdf(MixtureModel(c, w), x), 0:0.01:4) rtol = 1.0e-2
         @test length(plot([Normal(), Poisson(3)])[1].series_list) == 2
     end
 end
