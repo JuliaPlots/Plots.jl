@@ -1067,6 +1067,25 @@ function gr_cbar_title_dist(sp, vp, title)
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
 
+# the alpha of what a gradient colorbar stands for, opaque where it varies along the series, or hides it as `graphplot`
+# does with the markers under its nodes
+function gr_colorbar_alpha(series)
+    # in the order in which `get_colorgradient` picks the gradient
+    key = if (st = series[:seriestype]) in (:heatmap, :surface)
+        :fillalpha
+    elseif st ≡ :wireframe
+        :linealpha
+    elseif series[:marker_z] ≢ nothing
+        :markeralpha
+    elseif series[:line_z] ≢ nothing
+        :linealpha
+    else
+        :fillalpha
+    end
+    α = series[key]
+    return α isa AbstractArray || α == 0 ? nothing : α
+end
+
 # from the axes before the colorbar to the far end of its tick labels and title
 function gr_cbar_extent(sp, vp)
     horizontal = gr_cbar_horizontal(sp)
@@ -1111,7 +1130,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
-        gr_set_transparency(_cbar_unique(PlotsBase.uniform_fillalpha.(series), "fill alpha"))
+        gr_set_transparency(_cbar_unique(gr_colorbar_alpha.(series), "alpha"))
         if horizontal
             GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
         else
@@ -1821,7 +1840,7 @@ function gr_add_legend(sp, leg, viewport_area)
 
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
-            clims = gr_clims(sp, series)
+            clims = gr_clims(series[:subplot], series)
             lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
                 get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
