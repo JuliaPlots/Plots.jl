@@ -345,7 +345,6 @@ function _slice_series_attrs!(
 end
 # -----------------------------------------------------------------------------
 
-# the alpha of each cell, laid out as the input `z`, which GR gets transposed
 # transparency makes vector files slow to print, so blend it into an opaque background
 function grid_color(sp, color, α)
     c, bg = plot_color(color, α), plot_color(sp[:background_color_inside])
@@ -355,6 +354,7 @@ function grid_color(sp, color, α)
     return Colors.weighted_color_mean(Colors.alpha(c), RGB{Float64}(c), RGB{Float64}(bg))
 end
 
+# the alpha of each cell, laid out as the input `z`, which GR gets transposed
 function heatmap_alpha(series, z; transposed = false)
     a = series[:fillalpha]
     a isa AbstractMatrix && size(a) == (transposed ? reverse(size(z)) : size(z)) ||
