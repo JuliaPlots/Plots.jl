@@ -1663,15 +1663,6 @@ if ispos(width(bb)) && ispos(height(bb))
     padding[4] = max(padding[4], bottom(bb) - bottom(plotbb))
 end
 
-# how far an outer legend on the right moves a 3D colorbar towards the plot area
-function _py_cbar_beside(sp, legbb)
-    _py_outer_legend_side(sp) ≡ :right && ispos(width(legbb)) || return 0mm
-    cax = sp.attr[:cbar_handle].ax
-    bar = _py_bbox(cax)
-    # the tick labels have the width of the bar, a title reaches further
-    return width(legbb) + max(0mm, right(_py_bbox_axis(cax, :y)) - right(bar) - width(bar))
-end
-
 # set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
 function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
@@ -1820,6 +1811,15 @@ function _py_outer_legend_anchor(sp, side)
     else
         left(pa) + 0.5width(pa), bottom(bb) - sp[:bottom_margin], "lower center"
     end
+end
+
+# how far an outer legend on the right moves a 3D colorbar towards the plot area
+function _py_cbar_beside(sp, legbb)
+    _py_outer_legend_side(sp) ≡ :right && ispos(width(legbb)) || return 0mm
+    cax = sp.attr[:cbar_handle].ax
+    bar = _py_bbox(cax)
+    # the tick labels have the width of the bar, a title reaches further
+    return width(legbb) + max(0mm, right(_py_bbox_axis(cax, :y)) - right(bar) - width(bar))
 end
 
 function _py_add_legend(plt::Plot, sp::Subplot, ax)
