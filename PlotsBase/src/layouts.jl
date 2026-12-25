@@ -53,10 +53,21 @@ _update_inset_padding!(sp::Subplot) =
     sp.minpad = max.(sp.minpad, isp.minpad)
 end
 
+# the sides given by `padding` replace the measured ones
+_fix_padding!(::AbstractLayout) = nothing
+function _fix_padding!(sp::Subplot)
+    padding = sp[:padding]
+    (padding ≡ nothing || is_plot_text(sp) || !is_attr_supported(sp.plt.backend, :padding)) && return nothing
+    sp.minpad = map((side, measured) -> get(padding, side, measured), (:left, :top, :right, :bottom), sp.minpad)
+    return nothing
+end
+
 # leftpad, toppad, rightpad, bottompad
 function _update_min_padding!(layout::GridLayout)
     map(_update_min_padding!, layout.grid)
     map(_update_inset_padding!, layout.grid)
+    # after the insets, so that a twin axis doesn't widen a fixed side
+    foreach(_fix_padding!, layout.grid)
     layout.minpad = compute_minpad(
         layout.grid[:, 1],
         layout.grid[1, :],
@@ -175,8 +186,9 @@ function _fit_plot_title!(layout::GridLayout, available)
     plt.backend isa get(_backendType, :pythonplot, NoneBackend) && return nothing
     lines, size = 1 + count('\n', string(sp[:title])), sp[:title_font_size]
     # a title of one line at the default size keeps the strip of `plot_titlevspan`
+    size *= get_category_scaling(plt, :fonts)
     lines == 1 && size ≤ _plot_defaults[:plot_title_font_size] && return nothing
-    needed = (1.3lines - 0.3) * size * plt[:thickness_scaling] * pt
+    needed = (1.3lines - 0.3) * size * get_thickness_scaling(plt) * pt
     share = max(plt[:plot_titlevspan], min(needed / available, 0.5))
     layout.heights = [share * pct, (1 - share) * pct]
     return nothing
