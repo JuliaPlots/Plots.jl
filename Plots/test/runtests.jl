@@ -9,6 +9,8 @@ const TEST_BACKENDS = NamedTuple(p => Symbol(lowercase(string(p))) for p in TEST
 using Plots
 const PlotsBase = Plots.PlotsBase
 
+println('='^20 * " Plots " * '='^20)
+
 # initialize all backends
 for pkg in TEST_PACKAGES
     @eval begin
