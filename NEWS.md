@@ -268,6 +268,8 @@
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
+- A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
+  `Array` threw a `MethodError`
 - UnicodePlots backend: a `heatmap` shows every cell whatever the coordinates of its grid, where rows and columns came out
   black, as all of `heatmap(10:10:30, 10:10:20, z)`
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
