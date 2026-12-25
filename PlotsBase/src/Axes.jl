@@ -229,7 +229,7 @@ function _clip_to_window(g, a, lo, hi, path)
     return gv, av
 end
 
-# the extrema of the points of paths and scatters inside the window of the other axis (and of the segments
+# the extrema of the points of paths, steps and scatters inside the window of the other axis (and of the segments
 # crossing it), the other series counting as a whole
 function fit_visible_extrema(sp, axis, letter)
     win = _visible_window(sp, axis, letter)
@@ -241,9 +241,13 @@ function fit_visible_extrema(sp, axis, letter)
         for series in series_list(sp)
             pa = series.plotattributes
             st = pa[:seriestype]
-            g, a = pa[oletter], pa[letter]
-            if st in (:path, :scatter) && g isa AVec{<:Number} && a isa AVec{<:Number} && length(g) == length(a)
-                gv, av = _clip_to_window(g, a, lo, hi, st ≡ :path)
+            x, y = pa[:x], pa[:y]
+            if st in (:path, :scatter, :steppre, :stepmid, :steppost) &&
+                    x isa AVec{<:Number} && y isa AVec{<:Number} && length(x) == length(y)
+                # a backend with native steps still has the given points
+                st in (:path, :scatter) || ((x, y) = PlotsBase.step_points(st, x, y))
+                g, a = letter ≡ :x ? (y, x) : (x, y)
+                gv, av = _clip_to_window(g, a, lo, hi, st ≢ :scatter)
                 pa = copy(pa)
                 pa[oletter], pa[letter] = gv, av
             end

@@ -240,12 +240,16 @@ function make_steps(x::AbstractArray, st, even)
 end
 make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
 
+step_points(st, x, y) =
+    st ≡ :steppre ? (make_steps(x, :post, false), make_steps(y, :pre, false)) :
+    st ≡ :stepmid ? (make_steps(x, :mid, true), make_steps(y, :post, true)) :
+    (make_steps(x, :pre, false), make_steps(y, :post, false))
+
 @nospecialize
 
 # create a path from steps
 @recipe function f(::Type{Val{:steppre}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :post, false)
-    plotattributes[:y] = make_steps(y, :pre, false)
+    plotattributes[:x], plotattributes[:y] = step_points(:steppre, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -276,8 +280,7 @@ end
 
 # create a path from steps
 @recipe function f(::Type{Val{:stepmid}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :mid, true)
-    plotattributes[:y] = make_steps(y, :post, true)
+    plotattributes[:x], plotattributes[:y] = step_points(:stepmid, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -308,8 +311,7 @@ end
 
 # create a path from steps
 @recipe function f(::Type{Val{:steppost}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :pre, false)
-    plotattributes[:y] = make_steps(y, :post, false)
+    plotattributes[:x], plotattributes[:y] = step_points(:steppost, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
