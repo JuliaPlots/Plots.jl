@@ -182,6 +182,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
+  a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
