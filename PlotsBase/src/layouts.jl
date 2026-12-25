@@ -130,6 +130,7 @@ function update_child_bboxes!(layout::GridLayout, minimum_perimeter = [0mm, 0mm,
     @assert total_plotarea_vertical > 0mm
 
     # recompute widths/heights
+    _fit_plot_title!(layout, total_plotarea_vertical)
     layout.widths = recompute_lengths(layout.widths)
     layout.heights = recompute_lengths(layout.heights)
 
@@ -162,6 +163,30 @@ function update_child_bboxes!(layout::GridLayout, minimum_perimeter = [0mm, 0mm,
         update_child_bboxes!(child, min_child_perim)
     end
     return
+end
+
+# the strip of the plot title grows with the lines and the font size of the title
+function _fit_plot_title!(layout::GridLayout, available)
+    sp = first(layout.grid)
+    (sp isa Subplot && get(sp.attr, :plot_text, nothing) ≡ :title) || return nothing
+    plt = sp.plt
+    layout.heights = [plt[:plot_titlevspan] * pct, (1 - plt[:plot_titlevspan]) * pct]
+    # PythonPlot makes room for the title as padding
+    plt.backend isa get(_backendType, :pythonplot, NoneBackend) && return nothing
+    lines, size = 1 + count('\n', string(sp[:title])), sp[:title_font_size]
+    # a title of one line at the default size keeps the strip of `plot_titlevspan`
+    lines == 1 && size ≤ _plot_defaults[:plot_title_font_size] && return nothing
+    needed = (1.3lines - 0.3) * size * plt[:thickness_scaling] * pt
+    share = max(plt[:plot_titlevspan], min(needed / available, 0.5))
+    layout.heights = [share * pct, (1 - share) * pct]
+    return nothing
+end
+
+# a top margin wider than the default one also goes above the plot title
+function _plot_title_margin(plt)
+    isempty(plt[:plot_title]) && return 0mm
+    margin = minimum(sp -> sp[:top_margin], filter(!is_plot_text, plt.subplots))
+    return max(0mm, margin - Commons._subplot_defaults[:margin])
 end
 
 # an inset placed by data coordinates of its parent, `(x = (x1, x2), y = (y1, y2))`
