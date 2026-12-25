@@ -1281,6 +1281,12 @@ end
 
 # ---------------------------------------------------------------------------
 # lens! - magnify a region of a plot
+
+# where a value is on an axis, which keeps categories at positions of their own
+function axis_position(axis, v)
+    i = get(axis[:discrete_map], v, nothing)
+    return i ≡ nothing ? v : axis[:continuous_values][i]
+end
 lens!(args...; kwargs...) = plot!(args...; seriestype = :lens, kwargs...)
 export lens!
 @recipe function f(::Type{Val{:lens}}, plt::AbstractPlot)  # COV_EXCL_LINE
@@ -1308,8 +1314,8 @@ export lens!
         bby = bby1 + height(inset_bbox).value * (yls2 - yls1) / 2 * (sp[:yaxis][:flip] ? -1 : 1)
     end
     lens_index = last(plt.subplots)[:subplot_index] + 1
-    x1, x2 = plotattributes[:x]
-    y1, y2 = plotattributes[:y]
+    x1, x2 = map(v -> axis_position(sp[:xaxis], v), plotattributes[:x])
+    y1, y2 = map(v -> axis_position(sp[:yaxis], v), plotattributes[:y])
     xs1, xs2 = RecipesPipeline.scale_func(xscale).((x1, x2))
     ys1, ys2 = RecipesPipeline.scale_func(yscale).((y1, y2))
 
@@ -1360,6 +1366,14 @@ export lens!
             primary := false
             xlims := (x1, x2)
             ylims := (y1, y2)
+            # the inset has no categories of its own, it takes the labels of those it shows
+            for (letter, v1, v2) in ((:x, x1, x2), (:y, y1, y2))
+                axis = sp[get_attr_symbol(letter, :axis)]
+                isempty(axis[:discrete_values]) && continue
+                shown = findall(v -> min(v1, v2) ≤ v ≤ max(v1, v2), axis[:continuous_values])
+                plotattributes[get_attr_symbol(letter, :ticks)] =
+                    (axis[:continuous_values][shown], discrete_labels(axis[:discrete_values][shown], axis[:formatter]))
+            end
             ()
         end
     end
