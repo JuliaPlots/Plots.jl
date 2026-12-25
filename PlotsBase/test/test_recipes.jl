@@ -636,6 +636,49 @@ end
     end
 end
 
+@testset "Heatmap of long data (#5493)" begin
+    x, y = ["b", "a", "b", "a", "c"], [2, 1, 1, 2, 1]
+    s = heatmap(x, y, 1:5)[1][1]
+    @test isequal(s[:z].surf, [3.0 2.0 5.0; 1.0 4.0 NaN])
+    @test s[:x] == heatmap(["b", "a", "c"], 1:2, zeros(2, 3))[1][1][:x]
+    @test s[:y] == [1, 2]
+
+    # numbers in ascending order, rows without a position are left out
+    s = heatmap([3, 1, NaN, 1, 3], [20, 10, 10, 20, 10], 1:5)[1][1]
+    @test s[:x] == [1, 3] && s[:y] == [10, 20]
+    @test s[:z].surf == [2 5; 4 1]
+
+    D = PlotsBase.Dates
+    days = D.Date(2024, 1, 1) .+ D.Day.([1, 0, 1, 0])
+    s = heatmap(days, [1, 1, 2, 2], 1:4)[1][1]
+    @test s[:x] == D.value.(days[[2, 1]])
+    @test s[:z].surf == [2 1; 4 3]
+
+    # a matrix for each group
+    pl = heatmap([1, 2, 3, 4], [1, 1, 1, 1], 1:4; group = [1, 1, 2, 2])
+    @test [s[:z].surf for s in pl.series_list] == [[1 2], [3 4]]
+
+    @test_throws "more than one value at x = 1.0, y = 2.0" heatmap([1, 1], [2, 2], [3, 4])
+    @test_throws "a grid of 4000 × 4000 cells" heatmap(1:4000, 1:4000, 1:4000)
+end
+
+@testset "Contours and wireframes of long data (#5493)" begin
+    x, y = [2, 1, 3, 1, 3, 2], [1, 2, 1, 1, 2, 2]
+    z = 10 .* y .+ x
+    for f in (contour, contourf, wireframe)
+        s = f(x, y, z)[1][1]
+        @test s[:x] == [1, 2, 3] && s[:y] == [1, 2]
+        @test s[:z].surf == [11 12 13; 21 22 23]
+    end
+    lines(args...) = contour3d(args...)[1][1][:z]
+    @test isequal(lines(x, y, z), lines(1:3, 1:2, [11 12 13; 21 22 23]))
+    # points which fill no grid, or only part of one, are left as they are, as are surfaces
+    for (f, i) in ((contour, 1:5), (contour, [1, 1, 2, 3, 4, 5]), (wireframe, 1:5), (surface, 1:6))
+        s = f(x[i], y[i], z[i])[1][1]
+        @test s[:x] == x[i] && s[:z] == z[i]
+    end
+end
+
 @testset "fillrange with dates" begin
     D = PlotsBase.Dates
     d, f = D.Date.(2022:2023), [D.Date(2021, 1, 1), D.Date(2022, 1, 1)]
