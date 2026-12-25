@@ -525,11 +525,12 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 if hascolorbar(series)
                     cg = get_colorgradient(series)
                     cm = pgfx_colormap(cg)
-                    PGFPlotsX.push_preamble!(
-                        pgfx_plot.the_plot,
-                        "\\pgfplotsset{\ncolormap={plots$(sp.attr[:subplot_index])}{$cm},\n}",
+                    # defined by the axis, so that the file needs no preamble of its own plot
+                    push!(
+                        axis_opt,
+                        "colormap" => "{plots$(sp.attr[:subplot_index])}{$cm}",
+                        "colormap name" => "plots$(sp.attr[:subplot_index])",
                     )
-                    push!(axis_opt, "colormap name" => "plots$(sp.attr[:subplot_index])")
                     if cg isa PlotUtils.CategoricalColorGradient
                         push!(
                             axis_opt,
