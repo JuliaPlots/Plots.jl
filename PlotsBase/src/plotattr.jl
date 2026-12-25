@@ -32,23 +32,19 @@ function _search_attributes(pattern)
 end
 
 function _print_magic(attr::Symbol)
-    attrtype = if attr in Commons._magic_series_attrs
-        "Series"
-    elseif attr in Commons._magic_subplot_attrs
-        "Subplot"
-    else
-        "Axis"
-    end
+    components = Commons._magic_components[attr]
+    # the fonts of the plot labels set plot attributes, though they are listed as subplot ones
+    attrtype = findfirst(defaults -> haskey(defaults, first(components)), _attribute_defaults)
     al = Commons.aliases(attr)
     return println(
         ":$attr\n\n",
         "Magic argument, takes one value or a tuple of values, each assigned by its type and value, ",
         "or a named tuple of the attributes it sets:\n\n",
-        join(("- " * _argument_description(c) for c in Commons._magic_components[attr]), '\n'),
+        join(("- " * _argument_description(c) for c in components), '\n'),
         "\n\n",
         isempty(al) ? "" : "Aliases: $(Tuple(al)).\n\n",
         "`$attrtype` attribute.",
-        attrtype == "Axis" ? " Prefix it with `x`, `y` or `z` to set a single axis." : "",
+        attrtype ≡ :Axis ? " Prefix it with `x`, `y` or `z` to set a single axis." : "",
     )
 end
 

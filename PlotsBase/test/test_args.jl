@@ -310,6 +310,7 @@ end
     @test occursin("`markershape::", printed("marker"))
     @test occursin("`Series` attribute.", printed("marker"))
     @test occursin("`Subplot` attribute.", printed("titlefont"))
+    @test occursin("`Plot` attribute.", printed("plot_titlefont"))
     @test occursin("single axis", printed("xaxis"))
 
     # series types print the docstring of their shorthand
