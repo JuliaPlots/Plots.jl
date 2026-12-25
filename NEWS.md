@@ -409,6 +409,8 @@
   stayed linear (#6171)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
+- `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
+- `test_examples` works with only `Plots` installed, where it needed `PlotsBase` and `Random` too (#6438)
 - Gaston backend: the debug mode prints the settings and plot lines of each subplot, where it threw a `FieldError`
   (#6171)
 - `set_default_backend!(:plotly)` sets the default backend, where it warned that the package `nothing` is not
