@@ -692,8 +692,25 @@ end
 end
 
 @testset "interaction" begin
-    dv = dataviewer(iris)
-    @test true
+    with(:gr) do
+        dv = dataviewer(iris)
+        dv[:x][] = [:SepalLength]
+        dv[:plot_type][] = StatsPlots.histogram
+        dv[:plot_button][] = 1
+        bins = map((3, 80)) do nbins
+            dv[:nbins][] = nbins
+            sleep(1)  # the slider is throttled
+            length(dv.output[].series_list[1][:x])
+        end
+        @test bins[1] < bins[2]
+        dv[:x][] = [:SepalLength, :SepalWidth]
+        dv[:plot_type][] = StatsPlots.plot
+        dv[:plot_button][] = 2
+        @test [s[:label] for s in dv.output[].series_list] == ["SepalLength", "SepalWidth"]
+        io = IOBuffer()
+        show(io, MIME("image/png"), dv.output[])
+        @test position(io) > 0
+    end
 end
 
 @testset "boxplot" begin
