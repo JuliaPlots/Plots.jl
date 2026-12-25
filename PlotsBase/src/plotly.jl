@@ -429,8 +429,19 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         haskey(ax, :range) ? (ax[:range] = reverse(ax[:range])) : (ax[:autorange] = "reversed")
     end
 
+    if !RecipesPipeline.is3d(sp) && any(s -> any(plotly_unbounded, series_list(s)), axis.sps)
+        # lines and spans are drawn far past the limits, which autoscaling is not to take in
+        ex = axis[:extrema]
+        ax[:autorangeoptions] =
+            KW(:clipmin => min(lims[1], ex.emin), :clipmax => max(lims[2], ex.emax))
+    end
+
     return ax
 end
+
+plotly_unbounded(series) =
+    series[:seriestype] ≡ :straightline ||
+    (series[:seriestype] ≡ :shape && (any(isinf, series[:x]) || any(isinf, series[:y])))
 
 # the keys of a cartesian axis which plotly reads on a polar one
 const _plotly_polaraxis_keys = (
