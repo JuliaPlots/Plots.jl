@@ -1294,8 +1294,10 @@ export lens!
     yl1, yl2 = ylims(sp)
     # the center and size of the inset in scaled data coordinates
     if inset_bbox isa NamedTuple
-        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_bbox.x)...)
-        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_bbox.y)...)
+        inset_x = map(v -> data_value(sp[:xaxis], v), inset_bbox.x)
+        inset_y = map(v -> data_value(sp[:yaxis], v), inset_bbox.y)
+        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_x)...)
+        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_y)...)
         bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
     else
         xls1, xls2 = RecipesPipeline.scale_func(xscale).((xl1, xl2))

@@ -536,3 +536,17 @@ end
     x, y, z, label = PlotsBase.locate_annotation(pl[1], only(pl[1][:annotations])...)
     @test (x, y, z, label.str) == (1.5, 1.5, 1.5, "a")
 end
+
+@testset "an inset in data coordinates at quantities" begin
+    function rect(x, y)
+        pl = plot((1:10)m, (1:10)s)
+        plot!(pl, 1:3; inset = (1, (; x, y)), subplot = 2)
+        r = PlotsBase.inset_rect(pl[2])
+        return [f(r).value for f in (PlotsBase.left, PlotsBase.top, PlotsBase.width, PlotsBase.height)]
+    end
+    @test rect((200cm, 4m), (6s, 9s)) ≈ rect((2, 4), (6, 9))
+    @test_throws DimensionError rect((2s, 4s), (6s, 9s))
+    pl = plot((1:10)m, (1:10)s)
+    lens!(pl, [2m, 4m], [2s, 4s]; inset = (1, (x = (500cm, 9m), y = (2s, 6s))), subplot = 2)
+    @test PlotsBase.width(PlotsBase.inset_rect(pl[2])).value ≈ 4 / -(reverse(PlotsBase.xlims(pl[1]))...)
+end
