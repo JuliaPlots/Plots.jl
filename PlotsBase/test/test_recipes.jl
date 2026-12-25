@@ -628,6 +628,8 @@ end
         @test s[:x] == [1, 2, 3] && s[:y] == [1, 2]
         @test s[:z].surf == [11 12 13; 21 22 23]
     end
+    lines(args...) = contour3d(args...)[1][1][:z]
+    @test isequal(lines(x, y, z), lines(1:3, 1:2, [11 12 13; 21 22 23]))
     # points which fill no grid, or only part of one, are left as they are, as are surfaces
     for (f, i) in ((contour, 1:5), (contour, [1, 1, 2, 3, 4, 5]), (wireframe, 1:5), (surface, 1:6))
         s = f(x[i], y[i], z[i])[1][1]
