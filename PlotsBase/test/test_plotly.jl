@@ -81,10 +81,10 @@ Sys.isunix() && with(:plotly) do
             x = layout(pl)[:legend][:x]
             @test x > PlotsBase.plotly_series(pl)[1][:colorbar][:x] + 80 / 600
         end
-        # and beyond a right axis
-        pl = plot(1:5; label = "a", legend = :outerright, ymirror = true, ylabel = "right")
+        # and beyond a right axis, here with wide tick labels
+        pl = plot(10_000:10_000:50_000; label = "a", legend = :outerright, ymirror = true, ylabel = "right")
         l = layout(pl)
-        @test l[:legend][:x] > l[:xaxis][:domain][2] + 25 / 600
+        @test l[:legend][:x] > l[:xaxis][:domain][2] + 55 / 600
         @test l[:yaxis][:title][:standoff] == 2
         pl = plot(1:5; label = "a", legend = :outerright)
         plot!(twinx(pl), 10:10:50; label = "b", ylabel = "right")
