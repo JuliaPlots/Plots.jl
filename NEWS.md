@@ -450,6 +450,8 @@
   them over the data and failed in LaTeX on those beyond `clims`
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
+- StatsPlots: the components of a mixture distribution are scaled by their weights, so that they fit a normalized
+  histogram of the data, where each was drawn as a distribution of its own (#5410)
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
   `:both` link the rows or columns of side by side layouts of the same shape, where only the subplots of the outer
   layout were linked (#4934)

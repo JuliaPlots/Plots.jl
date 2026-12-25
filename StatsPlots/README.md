@@ -313,6 +313,15 @@ bar!(dist, func=cdf, alpha=0.3)
 
 ![](https://cloud.githubusercontent.com/assets/933338/16718720/729b6fea-46f0-11e6-9bff-fdf2541ce305.png)
 
+A mixture is drawn as its components, each scaled by its weight, or as a whole with `components=false`:
+
+```julia
+mix = MixtureModel([Normal(0, 1), Normal(4, 2)], [0.2, 0.8])
+histogram(rand(mix, 10_000), normalize=true, linewidth=0, label="data")
+plot!(mix, linewidth=2)
+plot!(mix, components=false, linewidth=2, label="mixture")
+```
+
 ### Quantile-Quantile plots
 
 The `qqplot` function compares the quantiles of two distributions, and accepts either a vector of sample values or a `Distribution`. The `qqnorm` is a shorthand for comparing a distribution to the normal distribution. If the distributions are similar the points will be on a straight line.
