@@ -394,27 +394,36 @@ function _decimate_heatmap!(plotattributes::AKW, sp::Subplot)
     xe, ye = heatmap_edges(x, sp[:xaxis][:scale], y, sp[:yaxis][:scale], (ny, nx))
     logz = sp[:colorbar_scale] in Commons._log_scales
     shown(v) = !isnan(v) && (!logz || v > 0)
-    if f ≡ nothing
-        vals = filter(shown, vec(z.surf))
-        lo, hi = isempty(vals) ? (NaN, NaN) : extrema(vals)
-        mid = isempty(vals) ? NaN : Statistics.median!(vals)
-        # the value farthest from the median, the extremes of all of `z` first, which keeps the color limits
-        f = v -> argmax(w -> (w == lo || w == hi, abs(w - mid)), v)
-    end
+    f ≡ nothing && (f = _farthest_from_median(filter(shown, vec(z.surf))))
     kx, ky = cld(nx, n), cld(ny, n)
-    zs = fill(float(eltype(z.surf))(NaN), cld(ny, ky), cld(nx, kx))
-    vals = eltype(z.surf)[]
+    zs = _reduce_blocks(f, shown, z.surf, ky, kx)
+    plotattributes[:x], plotattributes[:y] = [xe[1:kx:nx]; xe[end]], [ye[1:ky:ny]; ye[end]]
+    plotattributes[:z] = Surface(zs)
+    return
+end
+
+# the value farthest from the median of all `vals`, their extremes first, which keeps the color limits
+function _farthest_from_median(vals)
+    isempty(vals) && return first
+    lo, hi = extrema(vals)
+    mid = Statistics.median!(vals)
+    return v -> argmax(w -> (w == lo || w == hi, abs(w - mid)), v)
+end
+
+# `f` of the `shown` values of each block of `ky` × `kx` cells, `NaN` for a block without any
+function _reduce_blocks(f, shown, z::AbstractMatrix, ky, kx)
+    ny, nx = size(z)
+    zs = fill(float(eltype(z))(NaN), cld(ny, ky), cld(nx, kx))
+    vals = eltype(z)[]
     for J in axes(zs, 2), I in axes(zs, 1)
         empty!(vals)
         for j in ((J - 1) * kx + 1):min(J * kx, nx), i in ((I - 1) * ky + 1):min(I * ky, ny)
-            v = z.surf[begin + i - 1, begin + j - 1]
+            v = z[begin + i - 1, begin + j - 1]
             shown(v) && push!(vals, v)
         end
         isempty(vals) || (zs[I, J] = f(vals))
     end
-    plotattributes[:x], plotattributes[:y] = [xe[1:kx:nx]; xe[end]], [ye[1:ky:ny]; ye[end]]
-    plotattributes[:z] = Surface(zs)
-    return
+    return zs
 end
 
 # TODO: Should some of this logic be moved to RecipesPipeline ?

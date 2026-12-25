@@ -352,7 +352,8 @@ narrow peak may vanish. With `decimate = n` it is drawn in at most `n` cells per
 side, each in the value of its block of cells farthest from the median of `z`,
 so that peaks and dips stay. `decimate = (n, f)` gives each block the value of
 `f` instead, as `maximum`, `minimum` or `Statistics.mean`, over its values which
-are not `NaN`:
+are not `NaN`. The last block of a side is smaller when its cells do not divide
+evenly, and GR then ignores `fillalpha`, as for any uneven heatmap:
 
 ```julia
 z = abs.(randn(3, 5000)) ./ 20
