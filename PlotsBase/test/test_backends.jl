@@ -43,6 +43,11 @@ end
 
         pl = bar(randn(10))
         @test show(io, pl) isa Nothing
+        # no marker on the bars, but their annotations are written
+        str = sprint(show, MIME("text/plain"), bar(1:3; series_annotations = ["one", "two", "three"]))
+        @test !occursin('⚬', str)
+        @test !occursin('⚬', sprint(show, MIME("text/plain"), bar(1:3)))
+        @test all(a -> occursin(a, str), ("one", "two", "three"))
 
         # a `Shape` marker falls back to a circle
         circles = sprint(show, MIME("text/plain"), scatter(1:3; markershape = :circle))
@@ -225,6 +230,16 @@ end
     end
 end
 
+@testset "PythonPlot draws the pixel marker at the size of a pixel" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter(1:3; markershape = :pixel, markersize = 8)
+        show(IOBuffer(), MIME("image/png"), pl)
+        dots = first(pl[1][1][:serieshandle])
+        @test only(PythonPlot.pyconvert(Vector{Float64}, dots.get_sizes())) < 1
+        @test only(PythonPlot.pyconvert(Vector{Float64}, dots.get_linewidths())) == 0
+    end
+end
+
 @testset "PythonPlot fills a heatmap with a single color" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(2, 3); c = :blue)
@@ -289,6 +304,23 @@ end
         svg = sprint(show, MIME("image/svg+xml"), plot(1:5, 1:5; ribbon = [1, 1, NaN, 1, 1], legend = false))
         @test count(r"<path[^>]*fill-opacity=\"0.5\"", svg) == 2
     end
+end
+
+@testset "GR draws the start of a text too long for GKS (#2318)" begin
+    with(:gr) do
+        pl = plot(1:3; xlabel = "word "^100)
+        err = mktemp() do path, io
+            redirect_stderr(() -> show(IOBuffer(), MIME("image/png"), pl), io)
+            flush(io)
+            read(path, String)
+        end
+        @test !occursin("too long", err)
+    end
+    cut = Base.get_extension(PlotsBase, :GRExt).gr_cut_lines
+    @test cut("a"^499) == "a"^499
+    @test cut("a"^600 * "\nb") == "a"^499 * "\nb"
+    # whole characters only
+    @test cut("é"^300) == "é"^249
 end
 
 @testset "GR takes the alpha of a marker color (#3144)" begin
@@ -423,6 +455,24 @@ end
         # no ticks, no spokes either
         @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
         @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
+    end
+end
+
+@testset "GR draws the guides of a polar plot" begin
+    with(:gr) do
+        polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
+        @test polar(; xlabel = "a") != polar(; xlabel = "b")
+        @test polar(; ylabel = "a") != polar(; ylabel = "b")
+        @test polar(; xlabel = "a") != polar(; xlabel = "a", xguide_position = :top)
+        @test polar(; ylabel = "a") != polar(; ylabel = "a", yguide_position = :right)
+        # room for long angle labels next to the y guide
+        function left(; kw...)
+            pl = plot(1:3; proj = :polar, kw...)
+            show(devnull, MIME("image/png"), pl)
+            return pl[1].minpad[1]
+        end
+        room(labels) = (xticks = (0:(π / 2):(3π / 2), labels); left(; xticks, ylabel = "a") - left(; xticks))
+        @test room(["east end", "north end", "western side", "south end"]) > 2 * room(["a", "b", "c", "d"])
     end
 end
 
@@ -684,6 +734,14 @@ end
         dashed = [parse.(Float64, split(m[1], r"[ ,]+"; keepempty = false)) for m in eachmatch(r"stroke-dasharray=\"[^\"]*\" points=\"([^\"]*)\"", svg)]
         # only the line itself, not a second dashed shaft from the head
         @test count(p -> hypot(p[3] - p[1], p[4] - p[2]) > 1, dashed) == 1
+    end
+end
+
+@testset "GR keeps the color of the outer circle of a polar plot" begin
+    with(:gr) do
+        # the many colors of the markers once took the color index of the circle
+        pl = plot(scatter(1:20; marker_z = 1:20), plot(1:3; proj = :polar))
+        @test occursin("#eeeeee", sprint(show, MIME("image/svg+xml"), pl))
     end
 end
 
@@ -954,6 +1012,27 @@ end
     end
 end
 
+@testset "GR fades a gradient colorbar by the alpha of what it stands for" begin
+    with(:gr) do
+        # not svg, where GR leaves the alpha of the colorbar out
+        png_(pl) = sprint(show, MIME("image/png"), pl)
+        line(; kw...) = png_(plot(1:5; line_z = 1:5, legend = false, kw...))
+        markers(; kw...) = png_(scatter(1:5; marker_z = 1:5, legend = false, kw...))
+        # the fill alpha is not that of lines and markers
+        @test line(fillalpha = 0.2) == line()
+        @test markers(fillalpha = 0.2) == markers()
+        # nothing but the colorbar is drawn here
+        bare = (; markersize = 0, markerstrokewidth = 0)
+        both = (; marker_z = 1:5, shape = :circle, linewidth = 0, bare...)
+        @test line(linewidth = 0, linealpha = 0.2) != line(linewidth = 0)
+        @test markers(; markeralpha = 0.2, bare...) != markers(; bare...)
+        # hidden markers keep their colorbar
+        @test markers(; markeralpha = 0, bare...) == markers(; bare...)
+        # the gradient is that of the markers where a series has both
+        @test line(; markeralpha = 0.2, both...) != line(; both...)
+    end
+end
+
 @testset "GR puts an outer legend beyond the colorbar on the same side" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -1047,6 +1126,22 @@ end
         end
         @test startswith(out, "\e]1337;File=inline=1;")
         @test startswith(String(PlotsBase.Base64.base64decode(match(r":([^:]+)\a", out)[1])), "%PDF")
+    end
+end
+
+@testset "Plotly draws a volume (#3194)" begin
+    with(:plotly) do
+        pl = plot(collect(reshape(1:24, 2, 3, 4)), (0, 1), (0, 2), (0, 3))
+        trace = only(PlotsBase.Plotly.plotly_series(pl))
+        @test trace[:type] == "volume"
+        @test trace[:x][1:13] == [fill(0, 12); 1]
+        @test trace[:y][1:5] == [0, 0, 0, 0, 1]
+        @test trace[:z][1:5] == [0, 1, 2, 3, 0]
+        @test trace[:value][1:5] == [1, 7, 13, 19, 3]
+        @test !trace[:showlegend] && !trace[:showscale]
+        @test PlotsBase.xlims(pl) == (0, 1)
+        thin = plot(rand(1, 3, 4); seriestype = :volume)
+        @test only(PlotsBase.Plotly.plotly_series(thin))[:x] == zeros(12)
     end
 end
 
@@ -1737,6 +1832,37 @@ end
     end
 end
 
+@testset "Gaston draws an inset in its bbox" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        # the sides of the pixels of one color, as fractions of the image
+        function extent(pl, drawn)
+            fn = tempname() * ".png"
+            png(pl, fn)
+            img = FileIO.load(fn)
+            found = findall(drawn, img)
+            (top, left), (bottom, right) = Tuple.(extrema(found))
+            h, w = size(img)
+            return [left / w, right / w, top / h, bottom / h]
+        end
+        isred(c) = red(c) > 0.8 && green(c) < 0.4 && blue(c) < 0.4
+        isblue(c) = blue(c) > 0.8 && red(c) < 0.4 && green(c) < 0.4
+        kw = (; legend = false, grid = false)
+        parent = plot(1:10; lc = :black, kw...)
+        x1, x2, y1, y2 = extent(plot!(parent, 1:3; inset = (1, bbox(0.2, 0.2, 0.2, 0.3)), subplot = 2, lc = :red, kw...), isred)
+        @test 0.2 < x1 < x2 < 0.5
+        @test 0.2 < y1 < y2 < 0.55
+        @test x2 - x1 > 0.1
+        # in the second of two subplots, one of two insets
+        pl = plot(plot(1:10; lc = :black), plot(1:10; lc = :black); kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.5, 0.5, 0.4, 0.4)), subplot = 3, lc = :red, kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.05, 0.05, 0.4, 0.4)), subplot = 4, lc = RGB(0, 0, 1), kw...)
+        x1, x2, y1, y2 = extent(pl, isred)
+        @test 0.7 < x1 < x2 < 1 && 0.4 < y1 < y2 < 0.9
+        x1, x2, y1, y2 = extent(pl, isblue)
+        @test 0.5 < x1 < x2 < 0.8 && y2 < 0.5
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
@@ -1818,6 +1944,25 @@ end
     end
 end
 
+@testset "GR makes room for a guide across the plot from its tick labels" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        # the room taken before a colorbar and before an outer legend
+        function rooms(letter, side; kw...)
+            pl = scatter(1:3; marker_z = 1:3, kw...)
+            PlotsBase.prepare_output(pl)
+            return GRExt.gr_side_axes_width(pl[1], side), GRExt.gr_axes_side_extent(pl[1], letter, side)
+        end
+        @test all(>(0), rooms(:y, :right; ylabel = "y", yguide_position = :right))
+        @test all(>(0), rooms(:x, :top; xlabel = "x", xguide_position = :top))
+        @test rooms(:y, :right; yguide_position = :right) == (0, 0)
+        # the tick labels keep theirs on the other side
+        @test all(>(0), rooms(:y, :left; ylabel = "y", yguide_position = :right))
+        mirrored = rooms(:y, :right; ylabel = "y", ymirror = true)
+        @test all(0 .< rooms(:y, :right; ylabel = "y", ymirror = true, yguide_position = :left) .< mirrored)
+    end
+end
+
 @testset "PythonPlot colorbar_ticks = false hides the colorbar ticks (#4659)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for ticks in (false, :none)
@@ -1887,6 +2032,58 @@ end
     end
 end
 
+@testset "an inset in data coordinates follows the plot area as drawn (#2359)" begin
+    # a colorbar and an aspect ratio narrow the plot area of the parent
+    function inset(; kw...)
+        pl = plot(1:10; xlims = (0, 10), ylims = (0, 10), zcolor = 1:10, m = :circle, colorbar = true, kw...)
+        plot!(pl, 1:3; inset = (1, (x = (2, 4), y = (5, 8))), subplot = 2)
+        PlotsBase.prepare_output(pl)
+        return pl
+    end
+    expected(p) = [p[1] + 0.2 * p[3], p[2] + 0.5 * p[4], 0.2 * p[3], 0.3 * p[4]]
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        for kw in ((;), (; aspect_ratio = 2))
+            pl = inset(; kw...)
+            w, h = pl[:size] .* PlotsBase.px
+            canvas = GRExt.GRViewport(0.0, 1.0, 0.0, h / w)
+            vp(sp) = (v = first(GRExt.gr_plotarea_viewport(sp, w, h, canvas)); [v.xmin, v.ymin, v.xmax - v.xmin, v.ymax - v.ymin])
+            @test vp(pl[2]) ≈ expected(vp(pl[1]))
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = inset()
+        sprint(show, MIME("image/png"), pl)
+        position(sp) = PythonPlot.pyconvert(Vector{Float64}, sp.o.get_position(original = false).bounds)
+        @test position(pl[2]) ≈ expected(position(pl[1]))
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        pl = inset()
+        PlotsBase._update_plot_object(pl)
+        parent, child = Base.get_extension(PlotsBase, :PGFPlotsXExt).pgfx_axes(pl.o)
+        # an axis in mm from the bottom left, `yshift` being that of its top
+        function position(axis)
+            v(key) = parse(Float64, chopsuffix(axis.options[key], "mm"))
+            return [v("xshift"), v("yshift") - v("height"), v("width"), v("height")]
+        end
+        @test position(child) ≈ expected(position(parent))
+        @test all(a -> haskey(a.options, "scale only axis"), (parent, child))
+        # a twin of the parent keeps to its size
+        pl = plot(1:3)
+        plot!(twinx(pl), 3:-1:1)
+        plot!(pl, 1:3; inset = (1, (x = (1, 2), y = (1, 2))), subplot = 3)
+        @test count("scale only axis", sprint(show, MIME("application/x-tex"), pl)) == 3
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotly) do
+        layout = PlotsBase.plotly_layout(inset())
+        function position(i)
+            (x0, x1), (y0, y1) = layout[Symbol(:xaxis, i)][:domain], layout[Symbol(:yaxis, i)][:domain]
+            return [x0, y0, x1 - x0, y1 - y0]
+        end
+        @test position(2) ≈ expected(position(1))
+    end
+end
+
 @testset "texts of contour labels (#4531)" begin
     z = [x + y for x in 1:10, y in 1:10]
     clab(contour_labels) = contour(1:10, 1:10, z; levels = [5, 10, 15], contour_labels)
@@ -1916,6 +2113,17 @@ end
         PlotsBase.prepare_output(pl)
         @test PythonPlot.pyconvert(Any, pl[1].o.get_legend()) ≡ nothing
         @test PythonPlot.pyconvert(Vector{String}, [t.get_text() for t in pl[2].o.get_legend().get_texts()]) == ["a", "b"]
+    end
+end
+
+@testset "legend of twins with a series colored by values" begin
+    for be in (:gr, :pythonplot)
+        be ≡ :pythonplot && !haskey(TEST_BACKENDS, :PythonPlot) && continue
+        with(be) do
+            pl = scatter(1:3; marker_z = 1:3, label = "a")
+            plot!(twinx(pl), 3:-1:1; label = "b")
+            @test sprint(show, MIME("image/png"), pl) isa String
+        end
     end
 end
 

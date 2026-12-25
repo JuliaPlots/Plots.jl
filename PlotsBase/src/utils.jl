@@ -48,38 +48,7 @@ end
 float_extended_type(x::AbstractArray{T}) where {T} = Union{T, Float64}
 float_extended_type(x::AbstractArray{Real}) = Float64
 
-function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
-    pkg = plt.backend
-    globalIndex = plotattributes[:series_plotindex]
-    plotIndex = Commons._series_index(plotattributes, sp, twins(sp))
-
-    Commons.aliases_and_autopick(
-        plotattributes,
-        :linestyle,
-        Commons._styleAliases,
-        filter(s -> is_style_supported(pkg, s), Commons._all_styles),
-        plotIndex,
-    )
-    # Step paths keep their marker only in the legend. Resolve :auto with the same index as the scatter.
-    shapes = (mp = sp[:marker_palette]) ≡ :auto ? Commons._all_markers : Commons._replace_markershape.(mp)
-    Commons.aliases_and_autopick(
-        plotattributes,
-        haskey(plotattributes, :legend_markershape) ? :legend_markershape : :markershape,
-        Commons._marker_aliases,
-        filter(m -> is_marker_supported(pkg, m), shapes),
-        plotIndex,
-    )
-
-    # update alphas
-    for asym in (:linealpha, :markeralpha, :fillalpha)
-        if plotattributes[asym] ≡ nothing
-            plotattributes[asym] = plotattributes[:seriesalpha]
-        end
-    end
-    if plotattributes[:markerstrokealpha] ≡ nothing
-        plotattributes[:markerstrokealpha] = plotattributes[:markeralpha]
-    end
-
+function _resolve_series_colors!(plotattributes::AKW, sp::Subplot, plotIndex)
     # update series color
     scolor = plotattributes[:seriescolor]
     stype = plotattributes[:seriestype]
@@ -127,17 +96,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     end
 
     plotattributes[:auto_colors] = KW(k => plotattributes[k] for k in from_palette)
+    return nothing
+end
 
-    if (sa = plotattributes[:series_annotations]) isa SeriesAnnotations
-        plotattributes[:series_annotations] = Annotations.match_color(sa, sp[:annotation_font_color])
-    end
-
-    # a `missing` value gets no color, as `NaN`
-    for k in (:marker_z, :line_z, :fill_z)
-        v = plotattributes[k]
-        v isa AbstractArray && Missing <: eltype(v) && (plotattributes[k] = map(z -> ismissing(z) ? NaN : float(z), v))
-    end
-
+function _ensure_series_gradients!(plotattributes::AKW)
     # if marker_z, fill_z or line_z are set, ensure we have a gradient
     if plotattributes[:marker_z] ≢ nothing
         Commons.ensure_gradient!(plotattributes, :markercolor, :markeralpha)
@@ -149,11 +111,59 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         Commons.ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     end
     # as are these by their `z`, where a palette gives categories
-    if stype in (:contour, :contour3d, :heatmap, :surface)
+    if plotattributes[:seriestype] in (:contour, :contour3d, :heatmap, :surface)
         for k in (:linecolor, :fillcolor)
             plotattributes[k] isa ColorPalette && (plotattributes[k] = Commons._as_gradient(plotattributes[k]))
         end
     end
+    return nothing
+end
+
+function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
+    pkg = plt.backend
+    globalIndex = plotattributes[:series_plotindex]
+    plotIndex = Commons._series_index(plotattributes, sp, twins(sp))
+
+    Commons.aliases_and_autopick(
+        plotattributes,
+        :linestyle,
+        Commons._styleAliases,
+        filter(s -> is_style_supported(pkg, s), Commons._all_styles),
+        plotIndex,
+    )
+    # Step paths keep their marker only in the legend. Resolve :auto with the same index as the scatter.
+    shapes = (mp = sp[:marker_palette]) ≡ :auto ? Commons._all_markers : Commons._replace_markershape.(mp)
+    Commons.aliases_and_autopick(
+        plotattributes,
+        haskey(plotattributes, :legend_markershape) ? :legend_markershape : :markershape,
+        Commons._marker_aliases,
+        filter(m -> is_marker_supported(pkg, m), shapes),
+        plotIndex,
+    )
+
+    # update alphas
+    for asym in (:linealpha, :markeralpha, :fillalpha)
+        if plotattributes[asym] ≡ nothing
+            plotattributes[asym] = plotattributes[:seriesalpha]
+        end
+    end
+    if plotattributes[:markerstrokealpha] ≡ nothing
+        plotattributes[:markerstrokealpha] = plotattributes[:markeralpha]
+    end
+
+    _resolve_series_colors!(plotattributes, sp, plotIndex)
+
+    if (sa = plotattributes[:series_annotations]) isa SeriesAnnotations
+        plotattributes[:series_annotations] = Annotations.match_color(sa, sp[:annotation_font_color])
+    end
+
+    # a `missing` value gets no color, as `NaN`
+    for k in (:marker_z, :line_z, :fill_z)
+        v = plotattributes[k]
+        v isa AbstractArray && Missing <: eltype(v) && (plotattributes[k] = map(z -> ismissing(z) ? NaN : float(z), v))
+    end
+
+    _ensure_series_gradients!(plotattributes)
 
     # scatter plots don't have a line, and have a shape unless `markershape = :none` is given
     if plotattributes[:seriestype] in (:scatter, :scatterbins, :scatterhist, :scatter3d)
@@ -164,7 +174,7 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     end
 
     # set label, but for the lines of a contour, which the colorbar stands for unless they are given one
-    plotattributes[:label] = if stype ≡ :contour && plotattributes[:label] ≡ :auto
+    plotattributes[:label] = if plotattributes[:seriestype] ≡ :contour && plotattributes[:label] ≡ :auto
         ""  # COV_EXCL_LINE
     else
         Commons.label_to_string.(plotattributes[:label], globalIndex)
@@ -172,6 +182,99 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
 
     Commons._replace_linewidth(plotattributes)
     return plotattributes
+end
+
+# what `plot!` without data can change on the series drawn so far, the rest goes into their data when they are made
+const _updatable_series_attrs = (
+    :label, :colorbar_entry, :hover, :arrow,
+    :seriescolor, :seriesalpha,
+    :linecolor, :linealpha, :linestyle, :linewidth,
+    :fillcolor, :fillalpha, :fillstyle,
+    :markershape, :markercolor, :markeralpha, :markersize,
+    :markerstrokecolor, :markerstrokealpha, :markerstrokestyle, :markerstrokewidth,
+)
+
+function _update_series!(plt::Plot, plotattributes::AKW)
+    isempty(plt.series_list) && return nothing
+    attrs = filter(((k, v),) -> Commons.is_series_attrs(k), plotattributes)
+    s = pop!(attrs, :subplot, :auto)
+    delete!(attrs, :smooth)  # set by the pipeline
+    for k in collect(keys(attrs))
+        k in _updatable_series_attrs && continue
+        delete!(attrs, k)
+        @maxlog_warn "`$k` of a series which is already drawn cannot be changed, ignored."
+    end
+    shape = get(plotattributes, :markershape_to_add, nothing)  # as for `marker = 10`
+    isempty(attrs) && shape ≡ nothing && return nothing
+    sps = s ≡ :auto ? plt.subplots : map(i -> get_subplot(plt, i), vcat(s))
+    targets = filter(series -> series[:subplot] in sps, plt.series_list)
+    many = count(series -> series[:primary], targets) > 1
+    i = 0
+    for series in targets
+        primary = series[:primary]
+        primary && (i += 1)
+        new = KW(k => slice_arg(v, max(i, 1)) for (k, v) in attrs)
+        # one label per series, as in a call with data
+        many && (lab = get(new, :label, nothing)) isa AVec && (new[:label] = _cycle(lab, max(i, 1)))
+        _update_series!(series, new, shape)
+        _series_added(plt, series)  # for a backend which keeps what it has drawn
+    end
+    return nothing
+end
+
+function _update_series!(series::Series, new::KW, shape)
+    pa, sp = series.plotattributes, series[:subplot]
+    primary, st = pa[:primary], pa[:seriestype]
+    shape ≢ nothing && !haskey(new, :markershape) && pa[:markershape] ≡ :none && (new[:markershape] = shape)
+    # the series made for another one, as error bars, have no label and keep their own shape
+    if !primary
+        delete!(new, :label)
+        pa[:markershape] in (:none, :hline, :vline) &&
+            foreach(k -> delete!(new, k), filter(k -> startswith(string(k), "marker"), collect(keys(new))))
+    elseif haskey(pa, :legend_markershape) && haskey(new, :markershape)
+        new[:legend_markershape] = pop!(new, :markershape)  # its markers are a series of their own
+    end
+
+    # whatever followed a changed attribute follows its new value
+    follow!(k, old, value) = !haskey(new, k) && pa[k] == old && (pa[k] = value)
+    (haskey(new, :markeralpha) || haskey(new, :seriesalpha) && pa[:markeralpha] == pa[:seriesalpha]) &&
+        follow!(:markerstrokealpha, pa[:markeralpha], nothing)
+    haskey(new, :seriesalpha) &&
+        foreach(k -> follow!(k, pa[:seriesalpha], nothing), (:linealpha, :markeralpha, :fillalpha))
+    old_marker = pa[:markercolor]
+    haskey(new, :seriescolor) &&
+        foreach(k -> follow!(k, pa[:seriescolor], :match), (:linecolor, :fillcolor, :markercolor))
+    (haskey(new, :markercolor) || pa[:markercolor] ≡ :match) && follow!(:markerstrokecolor, old_marker, :auto)
+
+    for k in (:markershape, :legend_markershape, :linestyle)
+        haskey(new, k) || continue
+        pkg = sp.plt.backend
+        aliases, supported = if k ≡ :linestyle
+            Commons._styleAliases, filter(x -> is_style_supported(pkg, x), Commons._all_styles)
+        else
+            shapes = (mp = sp[:marker_palette]) ≡ :auto ? Commons._all_markers : Commons._replace_markershape.(mp)
+            Commons._marker_aliases, filter(x -> is_marker_supported(pkg, x), shapes)
+        end
+        Commons.aliases_and_autopick(new, k, aliases, supported, series[:series_index])
+    end
+    haskey(new, :label) &&
+        (new[:label] = st ≡ :contour && new[:label] ≡ :auto ? "" : Commons.label_to_string.(new[:label], pa[:series_plotindex]))
+
+    auto_colors = get(pa, :auto_colors, KW())
+    merge!(pa, new)
+    for k in (:linealpha, :markeralpha, :fillalpha)
+        pa[k] ≡ nothing && (pa[k] = pa[:seriesalpha])
+    end
+    pa[:markerstrokealpha] ≡ nothing && (pa[:markerstrokealpha] = pa[:markeralpha])
+    _resolve_series_colors!(pa, sp, series[:series_index])
+    # colors left as they were are still those of the palette
+    foreach(k -> delete!(auto_colors, k), keys(new))
+    merge!(auto_colors, pa[:auto_colors])
+    pa[:auto_colors] = auto_colors
+    _ensure_series_gradients!(pa)
+    st in (:scatter, :scatterbins, :scatterhist, :scatter3d) && (pa[:linewidth] = 0)
+    Commons._replace_linewidth(pa)
+    return nothing
 end
 
 # the colors a series took from the palette of its subplot, taken again unless changed since
@@ -486,20 +589,22 @@ const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legen
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
 
-# a `PlotText` title or guide is its string, with the font attributes its font sets off the defaults,
-# and a row of them (one per subplot) is a row of strings with a row for each font attribute
+# a `Char` title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
+# defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute
 function _split_plottext!(plotattributes::AKW)
     dflt = font()
     for k in _plottext_attrs
         v = get(plotattributes, k, nothing)
-        if v isa PlotText
+        if v isa Char
+            plotattributes[k] = string(v)
+        elseif v isa PlotText
             plotattributes[k] = v.str
             for p in _font_fields
                 getfield(v.font, p) == getfield(dflt, p) && continue
                 get!(plotattributes, _font_attr(k, p), getfield(v.font, p))
             end
-        elseif v isa AbstractArray && any(x -> x isa PlotText, v)
-            plotattributes[k] = map(x -> x isa PlotText ? x.str : x, v)
+        elseif v isa AbstractArray && any(x -> x isa Union{Char, PlotText}, v)
+            plotattributes[k] = map(x -> x isa PlotText ? x.str : x isa Char ? string(x) : x, v)
             for p in _font_fields
                 sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
                 any(sets, v) || continue

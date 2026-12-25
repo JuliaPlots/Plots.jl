@@ -50,6 +50,10 @@ end
     plot!(pl, plot_title = "My new title")
     @test pl[:plot_title] == "My new title"
     @test pl[:plot_titleindex] == 5
+
+    # the strip of the title is part of the outside of the plot
+    pl = plot(1:3; plot_title = "T", plot_xlabel = "x", background_color_outside = :yellow)
+    @test all(sp -> sp[:background_color_inside] == RGBA(colorant"yellow"), pl.subplots[2:3])
 end
 
 @testset "Plot x and y labels" begin
@@ -176,6 +180,11 @@ end
         @test plot(rand(3, 2); layout = wl).layout.widths[1] == 0.3PlotsBase.pct
     end
     @test all(c -> c isa PlotsBase.EmptyLayout, l.grid)
+end
+
+@testset "a whole length in curly brackets" begin
+    pl = plot(plot(1:2), plot(1:2); layout = @layout([a{1w}; b]))
+    @test pl.layout.widths == [1.0PlotsBase.pct]
 end
 
 @testset "Allowed grid widths/heights" begin
@@ -436,6 +445,42 @@ end
     @test plot(plot!(twinx(plot(1:3)), 1:3), plot(1:3))[:size] == (600, 400)
 end
 
+@testset "an inset placed by data coordinates of its parent (#2359)" begin
+    # the edges of the inset in fractions of the plot area of its parent, from the left and from the top
+    function edges(pl)
+        PlotsBase.prepare_output(pl)
+        p, q = PlotsBase.plotarea(pl[1]), PlotsBase.plotarea(pl[2])
+        l(v) = (v - PlotsBase.left(p)) / PlotsBase.width(p)
+        t(v) = (v - PlotsBase.top(p)) / PlotsBase.height(p)
+        return [l(PlotsBase.left(q)), l(PlotsBase.right(q)), t(PlotsBase.top(q)), t(PlotsBase.bottom(q))]
+    end
+    function inset(; data = (x = (2, 4), y = (20, 50)), kw...)
+        pl = plot(1:10; xlims = (0, 10), ylims = (0, 100), kw...)
+        return plot!(pl, 1:3; inset = (1, data), subplot = 2)
+    end
+    @test edges(inset()) ≈ [0.2, 0.4, 0.5, 0.8]
+    @test edges(inset(; data = (y = (50, 20), x = (4, 2)))) ≈ [0.2, 0.4, 0.5, 0.8]
+    @test edges(inset(; xflip = true)) ≈ [0.6, 0.8, 0.5, 0.8]
+    @test edges(inset(; yflip = true)) ≈ [0.2, 0.4, 0.2, 0.5]
+    @test edges(inset(; data = (x = (10, 100), y = (1, 10)), xscale = :log10, yscale = :log10, xlims = (1, 1000), ylims = (0.1, 100))) ≈
+        [1 / 3, 2 / 3, 1 / 3, 2 / 3]
+    # it moves with the limits
+    pl = inset()
+    xlims!(pl, 0, 5; subplot = 1)
+    @test edges(pl) ≈ [0.4, 0.8, 0.5, 0.8]
+
+    @test_throws ArgumentError plot(1:3; inset = (x = (1, 2), y = (1, 2)))
+    @test_throws ArgumentError plot(1:3; inset = (1, (x = (1, 2), z = (1, 2))))
+    @test_throws ArgumentError PlotsBase.prepare_output(plot!(plot(1:3; proj = :polar), 1:3; inset = (1, (x = (1, 2), y = (1, 2))), subplot = 2))
+
+    # a lens takes its inset in data coordinates too
+    pl = plot(1:10; xlims = (0, 10), ylims = (0, 10))
+    lens!(pl, [1, 3], [1, 3]; inset = (1, (x = (5, 9), y = (1, 5))), subplot = 2)
+    @test edges(pl) ≈ [0.5, 0.9, 0.5, 0.9]
+    leader = pl[1].series_list[2]
+    @test 3 ≤ leader[:x][end] ≤ 5 && 1 ≤ leader[:y][end] ≤ 5
+end
+
 @testset "a palette given to combined plots recolors the automatic colors (#3429)" begin
     keys = (:seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor)
     colors(pl) = [s[k] for s in pl.series_list for k in keys]
@@ -483,4 +528,54 @@ end
     pl = plot!(p1, p2; palette = :Dark2)
     plot!(pl, 3:-1:1; subplot = 2)
     @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
+end
+
+@testset "a plot is placed as an inset of another (#4066)" begin
+    p1 = plot(1:10)
+    p2 = plot(3:-1:1; title = "in", lc = :red, xlims = (0, 5))
+    plot!(twinx(p2), [1, 5, 2])
+    pl = plot(p1, p2; inset = (1, bbox(0.5, 0.1, 0.4, 0.3)))
+    @test length(pl.subplots) == 3 && length(pl.inset_subplots) == 2
+    sp = pl.subplots[2]
+    @test sp.parent ≡ pl.subplots[1] && sp in pl.inset_subplots
+    @test sp[:title] == "in" && sp[:xaxis][:lims] == (0, 5)
+    @test [s[:subplot].attr[:subplot_index] for s in pl.series_list] == [1, 2, 3]
+    @test sp[1][:linecolor] == RGBA(colorant"red")
+    @test [s[:series_plotindex] for s in pl.series_list] == 1:3
+    PlotsBase.prepare_output(pl)
+    area = PlotsBase.plotarea(pl[1])
+    @test PlotsBase.width(PlotsBase.plotarea(sp)).value ≈ 0.4PlotsBase.width(area).value
+    @test PlotsBase.plotarea(pl.subplots[3]) == PlotsBase.plotarea(sp)
+    # neither plot is changed, unless added to with `plot!`
+    @test length(p1.subplots) == 1 && length(p2.subplots) == 2 && p2.subplots[1].plt ≡ p2
+    @test plot!(p1, p2; inset = bbox(0.1, 0.1, 0.3, 0.3), title = "other") ≡ p1
+    @test p1.subplots[2][:title] == "other" && p2[1][:title] == "in"
+    png(p1, tempname())
+    ib = bbox(0.5, 0.1, 0.4, 0.3)
+    pl = plot(plot(1:3), p2; inset = (1, ib), size = (800, 300), plot_title = "t")
+    @test pl[:size] == (800, 300) && count(PlotsBase.is_plot_text, pl.subplots) == 1
+    @test_throws "takes one inset" plot(plot(1:3), plot(1:2); inset = [(1, ib)])
+    # as an inset drawn there to begin with
+    z = [1 2; 3 4]
+    a = plot(plot(1:3), heatmap(z); inset = (1, ib))
+    b = heatmap!(plot(1:3), z; inset = (1, ib), subplot = 2)
+    foreach(PlotsBase.prepare_output, (a, b))
+    @test PlotsBase.plotarea(a[2]) == PlotsBase.plotarea(b[2])
+    for k in (:seriescolor, :linecolor, :fillcolor, :label)
+        @test a[2][1][k] == b[2][1][k]
+    end
+    @test a[2][:legend_position] == b[2][:legend_position] && a[2][:framestyle] == b[2][:framestyle]
+    @test_throws "one subplot" plot!(p1, plot(p2, p2); inset = bbox(0, 0, 0.5, 0.5))
+end
+
+@testset "layouts interpolated into @layout (#3280)" begin
+    tree(l) = l isa PlotsBase.GridLayout ? (size(l), l.widths, l.heights, map(tree, l.grid)) : nothing
+    layoutof(l) = plot(rand(2, PlotsBase.layout_attrs(l)[2]); layout = l).layout
+
+    l1 = @layout [grid(2, 3) a{0.25h}]
+    l2 = @layout [b{0.25w}; $l1]
+    @test length(plot(rand(2, 8); layout = l2).subplots) == 8
+    @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
 end

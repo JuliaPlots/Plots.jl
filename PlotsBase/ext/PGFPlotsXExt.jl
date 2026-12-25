@@ -336,8 +336,8 @@ end
 
 curly(obj) = "{$(string(obj))}"
 
-# anything other than `Function`, `:plain`, `:latex`, `:si` or `:none` should map to `:latex` formatter instead
-latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si, :none) ? formatter : :latex
+# anything other than `Function`, `:plain`, `:latex`, `:si`, `:offset` or `:none` should map to `:latex` formatter instead
+latex_formatter(formatter::Symbol) = formatter in (:plain, :latex, :si, :offset, :none) ? formatter : :latex
 latex_formatter(formatter::Function) = formatter
 
 # values outside of the domain of a scale (`log` of a non-positive number) are handed over as
@@ -464,6 +464,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             dx += lpad
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
+            PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
                 side = min(axis_w, axis_h)
@@ -500,7 +501,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             sp_w > 0mm && push!(axis_opt, "width" => string(axis_w))
             sp_h > 0mm && push!(axis_opt, "height" => string(axis_h))
             # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
-            pgfx_bare_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
+            # as must one with an inset in data coordinates, its twins and the inset itself, for them to line up
+            exact = PlotsBase.isdatainset(sp) || any(s -> PlotsBase.isdatainset(s) && s.parent ∈ PlotsBase.twins(sp), plt.inset_subplots)
+            (exact || pgfx_bare_axis(sp)) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -1049,7 +1052,12 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
     )
     # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
     push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
-    return pgfx_add_series!(axis, series_opt, series, series_func, opt)
+    opt[:x] isa AVec && return pgfx_add_series!(axis, series_opt, series, series_func, opt)
+    # a table of points on a grid needs its size when `x` and `y` are matrices
+    nrows, ncols = size(opt[:z].surf)
+    push!(series_opt, "mesh/rows" => ncols, "mesh/cols" => nrows)
+    push!(axis, series_func(series_opt, Table(surface_to_vecs(opt[:x], opt[:y], opt[:z])...)))
+    return pgfx_add_legend!(axis, series, opt)
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
@@ -1174,7 +1182,7 @@ pgfx_series_arguments(series, opt, range) =
     map(a -> a[range], pgfx_series_arguments(series, opt))
 pgfx_series_arguments(series, opt) =
 if (st = series[:seriestype]) in (:contour, :contour3d)
-    opt[:x], opt[:y], handle_surface(opt[:z])
+    map(handle_surface, (opt[:x], opt[:y], opt[:z]))
 elseif st in (:heatmap, :surface, :wireframe)
     surface_to_vecs(opt[:x], opt[:y], opt[:z])
 elseif RecipesPipeline.is3d(st)
@@ -1676,6 +1684,19 @@ function pgfx_sanitize_string(s::AbstractString)
             Latexify.latexify(c; parse = false)
         end
     end |> join |> LaTeXString
+end
+
+# the axis of an inset in data coordinates, within that of its parent, which the margins make
+# smaller than the plot area
+function pgfx_data_inset_box(sp)
+    p, r = sp.parent, PlotsBase.inset_rect(sp)
+    pa = plotarea(p)
+    w = width(pa) - p[:left_margin] - p[:right_margin]
+    h = height(pa) - p[:top_margin] - p[:bottom_margin]
+    return (
+        left(pa) + p[:left_margin] + left(r).value * w, top(pa) + p[:top_margin] + top(r).value * h,
+        width(r).value * w, height(r).value * h,
+    )
 end
 
 function pgfx_sanitize_plot!(plt)

@@ -220,6 +220,21 @@ end
     end
 end
 
+@testset "histogram2d normalized along one direction (#1564)" begin
+    # no sample has x in the middle bin
+    x, y = [0.5, 0.5, 0.5, 2.5], [0.5, 0.5, 1.5, 1.5]
+    bins = (0:3, 0:2)
+    z(; kw...) = histogram2d(x, y; bins, kw...)[1][1][:z].surf
+    @test isequal(z(normalize = :y), [2 / 3 NaN NaN; 1 / 3 NaN 1])
+    @test isequal(z(normalize = :x), [1 NaN NaN; 0.5 NaN 0.5])
+    @test z(normalize = :y, show_empty_bins = true) ≈ [2 / 3 0 0; 1 / 3 0 1]
+    @test isequal(z(normalize = :y, weights = [1, 1, 6, 5]), [0.25 NaN NaN; 0.75 NaN 1])
+    pl = histogram2d(x, y; bins, normalize = :y)
+    @test PlotsBase.get_clims(pl[1]) == (1 / 3, 1)
+    pl = histogram3d(x, y; bins, normalize = :y)
+    @test maximum(s -> maximum(s[:z]), pl[1].series_list) == 1
+end
+
 @testset "complex numbers" begin
     # each column of a complex matrix is a series in the complex plane, #4989
     pl = plot([[1 + 0.5im, 0.5 + 1im] [2 + 2im, 3 + 3im]])
@@ -230,6 +245,18 @@ end
     pl = plot(1:2, [1 + 2im, 3 + 4im])
     @test pl[1][1][:y] == [1, 3] && pl[1][1][:z] == [2, 4]
     @test pl[1][:zaxis][:guide] == "Im(y)"
+    # also when `y` is given as a function, #1517
+    t = range(0, 4pi, 50)
+    pl = plot(t, s -> exp(im * s))
+    @test pl[1][1][:seriestype] ≡ :path3d && pl[1][1][:x] == t
+    @test pl[1][1][:y] ≈ cos.(t) && pl[1][1][:z] ≈ sin.(t)
+    @test pl[1][:yaxis][:guide] == "Re(y)" && pl[1][:zaxis][:guide] == "Im(y)"
+    pl = plot(t, [s -> exp(im * s), s -> 2im * s]; label = ["a" "b"])
+    @test [s[:label] for s in pl[1].series_list] == ["a", "b"]
+    @test pl[1][2][:y] == zero(t) && pl[1][2][:z] == 2t
+    # a real function stays in 2d
+    pl = plot(t, sin)
+    @test pl[1][1][:seriestype] ≡ :path && pl[1][1][:z] ≡ nothing
 end
 
 @testset "lens!" begin
@@ -806,4 +833,11 @@ end
 @testset "error bars with markerstrokecolor = :auto take the color of the line" begin
     pl = plot(1:3; yerror = 1, markerstrokecolor = :auto, linecolor = :red)
     @test pl.series_list[2][:markerstrokecolor] == RGBA(1, 0, 0, 1)
+end
+
+@testset "the pixel series type scatters a dot per point" begin
+    series = plot(1:3, 4:6; st = :pixel)[1][1]
+    @test series[:seriestype] ≡ :scatter
+    @test series[:markershape] ≡ (PlotsBase.is_marker_supported(:pixel) ? :pixel : :circle)
+    @test series[:markerstrokewidth] == 0
 end

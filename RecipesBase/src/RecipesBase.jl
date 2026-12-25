@@ -26,6 +26,15 @@ const AKW = AbstractDict{Symbol, Any}
 function plot end
 function plot! end
 
+function __init__()
+    Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, kwargs
+        if (exc.f === plot || exc.f === plot!) && isempty(methods(exc.f))
+            print(io, "\nLoad a plotting package to draw this, for example with `using Plots`.")
+        end
+    end
+    return nothing
+end
+
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.animate since RecipesBase is the common
 # dependency of the Plots ecosystem. Plots.jl will handle the basic cases, while
@@ -128,13 +137,7 @@ function create_kw_body(func_signature::Expr)
             # a keyword without a default is required, as it is for a function
             required = !Meta.isexpr(kwpair, :kw)
             k, v = required ? (kwpair, nothing) : kwpair.args
-            if isa(k, Expr) && k.head ≡ :(::)
-                k = k.args[1]
-                @warn """
-                Type annotations on keyword arguments not currently supported in recipes.
-                Type information has been discarded
-                """
-            end
+            k, T = Meta.isexpr(k, :(::)) ? k.args : (k, nothing)
             key = QuoteNode(k)
             src = :($RecipesBase._kw_key(plotattributes, $key))
             value = if required
@@ -143,6 +146,11 @@ function create_kw_body(func_signature::Expr)
                 :(get!(plotattributes, $src, $v))
             end
             push!(kw_body.args, :($k = $value))
+            # the error a function throws for a keyword of the wrong type
+            T ≡ nothing || push!(
+                kw_body.args,
+                :($k isa $T || throw($TypeError(Symbol("keyword argument"), $key, $T, $k))),
+            )
             push!(
                 cleanup_body.args,
                 :(
@@ -562,7 +570,7 @@ function add_layout_pct!(kw::AKW, v::Expr, idx::Integer, nidx::Integer)
         num = v.args[2]
         if length(v.args) == 3 && isa(num, Number)
             if (units = v.args[3]) ∈ (:h, :w)
-                return kw[units] = num
+                return kw[units] = float(num)
             end
         end
     end
@@ -586,6 +594,10 @@ elseif isrow(expr)
     end
 elseif expr.head ≡ :curly
     create_grid_curly(expr)
+elseif expr.head ≡ :$
+    esc(only(expr.args))  # an existing layout
+elseif expr.head ≡ :vect
+    esc(Expr(:vect, map(x -> Meta.isexpr(x, :$) ? only(x.args) : x, expr.args)...))
 else
     esc(expr)  # if it's something else, just return that (might be an existing layout?)
 end
@@ -663,6 +675,7 @@ create_grid(s::Symbol) = :((label = $(QuoteNode(s)), blank = $(s ≡ :_)))
 Generate the subplots layout from a matrix of symbols (where subplots can span multiple rows or columns).
 Precise sizing can be achieved with curly brackets, otherwise the free space is equally split between the plot areas of subplots.
 You can use the `_` character (underscore) to ignore plots in the layout (blank plots).
+A layout made earlier is placed into a new one with `\$`, as `@layout [a; \$l]`.
 
 # Examples
 

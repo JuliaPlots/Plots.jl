@@ -64,6 +64,8 @@ Create inset (floating) subplots using the `inset_subplots` attribute. `inset_su
 
 Use `px`/`mm`/`inch` for absolute coords, `w`/`h` for percentage relative to the parent. Origin is top-left. `h_anchor`/`v_anchor` define what the `x`/`y` inputs of the bounding box refer to.
 
+With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the bounding box places the inset in the data coordinates of that subplot, so that it moves with the limits, as `inset = (1, (x = (2, 4), y = (20, 50)))`.
+
 ```@example layouts_2
 # boxplot is defined in StatsPlots
 using PlotsBase  # hide
@@ -95,6 +97,14 @@ sticks!(
 )
 ```
 
+An existing plot with one subplot can be placed as an inset too. It keeps its series, axes and colors, and the plot
+passed in is not changed:
+```julia
+p1 = plot(rand(10, 3))
+p2 = histogram(randn(100))
+plot!(p1, p2; inset = (1, bbox(0.6, 0.05, 0.35, 0.3)))
+```
+
 ### Adding subplots incrementally
 You can also combine multiple plots to a single plot. To do this, simply pass the variables holding the previous plots to the `plot` function:
 ```julia
@@ -103,6 +113,13 @@ p1 = plot(...)
 p2 = plot(...)
 p3 = plot(...)
 plot(p1, p2, p3; layout = l)
+```
+
+### Composing layouts
+A layout made earlier is placed into a new one with `$`:
+```julia
+l1 = @layout [grid(2, 3) a{0.25w}]
+l2 = @layout [b{0.25h}; $l1]
 ```
 
 ### Ignore plots in layout

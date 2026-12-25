@@ -455,6 +455,23 @@ end
     @df df groupedviolin(:x, :y; group = :g)
 end
 
+@testset "violin with values far apart" begin
+    with(:gr) do
+        y = randn(StableRNG(1337), 200)
+        far = [y; 1000]
+        for plotfunc in (violin, density)
+            letter = plotfunc ≡ violin ? :y : :x
+            pl = plotfunc(far; trim = false)
+            vals = filter(isfinite, pl[1][1][letter])
+            @test count(v -> -2 < v < 2, vals) > 20
+            @test maximum(vals) ≥ 1000
+            @test length(vals) < 2000  # the empty stretch is left out
+        end
+        weighted = violin(far; weights = ones(201))[1][1][:y]
+        @test count(v -> -2 < v < 2, weighted) > 20
+    end
+end
+
 @testset "violin sides and numeric groups" begin
     with(:gr) do
         y = randn(StableRNG(1337), 100)
@@ -684,8 +701,25 @@ end
 end
 
 @testset "interaction" begin
-    dv = dataviewer(iris)
-    @test true
+    with(:gr) do
+        dv = dataviewer(iris)
+        dv[:x][] = [:SepalLength]
+        dv[:plot_type][] = StatsPlots.histogram
+        dv[:plot_button][] = 1
+        bins = map((3, 80)) do nbins
+            dv[:nbins][] = nbins
+            sleep(1)  # the slider is throttled
+            length(dv.output[].series_list[1][:x])
+        end
+        @test bins[1] < bins[2]
+        dv[:x][] = [:SepalLength, :SepalWidth]
+        dv[:plot_type][] = StatsPlots.plot
+        dv[:plot_button][] = 2
+        @test [s[:label] for s in dv.output[].series_list] == ["SepalLength", "SepalWidth"]
+        io = IOBuffer()
+        show(io, MIME("image/png"), dv.output[])
+        @test position(io) > 0
+    end
 end
 
 @testset "boxplot" begin

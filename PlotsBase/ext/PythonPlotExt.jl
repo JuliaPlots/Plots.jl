@@ -704,11 +704,14 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             args = x[rng], y[rng]
             RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
+            shape = _cycle(series[:markershape], i)
+            # matplotlib scales its "," marker like any other
+            pixel = shape ≡ :pixel
             ax.scatter(
                 args...;
                 zorder = zorder + 0.5,
-                marker = _py_marker(_cycle(series[:markershape], i)),
-                s = _py_thickness_scale(plt, _cycle(series[:markersize], i)) .^ 2,
+                marker = _py_marker(shape),
+                s = pixel ? (72 / DPI)^2 : _py_thickness_scale(plt, _cycle(series[:markersize], i)) .^ 2,
                 facecolors = _py_color(
                     get_markercolor(series, i, cbar_scale),
                     get_markeralpha(series, i),
@@ -717,7 +720,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     get_markerstrokecolor(series, i),
                     get_markerstrokealpha(series, i),
                 ),
-                linewidths = _py_thickness_scale(plt, get_markerstrokewidth(series, i)),
+                linewidths = pixel ? 0 : _py_thickness_scale(plt, get_markerstrokewidth(series, i)),
                 linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
                 label,
                 extrakw...,
@@ -1605,6 +1608,21 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
         PlotsBase.istwin(sp) &&
             ax.set_axes_locator(PythonCall.pyfunc((_, _) -> sp.parent.o.get_position(original = false)))
 
+        # and so does an inset in data coordinates, over its part of that area. One with a colorbar
+        # is left to the divider which places the two
+        if PlotsBase.isdatainset(sp) && !hascolorbar(sp)
+            r = PlotsBase.inset_rect(sp)
+            ax.set_axes_locator(
+                PythonCall.pyfunc() do _, _
+                    p = sp.parent.o.get_position(original = false)
+                    x0, y0, pw, ph = PythonCall.pyconvert(NTuple{4, Float64}, p.bounds)
+                    mpl.transforms.Bbox.from_bounds(
+                        x0 + left(r).value * pw, y0 + (1 - bottom(r).value) * ph, width(r).value * pw, height(r).value * ph,
+                    )
+                end,
+            )
+        end
+
         # link axes
         x_ax_link, y_ax_link = xaxis.sps[1].o, yaxis.sps[1].o
         if Bool(ax != x_ax_link)  # twinx
@@ -1779,7 +1797,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
 
     nseries = 0
     for series in PlotsBase.legend_series_list(sp)
-        clims = get_clims(sp, series)
+        clims = get_clims(series[:subplot], series)
         nseries += 1
         # add a line/marker and a label
         if series[:seriestype] ≡ :shape || series[:fillrange] ≢ nothing
@@ -1826,7 +1844,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             # a path whose markers are a series of their own, as steps or `markevery`, keeps them in its key
             marker = _py_marker(_cycle(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
             mc = _py_color(
-                single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
+                single_color(get_markercolor(series, clims, 1, series[:subplot][:colorbar_scale])),
                 get_markeralpha(series),
             )
             # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
