@@ -199,6 +199,15 @@ end
     @test all(startswith("f 20"), labels(pl, :x)) && !any(startswith("f"), labels(pl, :y))
 end
 
+@testset "a later permuted series keeps the axis attributes of the other letter" begin
+    pl = bar(1:3; permute = (:x, :y), yflip = true, xlabel = "a")
+    @test (pl[1][:xaxis][:guide], pl[1][:yaxis][:guide]) == ("", "a")
+    bar!(pl, 1:3; permute = (:x, :y), xflip = true, ylabel = "b")
+    xa, ya = pl[1][:xaxis], pl[1][:yaxis]
+    @test xa[:flip] && ya[:flip]
+    @test (xa[:guide], ya[:guide]) == ("b", "a")
+end
+
 @testset "Permuted fill" begin
     # the fill of a permuted path is a shape between the line and its fillrange, #2702
     x, y = 1:4, [1.0, 3.0, 2.0, 4.0]
