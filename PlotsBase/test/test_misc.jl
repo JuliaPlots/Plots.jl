@@ -574,3 +574,44 @@ end
         delete!(PlotsBase._already_warned[backend_name()], :markersize)
     end
 end
+
+@testset "plot! without data changes the series (#2054, #2851)" begin
+    keys_ = (
+        :label, :seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor,
+        :linealpha, :markeralpha, :fillalpha, :markerstrokealpha, :linewidth, :linestyle, :markershape, :markersize,
+    )
+    attrs(pl) = [s[k] for s in pl.series_list, k in keys_]
+    data = [1 3; 2 1; 3 2]
+    for kw in (
+            (; label = "a"), (; label = ["a" "b"]), (; lab = ["a", "b"]), (; lc = :red), (; c = [:red :blue]),
+            (; color = :auto), (; color = :red, m = 8), (; alpha = 0.3, m = :x), (; line = (:dot, 4, :green)),
+            (; shape = :auto, msc = :red), (; lw = 3, ls = :auto), (; label = false),
+        )
+        @test isequal(attrs(plot!(plot(data); kw...)), attrs(plot(data; kw...)))
+        @test isequal(attrs(plot!(scatter(data); kw...)), attrs(scatter(data; kw...)))
+    end
+
+    pl = plot(data, layout = 2)
+    first_label = pl[1][1][:label]
+    plot!(pl; label = "s", subplot = 2)
+    @test [s[:label] for s in pl.series_list] == [first_label, "s"]
+
+    # what was set apart from the series color stays so
+    pl = plot(1:3; lc = :green)
+    plot!(pl; color = :red)
+    @test pl[1][1][:linecolor] == RGBA(colorant"green")
+    @test pl[1][1][:fillcolor] == RGBA(colorant"red")
+
+    # error bars follow the line color, and keep their caps
+    pl = plot(1:3; yerror = 0.1)
+    caps = pl[1][2][:markershape]
+    plot!(pl; lc = :red, m = :square, label = "e")
+    @test [s[:linecolor] for s in pl.series_list] == fill(RGBA(colorant"red"), 2)
+    @test [s[:markershape] for s in pl.series_list] == [:rect, caps]
+    @test [s[:label] for s in pl.series_list] == ["e", ""]
+
+    pl = plot(1:3)
+    @test_logs (:warn, r"`seriestype` of a series") plot!(pl; seriestype = :scatter)
+    @test pl[1][1][:seriestype] ≡ :path
+    @test_logs plot!(plot(); lw = 2)
+end

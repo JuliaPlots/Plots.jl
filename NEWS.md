@@ -28,6 +28,9 @@
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
   color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
+- `plot!` without data changes the labels, colors, lines, markers and fills of the series already drawn, as
+  `plot!(label = ["a" "b"])` or `plot!(linecolor = :red, subplot = 2)`, where it did nothing without a message (#2054,
+  #2851)
 - Plotly and PlotlyJS draw a `volume`, where it was unsupported (#3194)
 - `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
   a function, where the type was discarded with a warning (#4434)
