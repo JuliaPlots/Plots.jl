@@ -186,6 +186,8 @@
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
+- StatsPlots: the plot button and the bins slider of `dataviewer` draw the chosen plot, where the button threw an
+  `UndefVarError` for `cdensity`, and errors for the column names as axis labels and legend entries (#5400)
 - GR and PythonPlot backends: a plot with `marker_z` and a legend draws with a `twinx`, where the legend threw an
   `InexactError`
 - A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
