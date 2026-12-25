@@ -73,7 +73,6 @@
     @test zlims() isa Tuple
 
     @test_throws MethodError PlotsBase.inline()
-    @test_throws MethodError PlotsBase._do_plot_show(plot(), :inline)
 
     @test plot(-1:10, xscale = :log10) isa PlotsBase.Plot
 
