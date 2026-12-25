@@ -130,6 +130,13 @@ function plot!(
     foreach(p -> p isa PlaceHolder || push!(plts, p), plts_tail)
     n = length(plts)
 
+    # no recipe runs on the series of a plot again, so a type which needs one would not be drawn
+    for st in vcat(get(plotattributes, :seriestype, :auto))
+        st in (:auto, nothing) || seriestype_supported(st) ≡ :native || throw(
+            ArgumentError("the series of a plot cannot be made :$st, combine plots with `plot` without it"),
+        )
+    end
+
     # a second plot given with `inset` goes into the first one, rather than beside it
     if n == 2 && (inset = pop!(plotattributes, :inset_subplots, nothing)) ≢ nothing
         return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes)
@@ -304,7 +311,8 @@ function prepare_output(plt::Plot)
     end
     w, h = _wh
 
-    plt.layout.bbox = BoundingBox(0mm, 0mm, w * px, h * px)
+    above = _plot_title_margin(plt)
+    plt.layout.bbox = BoundingBox(0mm, above, w * px, h * px - above)
 
     # One pass down and back up the tree to compute the minimum padding
     # of the children on the perimeter.  This is an backend callback.

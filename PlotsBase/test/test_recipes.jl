@@ -220,6 +220,24 @@ end
     end
 end
 
+@testset "a function of two variables without a grid (#3946)" begin
+    f(x, y) = x + 2y
+    for (plotf, st) in ((surface, :surface), (contour, :contour), (contourf, :contour), (heatmap, :heatmap), (wireframe, :wireframe))
+        s = plotf(f)[1][1]
+        @test s[:seriestype] ≡ st
+        @test extrema(s[:x]) == extrema(s[:y]) == (-5, 5)
+        @test s[:z].surf == [f(x, y) for y in s[:y], x in s[:x]]
+        s = plotf(f, 0, 1, 2, 3)[1][1]
+        @test extrema(s[:x]) == (0, 1) && extrema(s[:y]) == (2, 3)
+    end
+    s = heatmap(f; xlims = (0, 1), ylims = (2, 3))[1][1]
+    @test extrema(s[:x]) == (0, 1) && extrema(s[:y]) == (2, 3)
+    pl = scatter([1, 2], [3, 4])
+    contour!(pl, f)
+    @test extrema(pl[1][2][:x]) == (1, 2)
+    @test extrema(plot(sin)[1][1][:x]) == (-5, 5)
+end
+
 @testset "histogram2d normalized along one direction (#1564)" begin
     # no sample has x in the middle bin
     x, y = [0.5, 0.5, 0.5, 2.5], [0.5, 0.5, 1.5, 1.5]
@@ -833,6 +851,17 @@ end
 @testset "error bars with markerstrokecolor = :auto take the color of the line" begin
     pl = plot(1:3; yerror = 1, markerstrokecolor = :auto, linecolor = :red)
     @test pl.series_list[2][:markerstrokecolor] == RGBA(1, 0, 0, 1)
+end
+
+@testset "a pole far beyond `ylims` does not coarsen a function (#4893)" begin
+    f(x) = x^-6
+    for pl in (plot(f, ylims = (0, 10)), plot([f], -5, 5, ylims = (0, 10)))
+        x, y = pl[1][1][:x], pl[1][1][:y]
+        @test count(v -> 0 ≤ v ≤ 10, y) > 100
+        @test y == f.(x)
+    end
+    y = plot(sqrt, -1, 1, ylims = (0, 1))[1][1][:y]
+    @test any(isnan, y) && all(v -> isnan(v) || v ≥ 0, y)
 end
 
 @testset "the pixel series type scatters a dot per point" begin
