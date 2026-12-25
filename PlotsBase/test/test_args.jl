@@ -445,3 +445,27 @@ end
         @test PlotsBase.xlims(pl)[2] ≥ 4 && PlotsBase.ylims(pl)[2] ≥ 3
     end
 end
+
+@testset "`scaling` takes a positive factor per category (#2811)" begin
+    for s in ((font = 2,), (fonts = 0,), (lines = -1,), (markers = "2",), (fonts = true,), (lines = Inf,), 2)
+        @test_throws "`scaling` takes positive numbers" plot(1:3; scaling = s)
+    end
+    pl = plot(1:3; scaling = (lines = 2,))
+    plot!(pl; scaling = (fonts = 2,))
+    @test pl[:scaling] == (fonts = 2,)
+    # combined plots take the value of the first one, as for `thickness_scaling`
+    @test plot(pl, plot(1:3; scaling = (lines = 3,)))[:scaling] == (fonts = 2,)
+
+    sp = plot(1:3; title = "t", xguide = "x", scaling = (fonts = 2, lines = 3, markers = 4))[1]
+    plain = plot(1:3; title = "t", xguide = "x")[1]
+    @test PlotsBase.title_padding(sp) > PlotsBase.title_padding(plain)
+    @test PlotsBase.guide_padding(sp[:xaxis]) == 2PlotsBase.guide_padding(plain[:xaxis])
+    @test PlotsBase.tick_padding(sp, sp[:xaxis]).value ≈ 2PlotsBase.tick_padding(plain, plain[:xaxis]).value
+
+    # saving a plot twice gives the same picture
+    pl = scatter(1:3; title = "t", scaling = (fonts = 1.5, lines = 2, markers = 1.5))
+    a, b = tempname() * ".png", tempname() * ".png"
+    png(pl, a)
+    png(pl, b)
+    @test read(a) == read(b)
+end

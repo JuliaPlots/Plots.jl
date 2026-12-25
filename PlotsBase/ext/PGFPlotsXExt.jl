@@ -166,6 +166,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :framestyle,
         :tick_direction,
         :thickness_scaling,
+        :scaling,
         :camera,
         :contour_labels,
         :interpolate,
@@ -450,7 +451,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     the_plot,
                     (x, y),
                     PlotText(is_own_title ? plt[:plot_title] : sp[:title], text_font),
-                    pgfx_thickness_scaling(plt);
+                    pgfx_scaling(plt, :fonts);
                     options = Options("anchor" => is_ylabel ? "north" : "center"),
                     cs = "",
                 )
@@ -484,7 +485,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "title" => sp[:title],
                 "title style" => Options(
                     pgfx_get_title_pos(sp[:titlelocation])...,
-                    "font" => pgfx_font(sp[:title_font_size], pgfx_thickness_scaling(sp)),
+                    "font" => pgfx_font(sp[:title_font_size], pgfx_scaling(sp, :fonts)),
                     "color" => title_cstr,
                     "draw opacity" => alpha(title_cstr),
                     "rotate" => sp[:title_font_rotation],
@@ -605,7 +606,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 tick_width ≡ :auto || push!(
                     colorbar_style,
                     "$(letter)tick style" => pgfx_linestyle(
-                        pgfx_thickness_scaling(sp) * tick_width,
+                        pgfx_scaling(sp, :lines) * tick_width,
                         tick_color,
                         1,
                     ),
@@ -626,7 +627,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 border_width ≡ :auto || push!(
                     colorbar_style,
                     "axis line style" => pgfx_linestyle(
-                        pgfx_thickness_scaling(sp) * border_width,
+                        pgfx_scaling(sp, :lines) * border_width,
                         border_color,
                         1,
                     ),
@@ -677,7 +678,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             if sp[:legend_title] ≢ nothing
                 legtfont = legendtitlefont(sp)
                 leg_opt = Options(
-                    "font" => pgfx_font(legtfont.pointsize, pgfx_thickness_scaling(sp)),
+                    "font" => pgfx_font(legtfont.pointsize, pgfx_scaling(sp, :fonts)),
                     "text" => legtfont.color,
                 )
                 push!(
@@ -745,7 +746,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                         axis,
                         pos,
                         PlotText(str, fnt),
-                        pgfx_thickness_scaling(series),
+                        pgfx_scaling(series, :fonts),
                     )
                 end
             end  # for series
@@ -757,7 +758,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     axis,
                     loc_val[1:(end - 1)],
                     loc_val[end],
-                    pgfx_thickness_scaling(sp),
+                    pgfx_scaling(sp, :fonts),
                 )
             end
             # Some series types set axis options while rendering their data.
@@ -1265,7 +1266,7 @@ function pgfx_polar_guide_pos(sp, letter)
     axis = sp[get_attr_symbol(letter, :axis)]
     far = axis[:guide_position] ≡ (letter ≡ :x ? :top : :right)
     # the angle labels are wider than high
-    room = (letter ≡ :x ? 2 : 3.5) * sp[:xaxis][:tick_font_size] * pgfx_thickness_scaling(sp)
+    room = (letter ≡ :x ? 2 : 3.5) * sp[:xaxis][:tick_font_size] * pgfx_scaling(sp, :fonts)
     shift = "$(far ? room : -room)pt"
     return if letter ≡ :x
         along = get((left = 0, right = 1), axis[:guide_font_halign], 0.5)
@@ -1336,7 +1337,7 @@ function pgfx_get_legend_style(sp)
     cstr = plot_color(sp[:legend_background_color])
     return merge(
         pgfx_linestyle(
-            pgfx_thickness_scaling(sp),
+            pgfx_scaling(sp, :lines),
             sp[:legend_foreground_color],
             alpha(plot_color(sp[:legend_foreground_color])),
             "solid",
@@ -1345,7 +1346,7 @@ function pgfx_get_legend_style(sp)
             "fill" => cstr,
             "fill opacity" => alpha(cstr),
             "text opacity" => alpha(plot_color(sp[:legend_font_color])),
-            "font" => pgfx_font(sp[:legend_font_size], pgfx_thickness_scaling(sp)),
+            "font" => pgfx_font(sp[:legend_font_size], pgfx_scaling(sp, :fonts)),
             "text" => plot_color(sp[:legend_font_color]),
             "cells" => Options(
                 "anchor" => get(
@@ -1380,7 +1381,7 @@ pgfx_get_title_pos(s::Symbol) = get(
 function pgfx_get_ticklabel_style(sp, axis)
     cstr = plot_color(axis[:tick_font_color])
     opt = Options(
-        "font" => pgfx_font(axis[:tick_font_size], pgfx_thickness_scaling(sp)),
+        "font" => pgfx_font(axis[:tick_font_size], pgfx_scaling(sp, :fonts)),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
         "rotate" => axis[:tick_font_rotation],
@@ -1410,7 +1411,7 @@ end
 function pgfx_get_colorbar_ticklabel_style(sp)
     cstr = plot_color(sp[:colorbar_tick_font_color])
     return Options(
-        "font" => pgfx_font(sp[:colorbar_tick_font_size], pgfx_thickness_scaling(sp)),
+        "font" => pgfx_font(sp[:colorbar_tick_font_size], pgfx_scaling(sp, :fonts)),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
         "rotate" => sp[:colorbar_tick_font_rotation],
@@ -1419,7 +1420,7 @@ end
 function pgfx_get_colorbar_title_style(sp)
     cstr = plot_color(sp[:colorbar_title_font_color])
     return Options(
-        "font" => pgfx_font(sp[:colorbar_title_font_size], pgfx_thickness_scaling(sp)),
+        "font" => pgfx_font(sp[:colorbar_title_font_size], pgfx_scaling(sp, :fonts)),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
         "rotate" => sp[:colorbar_title_font_rotation],
@@ -1481,9 +1482,8 @@ pgfx_bare_axis(sp) = isempty(sp[:title]) && all((:x, :y)) do letter
     axis[:ticks] in (nothing, false, :none) && isempty(PlotsBase.get_guide(axis))
 end
 
-pgfx_thickness_scaling(plt::Plot) = plt[:thickness_scaling]
-pgfx_thickness_scaling(sp::Subplot) = pgfx_thickness_scaling(sp.plt)
-pgfx_thickness_scaling(series) = pgfx_thickness_scaling(series[:subplot])
+pgfx_scaling(x::Union{Plot, Subplot, Series}, category) = get_scaling(x, category)
+pgfx_scaling(plotattributes, category) = get_scaling(Series(plotattributes), category)
 
 const pgfx_patterns = (
     (/) = "north east lines",
@@ -1514,22 +1514,22 @@ function pgfx_linestyle(linewidth::Real, color, α = 1, linestyle = :solid)
 end
 
 function pgfx_linestyle(plotattributes, i = 1)
-    lw = pgfx_thickness_scaling(plotattributes) * get_linewidth(plotattributes, i)
+    lw = pgfx_scaling(plotattributes, :lines) * get_linewidth(plotattributes, i)
     lc = single_color(get_linecolor(plotattributes, i))
     la = get_linealpha(plotattributes, i)
     ls = get_linestyle(plotattributes, i)
     return pgfx_linestyle(lw, lc, la, ls)
 end
 
-function pgfx_font(fontsize, thickness_scaling = 1, font = "\\selectfont")
-    fs = fontsize * thickness_scaling
+function pgfx_font(fontsize, scaling = 1, font = "\\selectfont")
+    fs = fontsize * scaling
     return "{\\fontsize{$fs pt}{$(1.3fs) pt}$font}"
 end
 
 # If a particular fontsize parameter is `nothing`, produce a figure that doesn't specify the
 # font size, and therefore uses whatever fontsize is utilised by the doc in which the
 # figure is located.
-pgfx_font(fontsize::Nothing, thickness_scaling = 1, font = "\\selectfont") = curly(font)
+pgfx_font(fontsize::Nothing, scaling = 1, font = "\\selectfont") = curly(font)
 
 pgfx_should_add_to_legend(series::Series) =
     series.plotattributes[:primary] &&
@@ -1561,7 +1561,7 @@ function pgfx_marker(plotattributes, i = 1)
             get_markerstrokealpha(plotattributes, i),
         )
     mark_size =
-        pgfx_thickness_scaling(plotattributes) *
+        pgfx_scaling(plotattributes, :markers) *
         0.75 *
         _cycle(plotattributes[:markersize], i)
     mark_freq = if !any(isnan, plotattributes[:y]) && plotattributes[:markershape] isa AVec
@@ -1579,7 +1579,7 @@ function pgfx_marker(plotattributes, i = 1)
             "fill" => cstr,
             "fill opacity" => alpha(cstr),
             "line width" =>
-                pgfx_thickness_scaling(plotattributes) *
+                pgfx_scaling(plotattributes, :lines) *
                 0.75 *
                 _cycle(plotattributes[:markerstrokewidth], i),
             "rotate" => if shape ≡ :dtriangle
@@ -1601,7 +1601,7 @@ function pgfx_add_annotation!(
         o,
         pos,
         val,
-        thickness_scaling = 1;
+        scaling = 1;
         cs = "axis cs:",
         options = Options(),
     )
@@ -1619,7 +1619,7 @@ function pgfx_add_annotation!(
             "color" => cstr,
             "draw opacity" => float(alpha(cstr)),  # float(...): convert N0f8
             "rotate" => val.font.rotation,
-            "font" => pgfx_font(val.font.pointsize, thickness_scaling),
+            "font" => pgfx_font(val.font.pointsize, scaling),
         ),
         options,
     )
@@ -1789,7 +1789,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         "$(letter)label" => PlotsBase.get_guide(axis),
         "$(letter) tick style" => merge(
             Options("color" => color(tick_color), "opacity" => alpha(tick_color)),
-            (w = axis[:tick_line_width]) ≡ :auto ? Options() : Options("line width" => pgfx_thickness_scaling(sp) * w),
+            (w = axis[:tick_line_width]) ≡ :auto ? Options() : Options("line width" => pgfx_scaling(sp, :lines) * w),
         ),
         "$(letter) tick label style" => Options(
             "color" => color(tick_color),
@@ -1824,7 +1824,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 ispolar(sp) ? pgfx_polar_guide_pos(sp, letter) :
                     labelpos ≡ nothing ? ("at" => along, "anchor" => "near ticklabel") : (labelpos => nothing,)
             )...,
-            "font" => pgfx_font(axis[:guide_font_size], pgfx_thickness_scaling(sp)),
+            "font" => pgfx_font(axis[:guide_font_size], pgfx_scaling(sp, :fonts)),
             "color" => cstr,
             "draw opacity" => alpha(cstr),
             "rotate" => axis[:guide_font_rotation] + (ispolar(sp) && letter ≡ :y ? 90 : 0),
@@ -1919,7 +1919,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             end,
             "$(letter)ticklabel style" => pgfx_get_ticklabel_style(sp, axis),
             "$letter grid style" => pgfx_linestyle(
-                pgfx_thickness_scaling(sp) * axis[:gridlinewidth],
+                pgfx_scaling(sp, :lines) * axis[:gridlinewidth],
                 axis[:foreground_color_grid],
                 axis[:gridalpha],
                 axis[:gridstyle],
@@ -1941,7 +1941,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 "extra $letter tick style" => Options(
                     "grid" => axis[:minorgrid] ? "major" : "none",
                     "$letter grid style" => pgfx_linestyle(
-                        pgfx_thickness_scaling(sp) * axis[:minorgridlinewidth],
+                        pgfx_scaling(sp, :lines) * axis[:minorgridlinewidth],
                         axis[:foreground_color_minor_grid],
                         axis[:minorgridalpha],
                         axis[:minorgridstyle],
@@ -1978,7 +1978,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     end
 
     if framestyle ≡ :zerolines
-        gs = pgfx_linestyle(pgfx_thickness_scaling(sp), axis[:foreground_color_border], 1)
+        gs = pgfx_linestyle(pgfx_scaling(sp, :lines), axis[:foreground_color_border], 1)
         push!(
             opt,
             "extra $letter ticks" => "0",
@@ -1997,7 +1997,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "{draw opacity = 0}"
         else
             ls = pgfx_linestyle(
-                pgfx_thickness_scaling(sp) * ((w = axis[:border_width]) ≡ :auto ? 1 : w),
+                pgfx_scaling(sp, :lines) * ((w = axis[:border_width]) ≡ :auto ? 1 : w),
                 axis[:foreground_color_border],
                 1,
             )

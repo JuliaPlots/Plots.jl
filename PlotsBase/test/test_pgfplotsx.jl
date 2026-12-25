@@ -1182,3 +1182,20 @@ end
         @test (opts["xlabel style"]["at"], opts["ylabel style"]["at"]) == ("{(0.5, 1)}", "{(1, 0.5)}")
     end
 end
+
+with(:pgfplotsx) do
+    @testset "`scaling` by category (#2811)" begin
+        function tex(; kw...)
+            pl = plot(1:3; lw = 2, title = "t", label = "l", kw...)
+            scatter!(pl, 1:3; ms = 8, msw = 1)
+            return String(repr("application/x-tex", pl))
+        end
+        base = tex()
+        title_font, fonts2 = "\\fontsize{14 pt}", tex(; scaling = (fonts = 2,))
+        @test occursin(title_font, base) && occursin("\\fontsize{28 pt}", fonts2)
+        lines = tex(; scaling = (lines = 3,))
+        @test occursin("line width={6}", lines) && occursin(title_font, lines)
+        markers = tex(; scaling = (markers = 2,))
+        @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
+    end
+end

@@ -511,7 +511,7 @@ end
 
 # bounding box: legend
 _py_bbox_legend(ax) = _py_bbox(ax.get_legend())
-_py_scale(plt::Plot{PythonPlotBackend}, category, ptsz) = ptsz * PlotsBase.get_scaling(plt, category)
+_py_scale(x, category, ptsz) = ptsz * PlotsBase.get_scaling(x, category)
 
 """
     _py_shrink_cbar!(cax, frac, horizontal)
@@ -712,7 +712,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 args...;
                 zorder = zorder + 0.5,
                 marker = _py_marker(shape),
-                s = pixel ? (72 / DPI)^2 : _py_scale(plt, :markers, _cycle(series[:markersize], i)) .^ 2,
+                s = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2,
                 facecolors = _py_color(
                     get_markercolor(series, i, cbar_scale),
                     get_markeralpha(series, i),
@@ -1870,7 +1870,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 dash_capstyle = "butt",
                 dash_joinstyle = "miter",
                 marker = marker,
-                markersize = _py_scale(plt, sp[:legend_markersize] ≡ :auto ? :fonts : :markers, PlotsBase.legend_markersize(sp, series)),
+                markersize = _py_scale(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers, PlotsBase.legend_markersize(sp, series)),
                 markeredgecolor = filled ? _py_color(
                         single_color(get_markerstrokecolor(series)),
                         get_markerstrokealpha(series),

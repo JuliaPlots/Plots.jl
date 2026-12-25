@@ -1899,7 +1899,7 @@ function gr_add_legend(sp, leg, viewport_area)
                     msz = PlotsBase.legend_markersize(sp, series)  # not capped and keeps the stroke of the series
                 end
                 # a key sized from the legend font follows the fonts
-                msz *= get_category_scaling(sp, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
+                msz *= get_category_scaling(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
                 msw *= get_category_scaling(sp, :lines)
                 gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
             end
@@ -3088,7 +3088,7 @@ function gr_draw_surface(series, x, y, z, clims)
         end
         fillalpha = get_fillalpha(series)
         facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
-        GR.setborderwidth(get_linewidth(series))
+        GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
@@ -3133,7 +3133,7 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
     if series[:seriestype] ≡ :wireframe
         colors = fill(plot_color(series[:subplot][:background_color_inside]), length(cells))
-        GR.setborderwidth(get_linewidth(series))
+        GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
         # `z` is in the coordinates of its axis

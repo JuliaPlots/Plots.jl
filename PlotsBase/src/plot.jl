@@ -391,7 +391,7 @@ function tick_padding(sp::Subplot, axis::Axis)
         =#
 
         # get the height of the rotated label
-        text_size(longest_label, axis[:tick_font_size], rot)[2]
+        text_size(longest_label, axis[:tick_font_size] * get_category_scaling(sp, :fonts), rot)[2]
     end
 end
 
