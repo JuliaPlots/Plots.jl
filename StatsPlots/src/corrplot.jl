@@ -14,8 +14,8 @@ using the [`@df`](@ref) macro like so:
 
 The marker color in scatter plots reveals the degree of correlation.
 Pass the desired colorgradient to `markercolor`.
-With `group`, or a vector with one color per row as `markercolor`, the points take those colors instead,
-and there is no `colorbar`. A colorgradient given along with `group` still shows the correlation.
+With `group`, a single color or a vector with one color per row as `markercolor`, the points take those colors
+instead, and there is no `colorbar`. A colorgradient given along with `group` still shows the correlation.
 
 With the default gradient positive correlations are blue, neutral are yellow
 and negative are red. In the 2d-histograms, the color gradient shows the frequency
@@ -46,10 +46,15 @@ function update_ticks_guides(d::KW, labs, i, j, n)
     return d[:yguide] = (j == 1 ? _cycle(labs, i) : "")
 end
 
-# whether the scatters are colored by correlation, rather than by `group` or a color per point
+is_single_color(color) = color isa Union{PlotsBase.Colorant, AbstractString}
+# a name of both a color and a gradient stays a gradient
+is_single_color(name::Symbol) = name ≢ :default && !PlotsBase.PlotUtils.is_colorscheme(name)
+
+# whether the scatters are colored by correlation, rather than by `group`, one color or a color per point
 function color_by_correlation(plotattributes, nrows)
     color = get(plotattributes, :markercolor, nothing)
     group = get(plotattributes, :idxfilter, nothing)
+    is_single_color(color) && return false
     color isa AbstractVector && length(color) == (group ≡ nothing ? nrows : length(group)) && return false
     return group ≡ nothing || color ≢ nothing
 end

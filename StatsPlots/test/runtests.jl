@@ -659,6 +659,28 @@ end
         @test all(==(PlotsBase.mm), margins(corrplot(M)))
         @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
     end
+    # one color for all the points, rather than a gradient, github.com/JuliaPlots/Plots.jl/issues/5442
+    with(:gr) do
+        for f in (corrplot, cornerplot), color in (:steelblue, "#4682b4", PlotsBase.colorant"steelblue")
+            for pl in (f(M; markercolor = color), f(M; markercolor = color, group = rand(StableRNG(1), 1:2, 1_000)))
+                colors = [s[:markercolor] for sp in pl.subplots for s in sp.series_list if s[:seriestype] ≡ :scatter && length(s[:x]) > 100]
+                @test !isempty(colors) && all(==(PlotsBase.plot_color(:steelblue)), colors)
+            end
+        end
+        @test length(corrplot(M; markercolor = :black, colorbar = true).subplots) == 16
+    end
+
+    # `histpct = 0` leaves the histograms out, github.com/JuliaPlots/Plots.jl/issues/5491
+    with(:gr) do
+        for (compact, n) in ((false, 16), (true, 6))
+            pl = cornerplot(M; histpct = 0, compact, label = ["a", "b", "c", "d"])
+            @test length(pl.subplots) == n
+            @test all(sp -> sp.series_list[1][:seriestype] ≡ :scatter, pl.subplots)
+            @test pl[n][:xaxis][:guide] == (compact ? "c" : "d") && pl[n][:yaxis][:guide] == ""
+        end
+        pl = cornerplot(M[:, 1:2]; histpct = 0, compact = true)
+        @test only(pl.subplots).series_list[1][:x] == M[:, 1]
+    end
 end
 
 @testset "boxplot / dotplot / violin" begin
