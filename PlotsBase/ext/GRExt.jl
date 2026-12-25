@@ -1926,7 +1926,8 @@ function gr_add_legend(sp, leg, viewport_area)
 
             if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
                 msz = max(first(series[:markersize]), 0)
-                msh = gr_get_markershape.(msh)
+                msh = _cycle(msh, 1)
+                msh isa Shape || (msh = gr_get_markershape(msh))
                 msw = max(first(series[:markerstrokewidth]), 0)
                 if sp[:legend_markersize] ≡ :auto
                     mfac = PlotsBase.legend_markersize(sp, series) / (msz + 0.5 * msw + 1.0e-20)
@@ -1937,7 +1938,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 # a key sized from the legend font follows the fonts
                 msz *= get_category_scaling(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
                 msw *= get_category_scaling(sp, :lines)
-                gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
+                gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, msh)
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))
