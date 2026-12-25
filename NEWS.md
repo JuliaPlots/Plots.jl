@@ -37,6 +37,8 @@
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
   `edgewidth = (s, d, w) -> w` and for the `:sfdp` and `:spectral` layouts, where every edge of a graph weighed 1
   (#5243)
+- `plot!(p1, p2; inset = (1, bbox(...)))` places the plot `p2` as an inset of `p1`, where the plots were put side by
+  side and `inset` did nothing (#4066)
 - StatsPlots: `boxplot` takes two quantiles as `whisker_range`, as `whisker_range = (0.05, 0.95)`, for the ends of the
   whiskers, where it only took a multiple of the interquartile range (#5415)
 - StatsPlots: `covellipse` takes a 2d `MvNormal`, as `covellipse(MvNormal(μ, Σ))`, where it only took `μ` and `Σ`
