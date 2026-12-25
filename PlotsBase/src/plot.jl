@@ -142,6 +142,12 @@ function plot!(
         return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes)
     end
 
+    haskey(plotattributes, :subplot) && throw(
+        ArgumentError(
+            "`subplot` cannot be given with plots as arguments, a plot goes into another one as in `plot!(pl, pl2; inset_subplots = (1, bbox(0.5, 0.5, 0.4, 0.2)))`",
+        ),
+    )
+
     # compute the layout
     layout = layout_attrs(plotattributes, n)[1]
     grid_size = haskey(plotattributes, :size) ? nothing : grid_plots_size(layout, plts)
