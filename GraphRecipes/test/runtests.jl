@@ -260,6 +260,16 @@ end
         @test extent("a\nb\nc")[1][2] ≈ 1.3extent("a\nb\nc")[2][2]
     end
 
+    @testset "`size = :auto`" begin
+        g = [0 1 1; 1 0 1; 1 1 0]
+        for size in (:auto, (800, :auto), (:auto, 400))
+            p = graphplot(g; names = ["a", "b", "c"], edgelabel = Dict((1, 2) => "x"), size)
+            @test p isa PlotsBase.Plot
+        end
+        @test GraphRecipes.annotation_extent(Dict(:size => (1200, :auto)), (0, 0, "a", 10)) ==
+            GraphRecipes.annotation_extent(Dict(:size => (1200, 400)), (0, 0, "a", 10))
+    end
+
     @testset "width of a label" begin
         width(str, p = Dict()) = GraphRecipes.annotation_extent(p, (0, 0, str, 1))[1][2]
         @test width("mmmmmm") > width("aaaaaa")
@@ -418,6 +428,25 @@ cd(joinpath(@__DIR__, "..", "..", "assets", "GraphRecipes")) do
 
     @testset "README" begin
         @plottest julia_logo_pun() "readme_julia_logo_pun.png" popup = !isci() tol = itol()
+    end
+end
+
+@testset "curved edges between the same nodes" begin
+    with(:gr) do
+        paths(pl) = filter(s -> s[:seriestype] ≡ :path, pl.series_list)
+
+        pl = graphplot([1, 2], [2, 1]; x = [0.0, 0.0], y = [0.0, 1.0])
+        left, right = sort(paths(pl); by = s -> sum(s[:x]))
+        @test maximum(left[:x]) < 0.01 && minimum(left[:x]) < -0.04
+        @test minimum(right[:x]) > -0.01 && maximum(right[:x]) > 0.04
+
+        kw = (x = [0.0, 1.0], y = [0.0, 0.0], curvature_scalar = 0.08)
+        pl = graphplot(fill(1, 5), fill(2, 5); kw...)
+        lowest = minimum(s -> minimum(s[:y]), paths(pl))
+        @test PlotsBase.ylims(pl[1])[1] < lowest
+
+        pl = graphplot(fill(1, 5), fill(2, 5); ylims = (-0.1, 0.1), kw...)
+        @test PlotsBase.ylims(pl[1]) == (-0.1, 0.1)
     end
 end
 
