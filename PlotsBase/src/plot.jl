@@ -304,7 +304,8 @@ function prepare_output(plt::Plot)
     end
     w, h = _wh
 
-    plt.layout.bbox = BoundingBox(0mm, 0mm, w * px, h * px)
+    above = _plot_title_margin(plt)
+    plt.layout.bbox = BoundingBox(0mm, above, w * px, h * px - above)
 
     # One pass down and back up the tree to compute the minimum padding
     # of the children on the perimeter.  This is an backend callback.
