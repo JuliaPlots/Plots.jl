@@ -896,6 +896,17 @@ end
     @test pl.series_list[2][:markerstrokecolor] == RGBA(1, 0, 0, 1)
 end
 
+@testset "a pole far beyond `ylims` does not coarsen a function (#4893)" begin
+    f(x) = x^-6
+    for pl in (plot(f, ylims = (0, 10)), plot([f], -5, 5, ylims = (0, 10)))
+        x, y = pl[1][1][:x], pl[1][1][:y]
+        @test count(v -> 0 ≤ v ≤ 10, y) > 100
+        @test y == f.(x)
+    end
+    y = plot(sqrt, -1, 1, ylims = (0, 1))[1][1][:y]
+    @test any(isnan, y) && all(v -> isnan(v) || v ≥ 0, y)
+end
+
 @testset "the pixel series type scatters a dot per point" begin
     series = plot(1:3, 4:6; st = :pixel)[1][1]
     @test series[:seriestype] ≡ :scatter
