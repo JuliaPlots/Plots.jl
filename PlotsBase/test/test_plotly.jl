@@ -515,6 +515,20 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
     end
 
+    @testset "The colorbar trace of a polar subplot is on it" begin
+        θ = 0:0.1:2π
+        pl = plot(
+            heatmap([1 2; 3 4]),
+            scatter(θ, sin.(θ); proj = :polar, marker_z = θ),
+            plot(θ, sin.(θ); proj = :polar, line_z = θ),
+            plot(θ, sin.(θ); proj = :polar, fill_z = θ, fill = 0),
+        )
+        PlotsBase.prepare_output(pl)
+        traces = PlotsBase.plotly_series(pl)[2:end]
+        @test all(t -> t[:type] in (:scatterpolar, "scatterpolar"), traces)
+        @test unique(t[:subplot] for t in traces) == ["polar2", "polar3", "polar4"]
+    end
+
     @testset "Surface with mismatched arrays" begin
         xs = range(-1, 1, length = 5)
         zs = [x^2 + y^2 for x in xs, y in xs]
@@ -614,6 +628,20 @@ Sys.isunix() && with(:plotly) do
         @test s[:facecolor] == ["rgba(255, 0, 0, 1.000)", "rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"]
     end
 
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        mesh(fill_z; kw...) = only(PlotsBase.plotly_series(mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); fill_z, kw...)))
+        for connections in (nothing, [(1, 2, 3, 4), (2, 5, 3)], ([0, 0, 1], [1, 2, 4], [2, 3, 2]))
+            s = mesh(1:5; connections)
+            @test s[:intensity] == 1:5
+            @test s[:intensitymode] == "vertex"
+        end
+        # as many values as faces color the faces
+        s = mesh([1, 2]; connections = [(1, 2, 3, 4), (2, 5, 3)])
+        @test (s[:intensity], s[:intensitymode]) == ([1, 1, 2], "cell")
+        s = mesh(1:5; connections = ([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2]))
+        @test (s[:intensity], s[:intensitymode]) == (1:5, "cell")
+    end
+
     @testset "z values color a surface, or get a colorbar series" begin
         @test haskey(only(PlotsBase.plotly_series(surface(rand(3, 3); fill_z = rand(3, 3)))), :surfacecolor)
         for kw in ((; fill_z = 1:3, fillrange = 0), (; line_z = 1:3))
@@ -692,5 +720,35 @@ end
             end
             @test lay[:annotations][end][:x] ≈ log10(base)
         end
+    end
+end
+
+Sys.isunix() && with(:plotly) do
+    @testset "`scaling` by category (#2811)" begin
+        dicts(; kw...) = begin
+            pl = plot(1:3; lw = 2, title = "t", xguide = "x", label = "l", grid = true, kw...)
+            scatter!(pl, 1:3; ms = 5, msw = 1)
+            PlotsBase._update_plot_object(pl)
+            PlotsBase.prepare_output(pl)
+            PlotsBase.plotly_series(pl), PlotsBase.plotly_layout(pl)
+        end
+        series, layout = dicts()
+        @test dicts(; scaling = (fonts = 1, lines = 1, markers = 1)) == (series, layout)
+        @test !haskey(layout[:xaxis], :linewidth) && !haskey(layout[:xaxis], :zerolinewidth)
+
+        s, l = dicts(; scaling = (fonts = 2,))
+        @test l[:xaxis][:tickfont][:size] == 2layout[:xaxis][:tickfont][:size]
+        @test l[:legend][:font][:size] == 2layout[:legend][:font][:size]
+        @test l[:annotations][1][:font][:size] ≈ 2layout[:annotations][1][:font][:size] atol = 1
+        @test s[1][:line][:width] == 2 && s[2][:marker][:size] == series[2][:marker][:size]
+        @test s[1][:colorbar][:tickfont][:size] == 2series[1][:colorbar][:tickfont][:size]
+
+        s, l = dicts(; scaling = (lines = 3,))
+        @test s[1][:line][:width] == 6 && s[2][:marker][:line][:width] == 3
+        @test l[:xaxis][:linewidth] == 3 && l[:xaxis][:tickwidth] == 3 && l[:legend][:borderwidth] == 3
+        @test l[:xaxis][:gridwidth] == 3layout[:xaxis][:gridwidth]
+
+        s, l = dicts(; scaling = (markers = 2,))
+        @test s[2][:marker][:size] == 2series[2][:marker][:size] && l == layout
     end
 end
