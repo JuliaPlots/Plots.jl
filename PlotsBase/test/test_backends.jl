@@ -758,15 +758,29 @@ end
 @testset "GR takes an alpha in a heatmap with cells of uneven sizes" begin
     with(:gr) do
         z = [1.0 2 3; 4 5 6]
-        png(x; kw...) = sprint(show, MIME("image/png"), heatmap(x, 1:2, z; colorbar = false, kw...))
+        png_data(x; kw...) = sprint(show, MIME("image/png"), heatmap(x, 1:2, z; colorbar = false, kw...))
         for (x, xscale) in (([1, 2, 4], :identity), (1:3, :log10))
-            @test png(x; xscale, fillalpha = 0.4) != png(x; xscale)
-            @test png(x; xscale, fillalpha = fill(0.4, 2, 3)) == png(x; xscale, fillalpha = 0.4)
+            @test png_data(x; xscale, fillalpha = 0.4) != png_data(x; xscale)
+            @test png_data(x; xscale, fillalpha = fill(0.4, 2, 3)) == png_data(x; xscale, fillalpha = 0.4)
         end
         samples = Base.get_extension(PlotsBase, :GRExt).gr_cell_samples
-        @test samples([0, 1, 3], :identity; n = 6) == [1, 1, 2, 2, 2, 2]
-        @test samples([3, 1, 0], :identity; n = 6) == [1, 1, 1, 1, 2, 2]
-        @test samples([1, 10, 1000], :log10; n = 3) == [1, 2, 2]
+        @test samples([0, 1, 3]; n = 6) == [1, 1, 2, 2, 2, 2]
+        @test samples([3, 1, 0]; n = 6) == [1, 1, 1, 1, 2, 2]
+        # the cells stay where the opaque ones are drawn
+        d, fn = [1, 2, 4, 8], tempname() * ".png"
+        for kw in (
+                (; xscale = :log10, yscale = :log10),
+                (; yscale = :ln, yflip = true, ylims = (1, 40)),
+                (; xscale = :log2, xflip = true, xlims = (0.5, 40)),
+                (; xflip = true, xlims = (0, 16)),
+            )
+            pixels = map((nothing, 0.999)) do fillalpha
+                png(heatmap(d, d, reshape(1:16, 4, 4); colorbar = false, fillalpha, kw...), fn)
+                FileIO.load(fn)
+            end
+            moved = count(((a, b),) -> abs(red(a) - red(b)) + abs(green(a) - green(b)) > 0.05, zip(pixels...))
+            @test moved < 0.01 * length(pixels[1])
+        end
     end
 end
 

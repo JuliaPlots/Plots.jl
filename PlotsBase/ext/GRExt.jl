@@ -3192,11 +3192,28 @@ function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
     return ix.(xe), iy.(ye), permutedims(reshape(zq, n, n))
 end
 
-# the cell of the edges `e` under each of the samples spread evenly over them on the `scale` of the axis
-function gr_cell_samples(e, scale; n = max(1000, 2length(e)))
-    fe = scale_inverse_scale_func(scale)[1].(e)
-    mids = range(first(fe), last(fe), 2n + 1)[2:2:end]
-    return clamp.(searchsortedlast.(Ref(fe), mids; rev = first(fe) > last(fe)), 1, length(e) - 1)
+# the cell of the edges `e` under each of the samples spread evenly over them
+function gr_cell_samples(e; n = max(1000, 2length(e)))
+    mids = range(first(e), last(e), 2n + 1)[2:2:end]
+    return clamp.(searchsortedlast.(Ref(e), mids; rev = first(e) > last(e)), 1, length(e) - 1)
+end
+
+function gr_draw_uneven_image(sp, x, y, colors)
+    fx, fy = map(l -> scale_inverse_scale_func(sp[l][:scale])[1], (:xaxis, :yaxis))
+    x, y = fx.(x), fy.(y)
+    colors = colors[gr_cell_samples(x), gr_cell_samples(y)]
+    # `drawimage` misplaces images on log axes unless evenly spaced in the data, so this one is drawn in log coordinates
+    scaleop, window = Int(GR.inqscale()), GR.inqwindow()
+    GR.setscale(scaleop & (GR.OPTION_FLIP_X | GR.OPTION_FLIP_Y))
+    xlo, xhi, ylo, yhi = fx(window[1]), fx(window[2]), fy(window[3]), fy(window[4])
+    GR.setwindow(xlo, xhi, ylo, yhi)
+    # nor does it move an image on a flipped axis, which is placed by hand as in `gr_draw_image`
+    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - last(x), xlo + xhi - first(x)) : (first(x), last(x))
+    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - first(y), ylo + yhi - last(y)) : (last(y), first(y))
+    GR.drawimage(x1, x2, y1, y2, size(colors)..., gr_color.(colors))
+    GR.setwindow(window...)
+    GR.setscale(scaleop)
+    return nothing
 end
 
 # the cells of the edges `e` that overlap `lo..hi`
@@ -3243,8 +3260,11 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         for i in eachindex(colors)
             isnan(_z[i]) && (colors[i] = set_RGBA_alpha(0, colors[i]))
         end
-        uniform || (colors = colors[gr_cell_samples(x, sp[:xaxis][:scale]), gr_cell_samples(y, sp[:yaxis][:scale])])
-        GR.drawimage(first(x), last(x), last(y), first(y), size(colors)..., gr_color.(colors))
+        if uniform
+            GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
+        else
+            gr_draw_uneven_image(sp, x, y, colors)
+        end
     else
         if any(<(1), something(series[:fillalpha], 1))
             @maxlog_warn "GR: transparency not supported in non-uniform heatmaps. Alpha values ignored."
