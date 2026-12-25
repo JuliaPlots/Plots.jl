@@ -84,6 +84,11 @@ function _preprocess_userrecipe(kw::AKW)
                 kw[k1], kw[k2] = get(kw, k2, default(k2)), get(kw, k1, default(k1))
             end
         end
+        # the formatter and inverse of a type recipe follow its data too
+        k1, k2 = get_attr_symbol(l1, :(_formatted)), get_attr_symbol(l2, :(_formatted))
+        if haskey(kw, k1) || haskey(kw, k2)
+            kw[k1], kw[k2] = get(kw, k2, nothing), get(kw, k1, nothing)
+        end
     end
     # map marker_z if it's a Function
     if isa(get(kw, :marker_z, default(:marker_z)), Function)
