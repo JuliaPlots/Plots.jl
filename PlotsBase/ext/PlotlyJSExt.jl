@@ -26,7 +26,7 @@ const _plotlyjs_styles = PlotsBase.Plotly._plotly_styles
 const _plotlyjs_markers = PlotsBase.Plotly._plotly_markers
 const _plotlyjs_scales = PlotsBase.Plotly._plotly_scales
 
-function plotlyjs_syncplot(plt::Plot{PlotlyJSBackend})
+function plotlyjs_syncplot(plt::Plot{PlotlyJSBackend}; responsive = false)
     plt[:overwrite_figure] && PlotsBase.closeall()
     plt.o = PlotlyJS.plot()
     traces = PlotlyJS.GenericTrace[]
@@ -38,8 +38,32 @@ function plotlyjs_syncplot(plt::Plot{PlotlyJSBackend})
     PlotlyJS.addtraces!(plt.o, traces...)
     layout = plotly_layout(plt)
     w, h = plt[:size]
-    PlotlyJS.relayout!(plt.o, layout, width = w, height = h)
+    size = (width = w, height = h)
+    if responsive
+        # plotly only follows the window when the layout has no size
+        delete!(layout, :width)
+        delete!(layout, :height)
+        size = (;)
+    end
+    PlotlyJS.relayout!(plt.o, layout; size...)
     return plt.o
+end
+
+# `PlotlyJS` opens a Blink window only if no display above its own takes the plot, as VS Code does
+function shows_in_window()
+    displays = Base.Multimedia.displays
+    i = findlast(d -> hasmethod(display, Tuple{typeof(d), PlotlyJS.SyncPlot}), displays)
+    return i ≢ nothing && displays[i] isa PlotlyJS.PlotlyJSDisplay
+end
+
+function open_window(plt::Plot{PlotlyJSBackend})
+    o = plotlyjs_syncplot(plt; responsive = true)
+    # Electron ignores a size which is not an integer
+    w, h = round.(Int, plt[:size])
+    # `display` would open the window larger than the plot, which now fills it
+    o.window = PlotlyJS.Blink.Window(Dict("width" => w, "height" => h, "useContentSize" => true))
+    PlotlyJS.Blink.body!(o.window, o.scope)
+    return
 end
 
 # ------------------------------------------------------------------------------
@@ -71,7 +95,8 @@ PlotsBase.html_body(plt::Plot{PlotlyJSBackend}) = PlotsBase.Plotly.plotly_html_b
 PlotsBase._show(io::IO, ::MIME"text/html", plt::Plot{PlotlyJSBackend}) =
     write(io, PlotsBase.embeddable_html(plt))
 
-PlotsBase._display(plt::Plot{PlotlyJSBackend}) = display(plotlyjs_syncplot(plt))
+PlotsBase._display(plt::Plot{PlotlyJSBackend}) =
+    shows_in_window() ? open_window(plt) : display(plotlyjs_syncplot(plt))
 
 WebIO.render(plt::Plot{PlotlyJSBackend}) = WebIO.render(plotlyjs_syncplot(plt))
 
