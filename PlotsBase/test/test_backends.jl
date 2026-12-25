@@ -230,6 +230,16 @@ end
     end
 end
 
+@testset "PythonPlot draws the pixel marker at the size of a pixel" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = scatter(1:3; markershape = :pixel, markersize = 8)
+        show(IOBuffer(), MIME("image/png"), pl)
+        dots = first(pl[1][1][:serieshandle])
+        @test only(PythonPlot.pyconvert(Vector{Float64}, dots.get_sizes())) < 1
+        @test only(PythonPlot.pyconvert(Vector{Float64}, dots.get_linewidths())) == 0
+    end
+end
+
 @testset "PythonPlot fills a heatmap with a single color" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(2, 3); c = :blue)

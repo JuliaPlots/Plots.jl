@@ -11,12 +11,16 @@ Calling `gui(plt)` will open a standalone window.  `gui()`, like `plot!(...)`, a
 
 
 ### Jupyter / IJulia
-`Plot`s are shown inline when returned to a cell.  The default output format is `svg` for backends that support it.
+`Plot`s are shown inline when returned to a cell.  The default output format is `png` for GR, PythonPlot, PGFPlotsX,
+Gaston and UnicodePlots, `html` for the plotly backends and `svg` for the others.
 This can be changed by the `html_output_format` attribute, with alias `fmt`:
 
 ```julia
 plot(rand(10); fmt = :png)
 ```
+
+Several formats put all of them in the notebook and the frontend picks one, as `default(fmt = (:svg, :pdf))` to show
+the svg and use the pdf when the notebook is converted to pdf.
 
 ### savefig / format
 `Plots` support 2 different versions per save-command.

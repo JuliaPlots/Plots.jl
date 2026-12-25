@@ -845,3 +845,10 @@ end
     y = plot(sqrt, -1, 1, ylims = (0, 1))[1][1][:y]
     @test any(isnan, y) && all(v -> isnan(v) || v ≥ 0, y)
 end
+
+@testset "the pixel series type scatters a dot per point" begin
+    series = plot(1:3, 4:6; st = :pixel)[1][1]
+    @test series[:seriestype] ≡ :scatter
+    @test series[:markershape] ≡ (PlotsBase.is_marker_supported(:pixel) ? :pixel : :circle)
+    @test series[:markerstrokewidth] == 0
+end

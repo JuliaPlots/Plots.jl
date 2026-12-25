@@ -37,6 +37,8 @@
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
   `edgewidth = (s, d, w) -> w` and for the `:sfdp` and `:spectral` layouts, where every edge of a graph weighed 1
   (#5243)
+- `plot!(p1, p2; inset = (1, bbox(...)))` places the plot `p2` as an inset of `p1`, where the plots were put side by
+  side and `inset` did nothing (#4066)
 - StatsPlots: `boxplot` takes two quantiles as `whisker_range`, as `whisker_range = (0.05, 0.95)`, for the ends of the
   whiskers, where it only took a multiple of the interquartile range (#5415)
 - StatsPlots: `covellipse` takes a 2d `MvNormal`, as `covellipse(MvNormal(μ, Σ))`, where it only took `μ` and `Σ`
@@ -65,6 +67,11 @@
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
   edges, on GR, PythonPlot, PGFPlotsX and Plotly, also on log axes (#2857)
+- `fmt` takes several formats in IJulia, as `fmt = (:svg, :pdf)` to show the svg and keep a pdf in the notebook for
+  its conversion to pdf (#4288)
+- `seriestype = :pixel` draws a dot per point, a `scatter` with `markershape = :pixel` or, on backends without that
+  marker, with tiny circles. PythonPlot draws the `:pixel` marker at the size of a pixel, where it was a square of
+  `markersize` with a stroke (#2859)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
 - `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
   as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
@@ -200,6 +207,9 @@
 - `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
   where it was as wide as all the lines together and one line high (#5333)
 - `@layout` takes a whole number of `w` or `h`, as `a{1w}`, where the plot threw a `MethodError` (#1238)
+- `plotattr` and the attribute pages of the docs describe every attribute, where font, `plot_title` and a few other
+  attributes had no description and `plotattr` threw a `KeyError` for them. The subplot attribute page is split into
+  sections as Legend and Colorbar, and the search of the docs links each attribute to its section (#5648)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
@@ -207,9 +217,13 @@
   or empty plot (#1389)
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
   inside it and over the angle labels
+- The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
+  `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
   `ArgumentError` (#4046)
+- IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
+  every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
@@ -232,8 +246,6 @@
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
   ignored unless `colorbar_ticks` were given.
-- A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
-  ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
 - Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
   linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
@@ -282,6 +294,8 @@
   where it showed `1000` (#2717)
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
+- A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
+  ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
 - PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
   a png or svg compiles less, where only html was precompiled (#6300)
 - PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it
