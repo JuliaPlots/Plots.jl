@@ -33,6 +33,21 @@ pdf(fn) = pdf(current(), fn)
 pdf(plt::Plot, io::IO) = show(io, MIME("application/pdf"), plt)
 pdf(io::IO) = pdf(current(), io)
 
+function pdf(plts::AbstractVector{<:Plot}, fn)
+    isempty(plts) && throw(ArgumentError("no plots to save"))
+    allequal(backend_name(plt.backend) for plt in plts) ||
+        throw(ArgumentError("the plots of one pdf must share their backend"))
+    foreach(prepare_output, plts)
+    io = IOBuffer()
+    Base.invokelatest(_show_pages, io, first(plts).backend, plts)
+    fn = addExtension(fn, "pdf")
+    write(fn, take!(io))
+    return fn
+end
+
+_show_pages(io::IO, backend::AbstractBackend, plts) =
+    throw(ArgumentError("the $(backend_name(backend)) backend cannot save several plots in one pdf, use `gr()`"))
+
 function ps(plt::Plot, fn)
     fn = addExtension(fn, "ps")
     open(io -> show(io, MIME("application/postscript"), plt), fn, "w")
@@ -156,6 +171,8 @@ Save a Plot (the current plot if `plot` is not passed) to file. The file
 type is inferred from the file extension. All backends support png and pdf
 file types, some also support svg, svgz (gzipped svg), ps, eps, html and tex.
 
+A vector of plots, as `savefig([p1, p2], "plots.pdf")`, is saved as one pdf with a page for each, for the GR backend.
+
 With `overwrite = false` a file that exists is left alone and an error is thrown.
 `SAVEFIG_OVERWRITE` is a scoped value, so `with(PlotsBase.SAVEFIG_OVERWRITE => false) do ... end`
 makes that the default within the block. Its own default is the `savefig_overwrite` preference,
@@ -181,6 +198,15 @@ function savefig(plt::Plot, fn; overwrite = SAVEFIG_OVERWRITE[]) # fn might be a
     end
 end
 savefig(fn; kw...) = savefig(current(), fn; kw...)
+
+function savefig(plts::AbstractVector{<:Plot}, fn; overwrite = SAVEFIG_OVERWRITE[])
+    fn = abspath(expanduser(fn))
+    ext = splitext(fn)[2]
+    ext in ("", ".pdf") || throw(ArgumentError("several plots can only be saved as pages of a pdf, not as $ext"))
+    path = addExtension(fn, "pdf")
+    overwrite || !isfile(path) || throw(ArgumentError("'$path' exists, pass `overwrite = true` to replace it"))
+    return pdf(plts, fn)
+end
 
 # ---------------------------------------------------------
 
@@ -276,6 +302,10 @@ for mime in (
         if haskey(io, :juno_plotsize)
             showjuno(io, m, plt)
         else
+            if !hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)})
+                hint = plt.backend isa NoneBackend ? ", activate one first, e.g. `import GR; gr()`" : ""
+                throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`$hint"))
+            end
             prepare_output(plt)
             Base.invokelatest(_show, io, m, plt)
         end
