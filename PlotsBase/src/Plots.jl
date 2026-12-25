@@ -234,8 +234,8 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
     spec = plt[:size] ≡ :auto ? (:auto, :auto) : plt[:size]
     if PlotsBase.is_auto_size(spec)
         # `:size` stays two numbers for its readers, the `:auto` sides are fitted before each output
-        plt.attr[:auto_size] = map(s -> s ≡ :auto ? missing : topixels(s), spec)
-        plt[:size] = map(coalesce, plt.attr[:auto_size], PlotsBase._default_size())
+        plt.attr[:auto_size] = map(s -> s ≡ :auto ? s : topixels(s), spec)
+        plt[:size] = PlotsBase._provisional_size(plt.attr[:auto_size])
     else
         size_in && delete!(plt.attr.explicit, :auto_size)
         plt[:size] = map(topixels, spec)

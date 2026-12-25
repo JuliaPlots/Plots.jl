@@ -6,7 +6,8 @@
 ### Features
 - `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
   `size = (800, :auto)` or `(:auto, 400)` fit one side only. With an `aspect_ratio` the automatic side follows the
-  shape of the plot area. The frames of an animation still need a `size` in numbers (#4046, #1238)
+  shape of the plot area, where the size had to be picked by hand, and many subplots at the default size left almost
+  no room to draw in. The frames of an animation still need a `size` in numbers (#4046, #1238)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

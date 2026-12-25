@@ -145,6 +145,8 @@ function plot!(
     # compute the layout
     layout = layout_attrs(plotattributes, n)[1]
     grid_size = haskey(plotattributes, :size) ? nothing : grid_plots_size(layout, plts)
+    # a copy of one plot keeps its `:auto` sides, unless given a size
+    auto = n == 1 && !haskey(plotattributes, :size) ? get(only(plts).attr, :auto_size, nothing) : nothing
     num_sp = sum(length(p.subplots) for p in plts)
 
     # create a new plot object, with subplot list/map made of existing subplots.
@@ -177,6 +179,10 @@ function plot!(
     if grid_size ≢ nothing
         plt[:size] = grid_size
         delete!(plt.attr.explicit, :auto_size)
+    end
+    if auto ≢ nothing
+        plt.attr[:auto_size] = auto
+        plt[:size] = _provisional_size(auto)
     end
 
     # pass new plot to the backend
@@ -315,7 +321,7 @@ end
 function prepare_output(plt::Plot)
     auto = get(plt.attr, :auto_size, nothing)
     # start from the same size each time, not from the one of the last output
-    auto ≡ nothing || (plt[:size] = map(coalesce, auto, _default_size()))
+    auto ≡ nothing || (plt[:size] = _provisional_size(auto))
     _layout_padding!(plt)
     if auto ≢ nothing
         # the padding depends a little on the size, so fit once more
@@ -364,6 +370,9 @@ function _default_size()
     is_auto_size(d) && return (600, 400)
     return map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), d)
 end
+
+# the `:auto` sides of a size at their default
+_provisional_size(auto) = map((s, d) -> s ≡ :auto ? d : s, auto, _default_size())
 
 # the smallest plot area `size = :auto` gives a subplot
 const _min_plotarea = (40mm, 30mm)
@@ -431,9 +440,8 @@ function _needed_size(layout::GridLayout, perim, total, free)
 end
 
 function _fit_size(plt::Plot, auto)
-    default = _default_size()
-    free = map(ismissing, auto)
-    given = map(coalesce, auto, default)
+    free = map(s -> s ≡ :auto, auto)
+    given = _provisional_size(auto)
     above = _plot_title_margin(plt)
     total = (given[1] * px, given[2] * px - above)
     needed = _needed_size(plt.layout, (0mm, 0mm, 0mm, 0mm), total, free)

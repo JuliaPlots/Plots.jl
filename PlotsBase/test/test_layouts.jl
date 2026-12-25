@@ -658,6 +658,15 @@ end
         @test fit(pl)[1] < 600
         @test fit(plot(1:3; proj = :polar, aspect_ratio = 1, size = (800, :auto))) == (800, 400)
 
+        # a copy of one plot stays auto, unless given a size
+        for size in (:auto, (800, :auto))
+            pl = grid24(; size)
+            sz = fit(pl)
+            @test fit(plot(pl)) == sz
+            @test fit(plot(pl; title = "t"))[2] > 400
+            @test fit(plot(pl; size = (700, 300))) == (700, 300)
+        end
+
         # a combined plot does not depend on whether its parts were drawn
         column() = plot(panels(4)...; layout = (4, 1), size = :auto)
         p1, p2 = column(), column()
