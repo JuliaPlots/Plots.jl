@@ -2792,3 +2792,17 @@ end
         @test occursin("ps 2.0", last(confs(; scaling = (markers = 2,)))) && occursin("ps 1.0", curves)
     end
 end
+
+@testset "GR keeps a polar heatmap within its radial limits" begin
+    with(:gr) do
+        θ, z = range(0, 2π, 9), [i + j for i in 1:6, j in 1:9]
+        png(r, rows; kw...) = sprint(
+            show, MIME("image/png"),
+            heatmap(θ, r, z[rows, :]; proj = :polar, clims = (0, 15), colorbar = false, yticks = false, kw...)
+        )
+        # the cells outside the limits are left out
+        @test png(1:6, 1:6; ylims = (2.5, 4.5)) == png(3:4, 3:4; ylims = (2.5, 4.5))
+        # and the lower limit is at the center
+        @test png(3:4, 3:4; ylims = (2.5, 4.5)) == png(1:2, 3:4; ylims = (0.5, 2.5))
+    end
+end

@@ -3206,9 +3206,9 @@ function gr_draw_heatmap(series, x, y, z, clims)
         PlotsBase.is_uniformly_spaced(x) &&
         PlotsBase.is_uniformly_spaced(y)
     cell_alpha = uniform ? PlotsBase.heatmap_alpha(series, z; transposed = true) : nothing
-    if !ispolar(series) && x isa AbstractVector
+    if x isa AbstractVector
         # only the cells within the axis limits are drawn, so nothing relies on clipping
-        xr = gr_visible_cells(x, gr_x_axislims(sp)...)
+        xr = ispolar(series) ? (1:(length(x) - 1)) : gr_visible_cells(x, gr_x_axislims(sp)...)
         yr = gr_visible_cells(y, gr_y_axislims(sp)...)
         (isempty(xr) || isempty(yr)) && return nothing
         x, y = x[first(xr):(last(xr) + 1)], y[first(yr):(last(yr) + 1)]
@@ -3247,11 +3247,10 @@ function gr_draw_heatmap(series, x, y, z, clims)
             isnan(_z[i]) && (rgba[i] = bg_rgba)
         end
         if ispolar(series)
-            y[1] < 0 && @maxlog_warn "'y[1] < 0' (rmin) is not yet supported."
-            rad_max = gr_y_axislims(sp)[2]
-            GR.setwindow(-rad_max, rad_max, -rad_max, rad_max)  # square ar
+            rmin, rmax = gr_y_axislims(sp)
+            GR.setwindow(rmin - rmax, rmax - rmin, rmin - rmax, rmax - rmin)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
-            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), y, w, h, rgba)
+            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), clamp.(y, rmin, rmax) .- rmin, w, h, rgba)
         elseif x isa AbstractMatrix  # a curvilinear grid, with the corners of each cell
             GR.setfillintstyle(GR.INTSTYLE_SOLID)
             GR.setlinetype(GR.LINETYPE_SOLID)

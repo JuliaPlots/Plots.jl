@@ -203,6 +203,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
+  circle with `ylims` and ignored the lower limit
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
