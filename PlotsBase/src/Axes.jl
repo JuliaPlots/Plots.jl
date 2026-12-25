@@ -259,12 +259,15 @@ function fit_visible_extrema(sp, axis, letter)
     end
 end
 
+# the size an aspect ratio is fitted in, smaller than the plot area if a backend draws in less
+aspect_ratio_area(sp) = (a = PlotsBase.plotarea(sp); (PlotsBase.width(a), PlotsBase.height(a)))
+
 function widen_to_aspect_ratio(sp, letter, amin, amax)
     aspect_ratio = get_aspect_ratio(sp)
     (aspect_ratio ≡ :none || RecipesPipeline.is3d(sp)) && return amin, amax
     aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
-    area = PlotsBase.plotarea(sp)
-    plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
+    w, h = aspect_ratio_area(sp)
+    plot_ratio = h / w
     dist = amax - amin
 
     factor = if letter ≡ :x
