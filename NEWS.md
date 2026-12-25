@@ -287,6 +287,9 @@
   threw a `MethodError` of `inline` (#4494)
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
+- GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
+  `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
+  default size, now 432 by 288, and ps files tiny (#3788)
 - A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
   `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
   threw a `MethodError` or an `ArgumentError` (#839)

@@ -3328,10 +3328,11 @@ for (mime, fmt) in (
         gr_print(io, $fmt, (plt,), gr_dpi_factor($fmt, plt))
 end
 
-# eps has 600 pixels per inch in GKS, at 72 the plot is as large as in the pdf
-gr_dpi_factor(fmt, plt) = fmt == "png" ? plt[:dpi] / DPI : fmt == "eps" ? 600 / 72 : 1
+# a pixel of `size` is 1/DPI inch, GKS has 72 of them per inch in a pdf and 600 in a ps or eps
+gr_dpi_factor(fmt, plt) =
+    fmt == "png" ? plt[:dpi] / DPI : fmt == "pdf" ? 72 / DPI : fmt in ("ps", "eps") ? 600 / DPI : 1
 
-PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts)
+PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts, gr_dpi_factor("pdf", first(plts)))
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline
