@@ -205,6 +205,8 @@
 - GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
   printed `String is too long in routine TEXT` (#2318)
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
+- `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
+  drawing the result threw a `MethodError` (#4066)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
