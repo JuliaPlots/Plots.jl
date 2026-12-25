@@ -626,6 +626,8 @@ function plotly_layout(plt::Plot)
 
         # annotations
         for ann in sp[:annotations]
+            # drawn by `plotly_polar_annotations`
+            ispolar(sp) && length(ann) == 3 && continue
             if RecipesPipeline.is3d(sp)
                 scene = plotattributes_out[plotly_scene(sp)]
                 push!(
@@ -648,6 +650,7 @@ function plotly_layout(plt::Plot)
         end
         # series_annotations
         for series in series_list(sp)
+            ispolar(sp) && break
             anns, z = series[:series_annotations], series[:z]
             for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
                 if RecipesPipeline.is3d(sp) && z isa AVec
@@ -1571,9 +1574,36 @@ if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
-    # plotly names the first polar subplot "polar", not "polar1"
-    spidx = series[:subplot][:subplot_index]
-    plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
+    plotattributes_out[:subplot] = plotly_polar_name(series[:subplot])
+end
+
+# plotly names the first polar subplot "polar", not "polar1"
+plotly_polar_name(sp::Subplot) = "polar$(sp[:subplot_index] == 1 ? "" : sp[:subplot_index])"
+
+# plotly places layout annotations on cartesian axes only, so those in polar coordinates are text traces
+function plotly_polar_annotations(sp::Subplot)
+    anns = Any[locate_annotation(sp, ann...) for ann in sp[:annotations] if length(ann) == 3]
+    for series in series_list(sp), (x, y, str, fnt) in EachAnn(series[:series_annotations], series[:x], series[:y])
+        push!(anns, (x, y, PlotText(str, fnt)))
+    end
+    return map(anns) do (θ, r, ptxt)
+        # `textposition` says on which side of the point the text goes, the opposite of an alignment
+        vside = ptxt.font.valign ≡ :top ? "bottom" : ptxt.font.valign ≡ :bottom ? "top" : "middle"
+        hside = ptxt.font.halign ≡ :left ? "right" : ptxt.font.halign ≡ :right ? "left" : "center"
+        KW(
+            :type => :scatterpolar,
+            :mode => :text,
+            :theta => [rad2deg(θ)],
+            :r => [r],
+            :text => [ptxt.str],
+            :textfont => plotly_font(ptxt.font),
+            :textposition => "$vside $hside",
+            :subplot => plotly_polar_name(sp),
+            :cliponaxis => false,
+            :showlegend => false,
+            :hoverinfo => :skip,
+        )
+    end
 end
 
 function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
@@ -1590,12 +1620,13 @@ end
 
 # get a list of dictionaries, each representing the series params
 function plotly_series(plt::Plot)
-    isempty(plt.series_list) && return KW[]
-    return mapreduce(vcat, plt.series_list) do series
+    series_traces = mapreduce(vcat, plt.series_list; init = KW[]) do series
         traces = plotly_series(plt, series)
         (name = plotly_legend_name(series[:subplot])) == "legend" || foreach(t -> t[:legend] = name, traces)
         traces
     end
+    foreach(sp -> ispolar(sp) && append!(series_traces, plotly_polar_annotations(sp)), plt.subplots)
+    return series_traces
 end
 
 # get json string for a list of dictionaries, each representing the series params

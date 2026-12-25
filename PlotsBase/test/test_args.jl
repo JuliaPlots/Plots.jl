@@ -199,6 +199,15 @@ end
     @test all(startswith("f 20"), labels(pl, :x)) && !any(startswith("f"), labels(pl, :y))
 end
 
+@testset "a later permuted series keeps the axis attributes of the other letter" begin
+    pl = bar(1:3; permute = (:x, :y), yflip = true, xlabel = "a")
+    @test (pl[1][:xaxis][:guide], pl[1][:yaxis][:guide]) == ("", "a")
+    bar!(pl, 1:3; permute = (:x, :y), xflip = true, ylabel = "b")
+    xa, ya = pl[1][:xaxis], pl[1][:yaxis]
+    @test xa[:flip] && ya[:flip]
+    @test (xa[:guide], ya[:guide]) == ("b", "a")
+end
+
 @testset "Permuted fill" begin
     # the fill of a permuted path is a shape between the line and its fillrange, #2702
     x, y = 1:4, [1.0, 3.0, 2.0, 4.0]
@@ -489,6 +498,39 @@ end
     @test plot(1:3; marker = :hline, permute = (:x, :y))[1][1][:markershape] ≡ :vline
     @test plot(1:3; marker = :vline, permute = (:y, :x))[1][1][:markershape] ≡ :hline
     @test plot(1:3; marker = :vline, permute = (:x, :z))[1][1][:markershape] ≡ :vline
+end
+
+@testset "a matrix z is transposed when x and y are permuted" begin
+    P = (:x, :y)
+    # square, where the cells were silently left in place
+    q, a = [1 2; 3 4], [0.2 0.4; 0.6 0.8]
+    s = heatmap(q; alpha = a, permute = P)[1][1]
+    @test s[:z].surf == q' && s[:fillalpha] == a'
+    x, y, z = 1:3, 1:2, [1 2 3; 4 5 6]
+    for f in (heatmap, contour, contourf, surface, wireframe), data in (z, Surface(z))
+        s = f(x, y, data; permute = P)[1][1]
+        @test s[:x] == y && s[:y] == x && s[:z].surf == z'
+    end
+    @test z == [1 2 3; 4 5 6]
+    @test heatmap(z; permute = (:y, :x))[1][1][:z].surf == z'
+    s = heatmap([0, 1, 3, 7], [0, 2, 3], z; permute = P)[1][1]
+    @test s[:x] == [0, 2, 3] && s[:y] == [0, 1, 3, 7] && s[:z].surf == z'
+    s = heatmap(["a", "b", "c"], ["p", "q"], z; permute = P)[1][1]
+    @test s[:z].surf == z'
+    a = [0.2 0.5 1.0; 1.0 0.5 0.2]
+    @test heatmap(x, y, z; alpha = a, permute = P)[1][1][:fillalpha] == a'
+    @test surface(x, y, z; fill_z = 10z, permute = P)[1][1][:fill_z].surf == 10z'
+    # counts in 3 bins of x and 2 of y
+    h(; kw...) = histogram2d([1, 1, 2, 5], [1, 2, 2, 1]; bins = (0:2:6, 0:2:4), kw...)[1][1][:z].surf
+    @test isequal(h(permute = P), permutedims(h()))
+    img = [RGB(1, 0, 0) RGB(0, 1, 0) RGB(0, 0, 1); RGB(0, 0, 0) RGB(1, 1, 1) RGB(1, 1, 0)]
+    @test plot(img; permute = P)[1][1][:z].surf == permutedims(img)
+    # matrices of a grid and a point per value of z keep their order
+    X, Y = [1.0 2 3; 1 2 3], [1.0 1 1; 2 2 2]
+    s = surface(X, Y, X .+ 10Y; permute = P)[1][1]
+    @test s[:x].surf == Y && s[:y].surf == X && s[:z].surf == X .+ 10Y
+    s = surface(vec(X), vec(Y), Surface(z); permute = P)[1][1]
+    @test s[:z].surf == z
 end
 
 @testset "a surface of numbers typed as Any is converted to floats" begin
