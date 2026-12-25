@@ -161,7 +161,9 @@ label_length(line) = max(length(line), sum(glyph_width, line; init = 0.0))
 function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0.096)
     str = string(annotation[3])
     position = annotation[1:2]
-    width, height = get(p, :size, (600, 400))
+    # an `:auto` side is only fitted when the plot is drawn, after the recipe
+    given = get(p, :size, (600, 400))
+    width, height = map((s, d) -> s isa Real ? s : d, given ≡ :auto ? (600, 400) : given, (600, 400))
     # with equal axes the shorter side sets the length of a data unit on both of them
     if get(p, :aspect_ratio, 1) in (1, :equal)
         width, height = min(width, 1.5height), min(height, width)
