@@ -240,6 +240,7 @@
   wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
+- Plotly backend: an x guide stays by its tick labels, where it was drawn onto the subplot below in a layout (#4046)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
