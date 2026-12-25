@@ -237,3 +237,9 @@ end
         @test success(addenv(cmd, "PLOTSBASE_DEFAULT_BACKEND" => string(be)))
     end
 end
+
+@testset "lengths and types are reachable from Plots" begin
+    @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
+    @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
+    @test :mm ∉ names(Plots)
+end
