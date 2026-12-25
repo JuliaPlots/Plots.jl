@@ -146,6 +146,8 @@
   `colorbar_width`/`colorbar_height` are given as a fraction of the plot area, `:auto` keeps the backend default.
   `colorbar_tick_font` joins `colorbar_title_font` as a magic attribute, so `colorbar_tick_font = (10, :red, 30.0)` works
 - The `plotly`/`plotlyjs` colorbar now also honors `colorbar_ticks`, `colorbar_formatter` and the colorbar title / tick fonts
+- `scaling` scales `fonts`, `lines` and `markers` on their own, as `scaling = (lines = 1.2, markers = 1.2)`, on top of
+  `thickness_scaling`, where that could only scale everything together (#2811)
 - The colorbar font attributes are now spelled with underscores, like the other font families:
   `colorbar_title_font`, `colorbar_tick_font`, `colorbar_font_family` and the per-attribute names
   `colorbar_<title|tick>_font_<family|size|halign|valign|rotation|color>`.
