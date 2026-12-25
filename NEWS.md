@@ -170,6 +170,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly and PlotlyJS: the colorbar of a polar subplot colored by `marker_z`, `line_z` or `fill_z` adds no cartesian
+  axes, where these hid other subplots and drew a stray line across a lone polar plot
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
