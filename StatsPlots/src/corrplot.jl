@@ -15,7 +15,7 @@ using the [`@df`](@ref) macro like so:
 The marker color in scatter plots reveals the degree of correlation.
 Pass the desired colorgradient to `markercolor`.
 With `group`, or a vector with one color per row as `markercolor`, the points take those colors instead,
-and there is no `colorbar`.
+and there is no `colorbar`. A colorgradient given along with `group` still shows the correlation.
 
 With the default gradient positive correlations are blue, neutral are yellow
 and negative are red. In the 2d-histograms, the color gradient shows the frequency
