@@ -170,9 +170,8 @@
 ### Fixed
 - A backend which lacks some of the methods it should implement gets the usual warnings, where logging them failed with
   a `MethodError` for `supported_styles` and the like, and the error for a series type it cannot draw names
-  `is_seriestype_supported` (#4440)
-- `markershape = :auto` and `linestyle = :auto` warn on a backend which supports no marker or style, where they threw
-  a `DivideError` (#4440)
+  `is_seriestype_supported`, and `markershape = :auto` or `linestyle = :auto` warn where no marker or style is
+  supported, where they threw a `DivideError` (#4440)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
