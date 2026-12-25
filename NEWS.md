@@ -482,6 +482,10 @@
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
   `:both` link the rows or columns of side by side layouts of the same shape, where only the subplots of the outer
   layout were linked (#4934)
+- StatsPlots: `corrplot` and `cornerplot` take a single color as `markercolor`, as `:black`, to color all the points
+  alike, where it threw as an unknown color gradient (#5442)
+- StatsPlots: `cornerplot(M; histpct = 0)` leaves the histograms out, where it threw for heights outside `(0, 1)`
+  (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
