@@ -207,6 +207,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :tick_direction,
         :camera,
         :contour_labels,
+        :contour_label_positions,
         :interpolate,
         :connections,
     ]
@@ -593,6 +594,39 @@ const _py_marker_series =
     :path, :scatter, :path3d, :scatter3d, :steppre, :stepmid, :steppost, :bar
 const _py_legend_series = :path, :straightline, :scatter, :steppre, :stepmid, :steppost, :contour
 
+function _py_clabel(series::Series, handle; kw...)
+    # the labels take the colors of the lines, which would hide them on the bands of a fill
+    colors = series[:fillrange] ≡ nothing ? nothing : [_py_color(series[:subplot][:foreground_color_subplot])]
+    levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
+    texts = DataSeries.contour_label_texts(series, levels)
+    fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
+    # not `handle.clabel`, 3d axes leave the labels out here, where it fails
+    return series[:subplot].o.clabel(handle, handle.levels; colors, fmt..., kw...)
+end
+
+# matplotlib picks the nearest line on screen, so this needs the final scales, limits and plot areas
+function _py_clabel_positions(plt::Plot{PythonPlotBackend})
+    contours = filter(plt.series_list) do series
+        series[:seriestype] ≡ :contour && series[:contour_label_positions] ≢ nothing
+    end
+    isempty(contours) && return
+    plt.o.canvas.draw()
+    for series in contours
+        sp = series[:subplot]
+        handle = first(series[:serieshandle])
+        # matplotlib fails without a line to label, or with a point which is nowhere on screen
+        any(path -> length(path.vertices) > 0, handle.get_paths()) || continue
+        points = map(series[:contour_label_positions]) do (x, y)
+            DataSeries.coordinate_value(sp[:xaxis], x), DataSeries.coordinate_value(sp[:yaxis], y)
+        end
+        filter!(points) do point
+            all(isfinite, PythonCall.pyconvert(Vector{Float64}, handle.axes.transData.transform(point)))
+        end
+        _py_clabel(series, handle; manual = points)
+    end
+    return
+end
+
 function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # plotattributes = series.plotattributes
     st = series[:seriestype]
@@ -914,14 +948,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 extrakw...,
             )
         ) |> push_h
-        # the labels take the colors of the lines, which would hide them on the bands of a fill
-        labelcolors = series[:fillrange] ≡ nothing ? nothing : [_py_color(sp[:foreground_color_subplot])]
-        if DataSeries.has_contour_labels(series)
-            levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
-            texts = DataSeries.contour_label_texts(series, levels)
-            fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
-            ax.clabel(handle, handle.levels; colors = labelcolors, fmt...)
-        end
+        # labels at given positions wait for `_update_plot_object`
+        DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
+            _py_clabel(series, handle)
 
         # contour fills
         if series[:fillrange] ≢ nothing
@@ -2015,6 +2044,7 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
                 sp.attr[:cbar_ax].set_position
         end
     end
+    _py_clabel_positions(plt)
     return PythonPlot.draw()
 end
 

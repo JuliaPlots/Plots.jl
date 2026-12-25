@@ -179,6 +179,13 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
+  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
+  their own places, with a warning (#4531)
+- The subplots of a layout can be numbered column by column, so that the second series of `layout = (2, 2)` goes below
+  the first one, with the `layout_order` preference of PlotsBase set to `"column"`, or within
+  `with(PlotsBase.LAYOUT_ORDER => :column) do ... end`, where they were numbered row by row, which stays the default
+  (#2047)
 - GR, PythonPlot, Plotly and PlotlyJS backends: `padding = (left = 30mm,)` sets the distance from the edge of a subplot
   to its plot area, for axes in the same place across plots and animation frames, where it always depended on the
   labels (#4804)
@@ -233,9 +240,6 @@
   where it errored (#1517).
 - Units given to an empty plot, as `plot(; xunit = u"mm")`, apply to the series added to it, where they were replaced
   by the units of the data (#4793)
-- Plotly backend: a y guide stays by its tick labels beside `plot_ylabel` or a colorbar, and a colorbar and an outer
-  legend on the right go beyond a right y axis, such as that of `twinx`, and the legend beyond the colorbar, where
-  they were drawn over one another. A colorbar of a `twinx` subplot alone has its room next to the plot area
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
@@ -300,6 +304,9 @@
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- Plotly backend: a y guide stays by its tick labels beside `plot_ylabel` or a colorbar, and a colorbar and an outer
+  legend on the right go beyond a right y axis, such as that of `twinx`, and the legend beyond the colorbar, where
+  they were drawn over one another. A colorbar of a `twinx` subplot alone has its room next to the plot area
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
