@@ -918,6 +918,9 @@ end
     @test length.(last.(xy.(Ref(plot([y y]; decimate = [10 1000])), 1:2))) == [length(xy(plot(y; decimate = 10))[2]), 1000]
     @test with(() -> length(xy(plot(y))[2]), :gr; decimate = 10) ≤ 40
 
+    grouped = plot(y; group = isodd.(x), label = ["odd"], decimate = 10).series_list
+    @test all(s -> length(s[:y]) ≤ 40, grouped)
+
     # left as they are
     for kw in (
             (; decimate = 200), (; st = :scatter), (; marker = :circle), (; line_z = x), (; ribbon = 1),

@@ -294,9 +294,9 @@ function _decimate!(kw)
     st = get(Commons._typeAliases, st, st)
     x, y = get(kw, :x, nothing), get(kw, :y, nothing)
     st in (:path, :line) && x isa AbstractVector{<:Real} && y isa AbstractVector{<:Real} || return
-    # at most 6 points are kept per chunk, so thinned data is left as it is
+    # a chunk without gaps keeps at most 6 points, so thinned data is left as it is
     length(y) > 6n && get(kw, :z, nothing) ≡ nothing && get(kw, :markershape, :none) ≡ :none || return
-    any(((k, v),) -> k ∉ (:x, :y) && _per_point(v), kw) && return
+    any(((k, v),) -> k ∉ (:x, :y, :group, :label) && _per_point(v), kw) && return
     letters = get(kw, :permute, default(:permute)) ≡ :none ? (:x, :y) : (:y, :x)
     xshown, yshown = map(l -> _shown(kw[:subplot][get_attr_symbol(l, :axis)]), letters)
     inds = st ≡ :line ? sortperm(x) : eachindex(x)
