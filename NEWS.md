@@ -170,6 +170,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: `contourf` and its colorbar draw the lowest and highest of the given `levels` as edges when `z` and the
+  color limits reach beyond them, as `4` of `levels = [4, 8, 12]` with `z` from 2 to 18, where the outer levels were
+  replaced by the extremes of `z` (#2266)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
