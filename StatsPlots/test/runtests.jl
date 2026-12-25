@@ -303,6 +303,38 @@ end
     @test show(devnull, MIME("image/png"), pl) isa Nothing
 end
 
+@testset "errorline with long form data and statistics given as functions" begin
+    x, y = [3, 1, 2, 3, 1, 2, 3], [10, 2, 4, 14, 4, 6, 18]  # unsorted, two or three values per `x`
+    g = ["b", "a", "a", "a", "b", "b", "b"]
+    with(:gr) do
+        s = errorline(x, y)[1][1]
+        @test s[:x] == 1:3 && s[:y] == [3, 5, 14]
+        @test s[:ribbon] ≈ [std([2, 4]), std([4, 6]), std([10, 14, 18])]
+        s = errorline(Date(2000) .+ Day.(x), y)[1][1]
+        @test s[:y] == [3, 5, 14]
+        s = errorline(string.(x), y)[1][1]
+        @test s[:y] == [3, 5, 14]
+
+        a, b = errorline(x, y; group = g).subplots[1].series_list
+        @test a[:x] == 1:3 && a[:y] == [2, 4, 14] && a[:label] == "a"
+        @test b[:x] == 1:3 && b[:y] == [4, 6, 14]
+        @test isequal(b[:ribbon], [NaN, NaN, std([10, 18])])
+        @test a[:linecolor] != b[:linecolor]
+        a, b = errorline(x, y; group = g, groupcolor = [:red, :blue])[1].series_list
+        @test a[:linecolor] == plot_color(:red) && b[:linecolor] == plot_color(:blue)
+        df = DataFrame(; x, y, g)
+        @test (@df df errorline(:x, :y; group = :g))[1][2][:y] == [4, 6, 14]
+
+        # one value per `x` in each group is drawn as before
+        @test errorline([2, 1, 2, 1], 1:4; group = [1, 1, 2, 2])[1][1][:x] == [2, 1]
+
+        s = errorline(x, y; centertype = maximum, errortype = length)[1][1]
+        @test s[:y] == [4, 6, 18] && s[:ribbon] == [2, 2, 3]
+        s = errorline([1, 2], [1 2 3; 4 5 NaN]; centertype = median, errortype = length)[1][1]
+        @test s[:y] == [2, 4.5] && s[:ribbon] == [3, 2]
+    end
+end
+
 @testset "qqplot" begin
     rng = StableRNG(1337)
     x = rand(rng, Normal(), 100)

@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
+  error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
+  `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
