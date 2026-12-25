@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
+  `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
+  (#5525)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

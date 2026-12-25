@@ -147,7 +147,8 @@ end
 
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
     # handle smoothing by adding a new series, fitted by its recipe once its axes are known
-    return if slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    smooth = slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    return if smooth isa Function || smooth
         push!(
             kw_list,
             merge(
