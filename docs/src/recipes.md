@@ -83,7 +83,7 @@ These are the dispatch signatures for each type (note that most of these can acc
 @recipe function f(::Type{Val{:myseriesrecipename}}, x, y, z; ...) end
 ```
 - These are the last calls to happen.  Each backend will support a short list of series types (`path`, `shape`, `histogram`, etc).  If a series type is natively supported, processing is passed (delegated) to the backend.  If a series type is **not** natively supported by the backend, we attempt to call a "series recipe".
-- Note: If there's no series recipe defined, and the backend doesn't support it, you'll see an error like: `ERROR: The backend must not support the series type Val{:hi}, and there isn't a series recipe defined.`
+- Note: If there's no series recipe defined, and the backend doesn't support it, you'll see an error like: ``ERROR: The series type Val{:hi} is not natively supported by the backend (`is_seriestype_supported` is false for it), and no series recipe is defined for it.``
 - Note: You must have the `x, y, z` included in the signature, or it won't be processed as a series type!!
 
 ## Recipe Syntax/Rules

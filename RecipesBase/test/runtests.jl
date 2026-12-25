@@ -1,10 +1,9 @@
-# Run tests with `import RecipesBase as RB` instead of `using RecipesBase`
-# or `import RecipesBase` to test that macros do not depend on the
-# namespace of the enclosing scope.
 import RecipesBase as RB
 using REPL
 using StableRNGs
 using Test
+
+println('='^20 * " RecipesBase " * '='^20)
 
 const KW = Dict{Symbol, Any}
 
