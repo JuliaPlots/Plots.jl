@@ -204,7 +204,7 @@
 
 ### Fixed
 - `lens!` takes categories as the ends of the region it magnifies, as `lens!(["b", "d"], [1.5, 3])`, where these threw,
-  and its inset labels a categorical axis with the categories, where it showed numbers.
+  and its inset labels a categorical axis with the categories, where it showed numbers
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
