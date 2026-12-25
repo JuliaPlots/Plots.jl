@@ -639,6 +639,11 @@ end
     pl = plot(plot(1:3), p2; inset = (1, ib), size = (800, 300), plot_title = "t")
     @test pl[:size] == (800, 300) && count(PlotsBase.is_plot_text, pl.subplots) == 1
     @test_throws "takes one inset" plot(plot(1:3), plot(1:2); inset = [(1, ib)])
+    # `subplot` does not choose where a plot goes
+    empty = plot(plot(1:3); inset = (1, ib))
+    @test_throws "cannot be given with plots as arguments" plot!(empty, plot(1:2); subplot = 2)
+    @test_throws "cannot be given with plots as arguments" plot(plot(1:3); sp = 1)
+    @test length(empty.series_list) == 1
     # as an inset drawn there to begin with
     z = [1 2; 3 4]
     a = plot(plot(1:3), heatmap(z); inset = (1, ib))
