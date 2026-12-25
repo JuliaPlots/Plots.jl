@@ -301,6 +301,8 @@
   gradient.
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- StatsPlots: `groupedbar` with a `group` keeps the error bars of a matrix `y` with their bars when `yerror` is a matrix
+  of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
   `:scientific` set how they are written, where they were always written by matplotlib (#1595)
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
