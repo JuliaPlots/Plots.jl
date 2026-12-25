@@ -1035,6 +1035,7 @@ end
     with(:gr) do
         @test guides(@df t scatter(:a, :b)) == ("a", "b")
         @test guides(@df t violin(:g, :b)) == ("g", "b")
+        @test guides(@df t scatter(:a, :b; plot_title = "T")) == ("a", "b")
         @test guides(@df t plot(Symbol("a"), cols(2))) == ("a", "b")
         @test guides((@df t plot(:a, :b, :c)), (:x, :y, :z)) == ("a", "b", "c")
         @test guides(@df t scatter(:a, :b; permute = (:x, :y))) == ("b", "a")

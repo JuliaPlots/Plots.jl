@@ -297,8 +297,9 @@ end
 # the plot object after
 # names the axes of a plot from `@df`, leaving the labels it already has
 function DF.label_axes!(plt::Plot, axisnames, kwargs)
-    length(plt.subplots) == 1 || return plt
-    sp = plt[1]
+    subplots = filter(!is_plot_text, plt.subplots)
+    length(subplots) == 1 || return plt
+    sp = only(subplots)
     sp[:framestyle] in (:none, false) && return plt  # as `pie`
     # `cols` of several columns, after which the first need not be `x`, as in `andrewsplot`
     any(name -> name isa AbstractArray, axisnames) && return plt
