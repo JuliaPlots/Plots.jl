@@ -375,6 +375,9 @@
   `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
+- Unitful and DynamicQuantities: `plot!` with `permute = (:x, :y)` converts the data to the units of the axes it goes
+  to, where it took those of the other axes, which threw a `DimensionError` or, for units of one dimension, scaled the
+  data wrongly
 - A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
   was sliced by column. PGFPlotsX and Plotly draw the cells opaque, where Plotly threw (#3865)
 - `extra_kwargs` given to `plot!` without data reach the plot or the subplots, and a new series keeps those of a
