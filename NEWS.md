@@ -170,8 +170,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
-  `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
@@ -285,6 +283,8 @@
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
+- `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
+  axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
   PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
@@ -363,6 +363,8 @@
   piled up in one spot
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
+- `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
+  `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - Gaston backend: the debug mode prints the settings and plot lines of each subplot, where it threw a `FieldError`

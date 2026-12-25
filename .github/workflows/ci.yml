@@ -29,6 +29,9 @@ jobs:
       GKS_ENCODING: utf8
       GKS_WSTYPE: nul
       MPLBACKEND: agg
+    concurrency:  # every merge into `v2` runs, but one after the other
+      group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}-${{ matrix.version }}-${{ matrix.os }}
+      queue: max
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     runs-on: ${{ matrix.os }}
