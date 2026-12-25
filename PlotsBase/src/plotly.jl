@@ -1364,7 +1364,9 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
     hasline = st in (:path, :path3d, :straightline)
     fr = series[:fillrange]
     # a polar trace only fills its own outline, so take the outline out to the fill range and back
-    ispolar(sp) && fr isa Union{Real, AbstractVector} && fr ≢ false && (fr = (fr ≡ true ? 0 : fr, y))
+    if ispolar(sp) && fr isa Union{Real, AbstractVector} && fr ≢ false
+        fr = (fr ≡ true ? 0 : fr, y)
+    end
     tozero = fr ≡ true || fr == 0
     hasfillrange =
         st in (:path, :scatter, :scattergl, :straightline) &&
