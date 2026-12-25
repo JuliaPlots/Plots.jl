@@ -29,6 +29,62 @@ end
     end
 end
 
+@testset "layout order (#2047)" begin
+    column(f) = with(f, PlotsBase.LAYOUT_ORDER => :column)
+    # the number of the subplot in each cell, 0 for a cell without one
+    function cells(l, pl)
+        l = PlotsBase.unwrap_cell(l)
+        l isa PlotsBase.GridLayout && return map(c -> cells(c, pl), l.grid)
+        return something(findfirst(sp -> sp ≡ l, pl.subplots), 0)
+    end
+    cells(pl) = cells(pl.layout, pl)
+
+    for (layout, n, row, col) in (
+            (4, 4, [1 2; 3 4], [1 3; 2 4]),
+            ((2, 2), 4, [1 2; 3 4], [1 3; 2 4]),
+            (5, 5, [1 2 3; 4 5 0], [1 3 5; 2 4 0]),
+            ((2, :), 6, [1 2 3; 4 5 6], [1 3 5; 2 4 6]),
+            (grid(2, 2), 4, [1 2; 3 4], [1 3; 2 4]),
+            ((@layout [a _; b c]), 3, [1 0; 2 3], [1 0; 2 3]),
+            ((@layout [_ a; b c]), 3, [0 1; 2 3], [0 2; 1 3]),
+        )
+        @test cells(plot(rand(3, n); layout)) == row
+        pl = column(() -> plot(rand(3, n); layout))
+        @test cells(pl) == col
+        @test all(i -> pl[i][1][:series_plotindex] == i, 1:n)
+    end
+
+    # nested grids are numbered column by column at every level
+    pl = column(() -> plot(rand(3, 8); layout = @layout [grid(2, 2) a; b c d]))
+    @test cells(pl) == reshape(Any[permutedims(Any[[1 3; 2 4], 5]), [6 7 8]], 2, 1)
+
+    # a row and a column mean the same cell in both orders
+    pl = column(() -> plot(rand(3, 4); layout = (2, 2)))
+    @test pl[1, 2] ≡ pl[3]
+    plot!(pl, 1:3; subplot = (1, 2))
+    @test length(pl[1, 2].series_list) == 2
+
+    ps = [plot(1:2; size = (w, h)) for (w, h) in ((100, 200), (300, 400), (500, 600), (700, 800))]
+    @test plot(ps...; layout = (2, 2))[:size] == (500 + 700, 400 + 800)
+    pl = column(() -> plot(ps...; layout = (2, 2)))
+    @test pl[:size] == (300 + 700, 600 + 800) && cells(pl) == [1 3; 2 4]
+    pl = column(() -> plot(ps[1:3]...; layout = (2, 2)))
+    @test pl[:size] == (300 + 500, 600 + 400) && cells(pl) == [1 3; 2 0]
+
+    # the order of a grid preempts that of `LAYOUT_ORDER`
+    @test cells(column(() -> plot(rand(3, 4); layout = grid(2, 2; order = :row)))) == [1 2; 3 4]
+    @test cells(column(() -> showtheme(:dark)))[1, 2] == 2
+
+    @test_throws "`row` or `column`" with(() -> plot(1:2; layout = 2), PlotsBase.LAYOUT_ORDER => :col)
+
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = column(() -> plot(rand(3, 3); layout = (2, 2), title = ["one" "two" "three"]))
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        top, bottom = findfirst(contains("one"), lines), findfirst(contains("two"), lines)
+        @test contains(lines[top], "three") && bottom > top
+    end
+end
+
 @testset "Plot title" begin
     pl = plot(
         rand(4, 8),

@@ -41,6 +41,28 @@ plot(rand(100,4); layout = 4, label=["a" "b" "c" "d"], title=["1" "2" "3" "4"])
 
 ---
 
+### [Order of the subplots](@id layout_order)
+The subplots of a grid are numbered row by row, so the second series of `plot(rand(100, 4); layout = (2, 2))` goes to
+the right of the first one. They can be numbered column by column instead, as Julia stores a matrix, so that the second
+series goes below the first one:
+```@example layouts
+PlotsBase.with(PlotsBase.LAYOUT_ORDER => :column) do
+    plot(rand(100, 4); layout = (2, 2), title = ["1" "2" "3" "4"])
+end
+```
+`Preferences.set_preferences!(PlotsBase, "layout_order" => "column")` makes this the default everywhere, after a restart.
+
+The order applies to every grid, also those of an `@layout` and of combined plots as `plot(p1, p2, p3, p4)`, and to all
+that goes by the number of a subplot, such as `subplot = 2` or `plt[2]`. A row and a column, as `subplot = (1, 2)` or
+`plt[1, 2]`, mean the same in both orders.
+
+A nested layout is numbered one grid at a time. `@layout [a b; c d]` is one grid of two rows and two columns, while the
+rows of `@layout [a b; c d e]` differ in length, so it is a column of two rows, numbered from `a` to `e` in both orders.
+A grid keeps an order of its own with `grid(2, 2; order = :row)` or `order = :column`, as a recipe which counts its
+subplots needs.
+
+---
+
 ### Advanced layouts
 The `@layout` macro is the easiest way to define complex layouts, using Julia's [multidimensional Array construction](https://docs.julialang.org/en/v1/manual/arrays/#man-array-concatenation) as the basis for a custom layout syntax.  Precise sizing can be achieved with curly brackets, otherwise the free space is equally split between the **plot areas** of subplots.
 
