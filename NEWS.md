@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `decimate = n` thins a long line to the first, last and extreme points of each of `n` chunks of it, keeping gaps and
+  axis limits, where every point was drawn (#1597)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

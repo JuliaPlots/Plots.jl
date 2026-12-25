@@ -277,8 +277,55 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         elseif fr ≢ nothing && fr isa Function
             kw[:fillrange] = map(fr, kw[:x])
         end
+        _decimate!(kw)
     end
     return nothing
+end
+
+_per_point(v) = v isa Union{AbstractArray, AbstractSurface, SeriesAnnotations}
+_per_point(v::Tuple) = any(_per_point, v)
+
+# thins a long line to the first, last and extreme points of `n` chunks of it, unless it has values point by point
+function _decimate!(kw)
+    (n = get(kw, :decimate, default(:decimate))) ≡ nothing && return
+    n isa Integer && !(n isa Bool) && n > 0 ||
+        throw(ArgumentError("`decimate` takes a positive number of chunks, got `$n`"))
+    st = get(kw, :seriestype, :path)
+    st = get(Commons._typeAliases, st, st)
+    x, y = get(kw, :x, nothing), get(kw, :y, nothing)
+    st in (:path, :line) && x isa AbstractVector{<:Real} && y isa AbstractVector{<:Real} || return
+    # at most 6 points are kept per chunk, so thinned data is left as it is
+    length(y) > 6n && get(kw, :z, nothing) ≡ nothing && get(kw, :markershape, :none) ≡ :none || return
+    any(((k, v),) -> k ∉ (:x, :y) && _per_point(v), kw) && return
+    letters = get(kw, :permute, default(:permute)) ≡ :none ? (:x, :y) : (:y, :x)
+    xshown, yshown = map(l -> _shown(kw[:subplot][get_attr_symbol(l, :axis)]), letters)
+    inds = st ≡ :line ? sortperm(x) : eachindex(x)
+    keep = _decimate_indices(x, y, inds, n, v -> isfinite(v) && xshown(v), v -> isfinite(v) && yshown(v))
+    kw[:x], kw[:y] = x[keep], y[keep]
+    return
+end
+
+# `inds` is cut in `n` chunks, and those where a gap starts or ends, which keeps every gap
+function _decimate_indices(x, y, inds, n, xok, yok)
+    isgap(i) = !(xok(x[i]) && yok(y[i]))
+    keep = Int[]
+    for c in 1:n
+        chunk = view(inds, (div((c - 1) * length(inds), n) + 1):div(c * length(inds), n))
+        a = firstindex(chunk)
+        while a ≤ lastindex(chunk)
+            gap = isgap(chunk[a])
+            b = something(findnext(i -> isgap(i) != gap, chunk, a), lastindex(chunk) + 1) - 1
+            picks = [a, b]
+            for (v, ok) in ((x, xok), (y, yok))
+                valid = filter(k -> ok(v[chunk[k]]), a:b)
+                isempty(valid) && continue
+                push!(picks, argmin(k -> v[chunk[k]], valid), argmax(k -> v[chunk[k]], valid))
+            end
+            append!(keep, view(chunk, unique!(sort!(picks))))
+            a = b + 1
+        end
+    end
+    return keep
 end
 
 # TODO: Should some of this logic be moved to RecipesPipeline ?
