@@ -203,6 +203,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
+  was cut off
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was

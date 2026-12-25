@@ -2455,6 +2455,8 @@ function gr_label_ticks(sp, letter, ticks)
     else
         rot < -270 || -90 < rot < 90 || rot > 270 ? 1 : -1
     end
+    w, h = get_size(sp.plt)
+    right = min(1, w / h)  # the right edge of the figure
     for (cv, dv) in zip(ticks...)
         x, y = GR.wctondc(reverse_if((cv, ov), isy)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
@@ -2470,7 +2472,13 @@ function gr_label_ticks(sp, letter, ticks)
             end
             y_off += -last(sz_rot) / 2
         end
-        gr_text(x + sgn * x_off, y + sgn * y_off, dv)
+        xt = x + sgn * x_off
+        # a long label next to the edge of the figure is pushed inwards rather than cut off
+        if !isy && rot == 0
+            half = first(sz) / 2
+            xt = clamp(xt, half, right - half)
+        end
+        gr_text(xt, y + sgn * y_off, dv)
     end
     return
 end
