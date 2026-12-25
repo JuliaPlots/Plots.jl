@@ -289,20 +289,20 @@ function _plot!(plt::Plot, plotattributes, args)
     RecipesPipeline.recipe_pipeline!(plt, plotattributes, args)
     isempty(args) && _update_series!(plt, plotattributes)
     current(plt)
+    _label_df_axes!(plt)
     _do_plot_show(plt, plt[:show])
     return plt
 end
 
-# we're getting ready to display/output.  prep for layout calcs, then update
-# the plot object after
 # names the axes of a plot from `@df`, leaving the labels it already has
-function DF.label_axes!(plt::Plot, axisnames, kwargs)
+function _label_df_axes!(plt::Plot)
+    axisnames, kwargs = DF.AXIS_NAMES[]
     subplots = filter(!is_plot_text, plt.subplots)
-    length(subplots) == 1 || return plt
+    length(subplots) == 1 || return nothing
     sp = only(subplots)
-    sp[:framestyle] in (:none, false) && return plt  # as `pie`
+    sp[:framestyle] in (:none, false) && return nothing  # as `pie`
     # `cols` of several columns, after which the first need not be `x`, as in `andrewsplot`
-    any(name -> name isa AbstractArray, axisnames) && return plt
+    any(name -> name isa AbstractArray, axisnames) && return nothing
     perm = isempty(sp.series_list) ? :none : first(sp.series_list)[:permute]
     given = [get(Commons._keyAliases, k, k) for k in keys(kwargs)]
     for (letter, name) in zip((:x, :y, :z), axisnames)
@@ -310,9 +310,11 @@ function DF.label_axes!(plt::Plot, axisnames, kwargs)
         axis = sp[get_attr_symbol(_permuted(letter, perm), :axis)]
         axis[:guide] == "" && (axis[:guide] = string(name))
     end
-    return plt
+    return nothing
 end
 
+# we're getting ready to display/output.  prep for layout calcs, then update
+# the plot object after
 function prepare_output(plt::Plot)
     _before_layout_calcs(plt)
 

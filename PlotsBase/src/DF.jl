@@ -4,6 +4,7 @@ export @df, extract_columns_and_names
 
 import ..TableOperations
 import ..Commons
+using Base.ScopedValues: ScopedValue, with
 
 const Tables = TableOperations.Tables
 """
@@ -155,9 +156,11 @@ _argnames(names, x::Expr) =
     Expr(:vect, [_arg2string(names, s) for s in x.args[2:end] if not_kw(s)]...)
 
 # the names of the columns which are the x, y and z of a call, if all of its arguments are columns
+# a `plot!` adds to axes which other data may share, so it names none
 function _axisnames(names, x::Expr)
     args = filter(not_kw, x.args[2:end])
-    return Expr(:tuple, (2 ≤ length(args) ≤ 3 && all(is_column, args) ? _arg2string.(Ref(names), args) : ())...)
+    named = !endswith(string(x.args[1]), '!') && 2 ≤ length(args) ≤ 3 && all(is_column, args)
+    return Expr(:tuple, (named ? _arg2string.(Ref(names), args) : ())...)
 end
 
 is_column(x) = x isa QuoteNode
@@ -184,14 +187,14 @@ compute_name(names, i::Int) = names[i]
 compute_name(names, i::Symbol) = i
 compute_name(names, i) = reshape([compute_name(names, ii) for ii in i], 1, :)
 
-# plots have a method, which names their axes
-label_axes!(x, axisnames, kwargs) = x
+# the column names and keywords of the running `@df` call, for the new plot to name its axes before it is shown
+const AXIS_NAMES = ScopedValue{Any}(((), (;)))
 
 """
     add_label(axisnames, argnames, f, args...; kwargs...)
 
 This function ensures that labels are passed to the plotting command, if it accepts them,
-and names the axes of the new plot after `axisnames`.
+and has the new plot name its axes after `axisnames`.
 
 If `f` does not accept keyword arguments, and `kwargs` is empty, it will only
 forward `args...`.
@@ -203,25 +206,25 @@ function add_label(axisnames, argnames, f, args...; kwargs...)
     grouped = any(k -> get(Commons._keyAliases, k, k) ≡ :group, keys(kwargs))
     argnames = map(n -> n isa Tuple ? (grouped ? "" : only(n)) : n, argnames)
     i = findlast(t -> isa(t, Expr) || isa(t, AbstractArray), argnames)
-    result = try
-        if i ≡ nothing
-            f(args...; kwargs...)
-        else
-            f(label = stringify.(argnames[i]), args...; kwargs...)
-        end
-    catch e
-        if e isa MethodError ||
-                (e isa ErrorException && occursin("does not accept keyword arguments", e.msg))
-            # check if the user has supplied kwargs, then we need to rethrow the error
-            isempty(kwargs) || rethrow(e)
-            # transmit only args to `f`
-            f(args...)
-        else
-            rethrow(e)
+    return with(AXIS_NAMES => (axisnames, kwargs)) do
+        try
+            if i ≡ nothing
+                f(args...; kwargs...)
+            else
+                f(label = stringify.(argnames[i]), args...; kwargs...)
+            end
+        catch e
+            if e isa MethodError ||
+                    (e isa ErrorException && occursin("does not accept keyword arguments", e.msg))
+                # check if the user has supplied kwargs, then we need to rethrow the error
+                isempty(kwargs) || rethrow(e)
+                # transmit only args to `f`
+                f(args...)
+            else
+                rethrow(e)
+            end
         end
     end
-    # a `plot!` adds to axes which other data may share
-    return endswith(string(f), '!') ? result : label_axes!(result, axisnames, kwargs)
 end
 
 get_col(s::Int, col_nt, names) = col_nt[names[s]]

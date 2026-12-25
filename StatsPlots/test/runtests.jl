@@ -1060,6 +1060,12 @@ end
         @df t plot!(pl, :a, :c)
         @test guides(pl) == ("a", "b")
         @test all(sp -> sp[:xaxis][:guide] == "", (@df t marginalhist(:a, :b)).subplots)
+
+        # the axes are named by the time the plot is shown
+        shown = []
+        display_guides(x, y; kw...) = (pl = plot(x, y; kw...); push!(shown, guides(pl)); pl)
+        @df t display_guides(:a, :b)
+        @test shown == [("a", "b")]
     end
 end
 
