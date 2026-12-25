@@ -27,6 +27,7 @@
   where it did not support one (#5310)
 - `graphplot` takes a vector with one value per edge as `edgecolor`, `edgewidth`, `edgestyle` or `edge_z`, and a single
   color or number, where only a row matrix, a matrix, a dictionary, a function or a `Symbol` worked (#5251)
+- Plotly and PlotlyJS draw a `volume`, where it was unsupported (#3194)
 - `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
   a function, where the type was discarded with a warning (#4434)
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
@@ -226,6 +227,7 @@
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - UnicodePlots backend: a `heatmap` shows every cell whatever the coordinates of its grid, where rows and columns came out
   black, as all of `heatmap(10:10:30, 10:10:20, z)`
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
