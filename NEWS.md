@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `cornerplot` takes `density = true` for densities instead of the histograms, `quantiles` to mark them,
+  and `seriestype` as `:density`, `:histogram2d` or a tuple such as `(:scatter, :density)` for the panels of a pair,
+  where these panels were always scatter plots and the edges histograms (#5491, #5442)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
