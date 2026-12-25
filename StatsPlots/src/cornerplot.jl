@@ -3,12 +3,12 @@
     cornerplot!(mat; kw...)
 
 Draw a scatter plot matrix of the columns of `mat`, with a histogram of each column along the top and right edges. Scatter points are colored by the correlation of the pair.
-With `group`, or a vector with one color per row as `markercolor`, the points take those colors instead.
+With `group`, a single color or a vector with one color per row as `markercolor`, the points take those colors instead.
 
 # Keyword arguments
 - `compact = false`: show only the lower triangle of scatter plots
 - `maxvariables = 30`: error out if `mat` has more columns than this (usually a sign it needs transposing)
-- `histpct = 0.1`: fraction of the plot width and height used by the histograms
+- `histpct = 0.1`: fraction of the plot width and height used by the histograms, `0` to leave them out
 - `label`: vector with one name per column, used as axis labels (default `["x1", "x2", ...]`)
 
 # Example
@@ -36,8 +36,9 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     # k is the number of rows/columns to hide
     k = compact ? 1 : 0
 
-    # n is the total number of rows/columns.  hists always shown
-    n = N + 1 - k
+    # h is the number of rows/columns of histograms, n the total number of rows/columns
+    h = histpct > 0 ? 1 : 0
+    n = N + h - k
 
     labs = column_labels!(plotattributes, ["x$i" for i in 1:N])
     if labs != [""] && length(labs) != N
@@ -45,18 +46,18 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     end
 
     # build a grid layout, where the histogram sizes are a fixed percentage, and we
-    scatterpcts = ones(n - 1) * (1 - histpct) / (n - 1)
-    g = grid(
-        n,
-        n,
-        widths = vcat(scatterpcts, histpct),
-        heights = vcat(histpct, scatterpcts),
-        order = :row,  # as `indices` counts
-    )
+    scatterpcts = ones(n - h) * (1 - histpct) / (n - h)
+    # `indices` counts by row
+    g = if h == 1
+        widths, heights = vcat(scatterpcts, histpct), vcat(histpct, scatterpcts)
+        grid(n, n; widths, heights, order = :row)
+    else
+        grid(n, n; order = :row)
+    end
     spidx = 1
     indices = zeros(Int, n, n)
     for i in 1:n, j in 1:n
-        isblank = (i == 1 && j == n) || (compact && i > 1 && j < n && j ≥ i)
+        isblank = (h == 1 && i == 1 && j == n) || (compact && i > h && j ≤ N - k && j ≥ i + 1 - h)
         g[i, j].attr[:blank] = isblank
         if !isblank
             indices[i, j] = spidx
@@ -88,11 +89,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
     # histograms in the right column
     for i in 1:N
-        compact && i == 1 && continue
+        (h == 0 || (compact && i == 1)) && continue
         @series begin
             permute := (:x, :y)
             seriestype := :histogram
-            subplot := indices[i + 1 - k, n]
+            subplot := indices[i + h - k, n]
             grid := false
             view(mat, :, i)
         end
@@ -100,7 +101,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
     # histograms in the top row
     for j in 1:N
-        compact && j == N && continue
+        (h == 0 || (compact && j == N)) && continue
         @series begin
             seriestype := :histogram
             subplot := indices[1, j]
@@ -130,7 +131,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                     yguide := _cycle(labs, i)
                 end
                 seriestype := :scatter
-                subplot := indices[i + 1 - k, j]
+                subplot := indices[i + h - k, j]
                 by_cor && (markercolor := grad[0.5 + 0.5C[i, j]])
                 smooth --> true
                 markerstrokewidth --> 0

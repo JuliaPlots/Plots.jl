@@ -454,9 +454,12 @@ more details.
     # Since we do nodehapes manually, they only work with aspect_ratio=1.
     # TODO: rescale the nodeshapes based on the ranges of x,y,z.
     aspect_ratio --> 1
+    user_lims = haskey.(Ref(plotattributes), (:xlims, :ylims))
     if length(axis_buffer) == 1
         axis_buffer = fill(axis_buffer, dim)
     end
+
+    user_lims = haskey(plotattributes, :xlims), haskey(plotattributes, :ylims)
 
     # center and rescale to the widest of all dimensions
     if method ≡ :arcdiagram
@@ -934,6 +937,18 @@ more details.
         append!(edges_list[4], l_wg[.!isnan.(l_wg)])
     end
 
+    # several edges between two nodes can bow out further than the limits set from the nodes
+    if curves && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram) &&
+            !all(axis_buffer .< 0)
+        for (key, v, user) in zip((:xlims, :ylims), edges_list, user_lims)
+            (user || isempty(v)) && continue
+            lo, hi = plotattributes[key]
+            vmin, vmax = ignorenan_extrema(v)
+            pad = 0.05 * (hi - lo)
+            plotattributes[key] = (vmin < lo ? vmin - pad : lo, vmax > hi ? vmax + pad : hi)
+        end
+    end
+
     if is3d
         npts = curves ? 3 : 2
         edges_list = (
@@ -945,6 +960,16 @@ more details.
         # an edge has the points of its curve, which are more for one looping back in a tree
         stops = cumsum(edge_npoints)
         edges_list = map(v -> [v[(stop - len + 1):stop] for (stop, len) in zip(stops, edge_npoints)], edges_list[1:2])
+    end
+
+    # widen the limits set above where they would cut a named node, a chord diagram draws none
+    for (d, key) in enumerate((:xlims, :ylims))
+        (user_lims[d] || !haskey(plotattributes, key)) && continue
+        (isempty(names) || isempty(node_vec_vec_xy) || method ≡ :chorddiagram) && continue
+        lo, hi = plotattributes[key]
+        a, b = ignorenan_extrema([point[d] for node in node_vec_vec_xy for point in node])
+        pad = 0.01 * (hi - lo)
+        plotattributes[key] = (a < lo ? a - pad : lo, b > hi ? b + pad : hi)
     end
 
     @series begin
