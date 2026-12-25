@@ -170,6 +170,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A category added by a later series is one apart from the last one, as for `bar!(["c"], [3])` after
+  `bar(["a", "b"], [1, 2])`, where the width of the bars widened the gap
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a

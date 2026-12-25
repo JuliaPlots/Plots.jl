@@ -863,6 +863,13 @@ end
     end
 end
 
+@testset "categories of a later series are evenly spaced" begin
+    pl = bar(["a", "b"], [1, 2])
+    bar!(pl, ["c"], [3])
+    bar!(pl, ["d", "a"], [1, 2])
+    @test pl[1][:xaxis][:continuous_values] == [0.5, 1.5, 2.5, 3.5]
+end
+
 @testset "discrete_values" begin
     pl = plot(["a", "b"], 1:2; xdiscrete_values = ["b", "a"])
     @test pl[1][:xaxis][:discrete_values] == ["b", "a"]
