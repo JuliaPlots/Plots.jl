@@ -540,3 +540,15 @@ end
         @test length(plot(h, h; seriestype = :auto).subplots) == 2
     end
 end
+
+@testset "layouts interpolated into @layout (#3280)" begin
+    tree(l) = l isa PlotsBase.GridLayout ? (size(l), l.widths, l.heights, map(tree, l.grid)) : nothing
+    layoutof(l) = plot(rand(2, PlotsBase.layout_attrs(l)[2]); layout = l).layout
+
+    l1 = @layout [grid(2, 3) a{0.25h}]
+    l2 = @layout [b{0.25w}; $l1]
+    @test length(plot(rand(2, 8); layout = l2).subplots) == 8
+    @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
+end
