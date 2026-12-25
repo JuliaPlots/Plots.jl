@@ -58,6 +58,7 @@ with(:unicodeplots) do
     if UnicodePlots.get_font_face() ≢ nothing
         @test_save :png
     end
+    @test_throws "cannot write `application/pdf`" PlotsBase.pdf(plot(1:3), IOBuffer())
 end
 
 if Sys.isunix()

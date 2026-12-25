@@ -196,6 +196,7 @@ const _plotly_seriestypes = [
     :straightline,
     :mesh3d,
     :image,
+    :volume,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -907,6 +908,33 @@ end
 as_gradient(grad::ColorGradient, α) = grad
 as_gradient(grad, α) = cgrad(alpha = α)
 
+# `volume` wants the coordinates of every voxel, not of every axis
+function plotly_volume(series::Series, plotattributes_out::KW)
+    vol = series[:y]
+    xs, ys, zs = map(
+        (e, n) -> range(first(e), n == 1 ? first(e) : last(e), n),
+        (vol.x_extents, vol.y_extents, vol.z_extents),
+        size(vol.v),
+    )
+    # plotly.js reads the voxels with `x` varying slowest
+    inds = vec(permutedims(CartesianIndices(vol.v), (3, 2, 1)))
+    plotattributes_out[:type] = "volume"
+    plotattributes_out[:x] = [xs[I[1]] for I in inds]
+    plotattributes_out[:y] = [ys[I[2]] for I in inds]
+    plotattributes_out[:z] = [zs[I[3]] for I in inds]
+    plotattributes_out[:value] = vol.v[inds]
+    # the isosurfaces must be translucent for the inner ones to show through
+    α = series[:fillalpha]
+    plotattributes_out[:opacity] = α ≡ nothing ? 0.1 : α
+    plotattributes_out[:surface] = KW(:count => 20)
+    cg = series[:fillcolor]
+    plotattributes_out[:colorscale] = plotly_colorscale(cg isa ColorGradient ? cg : cgrad())
+    plotattributes_out[:showscale] = false
+    plotattributes_out[:showlegend] = false
+    plotly_adjust_hover_label!(plotattributes_out, series[:hover])
+    return [merge(plotattributes_out, series[:extra_kwargs])]
+end
+
 # get a dictionary representing the series params (plotattributes is the Plots-dict, plotattributes_out is the Plotly-dict)
 function plotly_series(plt::Plot, series::Series)
     sp = series[:subplot]
@@ -930,6 +958,8 @@ function plotly_series(plt::Plot, series::Series)
     end
     plotattributes_out[:showlegend] = should_add_to_legend(series)
     plotly_legendrank!(plotattributes_out, series)
+
+    st ≡ :volume && return plotly_volume(series, plotattributes_out)
 
     if st ≡ :straightline
         x, y = PlotsBase.straightline_data(series, 100)
