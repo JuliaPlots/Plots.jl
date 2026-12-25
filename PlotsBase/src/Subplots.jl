@@ -204,6 +204,8 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
 
     # first expand for the data
     for letter in (:x, :y, :z)
+        # the axes of a volume span its extents, not the indices filled in as its `x`
+        letter ≡ :x && plotattributes[:y] isa RecipesPipeline.Volume && continue
         data = plotattributes[letter]
         if (
                 letter ≢ :z &&

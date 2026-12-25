@@ -50,6 +50,12 @@ end
     @test first(RB.@layout([a{1w}; b])).width ≡ 1.0
     @test RB.@layout([a{0.3w} [grid(3, 3); b{0.2h}]]) isa Matrix
     @test RB.@layout([_ ° _; ° ° °; ° ° °]) isa Matrix
+    l = RB.@layout([a b])
+    @test RB.@layout($l) ≡ l
+    @test RB.@layout([$l])[1] ≡ l
+    @test RB.@layout([c; $l])[2] ≡ l
+    @test RB.@layout([c d; $l])[2] ≡ l
+    @test RB.@layout([c $l])[2] ≡ l
 end
 
 @testset "@recipe" begin
