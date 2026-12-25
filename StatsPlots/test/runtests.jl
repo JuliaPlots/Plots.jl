@@ -85,6 +85,16 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
     pl = groupedbar(["A", "A", "B"], [1, 2, 3]; group = ["2020", "2021", "2020"], series_annotations = [1, 2, 3])
     anns = [s[:series_annotations] for s in pl[1].series_list]
     @test [[t.str for t in a.strs] for a in filter(!isnothing, anns)] == [["1", "3"], ["2", ""]]
+
+    # the groups of each subplot are dodged and stacked among themselves (#5429)
+    with(:gr) do
+        x, grp = repeat(["a", "b"], 4), repeat(["p", "q", "r", "s"], inner = 2)
+        ends(letter) = [f(filter(isfinite, s[letter])) for s in pl[2].series_list if s[:seriestype] ≡ :shape for f in (minimum, maximum)]
+        pl = groupedbar(x, 1:8; group = grp, layout = (2, 1))
+        @test ends(:x) ≈ [0.1, 1.5, 0.5, 1.9]
+        pl = groupedbar(x, 1:8; group = grp, layout = (2, 1), bar_position = :stack)
+        @test ends(:y) ≈ [7, 12, 0, 8]
+    end
 end # testset
 
 @testset "dendrogram" begin
