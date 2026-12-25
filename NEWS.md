@@ -179,6 +179,8 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- TAB after `plot(` or `plot!(` in the REPL also lists the signatures of the recipes defined with `@recipe`, narrowed
+  by the arguments already typed, where only the methods of `plot` were listed (#4433)
 - `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
   the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
 - PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
@@ -461,6 +463,8 @@
   where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
   the ticks, where it only set the ticks (#2687)
+- A method made by `@recipe` reports the file and line of the recipe, in `methods`, `methodswith` and backtraces,
+  where it reported a line of RecipesBase (#4433)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only
