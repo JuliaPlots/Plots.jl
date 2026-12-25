@@ -346,6 +346,8 @@
   cells took the default gradient
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
+- StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
+  `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
 - A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it

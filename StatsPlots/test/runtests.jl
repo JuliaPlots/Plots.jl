@@ -1068,6 +1068,9 @@ end
     y[3, 5] = NaN
     with(:gr) do
         @test !any(isnan, errorline(1:10, y; errortype = :percentile)[1][1][:y])
+        # an `x` without values has no band, as with `:std`
+        lower, upper = errorline(1:2, [1 2 3; NaN NaN NaN]; errortype = :percentile)[1][1][:ribbon]
+        @test isequal(vec(lower), [0.5, NaN]) && isequal(vec(upper), [0.5, NaN])
         @test length(errorline(1:10, y; errorstyle = :plume, color_palette = :Set1_3).series_list) == 21
         @test length(errorline(1:10, y; errorstyle = :stick, secondarycolor = :red).series_list) > 1
     end
