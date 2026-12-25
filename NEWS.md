@@ -207,6 +207,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: a translucent heatmap with `interpolate = true` on evenly spaced cells, linear axes and without `NaN`s is
+  drawn as an image, where the edges of the triangles showed
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
