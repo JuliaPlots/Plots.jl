@@ -4,9 +4,12 @@
 ## Unreleased
 
 ### Features
-- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
-  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
-  their own places, with a warning (#4531)
+- `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
+  `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
+  there was no search and these were unknown attributes (#676)
+- `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
+  threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
+  grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
@@ -168,11 +171,16 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
+  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
+  their own places, with a warning (#4531)
 - The lines of a `contour` given a `label` get a legend entry, in the color of their mean level when they are colored
   by their levels, on GR, PythonPlot, Plotly and PGFPlotsX. A contour without a `label` stays out of the legend, its
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
+  also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
@@ -286,6 +294,8 @@
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
+- `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
+  axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
   PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
@@ -305,6 +315,8 @@
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
   gradient.
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
+  `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - StatsPlots: `groupedbar` with a `group` keeps the error bars of a matrix `y` with their bars when `yerror` is a matrix
   of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
@@ -345,10 +357,18 @@
   rest, where it drew nothing or stray lines, and the z limits of a surface on a log z axis ignore nonpositive values
 - A series recipe giving `seriestype = :scatter`, as `dotplot` does, draws circle markers, where it drew none unless
   a marker was given
+- A backend which lacks some of the methods it should implement gets the usual warnings, where logging them failed with
+  a `MethodError` for `supported_styles` and the like, and the error for a series type it cannot draw names
+  `is_seriestype_supported`, and `markershape = :auto` or `linestyle = :auto` warn where no marker or style is
+  supported, where they threw a `DivideError` (#4440)
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
   cells took the default gradient
+- StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
+  per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient.
+  With a `group` and no `label` the axes keep the names of the columns, where they took the name of a group and
+  `cornerplot` of a matrix threw (#5524)
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
 - StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
