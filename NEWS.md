@@ -385,6 +385,8 @@
   `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
+- PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
+  and pushed a colorbar under the next subplot (#2424)
 - Unitful and DynamicQuantities: `plot!` with `permute = (:x, :y)` converts the data to the units of the axes it goes
   to, where it took those of the other axes, which threw a `DimensionError` or, for units of one dimension, scaled the
   data wrongly
