@@ -287,6 +287,7 @@ function _update_subplot_attrs(
         if k ≡ :annotations && is_plot_text(sp)
             continue
         end
+        k ≡ :extra_kwargs && continue  # the default of a series would wipe the ones collected
         PlotsBase.slice_arg!(plotattributes_in, sp.attr, k, subplot_index, remove_pair)
     end
 
