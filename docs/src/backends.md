@@ -117,7 +117,7 @@ For example, this puts the axis titles at the top and right and sets their dista
 
 ```julia
 using Plots
-using Plots.PlotsBase: mm
+using Plots.PlotMeasures: mm
 
 scatter(1:5; marker_z=1:5, mirror=true, xlabel="Time", ylabel="Signal",
         colorbar=true, colorbar_title="Intensity", extra_kwargs=Dict(:subplot => Dict(
