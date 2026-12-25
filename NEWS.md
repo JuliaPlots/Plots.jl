@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
+  `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
+  there was no search and these were unknown attributes (#676)
 - `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
   threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
   grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
