@@ -53,10 +53,21 @@ _update_inset_padding!(sp::Subplot) =
     sp.minpad = max.(sp.minpad, isp.minpad)
 end
 
+# the sides given by `padding` replace the measured ones
+_fix_padding!(::AbstractLayout) = nothing
+function _fix_padding!(sp::Subplot)
+    padding = sp[:padding]
+    (padding ≡ nothing || is_plot_text(sp) || !is_attr_supported(sp.plt.backend, :padding)) && return nothing
+    sp.minpad = map((side, measured) -> get(padding, side, measured), (:left, :top, :right, :bottom), sp.minpad)
+    return nothing
+end
+
 # leftpad, toppad, rightpad, bottompad
 function _update_min_padding!(layout::GridLayout)
     map(_update_min_padding!, layout.grid)
     map(_update_inset_padding!, layout.grid)
+    # after the insets, so that a twin axis doesn't widen a fixed side
+    foreach(_fix_padding!, layout.grid)
     layout.minpad = compute_minpad(
         layout.grid[:, 1],
         layout.grid[1, :],

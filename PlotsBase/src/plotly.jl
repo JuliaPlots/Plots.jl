@@ -36,6 +36,7 @@ PlotsBase.is_extra_kwarg_supported(::PlotlyBackend, k) = true  # COV_EXCL_LINE
 const _plotly_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
+        :padding,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,

@@ -179,6 +179,9 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- GR, PythonPlot, Plotly and PlotlyJS backends: `padding = (left = 30mm,)` sets the distance from the edge of a subplot
+  to its plot area, for axes in the same place across plots and animation frames, where it always depended on the
+  labels (#4804)
 - `decimate = n` thins a long line to the first, last and extreme points of each of `n` chunks of it, keeping gaps and
   axis limits, where every point was drawn (#1597)
 - `mesh3d` takes a value for each vertex in `fill_z`, without `connections` or when their number differs from that of

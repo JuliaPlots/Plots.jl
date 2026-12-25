@@ -105,6 +105,25 @@ p2 = histogram(randn(100))
 plot!(p1, p2; inset = (1, bbox(0.6, 0.05, 0.35, 0.3)))
 ```
 
+### Fixed axis positions
+The room around the axes is measured from the tick labels, guides and title, so two plots with different labels have
+their axes in different places. `padding` sets the distance from the edges of a subplot to its plot area instead:
+```julia
+using Plots.PlotsBase: mm
+plot(sin; padding = (left = 30mm,))
+plot(x -> 10000sin(x); padding = (left = 30mm,))
+```
+The sides are `left`, `top`, `right` and `bottom`, and those not given are still measured. With all four and `size`
+given, the size of the plot area is fixed as well. This keeps the axes still in an animation whose labels change:
+```julia
+anim = @animate for a in (1, 100, 10_000)
+    plot(x -> a * sin(x); padding = (left = 30mm, top = 5mm, right = 5mm, bottom = 10mm))
+end
+gif(anim; fps = 2)
+```
+Columns and rows of a layout still take the largest padding among their subplots. A colorbar or outer legend which a
+backend counts in the plot area stays inside it. The GR, PythonPlot, Plotly and PlotlyJS backends support `padding`.
+
 ### Adding subplots incrementally
 You can also combine multiple plots to a single plot. To do this, simply pass the variables holding the previous plots to the `plot` function:
 ```julia

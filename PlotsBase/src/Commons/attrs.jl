@@ -451,6 +451,7 @@ const _subplot_defaults = KW(
     :top_margin => :match,
     :right_margin => :match,
     :bottom_margin => :match,
+    :padding => nothing,
     :subplot_index => -1,
     :colorbar_title => "",
     :colorbar_title_font_size => 10,
