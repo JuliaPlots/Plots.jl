@@ -146,6 +146,8 @@
   `colorbar_width`/`colorbar_height` are given as a fraction of the plot area, `:auto` keeps the backend default.
   `colorbar_tick_font` joins `colorbar_title_font` as a magic attribute, so `colorbar_tick_font = (10, :red, 30.0)` works
 - The `plotly`/`plotlyjs` colorbar now also honors `colorbar_ticks`, `colorbar_formatter` and the colorbar title / tick fonts
+- `scaling` scales `fonts`, `lines` and `markers` on their own, as `scaling = (lines = 1.2, markers = 1.2)`, on top of
+  `thickness_scaling`, where that could only scale everything together (#2811)
 - The colorbar font attributes are now spelled with underscores, like the other font families:
   `colorbar_title_font`, `colorbar_tick_font`, `colorbar_font_family` and the per-attribute names
   `colorbar_<title|tick>_font_<family|size|halign|valign|rotation|color>`.
@@ -177,6 +179,8 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- `decimate = n` thins a long line to the first, last and extreme points of each of `n` chunks of it, keeping gaps and
+  axis limits, where every point was drawn (#1597)
 - `mesh3d` takes a value for each vertex in `fill_z`, without `connections` or when their number differs from that of
   the faces: Plotly shades between the vertices, the other backends color a face by the mean of its vertices, where it
   threw an error with fewer vertices than faces and colored the faces by the first values with more (#3480)
@@ -185,6 +189,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
+  `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
@@ -474,8 +480,6 @@
   Colorbar ticks beyond the bar are left out, where they widened it with blank space (#2266)
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
-- An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
-  `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
   pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
