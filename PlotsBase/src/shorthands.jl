@@ -43,7 +43,15 @@ julia> bar((A=5, B=8, C=3, D=5, E=8, F=10, G=3))
 """
 @shorthands bar
 
-@shorthands barh
+"""
+    barh(x,y)
+    barh!(x,y)
+
+Make a horizontal bar plot of `y` vs `x`, as `bar` with `permute = (:x, :y)`.
+"""
+barh(args...; kw...) = bar(args...; permute = (:x, :y), kw...)
+barh!(args...; kw...) = bar!(args...; permute = (:x, :y), kw...)
+export barh, barh!
 
 """
     histogram(x)
@@ -359,6 +367,8 @@ julia> scatter3d([0,1,2,3],[0,1,4,9],[0,1,8,27])
 
 Plot a 3d mesh. On Plotly the triangles can be specified using the connections argument.
 `fill_z` takes a value for each face, which colors it from the `fillcolor` gradient.
+It can also take a value for each vertex, without `connections` or if their number differs from that of the faces:
+Plotly shades between the vertices, the other backends color a face by the mean of its vertices.
 
 # Example
 ```Julia

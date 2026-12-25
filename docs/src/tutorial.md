@@ -335,6 +335,18 @@ are faster and can deal with huge numbers of datapoints, and some can do
 3D plots. Some backends like GR can save to vector graphics and PDFs, while
 others like Plotly can only save to PNGs.
 
+A line through very many points is slow to draw and makes large files. With
+`decimate = n` it is cut in `n` chunks, and only the first, last and extreme points
+of each are drawn, so spikes, gaps and axis limits stay as they are:
+
+```julia
+y = randn(10^6)
+plot(y, decimate = 2000)
+```
+
+About 4 chunks per pixel of width look like the whole series. The points left out
+are not kept in the plot, so zooming in does not bring them back.
+
 For more information on backends, see the [backends page](@ref backends).
 For examples of plots from the various backends, see the Examples section.
 
