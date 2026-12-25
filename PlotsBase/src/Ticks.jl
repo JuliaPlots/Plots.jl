@@ -9,10 +9,17 @@ using ..Dates
 
 const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
 
-# `(ticks, viewmin, viewmax)`: `n` ticks only fit the wider span `viewmin, viewmax`, which
-# `axis_limits` expands the limits to, else the outermost ticks are clipped
-function optimize_int_ticks(smin, smax, n::Int; scale = :identity)
-    n > 1 && return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+# `(ticks, viewmin, viewmax)`: round ticks within `smin, smax` if `n` of them fit there. Else, with `widen`, they only fit
+# the wider span `viewmin, viewmax`, which `axis_limits` expands the limits to, and without it fewer are kept within
+function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
+    if n > 1
+        # `k_min = n` would warn when there are no `n` such ticks, so the weight puts their number before anything else
+        ticks, = optimize_ticks(smin, smax; k_min = 2, k_max = max(n, 3), k_ideal = n, granularity_weight = 1.0e6, scale)
+        hit = length(ticks) == n && (scale ∉ _log_scales || all(isinteger, ticks))
+        # `k_max = 3` gives three for `n = 2` when there are no two
+        (hit || !widen) && return length(ticks) > n ? ticks[[1, end]] : ticks, smin, smax
+        return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+    end
     ticks, = optimize_ticks(smin, smax; scale)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
 end
