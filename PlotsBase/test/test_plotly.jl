@@ -46,6 +46,48 @@ Sys.isunix() && with(:plotly) do
         @test get(anns["shared time"], :textangle, 0) == 0 && anns["shared value"][:textangle] == -90
     end
 
+    @testset "Outer legends have room of their own" begin
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        lines(pos; kw...) = plot([1:5, 5:-1:1]; label = ["alpha" "beta"], legend = pos, kw...)
+
+        l = layout(lines(:outertop; title = "title"))
+        legend, title = l[:legend], only(l[:annotations])
+        @test legend[:yanchor] == "top"
+        # two entries are about 49 pixels high
+        @test legend[:y] < title[:y] - 14 / 400
+        @test l[:yaxis][:domain][2] < legend[:y] - 49 / 400
+
+        l = layout(lines(:outerbottom; xlabel = "x"))
+        @test l[:legend][:yanchor] == "bottom"
+        @test l[:yaxis][:domain][1] > l[:legend][:y] + (49 + 30) / 400
+
+        # beside the plot area, and short of the next subplot
+        l = layout(plot(lines(:outerright), plot(1:5); layout = 2))
+        @test l[:legend][:xanchor] == "right"
+        @test l[:legend][:x] < l[:xaxis2][:domain][1]
+        @test l[:xaxis1][:domain][2] < l[:legend][:x] - 73 / 600
+
+        l = layout(plot(plot(1:5), lines(:outerleft; ylabel = "y"); layout = 2))
+        @test l[:legend2][:xanchor] == "left"
+        @test l[:legend2][:x] > l[:xaxis1][:domain][2]
+        @test l[:xaxis2][:domain][1] > l[:legend2][:x] + 73 / 600
+        @test l[:yaxis2][:title][:standoff] == 2
+
+        # beyond the right axis of a twin, which shares the legend
+        pl = plot(1:5; label = "a", legend = :outerright)
+        plot!(twinx(pl), 10:10:50; label = "b", ylabel = "right")
+        l = layout(pl)
+        @test l[:xaxis1][:domain][2] < l[:legend][:x] - (60 + 30) / 600
+
+        # no room without labelled series
+        @test layout(plot(1:5; label = "", legend = :outerright))[:xaxis][:domain] ==
+            layout(plot(1:5; legend = false))[:xaxis][:domain]
+        # a long list leaves half of the figure to the plot area
+        l = layout(plot(rand(3, 30); label = permutedims(string.(1:30)), legend = :outertop))
+        bottom, top = l[:yaxis][:domain]
+        @test top - bottom > 0.4
+    end
+
     @testset "Annotations on a log axis (#2604)" begin
         pl = plot([1, 10, 100], [1, 10, 1000]; xscale = :log10, yscale = :log10, series_annotations = ["a", "b", "c"])
         annotate!(pl, 10, 100, "d")

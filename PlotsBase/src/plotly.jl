@@ -375,8 +375,11 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :mirror => framestyle ≡ :box,
         :showticklabels => axis[:showaxis],
     )
-    # plotly puts an x guide further out than the padding reaches, onto the subplot below
-    if letter ≡ :x && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
+    # plotly puts a guide further out than the padding reaches, onto the subplot below an x guide
+    # or an outer legend beside a y guide
+    legend = plotly_outer_legend(PlotsBase.istwin(sp) ? sp.parent : sp)
+    crowded = letter ≡ :x || (legend ≢ nothing && first(legend) ≡ (axis[:mirror] ? :right : :left))
+    if crowded && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
         ax[:title] = KW(:text => ax[:title], :standoff => 2)
     end
     # plotly's own width is 1, which is only spelled out to scale it
@@ -722,6 +725,60 @@ end
 plotly_legend_name(sp::Subplot) =
     (i = (PlotsBase.istwin(sp) ? sp.parent : sp)[:subplot_index]) == 1 ? "legend" : "legend$i"
 
+# the side of an outer legend, and the room in pixels it takes there
+function plotly_outer_legend(sp::Subplot)
+    sp ∈ sp.plt.inset_subplots && return nothing
+    group = PlotsBase.twins(sp)
+    i = findfirst(s -> s[:legend_position] ≢ :none, group)
+    i ≡ nothing && return nothing
+    lsp = group[i]
+    leg = PlotsBase.legend_angle(lsp[:legend_position])
+    leg isa Tuple{Real, Symbol} && leg[2] ≡ :outer || return nothing
+    labels = [string(s[:label]) for g in group for s in PlotsBase.series_list(g) if should_add_to_legend(s)]
+    isempty(labels) && return nothing
+    c, s = cosd(leg[1]), sind(leg[1])
+    side = abs(c) > 0.1 ? (c < 0 ? :left : :right) : (s > 0 ? :top : :bottom)
+    # plotly measures the text in the browser, so this is an estimate, and a long list scrolls
+    title = lsp[:legend_title] ≡ nothing ? "" : string(lsp[:legend_title])
+    size, title_size = plotly_font(legendfont(lsp))[:size], plotly_font(legendtitlefont(lsp))[:size]
+    room = if side in (:left, :right)
+        55 + 0.55 * max(size * maximum(length, labels), title_size * length(title) - 40)
+    else
+        25 + length(labels) * max(19, 1.3size + 3) + (isempty(title) ? 0 : 1.3title_size + 3)
+    end
+    return side, min(room, sp.plt[:size][side in (:left, :right) ? 1 : 2] / 2)
+end
+
+PlotsBase._update_min_padding!(sp::Subplot{PlotlyBackend}) = plotly_update_min_padding!(sp)
+
+function plotly_update_min_padding!(sp::Subplot)
+    pad(s) = invoke(PlotsBase._update_min_padding!, Tuple{Subplot}, s)
+    (legend = plotly_outer_legend(sp)) ≡ nothing && return pad(sp)
+    side, room = legend
+    room *= px
+    # the padding of a top x axis leaves out the title, which the legend is below
+    side ≡ :top && sp[:xaxis][:mirror] && (room += PlotsBase.title_padding(sp))
+    i = (left = 1, top = 2, right = 3, bottom = 4)[side]
+    # the legend goes beyond the axes on its side, also those of twins
+    beyond = maximum(s -> pad(s)[i], PlotsBase.twins(sp)) + room
+    pad(sp)
+    return sp.minpad = Base.setindex(sp.minpad, beyond, i)
+end
+
+# an outer legend hangs from the edge of its subplot, where the padding has room for it
+function plotly_outer_legend_anchor(sp::Subplot)
+    PlotsBase.istwin(sp) && (sp = sp.parent)
+    (legend = plotly_outer_legend(sp)) ≡ nothing && return nothing
+    figw, figh = sp.plt[:size]
+    x, y, w, h = PlotsBase.bbox_to_pcts(bbox(sp), figw * px, figh * px)
+    side = first(legend)
+    side ≡ :left && return (x = x + sp[:left_margin] / (figw * px), xanchor = "left")
+    side ≡ :right && return (x = x + w - sp[:right_margin] / (figw * px), xanchor = "right")
+    side ≡ :bottom && return (y = y + sp[:bottom_margin] / (figh * px), yanchor = "bottom")
+    above = sp[:top_margin] + PlotsBase.title_padding(sp)
+    return (y = y + h - above / (figh * px), yanchor = "top")
+end
+
 function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
     get!(plotattributes_out, :showlegend, false)
     name = Symbol(plotly_legend_name(sp))
@@ -731,7 +788,7 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
     # the positions are on the paper, so put the legend in the plot area of its subplot
     (x0, x1), (y0, y1) = plotly_domain(sp)
     x, y = legend_position.coords
-    return plotattributes_out[name] = KW(
+    legend = plotattributes_out[name] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
         :borderwidth => get_category_scaling(sp, :lines),
@@ -747,6 +804,8 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
             :font => plotly_font(legendtitlefont(sp); scale = get_category_scaling(sp, :fonts)),
         ),
     )
+    (anchor = plotly_outer_legend_anchor(sp)) ≡ nothing || merge!(legend, KW(pairs(anchor)))
+    return legend
 end
 
 plotly_legend_position_mapping = let center = 0.5,
