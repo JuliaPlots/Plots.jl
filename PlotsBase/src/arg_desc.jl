@@ -50,6 +50,7 @@ const _arg_desc = KW(
     :connections => (Union{NTuple{3, AVec}, AVec}, "Faces of a `mesh3d`: a tuple `(i, j, k)` of vertex indices of the triangles, or a vector with one tuple of vertex indices per face."),
     :errorbar_capsize => (Union{Symbol, Real}, "Size of the caps of the error bars, as `markersize`. `:auto` takes the marker size of the series, `0` leaves the caps out."),
     :markevery => (Union{Nothing, Integer, AVec{<:Integer}}, "Draws the markers of a path at every n-th point, or at the points of the given indices, as `markevery = 10`."),
+    :decimate => (Union{Nothing, Integer}, "Thins a long line to the first, last and extreme points of each of `n` chunks of it, as `decimate = 2000`, which is quicker to draw and makes smaller files. A series with markers, `z` or values given point by point is left as it is."),
     :ribbon => (Union{Real, AVec}, "Creates a fillrange around the data points."),
     :quiver => (Union{AVec, NTuple{2, AVec}}, "The directional vectors U,V which specify velocity/gradient vectors for a quiver plot."),
     :arrow => (Union{Bool, Arrow}, "Defines arrowheads that should be displayed at the end of path line segments (just before a NaN and the last non-NaN point). Used in quiverplot, streamplot, or similar."),

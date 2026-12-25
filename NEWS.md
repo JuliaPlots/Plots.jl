@@ -179,6 +179,8 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- `decimate = n` thins a long line to the first, last and extreme points of each of `n` chunks of it, keeping gaps and
+  axis limits, where every point was drawn (#1597)
 - `mesh3d` takes a value for each vertex in `fill_z`, without `connections` or when their number differs from that of
   the faces: Plotly shades between the vertices, the other backends color a face by the mean of its vertices, where it
   threw an error with fewer vertices than faces and colored the faces by the first values with more (#3480)
