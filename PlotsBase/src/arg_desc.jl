@@ -30,7 +30,7 @@ const _arg_desc = KW(
         Default is :auto (the Freedman-Diaconis rule). For histogram-types, defines the approximate number of bins to aim for, or the auto-binning algorithm to use (:sturges, :sqrt, :rice, :scott or :fd).
         For fine-grained control pass a Vector of break values, e.g. `range(minimum(x), stop = maximum(x), length = 25)`.""",
     ),
-    :smooth => (Bool, "Add a regression line ?"),
+    :smooth => (Union{Bool, Function}, "`true` adds a linear regression line, fitted on the scales of the axes. A function `(x, y) -> f` draws the curve of `f` over the range of the data instead, as `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl. It gets the finite data as numbers (dates too), and `f` is called with one `x` at a time."),
     :group => (AVec, "Data is split into a separate series, one for each unique value in `group`."),
     :x => (Any, "Input data (first dimension)."),
     :y => (Any, "Input data (second dimension)."),

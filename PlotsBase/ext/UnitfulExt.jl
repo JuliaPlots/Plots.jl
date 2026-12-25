@@ -49,7 +49,9 @@ function resolve_unit!(attr, axisletter, datau)
     sp = get(attr, :subplot, 1)
     plt = attr[:plot_object]
     if sp ≤ length(plt) && (plt.n > 0 || !haskey(attr, axisunit))
-        spu = getaxisunit(plt[sp][Symbol(axisletter, :axis)])
+        # the axis the data lands on, as `permute` swaps x and y after this recipe
+        letter = PlotsBase._permuted(axisletter, get(attr, :permute, :none))
+        spu = getaxisunit(plt[sp][Symbol(letter, :axis)])
         isnothing(spu) || return attr[axisunit] = spu
     end
     return get!(attr, axisunit, datau)
