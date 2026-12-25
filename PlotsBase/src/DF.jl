@@ -3,6 +3,7 @@ module DF
 export @df, extract_columns_and_names
 
 import ..TableOperations
+import ..Commons
 
 const Tables = TableOperations.Tables
 """
@@ -156,6 +157,8 @@ elseif x.head ≡ :call && x.args[1] ≡ :hcat
     hcat(stringify.(x.args[2:end])...)
 elseif x.head ≡ :hcat
     hcat(stringify.(x.args)...)
+elseif x.head ≡ :vect && !isempty(x.args) && all(a -> a isa QuoteNode || a isa Expr && is_symbol_call(a), x.args)
+    (hcat(stringify.(x.args)...),)  # in a tuple, as these names give way to those of `group`
 else
     stringify(x)
 end
@@ -179,6 +182,8 @@ If the user has provided keyword arguments, but `f` does not accept them,
 then it will error.
 """
 function add_label(argnames, f, args...; kwargs...)
+    grouped = any(k -> get(Commons._keyAliases, k, k) ≡ :group, keys(kwargs))
+    argnames = map(n -> n isa Tuple ? (grouped ? "" : only(n)) : n, argnames)
     i = findlast(t -> isa(t, Expr) || isa(t, AbstractArray), argnames)
     return try
         if i ≡ nothing

@@ -14,6 +14,8 @@ using Plots
 using Test
 using Gtk  # for popup
 
+println('='^20 * " GraphRecipes " * '='^20)
+
 const PlotsBase = Plots.PlotsBase
 
 isci() = get(ENV, "CI", "false") == "true"

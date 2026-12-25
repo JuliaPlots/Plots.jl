@@ -34,6 +34,22 @@ const ASSETS = "assets"
 
 const ATTRIBUTE_SEARCH = Dict{String, Any}()  # search terms of each attribute table
 
+# keep only the newest release of each major version in `gh-pages`
+struct NewestReleases end
+
+Documenter.determine_deploy_subfolder(decision, ::NewestReleases) = decision.subfolder
+
+function Documenter.postprocess_before_push(::NewestReleases; dirname, devurl, kw...)
+    releases = filter(d -> occursin(r"^v\d+\.\d+\.\d+$", d) && !islink(joinpath(dirname, d)), readdir(dirname))
+    sort!(releases; by = VersionNumber, rev = true)
+    outdated = setdiff(releases, unique(d -> VersionNumber(d).major, releases))
+    foreach(d -> rm(joinpath(dirname, d); recursive = true), outdated)
+    versions = ["stable" => "v^", "v#.#", devurl => devurl]
+    Documenter.postprocess_before_push(versions; dirname, devurl, kw...)
+    # links to the removed releases, such as `v1.40`
+    return foreach(rm, filter(f -> islink(f) && !ispath(f), readdir(dirname; join = true)))
+end
+
 # monkey patch `Documenter` - note that this could break on minor `Documenter` releases
 @eval Documenter.Writers.HTMLWriter domify(dctx::DCtx) = begin
     ctx, navnode = dctx.ctx, dctx.navnode
@@ -998,6 +1014,7 @@ function main(args)
                 repo_previews = "github.com/JuliaPlots/PlotDocs.jl",
                 push_preview = Base.get_bool_env("PLOTDOCS_PUSH_PREVIEW", false),
                 devbranch = BRANCH,
+                versions = NewestReleases(),
                 forcepush = true,
                 tag_prefix = "Plots-",
                 repo,

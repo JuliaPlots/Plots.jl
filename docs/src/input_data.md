@@ -120,6 +120,18 @@ iris = dataset("datasets", "iris")
 )
 ```
 
+## Long data
+
+`heatmap(x, y, z)` also takes three vectors with a value of `z` per row, such as the columns of a table. The cells are
+at the distinct values of `x` and `y`, numbers in ascending order and strings as they first appear. A cell without a row
+is left empty, and two rows for the same cell are an error. `contour`, `contourf`, `contour3d` and `wireframe` take the
+same input when the rows fill the whole grid.
+
+```julia
+heatmap(["a", "a", "b", "b"], [1, 2, 1, 2], [1, 2, 3, 4])
+@df table heatmap(:x, :y, :z)  # with StatsPlots
+```
+
 ## Functions
 Functions can typically be used in place of input data, and they will be mapped as needed. 2D and 3D parametric plots can also be created, and ranges can be given as vectors or min/max.
 For example, here are alternative methods to create the same plot:
