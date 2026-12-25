@@ -895,13 +895,14 @@ end
 gr_cbar_side(sp) = (side = sp[:colorbar]) in (:left, :top, :bottom) ? side : :right
 gr_cbar_horizontal(sp) = gr_cbar_side(sp) in (:top, :bottom)
 
-function gr_update_viewport_cbar!(vp, sp)
+function gr_update_viewport_cbar!(vp, sp; right_axes = true)
     twins = PlotsBase.twins(sp)
     (i = findfirst(hascolorbar, twins)) ≡ nothing && return vp
     side = gr_cbar_side(twins[i])
     # on the left, top and bottom the axes before the colorbar have room in the padding already
     if side ≡ :right
-        vp.xmax -= gr_cbar_reserved_width(twins[i], width(vp)) + gr_right_axes_width(sp)
+        vp.xmax -= gr_cbar_reserved_width(twins[i], width(vp))
+        right_axes && (vp.xmax -= gr_right_axes_width(sp))
     elseif side ≡ :left
         vp.xmin += gr_cbar_reserved_width(twins[i], width(vp))
     elseif side ≡ :top
@@ -910,6 +911,19 @@ function gr_update_viewport_cbar!(vp, sp)
         vp.ymin += gr_cbar_reserved_width(twins[i], height(vp))
     end
     return vp
+end
+
+function PlotsBase.Axes.aspect_ratio_area(sp::Subplot{GRBackend})
+    pa = plotarea(sp)
+    size = PlotsBase.width(pa), PlotsBase.height(pa)
+    # an inset in data coordinates takes its place in the drawn plot area of its parent
+    PlotsBase.isdatainset(sp) && return size
+    # in normalized device coordinates, as the viewport
+    unit = maximum(get_size(sp.plt)) * px
+    w, h = size ./ unit
+    # not the axes beside a right colorbar: measuring their ticks needs the limits
+    vp = gr_update_viewport_cbar!(GRViewport(0.0, w, 0.0, h), sp; right_axes = false)
+    return width(vp) > 0 && height(vp) > 0 ? (width(vp), height(vp)) : (w, h)
 end
 
 # the axes on the side of the plot area the colorbar is on come before it
