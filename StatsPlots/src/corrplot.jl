@@ -76,10 +76,10 @@ end
     # a colorbar asked for goes on a subplot of its own, for the correlations that color the scatters
     cbar = by_cor ? get(plotattributes, :colorbar, false) : false
     if cbar ∈ (false, :none)
-        layout := (n, n)
+        layout := PlotsBase.grid(n, n; order = :row)  # as `indices` counts
     else
         l = PlotsBase.grid(1, 2, widths = [0.9, 0.1])
-        l[1, 1] = PlotsBase.grid(n, n)
+        l[1, 1] = PlotsBase.grid(n, n; order = :row)
         layout := l
     end
     colorbar := :none

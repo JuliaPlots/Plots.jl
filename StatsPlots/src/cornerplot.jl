@@ -47,10 +47,12 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
     # build a grid layout, where the histogram sizes are a fixed percentage, and we
     scatterpcts = ones(n - h) * (1 - histpct) / (n - h)
+    # `indices` counts by row
     g = if h == 1
-        grid(n, n, widths = vcat(scatterpcts, histpct), heights = vcat(histpct, scatterpcts))
+        widths, heights = vcat(scatterpcts, histpct), vcat(histpct, scatterpcts)
+        grid(n, n; widths, heights, order = :row)
     else
-        grid(n, n)
+        grid(n, n; order = :row)
     end
     spidx = 1
     indices = zeros(Int, n, n)
