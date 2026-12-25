@@ -13,6 +13,8 @@ using Dates
 using Test
 import GR
 
+println('='^20 * " StatsPlots " * '='^20)
+
 const PlotsBase = Plots.PlotsBase
 
 const iris = dataset("datasets", "iris")
