@@ -183,6 +183,8 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- StatsPlots: `gantt(names, start, stop)` draws a Gantt chart from dates, datetimes or numbers, or from the duration
+  of each task, where it took a permuted `bar` with `fillrange` (#4381)
 - TAB after `plot(` or `plot!(` in the REPL also lists the signatures of the recipes defined with `@recipe`, narrowed
   by the arguments already typed, where only the methods of `plot` were listed (#4433)
 - `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
