@@ -484,6 +484,9 @@ Sys.isunix() && with(:plotly) do
         @test !haskey(polar[:angularaxis], :tickvals)
         @test polar[:angularaxis][:showgrid] && polar[:radialaxis][:showgrid]
 
+        polar = polar_layout(plot(1:5; proj = :polar, ticks = (max = 0,)))
+        @test isempty(polar[:angularaxis][:tickvals])
+
         polar = polar_layout(plot(1:5; proj = :polar, xticks = [0, π / 2], yflip = true, showaxis = false))
         @test polar[:angularaxis][:ticktext] == ["0°", "90°"]
         @test first(polar[:radialaxis][:range]) > last(polar[:radialaxis][:range])

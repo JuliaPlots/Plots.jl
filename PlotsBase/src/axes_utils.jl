@@ -37,6 +37,20 @@ end
 formatter_ticks(::typeof(RecipesPipeline.datetimeformatter), amin, amax) =
     optimize_datetime_ticks(amin, amax; k_min = 2, k_max = 4)
 
+# calendar ticks with a number of them in `lo:hi`, the closest to `ideal`, or `nothing`
+function counted_date_ticks(formatter, amin, amax, (lo, ideal, hi))
+    ms = formatter ≡ RecipesPipeline.dateformatter ? 864.0e5 : 1.0
+    best = nothing
+    for k_min in unique((2, max(lo, 2))), k_max in 1:hi
+        ticks, labels = optimize_datetime_ticks(ms * amin, ms * amax; k_min, k_max)
+        lo ≤ length(ticks) ≤ hi || continue
+        if best ≡ nothing || abs(length(ticks) - ideal) < abs(length(first(best)) - ideal)
+            best = ticks / ms, labels
+        end
+    end
+    return best
+end
+
 function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
     amin, amax = alims
     typeformatter = formatter isa TypedFormatter ? formatter.type.formatter : formatter
@@ -44,7 +58,18 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
     # scale the limits
     sf, invsf, noop = scale_inverse_scale_func(scale)
 
-    if ticks ≡ nothing && noop && (tl = formatter_ticks(typeformatter, amin, amax)) ≢ nothing
+    counts = ticks isa NamedTuple ? Ticks.tick_counts(ticks, scale) : nothing
+    calendar = counts ≢ nothing && counts[2] > 1 &&
+        typeformatter in (RecipesPipeline.dateformatter, RecipesPipeline.datetimeformatter)
+
+    tl = if !noop
+        nothing
+    elseif ticks ≡ nothing
+        formatter_ticks(typeformatter, amin, amax)
+    elseif calendar
+        counted_date_ticks(typeformatter, amin, amax, counts)
+    end
+    if tl ≢ nothing
         ticks, labels = tl
         return ticks, formatter isa TypedFormatter ? get_labels(formatter, ticks, scale) : labels
     end
@@ -53,20 +78,25 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
     isfinite(amin) && isfinite(amax) || return Float64[], String[]
 
     # get a list of well-laid-out ticks
-    scaled_ticks = if ticks ≡ nothing
+    scaled_ticks = if ticks ≡ nothing || counts ≢ nothing
         # `:offset` places round ticks on what it leaves of the limits
         shift = formatter ≡ :offset && noop ? first(tick_offset((amin, amax))) : 0.0
         lo, hi = sf(amin) - shift, sf(amax) - shift
         # `optimize_ticks` finds no ticks for limits below about 1e-15 (#3830)
         a = max(abs(lo), abs(hi))
         m = 0 < a < 1.0e-10 ? exp10(floor(log10(a))) : 1.0
-        optimize_ticks(
-            lo / m,
-            hi / m;
-            k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
-            k_max = 8, # maximum number of ticks
-            scale,
-        ) |> first |> t -> iszero(shift) ? t .* m : unique(t .* m .+ shift)
+        t = if counts ≡ nothing
+            optimize_ticks(
+                lo / m,
+                hi / m;
+                k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
+                k_max = 8, # maximum number of ticks
+                scale,
+            ) |> first
+        else
+            Ticks.optimize_counted_ticks(lo / m, hi / m, counts...; scale)
+        end
+        iszero(shift) ? t .* m : unique(t .* m .+ shift)
     elseif typeof(ticks) <: Int
         # NOTE: with `widen`, `axis_limits` expands the limits to the span returned here
         optimize_int_ticks(sf(amin), sf(amax), ticks; scale, widen) |> first
@@ -74,9 +104,20 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
         map(sf, filter(t -> amin ≤ t ≤ amax, ticks))
     end
     unscaled_ticks = noop ? scaled_ticks : map(invsf, scaled_ticks)
+    label_ticks = scaled_ticks
+    if counts ≢ nothing
+        # an end tick is not to fall outside the limits by rounding
+        unscaled_ticks = clamp.(unscaled_ticks, amin, amax)
+        # evenly spaced ticks would be labelled with all their digits
+        if length(scaled_ticks) > 1 && 0 < (step = scaled_ticks[2] - scaled_ticks[1]) < Inf
+            # whole days once ticks are far enough apart for the difference not to show
+            days = typeformatter ≡ RecipesPipeline.dateformatter && step ≥ 10
+            label_ticks = round.(scaled_ticks; digits = days ? 0 : max(0, 2 - floor(Int, log10(step))))
+        end
+    end
 
     labels::Vector{String} = if any(isfinite, unscaled_ticks)
-        get_labels(formatter, scaled_ticks, scale)
+        get_labels(formatter, label_ticks, scale)
     else
         String[]  # no finite ticks to show...
     end
@@ -106,6 +147,14 @@ end
 
 Commons.get_ticks(ticks::AVec, cvals, dvals, args...) =
     optimal_ticks_and_labels(ticks, args...)
+Commons.get_ticks(ticks::NamedTuple, cvals, dvals, alims, scale, formatter) =
+if isempty(dvals)
+    optimal_ticks_and_labels(ticks, alims, scale, formatter)
+else
+    lo, ideal, hi = Ticks.tick_counts(ticks, scale)
+    n = haskey(ticks, :ideal) || haskey(ticks, :exact) ? ideal : clamp(length(dvals), lo, hi)
+    Commons.get_ticks(min(n, length(dvals)), cvals, dvals, alims, scale, formatter)
+end
 Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter, widen = false) =
 if isempty(dvals)
     optimal_ticks_and_labels(ticks, alims, scale, formatter, widen)

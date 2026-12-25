@@ -1181,4 +1181,11 @@ end
         opts = axis_options(r, r; proj = :polar, xguide_position = :top, yguide_position = :right)
         @test (opts["xlabel style"]["at"], opts["ylabel style"]["at"]) == ("{(0.5, 1)}", "{(1, 0.5)}")
     end
+
+    @testset "no ticks" begin
+        for ticks in (0, (max = 0,))
+            opts = only(get_pgf_axes(plot(1:10; ticks))).options
+            @test opts["xtick"] == opts["ytick"] == "\\empty"
+        end
+    end
 end

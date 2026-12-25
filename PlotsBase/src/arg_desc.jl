@@ -1,6 +1,6 @@
 const AStr = AbstractString
 const ColorType = Union{Symbol, Colorant, PlotUtils.ColorSchemes.ColorScheme, Integer}
-const TicksType = Union{AVec{Real}, Tuple{AVec{Real}, AVec{AStr}}, Symbol, Bool, Nothing}
+const TicksType = Union{AVec{Real}, Tuple{AVec{Real}, AVec{AStr}}, Integer, NamedTuple, Symbol, Bool, Nothing}
 
 # NOTE: when updating `arg_desc`, don't forget to modify `PlotDocs.make_attr_df` accordingly.
 const _arg_desc = KW(
@@ -166,7 +166,7 @@ const _arg_desc = KW(
     :colorbar => (Union{Bool, Symbol}, "Show the colorbar ? A symbol specifies a colorbar position. Choose from (`:none`, `:best`, `:right`, `:left`, `:top`, `:bottom`, `:legend`): `:legend` takes the place of the legend, and stays when the legend is hidden (note: only some may be supported in each backend)."),
     :clims => (Union{NTuple{2, Real}, Symbol, Function}, "Fixes the limits of the colorbar: values, `:auto`, or a function taking series data in and returning a NTuple{2,Real}."),
     :colorbar_font_family => (Union{AStr, Symbol}, "Font family of colorbar entries."),
-    :colorbar_ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `:auto`/`true`, or `:none`/`false`/`nothing` (ticks disabled)."),
+    :colorbar_ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `(min = 4, max = 8, ideal = 6)` (any of them) or `(exact = 7,)` for the number of ticks within the limits, `:auto`/`true`, or `:none`/`false`/`nothing` (ticks disabled)."),
     :colorbar_tick_font_family => (Union{AStr, Symbol}, "String or Symbol. Font family of colorbar tick labels."),
     :colorbar_tick_font_size => (Integer, "Font pointsize of colorbar tick entries, or a length as `10pt`."),
     :colorbar_tick_font_color => (ColorType, "Font color of colorbar tick entries."),
@@ -221,7 +221,7 @@ const _arg_desc = KW(
         `:auto` leaves them to the data.
         To round or symmetrize the limits, or to widen limits given explicitly, use `limits_modifiers`.""",
     ),
-    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), the number of ticks, `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
+    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), the number of ticks, `(min = 4, max = 8, ideal = 6)` (any of them) or `(exact = 7,)` for the number of ticks within the limits, `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
     :scale => (Symbol, "Scale of the axis. Choose from $(Commons._all_scales)."),
     :rotation => (Real, "Degrees rotation of tick labels."),
     :flip => (Bool, "Should we flip (reverse) the axis ?"),

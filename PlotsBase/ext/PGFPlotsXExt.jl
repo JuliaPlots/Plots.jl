@@ -1911,7 +1911,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         push!(
             opt,
             "$(letter)ticklabels" => curly(tick_labels),
-            "$(letter)tick" => curly(join(tick_values, ',')),
+            # pgfplots places its own ticks given an empty list
+            "$(letter)tick" => isempty(tick_values) ? "\\empty" : curly(join(tick_values, ',')),
             if (tick_dir = axis[:tick_direction]) ≡ :none || axis[:showaxis] ≡ false
                 "$(letter)tick style" => "draw=none"
             else
