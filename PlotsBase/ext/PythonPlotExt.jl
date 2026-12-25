@@ -924,7 +924,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         ) |> push_h
     elseif st ∈ (:contour, :contour3d)
         if st ≡ :contour3d
-            extrakw[:extend3d] = true
+            # matplotlib takes the depth of the extrusion from the distance between two levels
+            extrakw[:extend3d] = !(isvector(levels) && length(levels) == 1)
             if !ismatrix(x) || !ismatrix(y)
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
@@ -954,6 +955,16 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
         # contour fills
         if series[:fillrange] ≢ nothing
+            # `contourf` needs two levels, so the sides of a lone one are bands of their own, in the end colors
+            if isvector(levels) && length(levels) == 1
+                # one outside both the data and the `clims` colors the same from their edge
+                level = clamp(float(only(levels)), extrema((clims..., ignorenan_extrema(z)...))...)
+                levels = [min(clims[1], prevfloat(level)), level, max(clims[2], nextfloat(level))]
+                extrakw[:levels] = levels
+                extrakw[:norm] = mpl.colors.BoundaryNorm(levels, 256)
+                delete!(extrakw, :vmin)
+                delete!(extrakw, :vmax)
+            end
             # fill beyond the outer levels with the end colors, as GR does
             if isvector(levels)
                 below = ignorenan_minimum(z) < minimum(levels)
@@ -1272,7 +1283,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             cbar_series = slist[findfirst(hascolorbar, slist)]
             kw = KW()
             # matplotlib fails on the colorbar of a single contour level, so that one spans the `clims`
-            lone_level = cbar_series[:seriestype] ≡ :contour &&
+            lone_level = cbar_series[:seriestype] ∈ (:contour, :contour3d) &&
                 length(cbar_series[:serieshandle][end].levels) == 1
             handle =
             if !isempty(sp[:zaxis][:discrete_values]) &&
