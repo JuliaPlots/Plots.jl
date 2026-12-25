@@ -1569,12 +1569,12 @@ end
 
 plotly_polar!(plotattributes_out::KW, series::Series) =
 if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
+    # a polar trace has no `tozeroy`
+    get(plotattributes_out, :fill, nothing) == "tozeroy" && (plotattributes_out[:fill] = "toself")
     theta, r = pop!(plotattributes_out, :x), pop!(plotattributes_out, :y)
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
-    # a polar trace has no `tozeroy`
-    get(plotattributes_out, :fill, nothing) == "tozeroy" && (plotattributes_out[:fill] = "toself")
     # plotly names the first polar subplot "polar", not "polar1"
     spidx = series[:subplot][:subplot_index]
     plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
