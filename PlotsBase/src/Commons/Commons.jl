@@ -10,6 +10,8 @@ export get_subplot,
     axis_limits,
     get_size,
     get_thickness_scaling,
+    get_category_scaling,
+    get_scaling,
     get_clims
 export fg_color, plot_color, single_color, alpha, isdark, color_or_nothing!
 export get_attr_symbol,
@@ -73,7 +75,7 @@ const AVec = AbstractVector
 const AMat = AbstractMatrix
 const KW = Dict{Symbol, Any}
 const AKW = AbstractDict{Symbol, Any}
-const TicksArgs = Union{AVec, Tuple{AVec, AVec{<:AbstractString}}, Symbol}
+const TicksArgs = Union{AVec, Tuple{AVec, AVec{<:AbstractString}}, Symbol, NamedTuple}
 
 const _haligns = :hcenter, :left, :right
 const _valigns = :vcenter, :top, :bottom
@@ -310,6 +312,17 @@ end
 
 get_size(kw) = get(kw, :size, default(:size))
 get_thickness_scaling(kw) = get(kw, :thickness_scaling, default(:thickness_scaling))
+get_category_scaling(x, category::Symbol) = get(_scaling(x), category, 1)
+get_scaling(x, category::Symbol) = get_thickness_scaling(x) * get_category_scaling(x, category)
+_scaling(kw) = get(kw, :scaling, default(:scaling))
+
+const _scaling_categories = (:fonts, :lines, :markers)
+
+function check_scaling(s)
+    valid(v) = v isa Real && !(v isa Bool) && isfinite(v) && v > 0
+    s isa NamedTuple && keys(s) ⊆ _scaling_categories && all(valid, values(s)) && return
+    throw(ArgumentError("`scaling` takes positive numbers for `fonts`, `lines` and `markers`, such as `(fonts = 1.2,)`, got `$(repr(s))`"))
+end
 
 debug!(on = true) = _debug[] = on
 debugshow(io, x) = show(io, x)

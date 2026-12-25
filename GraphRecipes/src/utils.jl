@@ -150,16 +150,30 @@ function control_point(xi, xj, yi, yj, dist_from_mid)
     return (xmid + dist_from_mid * cos(theta), ymid + dist_from_mid * sin(theta))
 end
 
+# rough width of a glyph, in widths of a digit
+glyph_width(c) =
+    textwidth(c) == 2 ? 1.8 :
+    c in "fijlrtI.,:;'|! " ? 0.5 : c in "mwMW@%" ? 1.5 : isuppercase(c) ? 1.2 : 1.0
+
+# never less than the number of characters, so that narrow text keeps its box
+label_length(line) = max(length(line), sum(glyph_width, line; init = 0.0))
+
 function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0.096)
     str = string(annotation[3])
     position = annotation[1:2]
-    plot_size = get(p, :size, (600, 400))
+    # an `:auto` side is only fitted when the plot is drawn, after the recipe
+    given = get(p, :size, (600, 400))
+    width, height = map((s, d) -> s isa Real ? s : d, given ≡ :auto ? (600, 400) : given, (600, 400))
+    # with equal axes the shorter side sets the length of a data unit on both of them
+    if get(p, :aspect_ratio, 1) in (1, :equal)
+        width, height = min(width, 1.5height), min(height, width)
+    end
     fontsize = annotation[4]
     lines = split(str, '\n')
-    yextent_length = height_scalar * (400 / plot_size[2]) * fontsize * length(lines)
+    yextent_length = height_scalar * (400 / height) * fontsize * length(lines)
     yextent = [position[2] - yextent_length, position[2] + yextent_length]
     xextent_length =
-        width_scalar * (600 / plot_size[1]) * fontsize * max(maximum(length, lines), 1)^0.8
+        width_scalar * (600 / width) * fontsize * max(maximum(label_length, lines), 1)^0.8
     # round nodes are sized by the width alone, which has to clear the corners of the lines
     length(lines) > 1 && (xextent_length = max(xextent_length, 1.3yextent_length))
     xextent = [position[1] - xextent_length, position[1] + xextent_length]
