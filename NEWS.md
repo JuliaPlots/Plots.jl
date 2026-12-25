@@ -185,6 +185,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: the colorbar of a 3D plot stands clear of an outer legend on the right, as with
+  `legend = :outerright`, where the two were drawn over each other
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
