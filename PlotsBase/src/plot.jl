@@ -130,6 +130,13 @@ function plot!(
     foreach(p -> p isa PlaceHolder || push!(plts, p), plts_tail)
     n = length(plts)
 
+    # no recipe runs on the series of a plot again, so a type which needs one would not be drawn
+    for st in vcat(get(plotattributes, :seriestype, :auto))
+        st in (:auto, nothing) || seriestype_supported(st) ≡ :native || throw(
+            ArgumentError("the series of a plot cannot be made :$st, combine plots with `plot` without it"),
+        )
+    end
+
     # a second plot given with `inset` goes into the first one, rather than beside it
     if n == 2 && (inset = pop!(plotattributes, :inset_subplots, nothing)) ≢ nothing
         return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes)

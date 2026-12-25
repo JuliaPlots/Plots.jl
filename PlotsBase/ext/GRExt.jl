@@ -3279,7 +3279,7 @@ function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
             gr_display(first(plts), dpi_factor, false)
 
             GR.beginprint(filepath)
-            gr_printing_pdf[] = fmt in ("pdf", "ps")
+            gr_printing_pdf[] = fmt in ("pdf", "ps", "eps")
             try
                 for (i, plt) in enumerate(plts)
                     i > 1 && gr_display(plt, dpi_factor, false)  # the size of its page
@@ -3301,11 +3301,15 @@ for (mime, fmt) in (
         "application/pdf" => "pdf",
         "image/png" => "png",
         "application/postscript" => "ps",
+        "image/eps" => "eps",
         "image/svg+xml" => "svg",
     )
     @eval PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend}) =
-        gr_print(io, $fmt, (plt,), $fmt == "png" ? plt[:dpi] / DPI : 1)
+        gr_print(io, $fmt, (plt,), gr_dpi_factor($fmt, plt))
 end
+
+# eps has 600 pixels per inch in GKS, at 72 the plot is as large as in the pdf
+gr_dpi_factor(fmt, plt) = fmt == "png" ? plt[:dpi] / DPI : fmt == "eps" ? 600 / 72 : 1
 
 PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts)
 
