@@ -3097,7 +3097,8 @@ function gr_draw_surface(series, x, y, z, clims)
                 throw
         end
         fillalpha = get_fillalpha(series)
-        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
+        flat = PlotsBase.mesh3d_flat_series(series, [@view(c[2:end]) for c in cns])
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(flat, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
         GR.setborderwidth(get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)

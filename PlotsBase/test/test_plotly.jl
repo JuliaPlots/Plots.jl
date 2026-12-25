@@ -625,6 +625,20 @@ Sys.isunix() && with(:plotly) do
         @test s[:facecolor] == ["rgba(255, 0, 0, 1.000)", "rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"]
     end
 
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        mesh(fill_z; kw...) = only(PlotsBase.plotly_series(mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); fill_z, kw...)))
+        for connections in (nothing, [(1, 2, 3, 4), (2, 5, 3)], ([0, 0, 1], [1, 2, 4], [2, 3, 2]))
+            s = mesh(1:5; connections)
+            @test s[:intensity] == 1:5
+            @test s[:intensitymode] == "vertex"
+        end
+        # as many values as faces color the faces
+        s = mesh([1, 2]; connections = [(1, 2, 3, 4), (2, 5, 3)])
+        @test (s[:intensity], s[:intensitymode]) == ([1, 1, 2], "cell")
+        s = mesh(1:5; connections = ([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2]))
+        @test (s[:intensity], s[:intensitymode]) == (1:5, "cell")
+    end
+
     @testset "z values color a surface, or get a colorbar series" begin
         @test haskey(only(PlotsBase.plotly_series(surface(rand(3, 3); fill_z = rand(3, 3)))), :surfacecolor)
         for kw in ((; fill_z = 1:3, fillrange = 0), (; line_z = 1:3))

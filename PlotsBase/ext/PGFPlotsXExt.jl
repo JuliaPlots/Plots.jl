@@ -1007,12 +1007,13 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
             ArgumentError |>
             throw
     end
+    flat = PlotsBase.mesh3d_flat_series(series, cns)
     fill = if opt[:fill_z] ≡ nothing && !(opt[:fillcolor] isa Union{AVec, ColorPalette})
         ("patch table" => join(ptable .* "\\\\", "\n        "), "fill" => single_color(opt[:fillcolor]))
     else
         # a color for each face, after a header, as pgfplots takes a first row that isn't numeric for one
         rows = map(ptable, face) do t, m
-            c = single_color(get_fillcolor(series, m))
+            c = single_color(get_fillcolor(flat, m))
             "$t rgb=$(red(c)),$(green(c)),$(blue(c))"
         end
         (

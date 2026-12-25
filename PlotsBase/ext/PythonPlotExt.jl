@@ -859,11 +859,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 ArgumentError |>
                 throw
         end
+        flat = PlotsBase.mesh3d_flat_series(series, cns)
         mpl_toolkits.mplot3d.art3d.Poly3DCollection(
             polygons;
             linewidths,
             edgecolors,
-            facecolors = _py_color(map(i -> single_color(get_fillcolor(series, clims, i)), eachindex(polygons))),
+            facecolors = _py_color(map(i -> single_color(get_fillcolor(flat, clims, i)), eachindex(polygons))),
             zorder,
             alpha,
         ) |>
