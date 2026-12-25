@@ -2607,3 +2607,17 @@ end
         @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
     end
 end
+
+@testset "GR legend key of a `Shape` marker" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        function reds(; kw...)
+            fn = tempname() * ".png"
+            png(scatter(1:3; mc = :red, msw = 0, ms = 8, kw...), fn)
+            return count(c -> c.r > 0.9 && c.g < 0.1 && c.b < 0.1, load(fn))
+        end
+        shape = Shape([(-1, -1), (0, 1), (1, -1)])
+        for m in (shape, [shape, :circle, :circle])
+            @test reds(; m, label = "s") > reds(; m, label = "")
+        end
+    end
+end
