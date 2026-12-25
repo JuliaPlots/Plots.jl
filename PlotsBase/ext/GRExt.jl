@@ -3192,6 +3192,13 @@ function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
     return ix.(xe), iy.(ye), permutedims(reshape(zq, n, n))
 end
 
+# the cell of the edges `e` under each of the samples spread evenly over them on the `scale` of the axis
+function gr_cell_samples(e, scale; n = max(1000, 2length(e)))
+    fe = scale_inverse_scale_func(scale)[1].(e)
+    mids = range(first(fe), last(fe), 2n + 1)[2:2:end]
+    return clamp.(searchsortedlast.(Ref(fe), mids; rev = first(fe) > last(fe)), 1, length(e) - 1)
+end
+
 # the cells of the edges `e` that overlap `lo..hi`
 function gr_visible_cells(e, lo, hi)
     issorted(e) && isfinite(lo) && isfinite(hi) || return 1:(length(e) - 1)
@@ -3207,7 +3214,10 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         x isa AbstractVector &&
         PlotsBase.is_uniformly_spaced(x) &&
         PlotsBase.is_uniformly_spaced(y)
-    cell_alpha = uniform ? alpha : nothing
+    # only an image takes an alpha, so translucent cells of uneven sizes are sampled onto one
+    as_image = uniform ||
+        !ispolar(series) && x isa AbstractVector && alpha ≢ nothing && any(<(1), alpha)
+    cell_alpha = as_image ? alpha : nothing
     if !ispolar(series) && x isa AbstractVector
         # only the cells within the axis limits are drawn, so nothing relies on clipping
         xr = gr_visible_cells(x, gr_x_axislims(sp)...)
@@ -3218,7 +3228,7 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         cell_alpha isa AbstractMatrix && (cell_alpha = cell_alpha[xr, yr])
     end
     w, h = length(x) - 1, length(y) - 1
-    if uniform
+    if as_image
         # For uniformly spaced data use GR.drawimage, which can be
         # much faster than GR.nonuniformcellarray, especially for
         # pdf output, and also supports alpha values.
@@ -3233,7 +3243,8 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         for i in eachindex(colors)
             isnan(_z[i]) && (colors[i] = set_RGBA_alpha(0, colors[i]))
         end
-        GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
+        uniform || (colors = colors[gr_cell_samples(x, sp[:xaxis][:scale]), gr_cell_samples(y, sp[:yaxis][:scale])])
+        GR.drawimage(first(x), last(x), last(y), first(y), size(colors)..., gr_color.(colors))
     else
         if any(<(1), something(series[:fillalpha], 1))
             @maxlog_warn "GR: transparency not supported in non-uniform heatmaps. Alpha values ignored."

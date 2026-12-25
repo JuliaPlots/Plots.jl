@@ -755,6 +755,21 @@ end
     end
 end
 
+@testset "GR takes an alpha in a heatmap with cells of uneven sizes" begin
+    with(:gr) do
+        z = [1.0 2 3; 4 5 6]
+        png(x; kw...) = sprint(show, MIME("image/png"), heatmap(x, 1:2, z; colorbar = false, kw...))
+        for (x, xscale) in (([1, 2, 4], :identity), (1:3, :log10))
+            @test png(x; xscale, fillalpha = 0.4) != png(x; xscale)
+            @test png(x; xscale, fillalpha = fill(0.4, 2, 3)) == png(x; xscale, fillalpha = 0.4)
+        end
+        samples = Base.get_extension(PlotsBase, :GRExt).gr_cell_samples
+        @test samples([0, 1, 3], :identity; n = 6) == [1, 1, 2, 2, 2, 2]
+        @test samples([3, 1, 0], :identity; n = 6) == [1, 1, 1, 1, 2, 2]
+        @test samples([1, 10, 1000], :log10; n = 3) == [1, 2, 2]
+    end
+end
+
 @testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))
