@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
+  while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

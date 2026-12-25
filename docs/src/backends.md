@@ -272,6 +272,19 @@ surface(x, y, fn, c=:viridis, extra_kwargs=Dict(:subplot=>Dict("3d_colorbar_axis
 | :--------------- | :------------------------------------------------------------------------------- |
 | 3d_colorbar_axis | Specifying the colorbar location `[ left, bottom, width, height ]` for a 3D plot |
 
+#### Supported `:series` `:extra_kwargs`
+| Series Type | Keyword    | Description                                                                           |
+| :---------- | :--------- | :------------------------------------------------------------------------------------ |
+| any         | rasterized | Draw the series as an image in pdf, svg, eps and ps files, at the resolution of `dpi` |
+| `:hexbin`   | mincnt     | Only draw the cells with at least this number of points                               |
+| `:hexbin`   | edgecolors | Color of the cell borders                                                             |
+
+For example, this keeps the file of a large surface small, while the axes and labels stay vector graphics.
+
+```@example backends
+surface(x, y, fn, c=:viridis, rasterized=true, dpi=200)
+```
+
 
 ## [PGFPlotsX](https://github.com/KristofferC/PGFPlotsX.jl)
 LaTeX plotting, based on `PGF/TikZ`.
