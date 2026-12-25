@@ -43,7 +43,15 @@ julia> bar((A=5, B=8, C=3, D=5, E=8, F=10, G=3))
 """
 @shorthands bar
 
-@shorthands barh
+"""
+    barh(x,y)
+    barh!(x,y)
+
+Make a horizontal bar plot of `y` vs `x`, as `bar` with `permute = (:x, :y)`.
+"""
+barh(args...; kw...) = bar(args...; permute = (:x, :y), kw...)
+barh!(args...; kw...) = bar!(args...; permute = (:x, :y), kw...)
+export barh, barh!
 
 """
     histogram(x)
