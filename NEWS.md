@@ -520,6 +520,8 @@
 - PythonPlot backend: `contourf` with `levels` fills the values beyond its outer levels with the end colors, as GR
   does, where they were left blank as `NaN` values are, and its colorbar ends in a point on each side with such values.
   Colorbar ticks beyond the bar are left out, where they widened it with blank space (#2266)
+- A category added by a later series is one apart from the last one, as for `bar!(["c"], [3])` after
+  `bar(["a", "b"], [1, 2])`, where the width of the bars widened the gap
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
