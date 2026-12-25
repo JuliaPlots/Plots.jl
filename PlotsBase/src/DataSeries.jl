@@ -224,6 +224,7 @@ end
 Commons.get_size(series::Series) = Commons.get_size(series.plotattributes[:subplot])
 Commons.get_thickness_scaling(series::Series) =
     Commons.get_thickness_scaling(series.plotattributes[:subplot])
+Commons._scaling(series::Series) = Commons._scaling(series.plotattributes[:subplot])
 
 # -------------------------------------------------------
 struct SeriesSegment
