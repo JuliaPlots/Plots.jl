@@ -589,22 +589,28 @@ const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legen
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
 
-# a `Char` title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
+# a `Char`, `Symbol` or `CategoricalValue`, unlike a number, which is drawn as it is
+_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText})
+
+# such a title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
 # defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute
 function _split_plottext!(plotattributes::AKW)
     dflt = font()
     for k in _plottext_attrs
         v = get(plotattributes, k, nothing)
-        if v isa Char
+        if _is_text_value(v)
             plotattributes[k] = string(v)
+        elseif v ≡ nothing && haskey(plotattributes, k) && k ∈ (:title, :plot_title, :plot_xlabel, :plot_ylabel)
+            plotattributes[k] = ""
         elseif v isa PlotText
             plotattributes[k] = v.str
             for p in _font_fields
                 getfield(v.font, p) == getfield(dflt, p) && continue
                 get!(plotattributes, _font_attr(k, p), getfield(v.font, p))
             end
-        elseif v isa AbstractArray && any(x -> x isa Union{Char, PlotText}, v)
-            plotattributes[k] = map(x -> x isa PlotText ? x.str : x isa Char ? string(x) : x, v)
+        elseif v isa AbstractArray && any(x -> x isa PlotText || _is_text_value(x), v)
+            # not `map`, which keeps a `CategoricalArray` categorical
+            plotattributes[k] = [x isa PlotText ? x.str : _is_text_value(x) ? string(x) : x for x in v]
             for p in _font_fields
                 sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
                 any(sets, v) || continue
@@ -1185,8 +1191,7 @@ function _legend_corner_scores(xl, yl, plt, weight = 100)
         ((0.75, 1.0), (0.75, 1.0)),   # topright
     )
     for series in plt.series_list
-        x = series[:x]
-        y = series[:y]
+        x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
         yoffset = firstindex(y) - firstindex(x)
         for (i, lim) in enumerate(Iterators.product(xl, yl))
             lim = lim ./ scale
