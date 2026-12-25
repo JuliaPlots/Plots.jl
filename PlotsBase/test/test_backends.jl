@@ -196,6 +196,25 @@ end
     end
 end
 
+@testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        θ = 0:0.1:2π
+        for side in (:right, :left, :top, :bottom)
+            polar = scatter(θ, sin.(θ); proj = :polar, marker_z = θ, colorbar = side)
+            pl = plot(polar, plot(1:3))
+            sprint(show, MIME("image/png"), pl)
+            box(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+            x, y, w, h = box(pl[1].o)
+            cx, cy, cw, ch = box(pl[1].attr[:cbar_ax])
+            # the bar is as long as the circle, on its side of it
+            along = side in (:top, :bottom) ? (cx, cw, x, w) : (cy, ch, y, h)
+            gap = (right = cx - x - w, left = x - cx - cw, top = cy - y - h, bottom = y - cy - ch)[side]
+            @test along[1] ≈ along[3] && along[2] ≈ along[4]
+            @test 0 < gap < 0.15
+        end
+    end
+end
+
 @testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
     with(:gr) do
         function fill(fr)
@@ -2045,6 +2064,29 @@ end
     end
 end
 
+@testset "GR fits an aspect ratio beside the colorbar (#2424)" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x = range(-2, 2; length = 30)
+        z = [a^2 + b^2 for b in x, a in x]
+        for f in (contour, heatmap), side in (:right, :left, :top, :bottom)
+            pl = plot(f(x, x, z; aspect_ratio = 1, colorbar = side), plot(1:3); size = (800, 400))
+            PlotsBase.prepare_output(pl)
+            w, h = pl[:size] .* PlotsBase.px
+            canvas = GRExt.GRViewport(0.0, 1.0, 0.0, h / w)
+            vp(sp) = first(GRExt.gr_plotarea_viewport(sp, w, h, canvas))
+            area = GRExt.gr_viewport_from_bbox(pl[1], PlotsBase.plotarea(pl[1]), w, h, canvas)
+            GRExt.gr_update_viewport_cbar!(area, pl[1])
+            drawn = vp(pl[1])
+            corners(v) = [v.xmin, v.xmax, v.ymin, v.ymax]
+            @test corners(drawn) ≈ corners(area)
+            side in (:right, :left) && @test corners(drawn)[3:4] ≈ corners(vp(pl[2]))[3:4]
+            dx, dy = -(-(PlotsBase.xlims(pl[1])...)), -(-(PlotsBase.ylims(pl[1])...))
+            @test dx / dy ≈ (drawn.xmax - drawn.xmin) / (drawn.ymax - drawn.ymin)
+        end
+    end
+end
+
 @testset "an inset in data coordinates follows the plot area as drawn (#2359)" begin
     # a colorbar and an aspect ratio narrow the plot area of the parent
     function inset(; kw...)
@@ -2460,6 +2502,34 @@ end
             svg = sprint(show, MIME("image/svg+xml"), pl)
             drawn = [m[1] for m in eachmatch(r"fill=\"#(ff0000|008000|0000ff|ffa500)\"", svg)]
             @test drawn == ["ff0000", "008000", "ffa500", "0000ff"]
+        end
+    end
+end
+
+@testset "mesh3d with a value for each vertex colors a face by their mean (#3480)" begin
+    x, y, z = [0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 2, 2], [0, 0, 1, 1, 0, 0]
+    tris = [(1, 2, 3), (2, 4, 3), (3, 4, 5), (4, 6, 5)]
+    ijk = ([0, 1, 2, 3], [1, 3, 3, 5], [2, 2, 4, 4])
+    values, means = [1, 2, 3, 4, 5, 12], [2.0, 3.0, 4.0, 7.0]
+    for pkg in (:GR, :PythonPlot)
+        haskey(TEST_BACKENDS, pkg) && with(Symbol(lowercase(string(pkg)))) do
+            img(connections, fill_z) = sprint(show, MIME("image/png"), mesh3d(x, y, z; connections, fill_z, clims = (1, 12)))
+            img(tris, means)  # the first render differs from the next ones
+            for connections in (tris, ijk)
+                @test img(connections, values) == img(connections, means)
+            end
+            # as many triangles found as points: their order is unknown, so the values stay with the vertices
+            found(fill_z) = sprint(
+                show, MIME("image/svg+xml"),
+                mesh3d([0, 4, 2, 1.5, 2.5], [0, 0, 4, 1, 1.5], zeros(5); fill_z, c = cgrad([:black, :red]), clims = (1, 100), colorbar = false),
+            )
+            red = r"fill(=\"|: )#ff0000"
+            @test occursin(red, found(fill(100, 5)))
+            @test !occursin(red, found([1, 1, 1, 1, 100]))
+            # fewer vertices than faces
+            faces = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4), (1, 2, 4)]
+            pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = faces, fill_z = 1:4)
+            @test !isempty(sprint(show, MIME("image/png"), pl))
         end
     end
 end

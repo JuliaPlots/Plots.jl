@@ -512,6 +512,20 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
     end
 
+    @testset "The colorbar trace of a polar subplot is on it" begin
+        θ = 0:0.1:2π
+        pl = plot(
+            heatmap([1 2; 3 4]),
+            scatter(θ, sin.(θ); proj = :polar, marker_z = θ),
+            plot(θ, sin.(θ); proj = :polar, line_z = θ),
+            plot(θ, sin.(θ); proj = :polar, fill_z = θ, fill = 0),
+        )
+        PlotsBase.prepare_output(pl)
+        traces = PlotsBase.plotly_series(pl)[2:end]
+        @test all(t -> t[:type] in (:scatterpolar, "scatterpolar"), traces)
+        @test unique(t[:subplot] for t in traces) == ["polar2", "polar3", "polar4"]
+    end
+
     @testset "Surface with mismatched arrays" begin
         xs = range(-1, 1, length = 5)
         zs = [x^2 + y^2 for x in xs, y in xs]
@@ -609,6 +623,20 @@ Sys.isunix() && with(:plotly) do
         # a color for each polygon, given to its triangles
         s = only(PlotsBase.plotly_series(mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)], fillcolor = [:red, :blue])))
         @test s[:facecolor] == ["rgba(255, 0, 0, 1.000)", "rgba(255, 0, 0, 1.000)", "rgba(0, 0, 255, 1.000)"]
+    end
+
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        mesh(fill_z; kw...) = only(PlotsBase.plotly_series(mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); fill_z, kw...)))
+        for connections in (nothing, [(1, 2, 3, 4), (2, 5, 3)], ([0, 0, 1], [1, 2, 4], [2, 3, 2]))
+            s = mesh(1:5; connections)
+            @test s[:intensity] == 1:5
+            @test s[:intensitymode] == "vertex"
+        end
+        # as many values as faces color the faces
+        s = mesh([1, 2]; connections = [(1, 2, 3, 4), (2, 5, 3)])
+        @test (s[:intensity], s[:intensitymode]) == ([1, 1, 2], "cell")
+        s = mesh(1:5; connections = ([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2]))
+        @test (s[:intensity], s[:intensitymode]) == (1:5, "cell")
     end
 
     @testset "z values color a surface, or get a colorbar series" begin
