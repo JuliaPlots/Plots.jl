@@ -583,6 +583,11 @@ end
     pl = plot(plot(1:3), p2; inset = (1, ib), size = (800, 300), plot_title = "t")
     @test pl[:size] == (800, 300) && count(PlotsBase.is_plot_text, pl.subplots) == 1
     @test_throws "takes one inset" plot(plot(1:3), plot(1:2); inset = [(1, ib)])
+    # `subplot` does not choose where a plot goes
+    empty = plot(plot(1:3); inset = (1, ib))
+    @test_throws "cannot be given with plots as arguments" plot!(empty, plot(1:2); subplot = 2)
+    @test_throws "cannot be given with plots as arguments" plot(plot(1:3); sp = 1)
+    @test length(empty.series_list) == 1
     # as an inset drawn there to begin with
     z = [1 2; 3 4]
     a = plot(plot(1:3), heatmap(z); inset = (1, ib))
@@ -606,4 +611,62 @@ end
     @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
     @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
     @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
+end
+
+@testset "`padding` fixes the axis positions (#4804)" begin
+    mm = PlotsBase.mm
+    big(x) = 10_000sin(x)
+    function areas(pl)
+        PlotsBase.prepare_output(pl)
+        return map(pl.subplots) do sp
+            bb = PlotsBase.plotarea(sp)
+            [v.value for v in (PlotsBase.left(bb), PlotsBase.top(bb), PlotsBase.width(bb), PlotsBase.height(bb))]
+        end
+    end
+    supported = [:plotly]
+    haskey(TEST_BACKENDS, :GR) && push!(supported, :gr)
+    haskey(TEST_BACKENDS, :PythonPlot) && push!(supported, :pythonplot)
+    haskey(TEST_BACKENDS, :PlotlyJS) && push!(supported, :plotlyjs)
+
+    @testset "$name" for name in supported
+        with(name) do
+            small_area = only(areas(plot(sin; padding = (left = 30mm,))))
+            @test small_area[1] ≈ 30
+            @test only(areas(plot(big; padding = (left = 30mm,)))) ≈ small_area
+
+            # all sides and `size` fix the plot area, 600px by 400px being 152.4mm by 101.6mm
+            all_sides = (left = 30mm, top = 10mm, right = 10mm, bottom = 15mm)
+            for f in (sin, big)
+                pl = plot(f; size = (600, 400), padding = all_sides, title = "t", xguide = "x", yguide = "y")
+                @test only(areas(pl)) ≈ [30, 10, 112.4, 76.6]
+            end
+
+            row(f) = areas(plot(plot(f), plot(f); layout = (1, 2), padding = (left = 30mm, right = 5mm)))
+            @test row(sin) ≈ row(big)
+
+            pl = plot(sin; padding = (left = 30mm, right = 25mm))
+            plot!(twinx(pl), big)
+            for area in areas(pl)
+                @test area[1] ≈ 30
+                @test area[3] ≈ 152.4 - 30 - 25
+            end
+        end
+    end
+
+    pl = plot(1:2; padding = (left = (3, :cm), top = 1PlotsBase.inch))
+    @test pl[1][:padding] == (left = 30mm, top = 25.4mm)
+    @test_throws ArgumentError plot(1:2; padding = (lef = 30mm,))
+    @test_throws ArgumentError plot(1:2; padding = 30mm)
+    for value in (3, "30mm", 0.5PlotsBase.Measures.w)
+        @test_throws ArgumentError plot(1:2; padding = (left = value,))
+    end
+
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        padded = @test_logs (:warn, r"padding not supported") match_mode = :any plot(
+            big; padding = (left = 30mm,), warn_on_unsupported = true
+        )
+        unpadded = plot(big)
+        @test areas(padded) == areas(unpadded)
+        @test padded[1].minpad == unpadded[1].minpad
+    end
 end

@@ -12,7 +12,7 @@ import PlotsBase
 
 import ..RecipesPipeline: RecipesPipeline, DefaultsDict
 import ..RecipesBase: AbstractLayout, AbstractBackend
-import ..Commons: BoundingBox
+import ..Commons: AbsoluteLength, BoundingBox
 import ..DataSeries: Series
 import ..PlotUtils
 
@@ -189,9 +189,29 @@ end
 _update_margins(sp::Subplot) =
     for sym in (:margin, :left_margin, :top_margin, :right_margin, :bottom_margin)
     if (margin = get(sp.attr, sym, nothing)) isa Tuple
-        # transform e.g. (1, :mm) => 1 * PlotsBase.mm
-        sp.attr[sym] = margin[1] * getfield(@__MODULE__, margin[2])
+        sp.attr[sym] = _to_length(margin)
     end
+end
+
+# transform e.g. (1, :mm) => 1 * PlotsBase.mm
+_to_length(x::Tuple) = x[1] * getfield(@__MODULE__, x[2])
+_to_length(x) = x
+
+function _update_padding!(sp::Subplot)
+    (padding = sp.attr[:padding]) ≡ nothing && return nothing
+    # subplot attributes are taken out before the series, where the unsupported ones are warned about
+    plt = sp.plt
+    plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :padding) &&
+        @maxlog_warn "Keyword argument padding not supported with $(plt.backend)."
+    sides = (:left, :top, :right, :bottom)
+    padding isa NamedTuple && keys(padding) ⊆ sides ||
+        throw(ArgumentError("`padding` takes a `NamedTuple` with keys among $sides, got $padding"))
+    sp.attr[:padding] = map(padding) do value
+        len = value isa Tuple{Real, Symbol} ? _to_length(value) : value
+        len isa AbsoluteLength || throw(ArgumentError("`padding` takes lengths such as `30mm`, got $value"))
+        len
+    end
+    return nothing
 end
 
 needs_any_3d_axes(sp::Subplot) = any(
@@ -308,6 +328,7 @@ end
 
 Commons.get_size(sp::Subplot) = get_size(sp.plt)
 Commons.get_thickness_scaling(sp::Subplot) = get_thickness_scaling(sp.plt)
+Commons._scaling(sp::Subplot) = Commons._scaling(sp.plt)
 
 Commons.leftpad(sp::Subplot) = sp.minpad[1]
 Commons.toppad(sp::Subplot) = sp.minpad[2]

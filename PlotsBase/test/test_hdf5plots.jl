@@ -47,6 +47,8 @@ end
     @test pread[1][1][:z].surf == pl[1][1][:z].surf
     pl, pread = round_trip(() -> plot(1:3; ribbon = (fill(0.1, 3), fill(0.2, 3))))
     @test pread[1][1][:fillrange] == pl[1][1][:fillrange]
+    @test round_trip(() -> plot(1:3))[2][:scaling] == (;)
+    @test round_trip(() -> plot(1:3; scaling = (fonts = 1.2, lines = 2)))[2][:scaling] == (fonts = 1.2, lines = 2)
     hdf5()
     @test_logs (:warn, r"does not support `display\(\)`") PlotsBase._display(plot(1:3))
     gr()

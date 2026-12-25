@@ -1107,6 +1107,20 @@ function mesh3d_triangles(x, y, z, cns::Tuple{Array, Array, Array})
     return X, Y, Z
 end
 
+# without `connections` the order of the faces is unknown, so a value can only belong to a vertex
+mesh3d_by_vertex(series, nfaces) =
+    (z = series[:fill_z]) ≢ nothing && length(z) == length(series[:x]) &&
+    (series[:connections] ≡ nothing || length(z) != nfaces)
+
+# for the backends which fill a face with a single color: it takes the mean of its vertices
+function mesh3d_flat_series(series, cns)
+    faces = cns isa Tuple ? [c .+ 1 for c in zip(cns...)] : cns  # the tuple is 0-based
+    mesh3d_by_vertex(series, length(faces)) || return series
+    z, attrs = series[:fill_z], copy(series.plotattributes)
+    attrs[:fill_z] = [sum(n -> z[n], f) / length(f) for f in faces]
+    return Series(attrs)
+end
+
 # other polygons are split into triangles fanning out from their first corner
 mesh3d_triangles(x, y, z, cns::AbstractVector{<:NTuple{N, Integer}}) where {N} =
     mesh3d_triangles(x, y, z, [Int.((c[1], c[n], c[n + 1])) for c in cns for n in 2:(N - 1)])
