@@ -1241,7 +1241,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             cbar_series = slist[findfirst(hascolorbar, slist)]
             kw = KW()
             # matplotlib fails on the colorbar of a single contour level, so that one spans the `clims`
-            lone_level = cbar_series[:seriestype] in (:contour, :contour3d) &&
+            lone_level = cbar_series[:seriestype] ≡ :contour &&
                 length(cbar_series[:serieshandle][end].levels) == 1
             handle =
             if !isempty(sp[:zaxis][:discrete_values]) &&
@@ -1320,7 +1320,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 lo, hi = _py_clims(get_clims(sp))
                 if lo ≤ level ≤ hi
                     # not `add_lines`, which misplaces the line on a log scale
-                    mark = sp[:colorbar] in (:top, :bottom) && !RecipesPipeline.is3d(sp) ? cbar.ax.axvline : cbar.ax.axhline
+                    mark = sp[:colorbar] in (:top, :bottom) ? cbar.ax.axvline : cbar.ax.axhline
                     mark(level; color = cs.to_rgba(cs.cvalues, cs.alpha)[0], linewidth = cs.get_linewidths()[0])
                 end
             end
