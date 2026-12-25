@@ -251,6 +251,8 @@
 - Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
   linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
+- The strip of `plot_title` grows with the lines and the font size of the title, and a top margin wider than the default
+  also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
