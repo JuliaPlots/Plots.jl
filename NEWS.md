@@ -276,6 +276,8 @@
 - IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
   every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
+- GR backend: a polar plot stays within its radial limits, as with `ylims = (0.5, 1.5)`, where data above them was drawn
+  outside the circle and data below them was mirrored through the center. PlotsBase needs GR 0.73.8 or later
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
 - Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
