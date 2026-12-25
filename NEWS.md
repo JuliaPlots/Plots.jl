@@ -179,6 +179,20 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- TAB after `plot(` or `plot!(` in the REPL also lists the signatures of the recipes defined with `@recipe`, narrowed
+  by the arguments already typed, where only the methods of `plot` were listed (#4433)
+- `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
+  the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
+- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
+  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
+  their own places, with a warning (#4531)
+- The subplots of a layout can be numbered column by column, so that the second series of `layout = (2, 2)` goes below
+  the first one, with the `layout_order` preference of PlotsBase set to `"column"`, or within
+  `with(PlotsBase.LAYOUT_ORDER => :column) do ... end`, where they were numbered row by row, which stays the default
+  (#2047)
+- GR, PythonPlot, Plotly and PlotlyJS backends: `padding = (left = 30mm,)` sets the distance from the edge of a subplot
+  to its plot area, for axes in the same place across plots and animation frames, where it always depended on the
+  labels (#4804)
 - `decimate = n` thins a long line to the first, last and extreme points of each of `n` chunks of it, keeping gaps and
   axis limits, where every point was drawn (#1597)
 - `mesh3d` takes a value for each vertex in `fill_z`, without `connections` or when their number differs from that of
@@ -216,7 +230,6 @@
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
   printed `String is too long in routine TEXT` (#2318)
-- GR draws the legend key of a series with a `Shape` marker, where it threw a `MethodError`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
   drawing the result threw a `MethodError` (#4066)
@@ -295,6 +308,7 @@
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- GR draws the legend key of a series with a `Shape` marker, where it threw a `MethodError`
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
@@ -412,6 +426,8 @@
   subplots and the colorbars of other polar plots
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
+- `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
+  `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
@@ -448,6 +464,8 @@
   where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
   the ticks, where it only set the ticks (#2687)
+- A method made by `@recipe` reports the file and line of the recipe, in `methods`, `methodswith` and backtraces,
+  where it reported a line of RecipesBase (#4433)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only

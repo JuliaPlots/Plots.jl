@@ -36,6 +36,7 @@ PlotsBase.is_extra_kwarg_supported(::PlotlyBackend, k) = true  # COV_EXCL_LINE
 const _plotly_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
+        :padding,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,
@@ -471,7 +472,7 @@ function plotly_polaraxis(sp::Subplot, axis::Axis)
             foreach(k -> delete!(ax, k), (:tickmode, :tickvals, :ticktext))
         elseif haskey(ax, :tickvals)
             ax[:tickvals] = rad2deg.(ax[:tickvals])
-            if unformatted && !(axis[:ticks] isa Tuple)
+            if unformatted && !(axis[:ticks] isa Tuple) && !isempty(ax[:tickvals])
                 # plotly leaves the degree sign out of ticks given as an array
                 ax[:ticktext] = PlotsBase.Showoff.showoff(ax[:tickvals], :auto) .* "°"
             end
