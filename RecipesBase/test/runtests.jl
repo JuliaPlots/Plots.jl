@@ -359,3 +359,22 @@ end
     @test !any(contains("apply_recipe"), completions("plot("))
     @test !any(contains("__RecipesBasePrecompileType"), completions("plot("))
 end
+
+struct Located end
+
+@testset "location of a recipe's method" begin
+    line = @__LINE__() + 1
+    RB.@recipe f(::Located) = error("here")
+    here = (basename(@__FILE__), line)
+
+    m = which(RB.apply_recipe, Tuple{KW, Located})
+    @test (basename(String(m.file)), m.line) == here
+
+    trace = try
+        RB.apply_recipe(KW(), Located())
+    catch
+        stacktrace(catch_backtrace())
+    end
+    frame = trace[findfirst(f -> f.func ≡ :apply_recipe, trace)]
+    @test (basename(String(frame.file)), frame.line) == here
+end
