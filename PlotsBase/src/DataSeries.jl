@@ -232,6 +232,12 @@ end
 Commons.get_size(series::Series) = Commons.get_size(series.plotattributes[:subplot])
 Commons.get_thickness_scaling(series::Series) =
     Commons.get_thickness_scaling(series.plotattributes[:subplot])
+# shapes sized to hold their annotations follow the fonts
+function Commons.get_category_scaling(series::Series, category::Symbol)
+    anns = series.plotattributes[:series_annotations]
+    category ≡ :markers && anns ≢ nothing && anns.baseshape ≢ nothing && (category = :fonts)
+    return Commons.get_category_scaling(series.plotattributes[:subplot], category)
+end
 
 # -------------------------------------------------------
 struct SeriesSegment

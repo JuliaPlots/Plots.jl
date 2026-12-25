@@ -158,6 +158,9 @@ This is a collection of some notable arguments that are not well-known:
 scatter(y; thickness_scaling = 2)  # increases fontsizes and linewidth by factor 2, good for presentations and posters
 # if your backend does not support this, use the function `scalefontsizes(2)` that scales  the default fontsizes.
 
+# scale `fonts`, `lines` and `markers` on their own, on top of `thickness_scaling`
+scatter(y; scaling = (fonts = 1.2, lines = 2, markers = 1.5))
+
 scatter(y; ticks=:native)  # tells backends to calculate ticks by itself
 # good idea if you use interactive backends where you perform mouse zooming.
 
