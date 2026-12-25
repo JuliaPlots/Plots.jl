@@ -2027,6 +2027,10 @@ end
 
 PlotsBase.closeall(::PythonPlotBackend) = PythonPlot.close("all")
 
+# without a window, `pyplot` shows the figures left open at the end of an IJulia cell
+PlotsBase._frame_saved(plt::Plot{PythonPlotBackend}) =
+    PythonPlot.isjulia_display[] && PythonPlot.pyplot.close(plt.o)
+
 PlotsBase.@precompile_backend PythonPlot
 
 end

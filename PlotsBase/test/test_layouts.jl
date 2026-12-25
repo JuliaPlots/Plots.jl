@@ -56,6 +56,23 @@ end
     @test all(sp -> sp[:background_color_inside] == RGBA(colorant"yellow"), pl.subplots[2:3])
 end
 
+@testset "the strip of the plot title fits its lines, font and margin" begin
+    strip(; kw...) = (pl = plot(1:3; plot_title = "T", kw...); PlotsBase.prepare_output(pl); pl)
+    top_of(pl) = PlotsBase.top(PlotsBase.bbox(pl[1]))
+    one = strip()
+    @test one.layout.heights == [0.05PlotsBase.pct, 0.95PlotsBase.pct]
+    @test PlotsBase.top(one.layout.bbox) == 0PlotsBase.mm
+    two = strip(plot_title = "T\nsecond line")
+    @test two.layout.heights[1] > 0.1PlotsBase.pct && top_of(two) > top_of(one)
+    @test top_of(strip(plot_title_font_size = 30)) > top_of(one)
+    plot!(two; plot_title = "T")
+    PlotsBase.prepare_output(two)
+    @test two.layout.heights == one.layout.heights
+    wide = strip(margin = 10PlotsBase.mm)
+    @test PlotsBase.top(wide.layout.bbox) == 7PlotsBase.mm
+    @test PlotsBase.bottom(wide.layout.bbox) == PlotsBase.bottom(one.layout.bbox)
+end
+
 @testset "Plot x and y labels" begin
     pl = plot(rand(10, 4); layout = 4, plot_title = "T", plot_xlabel = "time", plot_ylabel = "value")
     @test length(pl) == 4 && length(pl.subplots) == 7 && lastindex(pl) == 4
@@ -528,6 +545,17 @@ end
     pl = plot!(p1, p2; palette = :Dark2)
     plot!(pl, 3:-1:1; subplot = 2)
     @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
+end
+
+@testset "combined plots take no seriestype which needs a recipe (#2171)" begin
+    with(:gr) do
+        h = histogram([1, 2, 2])
+        @test_throws "cannot be made :histogram" histogram(h, h)
+        @test_throws "cannot be made :bar" plot(h, h; seriestype = [:path :bar])
+        z = heatmap([1 2; 3 4])
+        @test all(s -> s[:seriestype] ≡ :contour, plot(z, z; seriestype = :contour).series_list)
+        @test length(plot(h, h; seriestype = :auto).subplots) == 2
+    end
 end
 
 @testset "a plot is placed as an inset of another (#4066)" begin
