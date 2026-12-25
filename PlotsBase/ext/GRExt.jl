@@ -1034,10 +1034,19 @@ function gr_contour_levels(series::Series, clims)
     return levels
 end
 
+# the edges of the bands of a filled contour: its levels, and `clims` where they reach beyond them
+function gr_band_edges(series::Series, clims)
+    edges = float(vec(collect(contour_levels(series, clims))))
+    lo, hi = clims
+    lo < first(edges) && pushfirst!(edges, lo)
+    hi > last(edges) && push!(edges, hi)
+    return edges
+end
+
 function gr_colorbar_colors(series::Series, clims)
     colors = if isfilledcontour(series)
         # GR.contourf spreads the colors evenly over the bands, whatever their levels
-        n = length(gr_contour_levels(series, clims))
+        n = length(gr_band_edges(series, clims)) - 1
         step = n > 1 ? 255 / (n - 1) : 0.0
         [1_000 + floor(Int, step * i) for i in 0:(n - 1)]
     elseif iscontour(series)
@@ -1158,17 +1167,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         GR.setfillintstyle(GR.INTSTYLE_SOLID)
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
         gr_set_transparency(_cbar_unique(get_fillalpha.(series), "fill alpha"))
-        levels = _cbar_unique(contour_levels.(series, Ref(clims)), "levels")
-        # GR implicitly uses the maximal z value as the highest level
-        if last(levels) < z_max
-            @maxlog_warn "GR: highest contour level less than maximal z value is not supported."
-            # rebuild rather than mutate: `levels` is the series' own vector, and it is a
-            # range when the user gave one. `vcat` also promotes integer levels to the
-            # type of `z_max`
-            levels = vcat(levels[begin:(end - 1)], z_max)
-        end
-        # as the lowest band does in the plot
-        first(levels) > z_min && (levels = vcat(z_min, levels[(begin + 1):end]))
+        levels = _cbar_unique(gr_band_edges.(series, Ref(clims)), "levels")
         colors = gr_colorbar_colors(last(series), clims)
         for (from, to, color) in zip(levels[1:(end - 1)], levels[2:end], colors)
             GR.setfillcolorind(color)
@@ -3025,13 +3024,14 @@ function gr_draw_contour(series, x, y, z, clims)
         return nothing
     end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
-    h = gr_contour_levels(series, clims)
     if filled
+        # GR takes the lower edges of the bands, the highest of which reaches the maximum of `z`
+        h = gr_band_edges(series, clims)[begin:(end - 1)]
         # GR leaves what is below the lowest level blank, so values below it take its color
-        h = float(h)
         h[1] = min(h[1], ignorenan_minimum(z))
         GR.contourf(x, y, h, z, Int(DataSeries.contour_value_labels(series, "GR")))
     else
+        h = gr_contour_levels(series, clims)
         black = plot_color(:black)
         coff = plot_color(series[:linecolor]) in (black, [black]) ? 0 : 1_000
         GR.contour(x, y, h, z, coff + Int(DataSeries.contour_value_labels(series, "GR")))
