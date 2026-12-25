@@ -578,6 +578,50 @@ end
     end
 end
 
+@testset "corrplot / cornerplot point colors" begin
+    M = randn(StableRNG(1), 90, 3)
+    g = repeat(["a", "b", "c"], 30)
+    colors = repeat([:red, :green, :blue], inner = 30)
+    rgb = PlotsBase.plot_color.([:red, :green, :blue])
+    # the colors of each point cloud, leaving out the markers of the histograms
+    clouds(pl) = [
+        [s[:markercolor] for s in sp.series_list if s[:seriestype] ≡ :scatter && length(s[:x]) ≥ 30]
+            for sp in pl.subplots if any(s -> s[:seriestype] ≡ :scatter && length(s[:x]) ≥ 30, sp.series_list)
+    ]
+    with(:gr) do
+        for f in (corrplot, cornerplot)
+            # each group has the same color of the palette in every panel, github.com/JuliaPlots/Plots.jl/issues/5524
+            grouped = clouds(f(M; group = g, label = ["x", "y", "z"], color_palette = [:red, :green, :blue]))
+            @test !isempty(grouped) && all(==(rgb), grouped)
+            @test all(c -> c[1] == PlotsBase.plot_color.(colors), clouds(f(M; markercolor = colors)))
+            split = clouds(f(M; group = g, label = ["x", "y", "z"], markercolor = colors))
+            @test all(==([PlotsBase.plot_color.(colors[g .== x]) for x in ["a", "b", "c"]]), split)
+            # a gradient still colors by correlation, also when it is as short as a list of colors
+            for gradient in (:viridis, [:red, :white, :blue])
+                plain = clouds(f(M; markercolor = gradient))
+                @test allunique(first.(plain[1:2])) || allunique(first.(plain[2:3]))
+                bygroup = clouds(f(M; group = g, label = ["x", "y", "z"], markercolor = gradient))
+                @test all(c -> allequal(c), bygroup) && first.(bygroup) == first.(plain)
+            end
+        end
+        # the name of a group is not taken for the names of the columns
+        guides(pl) = [(sp[:xaxis][:guide], sp[:yaxis][:guide]) for sp in pl.subplots]
+        @test guides(corrplot(M; group = g)) == guides(corrplot(M))
+        @test guides(cornerplot(M; group = g)) == guides(cornerplot(M))
+        for f in (corrplot, cornerplot)
+            named = guides(f(M; group = g, label = ["u", "v", "w"]))
+            @test named == guides(f(M; label = ["u", "v", "w"])) && any(==("w") ∘ first, named)
+        end
+        t = (a = M[:, 1], b = M[:, 2], c = M[:, 3], g = g)
+        @test guides(@df t corrplot([:a :b :c], group = :g)) == guides(@df t corrplot([:a :b :c]))
+        @test guides(@df t cornerplot([:a :b :c], group = :g)) == guides(@df t cornerplot([:a :b :c]))
+        # the colors of `group` leave no correlations for a colorbar to show
+        @test length(corrplot(M; group = g, colorbar = true).subplots) == 9
+        pl = corrplot(M; group = g, colorbar = true, markercolor = :viridis)
+        @test length(pl.subplots) == 10 && PlotsBase.Commons.get_clims(pl[10]) == (-1, 1)
+    end
+end
+
 @testset "corrplot / cornerplot" begin
     M = randn(StableRNG(1337), 1_000, 4)
     @. M[:, 2] += 0.8sqrt(abs(M[:, 1])) - 0.5M[:, 3] + 5

@@ -348,6 +348,10 @@
   every backend
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
   cells took the default gradient
+- StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
+  per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient.
+  With a `group` and no `label` the axes keep the names of the columns, where they took the name of a group and
+  `cornerplot` of a matrix threw (#5524)
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
 - StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
