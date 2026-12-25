@@ -517,6 +517,11 @@ end
     # matrices of columns are labeled column by column
     @test labels(PlotsBase.@df t plot(:a, [:b Symbol("a b")])) == ["b", "a b"]
     @test labels(PlotsBase.@df t plot(:a, hcat(:b, :a))) == ["b", "a"]
+    # as is a vector of columns, but not one of values
+    @test labels(PlotsBase.@df t plot(:a, [:b, Symbol("a b")])) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(:a, [1, 2, 3])) == [""]
+    # the groups name the series of a grouped call
+    @test labels(PlotsBase.@df t plot(:a, [:b, Symbol("a b")]; g = [1, 1, 2])) == ["1", "1", "2", "2"]
     # curly braces build a named tuple of columns, expressions and variables
     c = 1
     @test (PlotsBase.@df t identity({:a, s = :b, c})) == (a = t.a, s = t.b, c = 1)
@@ -557,6 +562,19 @@ struct UnimplementedBackend <: PlotsBase.AbstractBackend end
 @testset "a backend that does not implement its traits says so" begin
     @test_logs (:info, r"backend_name.*not implemented") PlotsBase.backend_name(UnimplementedBackend())
     @test_logs (:info, r"backend_package_name.*not implemented") PlotsBase.backend_package_name(UnimplementedBackend())
+end
+
+struct PredicatesOnlyBackend <: PlotsBase.AbstractBackend end
+PlotsBase.is_style_supported(::PredicatesOnlyBackend, style::Symbol) = style ≡ :dash
+
+@testset "a backend without supported_* methods or series types (#4440)" begin
+    @test PlotsBase.supported_styles(PredicatesOnlyBackend()) == [:dash]
+    for f in (:supported_attrs, :supported_seriestypes, :supported_markers, :supported_scales)
+        @test isempty(getfield(PlotsBase, f)(UnimplementedBackend()))
+    end
+    # `markershape = :auto` with no marker to pick from
+    @test PlotsBase.Commons.autopick_ignore_none_auto(Symbol[], 1) ≡ :auto
+    @test_throws "is_seriestype_supported" RecipesBase.apply_recipe(Dict{Symbol, Any}(), Val{:path}, 1, 2, 3)
 end
 
 @testset "_check_installed" begin

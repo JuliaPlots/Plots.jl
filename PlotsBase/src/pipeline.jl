@@ -84,6 +84,11 @@ function _preprocess_userrecipe(kw::AKW)
                 kw[k1], kw[k2] = get(kw, k2, default(k2)), get(kw, k1, default(k1))
             end
         end
+        # the formatter and inverse of a type recipe follow its data too
+        k1, k2 = get_attr_symbol(l1, :(_formatted)), get_attr_symbol(l2, :(_formatted))
+        if haskey(kw, k1) || haskey(kw, k2)
+            kw[k1], kw[k2] = get(kw, k2, nothing), get(kw, k1, nothing)
+        end
     end
     # map marker_z if it's a Function
     if isa(get(kw, :marker_z, default(:marker_z)), Function)
@@ -100,6 +105,45 @@ function _preprocess_userrecipe(kw::AKW)
             map(kw[:line_z], kw[:x], kw[:y], kw[:z])
     end
 
+    _grid_long_data!(kw)
+    return nothing
+end
+
+# long data, a value of `z` per row, as the columns of a table, becomes a matrix over the values of `x` and `y`.
+# Contours and wireframes of points filling only part of a grid are left to the backend
+function _grid_long_data!(kw::AKW)
+    st = get(kw, :seriestype, :path)
+    st in (:heatmap, :contour, :contourf, :contour3d, :wireframe) || return nothing
+    x, y, z = map(k -> get(kw, k, nothing), (:x, :y, :z))
+    x isa AVec && y isa AVec && z isa AVec{<:Real} && length(x) == length(y) == length(z) || return nothing
+    isgap(v) = v isa AbstractFloat && isnan(v)
+    rows = findall(map((a, b) -> !(isgap(a) || isgap(b)), x, y))
+    x, y, z = x[rows], y[rows], z[rows]
+    # numbers in ascending order, strings as they first appear
+    values(v) = eltype(v) <: Real ? sort!(unique(v)) : unique(v)
+    xs, ys = values(x), values(y)
+    nx, ny = length(xs), length(ys)
+    cells = CartesianIndex.(indexin(y, ys), indexin(x, xs))
+    if st ≡ :heatmap
+        nx * ny <= max(10^7, 10length(z)) || throw(
+            ArgumentError("`x` and `y` give a grid of $ny × $nx cells for only $(length(z)) values of `z`"),
+        )
+        seen = Set{eltype(cells)}()
+        for (i, cell) in pairs(cells)
+            if cell in seen
+                # a date or a category as it was given, not as the number it became
+                value(k, v) = haskey(kw, k) ? kw[k].formatter(v) : v
+                at = "x = $(value(:x_formatted, x[i])), y = $(value(:y_formatted, y[i]))"
+                throw(ArgumentError("`z` has more than one value at $at, aggregate them first"))
+            end
+            push!(seen, cell)
+        end
+    else
+        nx > 1 && ny > 1 && length(cells) == nx * ny && allunique(cells) || return nothing
+    end
+    zs = fill(float(eltype(z))(NaN), ny, nx)
+    zs[cells] = z
+    kw[:x], kw[:y], kw[:z] = xs, ys, Surface(zs)
     return nothing
 end
 
@@ -147,7 +191,8 @@ end
 
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
     # handle smoothing by adding a new series, fitted by its recipe once its axes are known
-    return if slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    smooth = slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    return if smooth isa Function || smooth
         push!(
             kw_list,
             merge(
