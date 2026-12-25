@@ -58,6 +58,7 @@ const _arg_desc = KW(
     :show_empty_bins => (Bool, "Whether empty bins in a 2D histogram are colored as 0 (true), or transparent (the default)."),
     :contours => (Bool, "Add contours to the side-grids of 3D plots?  Used in surface/wireframe."),
     :contour_labels => (Union{Bool, Function, AVec{<:AbstractString}}, "Show labels at the contour lines ? `true` labels each level with its value. A function of the level, or a vector with a text per level, gives other labels (PythonPlot, PGFPlotsX)."),
+    :contour_label_positions => (AVec{<:Tuple}, "Where to label the contour lines, as `(x, y)` points: each labels the line nearest to it on screen, instead of the labels placed by the backend. `contour_labels` sets the texts (PythonPlot, 2d)."),
     :interpolate => (Bool, "Colors a heatmap linearly between the centers of its cells, rather than each cell in one color."),
     :subplot => (Union{Integer, NTuple{2, Integer}, Subplot}, "The subplot that this series belongs to, as an index or the row and column of a grid layout."),
     :series_annotations => (Union{AVec, AStr, PlotText}, "These are annotations which are mapped to data points/positions."),

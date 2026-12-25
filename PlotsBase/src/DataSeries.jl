@@ -28,6 +28,7 @@ import ..PlotUtils
 using ..PlotsBase: DefaultsDict, RecipesPipeline, KW
 using ..RecipesBase: @recipe
 using ..Commons
+using ..Dates
 
 mutable struct Series
     plotattributes::DefaultsDict
@@ -202,7 +203,14 @@ function contour_levels(series::Series, clims)
     return levels
 end
 
-has_contour_labels(series::Series) = (l = series[:contour_labels]) isa Union{Function, AbstractVector} || l == true
+function has_contour_labels(series::Series)
+    labels = series[:contour_labels]
+    return labels isa Union{Function, AbstractVector} || labels == true || series[:contour_label_positions] ≢ nothing
+end
+
+# a position given like the data, as the number its axis has it at
+coordinate_value(axis, x) = x
+coordinate_value(axis, x::Union{Dates.TimeType, Dates.Period}) = Dates.value(x)
 
 # the texts `contour_labels` gives for `levels`, or `nothing` to label them with their values
 function contour_label_texts(series::Series, levels)

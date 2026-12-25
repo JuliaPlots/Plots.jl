@@ -334,6 +334,8 @@ PlotsBase.Axes.process_limits(lims::AbstractArray{T}, axis) where {T <: Quantity
 PlotsBase.Axes.process_limits(lims::Tuple{S, T}, axis) where {S <: Quantity, T <: Quantity} =
     _ustrip.(getaxisunit(axis), lims)
 
+PlotsBase.DataSeries.coordinate_value(axis::Axis, x::Quantity) = _ustrip(getaxisunit(axis), x)
+
 function _ustrip(u, x)
     u isa MixedUnits && return ustrip(uconvert(u, x))
     return ustrip(u, x)

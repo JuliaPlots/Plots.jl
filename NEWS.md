@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
+  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
+  their own places, with a warning (#4531)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
