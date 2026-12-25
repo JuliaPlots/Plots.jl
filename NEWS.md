@@ -492,6 +492,9 @@
   (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
+- GraphRecipes: opposite curved edges between two nodes one above the other bow to different sides, and the limits
+  take in all the curves of several edges between two nodes, where the two edges were drawn on top of each other and the
+  outer edges and large self edges were cut off (#5332)
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
