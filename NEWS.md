@@ -202,6 +202,9 @@
 - `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
   where it was as wide as all the lines together and one line high (#5333)
 - `@layout` takes a whole number of `w` or `h`, as `a{1w}`, where the plot threw a `MethodError` (#1238)
+- `plotattr` and the attribute pages of the docs describe every attribute, where font, `plot_title` and a few other
+  attributes had no description and `plotattr` threw a `KeyError` for them. The subplot attribute page is split into
+  sections as Legend and Colorbar, and the search of the docs links each attribute to its section (#5648)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
