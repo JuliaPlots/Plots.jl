@@ -2161,6 +2161,48 @@ end
     end
 end
 
+@testset "positions of contour labels (#4531)" begin
+    z = [x + y for x in 1:10, y in 1:10]
+    clab(; kw...) = contour(1:10, 1:10, z; levels = [5, 10, 15], kw...)
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function labels(pl)
+            PlotsBase.prepare_output(pl)
+            return [(PythonPlot.pyconvert(String, t.get_text()), PythonPlot.pyconvert(Tuple, t.get_position())) for t in pl[1].o.texts]
+        end
+        near((text, pos), expected, point) = text == expected && all(isapprox.(pos, point; atol = 0.2))
+        points = [(2, 3), (7, 8), (8, 2)]
+        for (contour_labels, expected) in (
+                (false, ["5", "15", "10"]),
+                (l -> "z=$(round(Int, l))", ["z=5", "z=15", "z=10"]),
+                (["low", "mid", "high"], ["low", "high", "mid"]),
+            )
+            drawn = labels(clab(; contour_labels, contour_label_positions = points))
+            @test length(drawn) == 3 && all(near.(drawn, expected, points))
+        end
+        @test isempty(labels(clab(contour_label_positions = Tuple{Int, Int}[])))
+        # 3d contours have no labels
+        @test isempty(labels(contour3d(1:10, 1:10, z; contour_labels = true)))
+        @test isempty(labels(contour3d(1:10, 1:10, z; contour_label_positions = points)))
+        @test isempty(labels(clab(levels = [100, 200], contour_label_positions = points)))
+        @test length(labels(clab(contour_label_positions = [(NaN, 1), (2, 3)]))) == 1
+        # the nearest line as drawn, on a linear axis it would be the other one
+        x = 10 .^ range(0, 3, 100)
+        pl = contour(x, 1:10, (x, y) -> x; levels = [10, 100], xscale = :log10, contour_label_positions = [(40, 5)])
+        @test first(only(labels(pl))) == "100"
+        days = Date(2024, 1, 1):Day(1):Date(2024, 1, 31)
+        z_days = [day(d) + y for y in 1:10, d in days]
+        pl = contour(days, 1:10, z_days; levels = [10, 25], contour_label_positions = [(Date(2024, 1, 20), 5)])
+        @test first(only(labels(pl))) == "25"
+        pl = contour((1:10)u"m", (1:10)u"s", permutedims(z); levels = [5, 15], contour_label_positions = [(800u"cm", 7u"s")])
+        @test first(only(labels(pl))) == "15"
+    end
+    # other backends place the labels themselves
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        @test png(clab(contour_label_positions = [(2, 3)])) == png(clab(contour_labels = true)) != png(clab())
+    end
+end
+
 @testset "PythonPlot draws one legend for twins at the same position (#2417)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:2; label = "a")

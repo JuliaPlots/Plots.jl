@@ -179,6 +179,9 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
+  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
+  their own places, with a warning (#4531)
 - The subplots of a layout can be numbered column by column, so that the second series of `layout = (2, 2)` goes below
   the first one, with the `layout_order` preference of PlotsBase set to `"column"`, or within
   `with(PlotsBase.LAYOUT_ORDER => :column) do ... end`, where they were numbered row by row, which stays the default
