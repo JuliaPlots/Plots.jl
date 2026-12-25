@@ -1304,8 +1304,10 @@ export lens!
         yls1, yls2 = RecipesPipeline.scale_func(yscale).((yl1, yl2))
         bby1 = yls1 + (1 - bottom(inset_bbox).value) * (yls2 - yls1)
         bby2 = bby1 + height(inset_bbox).value * (yls2 - yls1)
-        bbx = bbx1 + width(inset_bbox).value * (xls2 - xls1) / 2 * (sp[:xaxis][:flip] ? -1 : 1)
-        bby = bby1 + height(inset_bbox).value * (yls2 - yls1) / 2 * (sp[:yaxis][:flip] ? -1 : 1)
+        bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
+        # the box is placed on the canvas, which a flipped axis mirrors
+        sp[:xaxis][:flip] && (bbx = xls1 + xls2 - bbx)
+        sp[:yaxis][:flip] && (bby = yls1 + yls2 - bby)
     end
     lens_index = last(plt.subplots)[:subplot_index] + 1
     x1, x2 = plotattributes[:x]
@@ -1331,7 +1333,7 @@ export lens!
     xi_lens, yi_lens =
         intersection_point(bbx_mag, bby_mag, bbx, bby, abs(bby2 - bby1), abs(bbx2 - bbx1))
     xi_mag, yi_mag =
-        intersection_point(bbx, bby, bbx_mag, bby_mag, abs(y2 - y1), abs(x2 - x1))
+        intersection_point(bbx, bby, bbx_mag, bby_mag, abs(ys2 - ys1), abs(xs2 - xs1))
     xi_mag, xi_lens = RecipesPipeline.inverse_scale_func(xscale).((xi_mag, xi_lens))
     yi_mag, yi_lens = RecipesPipeline.inverse_scale_func(yscale).((yi_mag, yi_lens))
     # add lines
