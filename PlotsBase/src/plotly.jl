@@ -740,7 +740,8 @@ function plotly_outer_legend(sp::Subplot)
     side = abs(c) > 0.1 ? (c < 0 ? :left : :right) : (s > 0 ? :top : :bottom)
     # plotly measures the text in the browser, so this is an estimate, and a long list scrolls
     title = lsp[:legend_title] ≡ nothing ? "" : string(lsp[:legend_title])
-    size, title_size = plotly_font(legendfont(lsp))[:size], plotly_font(legendtitlefont(lsp))[:size]
+    scale = get_category_scaling(lsp, :fonts)
+    size, title_size = (plotly_font(f; scale)[:size] for f in (legendfont(lsp), legendtitlefont(lsp)))
     room = if side in (:left, :right)
         55 + 0.55 * max(size * maximum(length, labels), title_size * length(title) - 40)
     else
