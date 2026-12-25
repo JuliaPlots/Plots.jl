@@ -492,6 +492,8 @@
   (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
+- `lens!` draws its connector between the magnified region and the inset on log and flipped axes, where it could
+  stretch the limits of a log axis over many decades and missed an inset placed by `bbox` on a flipped axis
 - GraphRecipes: opposite curved edges between two nodes one above the other bow to different sides, and the limits
   take in all the curves of several edges between two nodes, where the two edges were drawn on top of each other and the
   outer edges and large self edges were cut off (#5332)
