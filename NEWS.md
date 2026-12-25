@@ -516,6 +516,9 @@
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
   `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
   of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
+- `permute = (:x, :y)` transposes a matrix `z`, along with the colors of an image, the `fill_z` of a surface and the
+  matrix `alpha` of a heatmap, where only `x` and `y` were swapped, so that the cells stayed in place and a matrix that
+  is not square threw an `ArgumentError`
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
