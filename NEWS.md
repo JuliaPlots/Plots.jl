@@ -173,6 +173,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: with `colorbar_scale = :log10`, shapes, `fillrange` areas and `mesh3d` faces colored by `fill_z`
+  match the colorbar, as do the legend keys of these and of `line_z` lines, where they were colored on a linear scale
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a

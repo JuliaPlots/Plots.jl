@@ -733,7 +733,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             if length(rng) > 1
                 lc = get_linecolor(series, clims, i, cbar_scale)
-                fc = get_fillcolor(series, clims, i)
+                fc = get_fillcolor(series, clims, i, cbar_scale)
                 la = get_linealpha(series, i)
                 fa = get_fillalpha(series, i)
                 ls = get_linestyle(series, i)
@@ -852,7 +852,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             polygons;
             linewidths,
             edgecolors,
-            facecolors = _py_color(map(i -> single_color(get_fillcolor(flat, clims, i)), eachindex(polygons))),
+            facecolors = _py_color(map(i -> single_color(get_fillcolor(flat, clims, i, cbar_scale)), eachindex(polygons))),
             zorder,
             alpha,
         ) |>
@@ -1012,7 +1012,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             end
 
             la = get_linealpha(series, i)
-            fc = get_fillcolor(series, clims, i)
+            fc = get_fillcolor(series, clims, i, cbar_scale)
             fa = get_fillalpha(series, i)
             fs = get_fillstyle(series, i)
             has_fs = !isnothing(fs)
@@ -1799,11 +1799,12 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     nseries = 0
     for series in PlotsBase.legend_series_list(sp)
         clims = get_clims(series[:subplot], series)
+        cbar_scale = series[:subplot][:colorbar_scale]
         nseries += 1
         # add a line/marker and a label
         if series[:seriestype] ≡ :shape || series[:fillrange] ≢ nothing
-            lc = get_linecolor(series, clims)
-            fc = get_fillcolor(series, clims)
+            lc = get_linecolor(series, clims, 1, cbar_scale)
+            fc = get_fillcolor(series, clims, 1, cbar_scale)
             la = get_linealpha(series)
             fa = get_fillalpha(series)
             ls = get_linestyle(series)
@@ -1845,7 +1846,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             # a path whose markers are a series of their own, as steps or `markevery`, keeps them in its key
             marker = _py_marker(_cycle(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
             mc = _py_color(
-                single_color(get_markercolor(series, clims, 1, series[:subplot][:colorbar_scale])),
+                single_color(get_markercolor(series, clims, 1, cbar_scale)),
                 get_markeralpha(series),
             )
             # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
@@ -1856,7 +1857,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 color = _py_color(
                     single_color(
                         series[:seriestype] ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
-                            get_linecolor(series, clims)
+                            get_linecolor(series, clims, 1, cbar_scale)
                     ),
                     get_linealpha(series),
                 ),
