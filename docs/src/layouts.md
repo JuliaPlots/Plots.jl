@@ -115,6 +115,13 @@ p3 = plot(...)
 plot(p1, p2, p3; layout = l)
 ```
 
+### Composing layouts
+A layout made earlier is placed into a new one with `$`:
+```julia
+l1 = @layout [grid(2, 3) a{0.25w}]
+l2 = @layout [b{0.25h}; $l1]
+```
+
 ### Ignore plots in layout
 You can use the `_` character to ignore plots in the layout (they will be rendered as blank plots):
 ```julia

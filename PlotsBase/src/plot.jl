@@ -287,6 +287,7 @@ end
 function _plot!(plt::Plot, plotattributes, args)
     @nospecialize
     RecipesPipeline.recipe_pipeline!(plt, plotattributes, args)
+    isempty(args) && _update_series!(plt, plotattributes)
     current(plt)
     _do_plot_show(plt, plt[:show])
     return plt

@@ -196,6 +196,7 @@ const _plotly_seriestypes = [
     :straightline,
     :mesh3d,
     :image,
+    :volume,
 ]
 const _plotly_styles = [:auto, :solid, :dash, :dot, :dashdot]
 const _plotly_markers = [
@@ -215,7 +216,7 @@ const _plotly_markers = [
     :hline,
     :x,
 ]
-const _plotly_scales = [:identity, :log10]
+const _plotly_scales = [:identity, :ln, :log2, :log10]
 
 PlotsBase.default_output_format(plt::Plot{PlotlyBackend}) = "html"  # COV_EXCL_LINE
 
@@ -272,12 +273,14 @@ plotly_scene_annotation_dict(x, y, z, ptxt::PlotText) = KW(
     :textangle => -ptxt.font.rotation,
 )
 
-plotly_scale(scale::Symbol) = scale ≡ :log10 ? "log" : "-"
+plotly_scale(scale::Symbol) = scale ∈ _log_scales ? "log" : "-"
 
-# plotly places an annotation on a log axis by the log10 of its position
+# a log axis looks alike in any base, and plotly takes its positions as log10
+plotly_scale_func(scale::Symbol) = scale ∈ _log_scales ? log10 : identity
+
 plotly_annotation_position(sp, args...) = args
 function plotly_annotation_position(sp, x, y, txt)
-    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ≡ :log10 ? (v > 0 ? log10(v) : NaN) : v
+    pos(v, letter) = sp[get_attr_symbol(letter, :axis)][:scale] ∈ _log_scales ? (v > 0 ? log10(v) : NaN) : v
     return pos(x, :x), pos(y, :y), txt
 end
 
@@ -380,7 +383,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     lims = axis_limits(sp, letter)
 
     if axis[:ticks] ≢ :native || axis[:lims] ≢ :auto
-        ax[:range] = map(RecipesPipeline.scale_func(axis[:scale]), lims)
+        ax[:range] = map(plotly_scale_func(axis[:scale]), lims)
     end
 
     if !(axis[:ticks] in (nothing, :none, false))
@@ -641,8 +644,8 @@ function plotly_layout(plt::Plot)
 
         # arrows
         if !RecipesPipeline.is3d(sp) && !ispolar(sp)
-            xscale = RecipesPipeline.scale_func(sp[:xaxis][:scale])
-            yscale = RecipesPipeline.scale_func(sp[:yaxis][:scale])
+            xscale = plotly_scale_func(sp[:xaxis][:scale])
+            yscale = plotly_scale_func(sp[:yaxis][:scale])
             for series in series_list(sp)
                 (a = series[:arrow]) isa PlotsBase.Arrow || continue
                 clims = get_clims(sp, series)
@@ -905,6 +908,33 @@ end
 as_gradient(grad::ColorGradient, α) = grad
 as_gradient(grad, α) = cgrad(alpha = α)
 
+# `volume` wants the coordinates of every voxel, not of every axis
+function plotly_volume(series::Series, plotattributes_out::KW)
+    vol = series[:y]
+    xs, ys, zs = map(
+        (e, n) -> range(first(e), n == 1 ? first(e) : last(e), n),
+        (vol.x_extents, vol.y_extents, vol.z_extents),
+        size(vol.v),
+    )
+    # plotly.js reads the voxels with `x` varying slowest
+    inds = vec(permutedims(CartesianIndices(vol.v), (3, 2, 1)))
+    plotattributes_out[:type] = "volume"
+    plotattributes_out[:x] = [xs[I[1]] for I in inds]
+    plotattributes_out[:y] = [ys[I[2]] for I in inds]
+    plotattributes_out[:z] = [zs[I[3]] for I in inds]
+    plotattributes_out[:value] = vol.v[inds]
+    # the isosurfaces must be translucent for the inner ones to show through
+    α = series[:fillalpha]
+    plotattributes_out[:opacity] = α ≡ nothing ? 0.1 : α
+    plotattributes_out[:surface] = KW(:count => 20)
+    cg = series[:fillcolor]
+    plotattributes_out[:colorscale] = plotly_colorscale(cg isa ColorGradient ? cg : cgrad())
+    plotattributes_out[:showscale] = false
+    plotattributes_out[:showlegend] = false
+    plotly_adjust_hover_label!(plotattributes_out, series[:hover])
+    return [merge(plotattributes_out, series[:extra_kwargs])]
+end
+
 # get a dictionary representing the series params (plotattributes is the Plots-dict, plotattributes_out is the Plotly-dict)
 function plotly_series(plt::Plot, series::Series)
     sp = series[:subplot]
@@ -928,6 +958,8 @@ function plotly_series(plt::Plot, series::Series)
     end
     plotattributes_out[:showlegend] = should_add_to_legend(series)
     plotly_legendrank!(plotattributes_out, series)
+
+    st ≡ :volume && return plotly_volume(series, plotattributes_out)
 
     if st ≡ :straightline
         x, y = PlotsBase.straightline_data(series, 100)

@@ -50,6 +50,10 @@ end
     plot!(pl, plot_title = "My new title")
     @test pl[:plot_title] == "My new title"
     @test pl[:plot_titleindex] == 5
+
+    # the strip of the title is part of the outside of the plot
+    pl = plot(1:3; plot_title = "T", plot_xlabel = "x", background_color_outside = :yellow)
+    @test all(sp -> sp[:background_color_inside] == RGBA(colorant"yellow"), pl.subplots[2:3])
 end
 
 @testset "Plot x and y labels" begin
@@ -562,4 +566,16 @@ end
     end
     @test a[2][:legend_position] == b[2][:legend_position] && a[2][:framestyle] == b[2][:framestyle]
     @test_throws "one subplot" plot!(p1, plot(p2, p2); inset = bbox(0, 0, 0.5, 0.5))
+end
+
+@testset "layouts interpolated into @layout (#3280)" begin
+    tree(l) = l isa PlotsBase.GridLayout ? (size(l), l.widths, l.heights, map(tree, l.grid)) : nothing
+    layoutof(l) = plot(rand(2, PlotsBase.layout_attrs(l)[2]); layout = l).layout
+
+    l1 = @layout [grid(2, 3) a{0.25h}]
+    l2 = @layout [b{0.25w}; $l1]
+    @test length(plot(rand(2, 8); layout = l2).subplots) == 8
+    @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
 end

@@ -1002,6 +1002,27 @@ end
     end
 end
 
+@testset "GR fades a gradient colorbar by the alpha of what it stands for" begin
+    with(:gr) do
+        # not svg, where GR leaves the alpha of the colorbar out
+        png_(pl) = sprint(show, MIME("image/png"), pl)
+        line(; kw...) = png_(plot(1:5; line_z = 1:5, legend = false, kw...))
+        markers(; kw...) = png_(scatter(1:5; marker_z = 1:5, legend = false, kw...))
+        # the fill alpha is not that of lines and markers
+        @test line(fillalpha = 0.2) == line()
+        @test markers(fillalpha = 0.2) == markers()
+        # nothing but the colorbar is drawn here
+        bare = (; markersize = 0, markerstrokewidth = 0)
+        both = (; marker_z = 1:5, shape = :circle, linewidth = 0, bare...)
+        @test line(linewidth = 0, linealpha = 0.2) != line(linewidth = 0)
+        @test markers(; markeralpha = 0.2, bare...) != markers(; bare...)
+        # hidden markers keep their colorbar
+        @test markers(; markeralpha = 0, bare...) == markers(; bare...)
+        # the gradient is that of the markers where a series has both
+        @test line(; markeralpha = 0.2, both...) != line(; both...)
+    end
+end
+
 @testset "GR puts an outer legend beyond the colorbar on the same side" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -1095,6 +1116,22 @@ end
         end
         @test startswith(out, "\e]1337;File=inline=1;")
         @test startswith(String(PlotsBase.Base64.base64decode(match(r":([^:]+)\a", out)[1])), "%PDF")
+    end
+end
+
+@testset "Plotly draws a volume (#3194)" begin
+    with(:plotly) do
+        pl = plot(collect(reshape(1:24, 2, 3, 4)), (0, 1), (0, 2), (0, 3))
+        trace = only(PlotsBase.Plotly.plotly_series(pl))
+        @test trace[:type] == "volume"
+        @test trace[:x][1:13] == [fill(0, 12); 1]
+        @test trace[:y][1:5] == [0, 0, 0, 0, 1]
+        @test trace[:z][1:5] == [0, 1, 2, 3, 0]
+        @test trace[:value][1:5] == [1, 7, 13, 19, 3]
+        @test !trace[:showlegend] && !trace[:showscale]
+        @test PlotsBase.xlims(pl) == (0, 1)
+        thin = plot(rand(1, 3, 4); seriestype = :volume)
+        @test only(PlotsBase.Plotly.plotly_series(thin))[:x] == zeros(12)
     end
 end
 
@@ -1785,6 +1822,37 @@ end
     end
 end
 
+@testset "Gaston draws an inset in its bbox" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        # the sides of the pixels of one color, as fractions of the image
+        function extent(pl, drawn)
+            fn = tempname() * ".png"
+            png(pl, fn)
+            img = FileIO.load(fn)
+            found = findall(drawn, img)
+            (top, left), (bottom, right) = Tuple.(extrema(found))
+            h, w = size(img)
+            return [left / w, right / w, top / h, bottom / h]
+        end
+        isred(c) = red(c) > 0.8 && green(c) < 0.4 && blue(c) < 0.4
+        isblue(c) = blue(c) > 0.8 && red(c) < 0.4 && green(c) < 0.4
+        kw = (; legend = false, grid = false)
+        parent = plot(1:10; lc = :black, kw...)
+        x1, x2, y1, y2 = extent(plot!(parent, 1:3; inset = (1, bbox(0.2, 0.2, 0.2, 0.3)), subplot = 2, lc = :red, kw...), isred)
+        @test 0.2 < x1 < x2 < 0.5
+        @test 0.2 < y1 < y2 < 0.55
+        @test x2 - x1 > 0.1
+        # in the second of two subplots, one of two insets
+        pl = plot(plot(1:10; lc = :black), plot(1:10; lc = :black); kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.5, 0.5, 0.4, 0.4)), subplot = 3, lc = :red, kw...)
+        plot!(pl, 1:3; inset = (2, bbox(0.05, 0.05, 0.4, 0.4)), subplot = 4, lc = RGB(0, 0, 1), kw...)
+        x1, x2, y1, y2 = extent(pl, isred)
+        @test 0.7 < x1 < x2 < 1 && 0.4 < y1 < y2 < 0.9
+        x1, x2, y1, y2 = extent(pl, isblue)
+        @test 0.5 < x1 < x2 < 0.8 && y2 < 0.5
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))
@@ -2035,6 +2103,17 @@ end
         PlotsBase.prepare_output(pl)
         @test PythonPlot.pyconvert(Any, pl[1].o.get_legend()) ≡ nothing
         @test PythonPlot.pyconvert(Vector{String}, [t.get_text() for t in pl[2].o.get_legend().get_texts()]) == ["a", "b"]
+    end
+end
+
+@testset "legend of twins with a series colored by values" begin
+    for be in (:gr, :pythonplot)
+        be ≡ :pythonplot && !haskey(TEST_BACKENDS, :PythonPlot) && continue
+        with(be) do
+            pl = scatter(1:3; marker_z = 1:3, label = "a")
+            plot!(twinx(pl), 3:-1:1; label = "b")
+            @test sprint(show, MIME("image/png"), pl) isa String
+        end
     end
 end
 
