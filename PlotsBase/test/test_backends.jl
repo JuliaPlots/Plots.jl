@@ -196,6 +196,25 @@ end
     end
 end
 
+@testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        θ = 0:0.1:2π
+        for side in (:right, :left, :top, :bottom)
+            polar = scatter(θ, sin.(θ); proj = :polar, marker_z = θ, colorbar = side)
+            pl = plot(polar, plot(1:3))
+            sprint(show, MIME("image/png"), pl)
+            box(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+            x, y, w, h = box(pl[1].o)
+            cx, cy, cw, ch = box(pl[1].attr[:cbar_ax])
+            # the bar is as long as the circle, on its side of it
+            along = side in (:top, :bottom) ? (cx, cw, x, w) : (cy, ch, y, h)
+            gap = (right = cx - x - w, left = x - cx - cw, top = cy - y - h, bottom = y - cy - ch)[side]
+            @test along[1] ≈ along[3] && along[2] ≈ along[4]
+            @test 0 < gap < 0.15
+        end
+    end
+end
+
 @testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
     with(:gr) do
         function fill(fr)
