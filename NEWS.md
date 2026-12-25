@@ -87,6 +87,8 @@
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
   PythonPlot drew it (#3031)
 - StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)
+- `surface`, `contour`, `contourf`, `heatmap` and `wireframe` take a function of two variables without a grid, as
+  `surface(f)` over the current limits (-5 to 5 for a new plot) or `surface(f, xmin, xmax, ymin, ymax)` (#3946)
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
   `Normal` by default (#5418)
 - `stem` and `stem!` draw a stem plot, the same as `sticks`, after the `:stem` alias of its series type (#4754)
@@ -168,8 +170,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
-  axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
@@ -236,16 +236,26 @@
   where both took the `fillalpha`, as of a line with a faint `fillrange`
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
+- GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
+  wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
+- Plotly backend: an x guide stays by its tick labels, where it was drawn onto the subplot below in a layout (#4046)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
+- A legend finds its corner next to a series with matrices as `x` and `y`, as a `surface` or `heatmap` over a
+  curvilinear grid, where it threw a `MethodError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
+- PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
+  frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
+- A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
+  `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
+  threw a `MethodError` or an `ArgumentError` (#839)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
@@ -253,6 +263,8 @@
 - Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
   linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
+- The strip of `plot_title` grows with the lines and the font size of the title, and a top margin wider than the default
+  also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
@@ -317,6 +329,8 @@
   cells took the default gradient
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
+- `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
+  axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
 - A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
