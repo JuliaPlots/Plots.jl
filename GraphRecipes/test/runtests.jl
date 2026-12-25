@@ -258,6 +258,19 @@ end
         @test extent("a\nb\nc")[1][2] ≈ 1.3extent("a\nb\nc")[2][2]
     end
 
+    @testset "width of a label" begin
+        width(str, p = Dict()) = GraphRecipes.annotation_extent(p, (0, 0, str, 1))[1][2]
+        @test width("mmmmmm") > width("aaaaaa")
+        @test width("AAAAAA") > width("aaaaaa")
+        @test width("字字字字") > width("aaaa")
+        @test width("iiiiii") == width("aaaaaa") == width("123456")
+        wide = Dict(:size => (1200, 400), :aspect_ratio => 1)
+        @test width("abc", wide) ≈ width("abc")
+        @test width("abc", Dict(:size => (1200, 400), :aspect_ratio => :none)) ≈ width("abc") / 2
+        height(p) = GraphRecipes.annotation_extent(p, (0, 0, "abc", 1))[2][2]
+        @test height(Dict(:size => (400, 1200))) ≈ height(Dict())
+    end
+
     @testset "5287" begin
         widths(; kw...) = [
             maximum(s[:x]) - minimum(s[:x]) for s in graphplot(
