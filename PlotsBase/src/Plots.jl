@@ -223,13 +223,23 @@ _update_plot_object(plt::Plot) = nothing
 
 # update attr from an input dictionary
 function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
+    size_in = haskey(plotattributes_in, :size)
     size_given = haskey(plotattributes_in, :size) || PlotsBase.is_explicit(plt.attr, :size)
     for (k, v) in PlotsBase._plot_defaults
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
 
     # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
-    plt[:size] = map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), plt[:size])
+    topixels(s) = s isa Number ? s : round(Int, Commons.to_pixels(s))
+    spec = plt[:size] ≡ :auto ? (:auto, :auto) : plt[:size]
+    if spec isa Tuple && :auto in spec
+        # `:size` stays two numbers for its readers, the `:auto` sides are fitted before each output
+        plt.attr[:auto_size] = map(s -> s ≡ :auto ? missing : topixels(s), spec)
+        plt[:size] = map(coalesce, plt.attr[:auto_size], PlotsBase._plot_defaults[:size])
+    else
+        size_in && (plt.attr[:auto_size] = nothing)
+        plt[:size] = map(topixels, spec)
+    end
     size_given || delete!(plt.attr.explicit, :size)  # only a given size is explicit
 
     # handle colors
