@@ -62,7 +62,8 @@ Sys.isunix() && with(:plotly) do
         @test l[:yaxis][:domain][1] > l[:legend][:y] + (49 + 30) / 400
 
         # beside the plot area, and short of the next subplot
-        l = layout(plot(lines(:outerright), plot(1:5); layout = 2))
+        l = layout(plot(lines(:outerright), plot(1:5; ylabel = "y"); layout = 2))
+        @test l[:yaxis2][:title][:standoff] == 2
         @test l[:legend][:xanchor] == "right"
         @test l[:legend][:x] < l[:xaxis2][:domain][1]
         @test l[:xaxis1][:domain][2] < l[:legend][:x] - 73 / 600

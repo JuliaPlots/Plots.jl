@@ -376,9 +376,10 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :showticklabels => axis[:showaxis],
     )
     # plotly puts a guide further out than the padding reaches, onto the subplot below an x guide
-    # or an outer legend beside a y guide
+    # or an outer legend beside a y guide, also that of the subplot to its left
     legend = plotly_outer_legend(PlotsBase.istwin(sp) ? sp.parent : sp)
-    crowded = letter ≡ :x || (legend ≢ nothing && first(legend) ≡ (axis[:mirror] ? :right : :left))
+    crowded = letter ≡ :x || (legend ≢ nothing && first(legend) ≡ (axis[:mirror] ? :right : :left)) ||
+        !axis[:mirror] && any(s -> (l = plotly_outer_legend(s)) ≢ nothing && first(l) ≡ :right, sp.plt.subplots)
     if crowded && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
         ax[:title] = KW(:text => ax[:title], :standoff => 2)
     end
