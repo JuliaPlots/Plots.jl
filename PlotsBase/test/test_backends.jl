@@ -2463,6 +2463,14 @@ end
             for connections in (tris, ijk)
                 @test img(connections, values) == img(connections, means)
             end
+            # as many triangles found as points: their order is unknown, so the values stay with the vertices
+            found(fill_z) = sprint(
+                show, MIME("image/svg+xml"),
+                mesh3d([0, 4, 2, 1.5, 2.5], [0, 0, 4, 1, 1.5], zeros(5); fill_z, c = cgrad([:black, :red]), clims = (1, 100), colorbar = false),
+            )
+            red = r"fill(=\"|: )#ff0000"
+            @test occursin(red, found(fill(100, 5)))
+            @test !occursin(red, found([1, 1, 1, 1, 100]))
             # fewer vertices than faces
             faces = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4), (1, 2, 4)]
             pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = faces, fill_z = 1:4)

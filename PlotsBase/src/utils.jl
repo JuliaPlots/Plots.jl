@@ -1101,9 +1101,10 @@ function mesh3d_triangles(x, y, z, cns::Tuple{Array, Array, Array})
     return X, Y, Z
 end
 
-# `fill_z` has a value for each vertex when it can't be one for each face
+# without `connections` the order of the faces is unknown, so a value can only belong to a vertex
 mesh3d_by_vertex(series, nfaces) =
-    (z = series[:fill_z]) ≢ nothing && length(z) == length(series[:x]) != nfaces
+    (z = series[:fill_z]) ≢ nothing && length(z) == length(series[:x]) &&
+    (series[:connections] ≡ nothing || length(z) != nfaces)
 
 # for the backends which fill a face with a single color: it takes the mean of its vertices
 function mesh3d_flat_series(series, cns)

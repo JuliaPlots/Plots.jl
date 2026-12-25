@@ -1092,7 +1092,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         fill_z = series[:fill_z]
         face = nothing  # the polygon of each triangle
-        nfaces = nothing  # unknown when plotly triangulates the points
+        nfaces = 0  # of the polygons in `connections`
 
         if series[:connections] ≢ nothing
             if typeof(series[:connections]) <: Tuple{Array, Array, Array}
