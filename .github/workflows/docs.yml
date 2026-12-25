@@ -10,13 +10,15 @@ on:
   pull_request:
 
 concurrency:
-  # merges into `v2` run one at a time, and only the newest one waits
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'documentation') }}
+    concurrency:  # every merge into `v2` runs, but one after the other
+      group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+      queue: max
     permissions:
       actions: write
       contents: write

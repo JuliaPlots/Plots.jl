@@ -7,9 +7,8 @@ on:
     branches: [v2]
 
 concurrency:
-  # merges into `v2` run one at a time, and only the newest one waits
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 
 # needed to allow julia-actions/cache to delete old caches that it has created
 permissions:
@@ -30,6 +29,9 @@ jobs:
       GKS_ENCODING: utf8
       GKS_WSTYPE: nul
       MPLBACKEND: agg
+    concurrency:  # every merge into `v2` runs, but one after the other
+      group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}-${{ matrix.version }}-${{ matrix.os }}
+      queue: max
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     runs-on: ${{ matrix.os }}
