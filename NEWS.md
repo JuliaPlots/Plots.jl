@@ -182,6 +182,8 @@
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
+- StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
+  `:std`, where it threw an `ArgumentError`
 - An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
   convert MyFun to series data for plotting" (#1087)
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
