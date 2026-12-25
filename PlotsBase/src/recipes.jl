@@ -368,6 +368,24 @@ end
 @deps contour3d path3d
 
 # ---------------------------------------------------------------------------
+# pixel
+
+# one dot per point, a tiny circle where the backend has no pixel marker
+@recipe function f(::Type{Val{:pixel}}, x, y, z)  # COV_EXCL_LINE
+    seriestype := :scatter
+    if is_marker_supported(:pixel)
+        markershape := :pixel
+    else
+        markershape := :circle
+        markersize --> 1
+    end
+    markerstrokewidth --> 0
+    markerstrokealpha --> 0  # LaTeX draws a zero width as a hairline
+    ()
+end
+@deps pixel scatter
+
+# ---------------------------------------------------------------------------
 # sticks
 
 # create vertical line segments from fill
