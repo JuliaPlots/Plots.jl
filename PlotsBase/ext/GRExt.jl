@@ -185,6 +185,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :connections,
         :axis,
         :thickness_scaling,
+        :scaling,
         :minorgrid,
         :minorgridalpha,
         :minorgridlinewidth,
@@ -766,8 +767,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
 
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
-    # `strokewidth` comes scaled by `thickness_scaling` already
-    gr_set_line(strokewidth / get_thickness_scaling(series), _cycle(series[:markerstrokestyle], i), msc, series)
+    # `strokewidth` comes scaled already
+    gr_set_line(strokewidth / get_scaling(series, :lines), _cycle(series[:markerstrokestyle], i), msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
@@ -814,7 +815,7 @@ end
 # GR draws its thinnest line for a width of 0, so the callers leave such a line out
 function gr_set_line(lw, style, c, s)  # s can be Subplot or Series
     GR.setlinetype(gr_linetypes[style])
-    GR.setlinewidth(get_thickness_scaling(s) * max(0, lw / gr_nominal_size(s)))
+    GR.setlinewidth(get_scaling(s, :lines) * max(0, lw / gr_nominal_size(s)))
     gr_set_linecolor(c)
     return nothing
 end
@@ -823,7 +824,7 @@ gr_set_fill(c) = (gr_set_fillcolor(c); GR.setfillintstyle(GR.INTSTYLE_SOLID); no
 
 # this stores the conversion from a font pointsize to "percentage of the larger window side"
 # (which is what GR uses). `s` can be a Series, Subplot or Plot
-gr_point_mult(s) = 1.5get_thickness_scaling(s) * px / pt / maximum(get_size(s))
+gr_point_mult(s) = 1.5get_scaling(s, :fonts) * px / pt / maximum(get_size(s))
 
 # the length of one GR normalized unit, along either side
 gr_unit(s) = maximum(get_size(s)) * px
@@ -895,13 +896,14 @@ end
 gr_cbar_side(sp) = (side = sp[:colorbar]) in (:left, :top, :bottom) ? side : :right
 gr_cbar_horizontal(sp) = gr_cbar_side(sp) in (:top, :bottom)
 
-function gr_update_viewport_cbar!(vp, sp)
+function gr_update_viewport_cbar!(vp, sp; right_axes = true)
     twins = PlotsBase.twins(sp)
     (i = findfirst(hascolorbar, twins)) ≡ nothing && return vp
     side = gr_cbar_side(twins[i])
     # on the left, top and bottom the axes before the colorbar have room in the padding already
     if side ≡ :right
-        vp.xmax -= gr_cbar_reserved_width(twins[i], width(vp)) + gr_right_axes_width(sp)
+        vp.xmax -= gr_cbar_reserved_width(twins[i], width(vp))
+        right_axes && (vp.xmax -= gr_right_axes_width(sp))
     elseif side ≡ :left
         vp.xmin += gr_cbar_reserved_width(twins[i], width(vp))
     elseif side ≡ :top
@@ -910,6 +912,19 @@ function gr_update_viewport_cbar!(vp, sp)
         vp.ymin += gr_cbar_reserved_width(twins[i], height(vp))
     end
     return vp
+end
+
+function PlotsBase.Axes.aspect_ratio_area(sp::Subplot{GRBackend})
+    pa = plotarea(sp)
+    size = PlotsBase.width(pa), PlotsBase.height(pa)
+    # an inset in data coordinates takes its place in the drawn plot area of its parent
+    PlotsBase.isdatainset(sp) && return size
+    # in normalized device coordinates, as the viewport
+    unit = maximum(get_size(sp.plt)) * px
+    w, h = size ./ unit
+    # not the axes beside a right colorbar: measuring their ticks needs the limits
+    vp = gr_update_viewport_cbar!(GRViewport(0.0, w, 0.0, h), sp; right_axes = false)
+    return width(vp) > 0 && height(vp) > 0 ? (width(vp), height(vp)) : (w, h)
 end
 
 # the axes on the side of the plot area the colorbar is on come before it
@@ -1019,10 +1034,19 @@ function gr_contour_levels(series::Series, clims)
     return levels
 end
 
+# the edges of the bands of a filled contour: its levels, and `clims` where they reach beyond them
+function gr_band_edges(series::Series, clims)
+    edges = float(vec(collect(contour_levels(series, clims))))
+    lo, hi = clims
+    lo < first(edges) && pushfirst!(edges, lo)
+    hi > last(edges) && push!(edges, hi)
+    return edges
+end
+
 function gr_colorbar_colors(series::Series, clims)
     colors = if isfilledcontour(series)
         # GR.contourf spreads the colors evenly over the bands, whatever their levels
-        n = length(gr_contour_levels(series, clims))
+        n = length(gr_band_edges(series, clims)) - 1
         step = n > 1 ? 255 / (n - 1) : 0.0
         [1_000 + floor(Int, step * i) for i in 0:(n - 1)]
     elseif iscontour(series)
@@ -1143,17 +1167,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         GR.setfillintstyle(GR.INTSTYLE_SOLID)
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
         gr_set_transparency(_cbar_unique(get_fillalpha.(series), "fill alpha"))
-        levels = _cbar_unique(contour_levels.(series, Ref(clims)), "levels")
-        # GR implicitly uses the maximal z value as the highest level
-        if last(levels) < z_max
-            @maxlog_warn "GR: highest contour level less than maximal z value is not supported."
-            # rebuild rather than mutate: `levels` is the series' own vector, and it is a
-            # range when the user gave one. `vcat` also promotes integer levels to the
-            # type of `z_max`
-            levels = vcat(levels[begin:(end - 1)], z_max)
-        end
-        # as the lowest band does in the plot
-        first(levels) > z_min && (levels = vcat(z_min, levels[(begin + 1):end]))
+        levels = _cbar_unique(gr_band_edges.(series, Ref(clims)), "levels")
         colors = gr_colorbar_colors(last(series), clims)
         for (from, to, color) in zip(levels[1:(end - 1)], levels[2:end], colors)
             GR.setfillcolorind(color)
@@ -1898,6 +1912,9 @@ function gr_add_legend(sp, leg, viewport_area)
                 else
                     msz = PlotsBase.legend_markersize(sp, series)  # not capped and keeps the stroke of the series
                 end
+                # a key sized from the legend font follows the fonts
+                msz *= get_category_scaling(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
+                msw *= get_category_scaling(sp, :lines)
                 gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, msh)
             end
 
@@ -2261,7 +2278,7 @@ function gr_set_aspect3d(sp, ϕ, θ, fov, lims)
 end
 
 function gr_draw_axes(sp, vp)
-    GR.setlinewidth(sp.plt[:thickness_scaling])
+    GR.setlinewidth(get_scaling(sp, :lines))
     if gr_is3d(sp)
         # set space
         x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
@@ -2778,7 +2795,7 @@ function gr_draw_butt_segment(series, x, y, lw)
     (x1, y1), (x2, y2) = GR.wctondc(x[1], y[1]), GR.wctondc(x[2], y[2])
     len = hypot(x2 - x1, y2 - y1)
     len > 0 || return
-    h = get_thickness_scaling(series) * lw / maximum(get_size(series)) / 2
+    h = get_scaling(series, :lines) * lw / maximum(get_size(series)) / 2
     dx, dy = h * (y1 - y2) / len, h * (x2 - x1) / len
     corners = [GR.ndctowc(x1 + dx, y1 + dy), GR.ndctowc(x2 + dx, y2 + dy), GR.ndctowc(x2 - dx, y2 - dy), GR.ndctowc(x1 - dx, y1 - dy)]
     GR.setfillintstyle(GR.INTSTYLE_SOLID)
@@ -2867,8 +2884,8 @@ function gr_draw_markers(
         rng = intersect(eachindex(IndexLinear(), x), segment.range)
         isempty(rng) && continue
         i = segment.attr_index
-        ms = get_thickness_scaling(series) * _cycle(msize, i)
-        msw = get_thickness_scaling(series) * _cycle(strokewidth, i)
+        ms = get_scaling(series, :markers) * _cycle(msize, i)
+        msw = get_scaling(series, :lines) * _cycle(strokewidth, i)
         iszero(ms) && continue
         shape = _cycle(shapes, i)
         if !(shape isa Shape)
@@ -3008,13 +3025,14 @@ function gr_draw_contour(series, x, y, z, clims)
         return nothing
     end
     length(x) == length(y) == length(z) && ((x, y, z) = gr_gridit(x, y, z))
-    h = gr_contour_levels(series, clims)
     if filled
+        # GR takes the lower edges of the bands, the highest of which reaches the maximum of `z`
+        h = gr_band_edges(series, clims)[begin:(end - 1)]
         # GR leaves what is below the lowest level blank, so values below it take its color
-        h = float(h)
         h[1] = min(h[1], ignorenan_minimum(z))
         GR.contourf(x, y, h, z, Int(DataSeries.contour_value_labels(series, "GR")))
     else
+        h = gr_contour_levels(series, clims)
         black = plot_color(:black)
         coff = plot_color(series[:linecolor]) in (black, [black]) ? 0 : 1_000
         GR.contour(x, y, h, z, coff + Int(DataSeries.contour_value_labels(series, "GR")))
@@ -3084,8 +3102,9 @@ function gr_draw_surface(series, x, y, z, clims)
                 throw
         end
         fillalpha = get_fillalpha(series)
-        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
-        GR.setborderwidth(get_linewidth(series))
+        flat = PlotsBase.mesh3d_flat_series(series, [@view(c[2:end]) for c in cns])
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(flat, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
+        GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
@@ -3130,7 +3149,7 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
     if series[:seriestype] ≡ :wireframe
         colors = fill(plot_color(series[:subplot][:background_color_inside]), length(cells))
-        GR.setborderwidth(get_linewidth(series))
+        GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
         # `z` is in the coordinates of its axis

@@ -308,6 +308,7 @@ end
 
 Commons.get_size(sp::Subplot) = get_size(sp.plt)
 Commons.get_thickness_scaling(sp::Subplot) = get_thickness_scaling(sp.plt)
+Commons._scaling(sp::Subplot) = Commons._scaling(sp.plt)
 
 Commons.leftpad(sp::Subplot) = sp.minpad[1]
 Commons.toppad(sp::Subplot) = sp.minpad[2]

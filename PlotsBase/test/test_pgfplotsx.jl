@@ -241,6 +241,17 @@ with(:pgfplotsx) do
             ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
     end
 
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        mesh(connections, fill_z) = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections, fill_z, fillcolor = cgrad([:red, :blue]))
+        rows(pl) = split(only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options["patch table with point meta"], r"\\\\\s*"; keepempty = false)[2:end]
+        # each face takes the color of the mean of its polygon, here 2.5 and 10 / 3 of 1 to 5
+        @test rows(mesh([(1, 2, 3, 4), (2, 5, 3)], 1:5)) ==
+            ["0 1 2 rgb=0.625,0.0,0.375", "0 2 3 rgb=0.625,0.0,0.375", "1 4 2 rgb=0.4166666666666665,0.0,0.5833333333333335"]
+        # as many values as faces color the faces
+        ijk = ([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2])
+        @test rows(mesh(ijk, 1:5))[[1, end]] == ["0 1 2 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
+    end
+
     @testset "Surface of matrix x and y" begin
         u, v = range(0, 2π, 6), range(0, π, 4)
         X, Y, Z = [cos(a) * sin(b) for b in v, a in u], [sin(a) * sin(b) for b in v, a in u], [cos(b) for b in v, a in u]
@@ -467,6 +478,12 @@ with(:pgfplotsx) do
 
         @test wireframe(xs, ys, z, aspect_ratio = 1) isa PlotsBase.Plot
         # TODO: clims are wrong
+
+        # the colormap comes with the axis, so that figures can share one preamble (#2741)
+        pl = plot(heatmap(rand(3, 3); color = :reds), heatmap(rand(3, 3); color = :blues))
+        maps = [axis["colormap"] for axis in get_pgf_axes(pl)]
+        @test startswith(maps[1], "{plots1}{rgb(") && startswith(maps[2], "{plots2}{rgb(")
+        @test !occursin("colormap={plots", PlotsBase.pgfx_preamble(pl))
 
         # the axis shrinks to the aspect ratio, as with the other backends, github.com/JuliaPlots/Plots.jl/issues/4766
         axis = first(get_pgf_axes(heatmap(1:4, 1:4, rand(4, 4); aspect_ratio = :equal, xlims = (0.5, 4.5))))
@@ -1124,6 +1141,7 @@ end
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options
         r = 1:3
+        @test axis_options(r)["legend style"]["at"] == "(0.02, 0.98)"  # `:best`, away from the data
         @test axis_options(r; legend_position = (0.2, 0.3))["legend style"]["at"] == "{(0.2, 0.3)}"
         @test axis_options(r; legend_position = (30, :inner))["legend style"]["anchor"] == "north east"
         title = axis_options(r; title = "a", titlelocation = (at = (0.2, 0.9), anchor = :north))["title style"]
@@ -1180,5 +1198,25 @@ end
         @test findfirst(==("every axis x label/.style"), keys_in_order) < findfirst(==("xlabel style"), keys_in_order)
         opts = axis_options(r, r; proj = :polar, xguide_position = :top, yguide_position = :right)
         @test (opts["xlabel style"]["at"], opts["ylabel style"]["at"]) == ("{(0.5, 1)}", "{(1, 0.5)}")
+    end
+end
+
+with(:pgfplotsx) do
+    @testset "`scaling` by category (#2811)" begin
+        function tex(; kw...)
+            pl = plot(1:3; lw = 2, title = "t", label = "l", kw...)
+            scatter!(pl, 1:3; ms = 8, msw = 1)
+            return String(repr("application/x-tex", pl))
+        end
+        base = tex()
+        title_font, fonts2 = "\\fontsize{14 pt}", tex(; scaling = (fonts = 2,))
+        @test occursin(title_font, base) && occursin("\\fontsize{28 pt}", fonts2)
+        lines = tex(; scaling = (lines = 3,))
+        @test occursin("line width={6}", lines) && occursin(title_font, lines)
+        # the ticks, which pgfplots draws at a width of its own
+        width = "line width={$(0.2 * 3)}"
+        @test occursin(width, lines) && !occursin(width, base)
+        markers = tex(; scaling = (markers = 2,))
+        @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
     end
 end
