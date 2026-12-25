@@ -358,6 +358,9 @@ julia> scatter3d([0,1,2,3],[0,1,4,9],[0,1,8,27])
 
 Plot a 3d mesh. On Plotly the triangles can be specified using the connections argument.
 `fill_z` takes a value for each face, which colors it from the `fillcolor` gradient.
+It can also take a value for each vertex, if their number differs from that of the faces: Plotly and PGFPlotsX shade
+between the vertices, PGFPlotsX only for an opaque mesh, and otherwise a face takes the color of their mean, as on GR and
+PythonPlot.
 
 # Example
 ```Julia

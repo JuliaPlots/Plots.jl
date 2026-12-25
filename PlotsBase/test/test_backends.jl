@@ -2451,6 +2451,26 @@ end
     end
 end
 
+@testset "mesh3d with a value for each vertex colors a face by their mean (#3480)" begin
+    x, y, z = [0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 2, 2], [0, 0, 1, 1, 0, 0]
+    tris = [(1, 2, 3), (2, 4, 3), (3, 4, 5), (4, 6, 5)]
+    ijk = ([0, 1, 2, 3], [1, 3, 3, 5], [2, 2, 4, 4])
+    values, means = [1, 2, 3, 4, 5, 12], [2.0, 3.0, 4.0, 7.0]
+    for pkg in (:GR, :PythonPlot)
+        haskey(TEST_BACKENDS, pkg) && with(Symbol(lowercase(string(pkg)))) do
+            img(connections, fill_z) = sprint(show, MIME("image/png"), mesh3d(x, y, z; connections, fill_z, clims = (1, 12)))
+            img(tris, means)  # the first render differs from the next ones
+            for connections in (tris, ijk)
+                @test img(connections, values) == img(connections, means)
+            end
+            # fewer vertices than faces
+            faces = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4), (1, 2, 4)]
+            pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = faces, fill_z = 1:4)
+            @test !isempty(sprint(show, MIME("image/png"), pl))
+        end
+    end
+end
+
 @testset "GR mirrors meshes, markers, annotations and arrows on flipped 3d axes" begin
     with(:gr) do
         # the faces, markers, arrows and annotations in the order they are drawn

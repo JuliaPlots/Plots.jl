@@ -241,6 +241,24 @@ with(:pgfplotsx) do
             ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
     end
 
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        x, y = [0, 1, 1, 0, 2], [0, 0, 1, 1, 0]
+        mesh(connections, fill_z) = mesh3d(x, y, zeros(5); connections, fill_z, fillcolor = cgrad([:red, :blue]))
+        plotted(pl) = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents))
+        p = plotted(mesh([(1, 2, 3, 4), (2, 5, 3)], 1:5))
+        @test p.options["shader"] == "faceted interp"
+        @test p.options["point meta"] == "\\thisrow{meta}"
+        @test split(p.options["patch table"], r"\\\\\s*"; keepempty = false) == ["0 1 2", "0 2 3", "1 4 2"]
+        @test p.data.content.data[:, 4] == 1:5
+        # shadings ignore the opacity
+        p = plotted(mesh3d(x, y, zeros(5); connections = [(1, 2, 3, 4), (2, 5, 3)], fill_z = 1:5, fillalpha = 0.5, fillcolor = cgrad([:red, :blue])))
+        @test p.options["opacity"] == 0.5
+        @test split(p.options["patch table with point meta"], r"\\\\\s*"; keepempty = false)[2:end] ==
+            ["0 1 2 rgb=0.625,0.0,0.375", "0 2 3 rgb=0.625,0.0,0.375", "1 4 2 rgb=0.4166666666666665,0.0,0.5833333333333335"]
+        # as many values as faces color the faces
+        @test haskey(plotted(mesh(([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2]), 1:5)).options, "patch table with point meta")
+    end
+
     @testset "Surface of matrix x and y" begin
         u, v = range(0, 2π, 6), range(0, π, 4)
         X, Y, Z = [cos(a) * sin(b) for b in v, a in u], [sin(a) * sin(b) for b in v, a in u], [cos(b) for b in v, a in u]

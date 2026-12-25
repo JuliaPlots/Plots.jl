@@ -1092,6 +1092,7 @@ function plotly_series(plt::Plot, series::Series)
         plotattributes_out[:x], plotattributes_out[:y], plotattributes_out[:z] = x, y, z
         fill_z = series[:fill_z]
         face = nothing  # the polygon of each triangle
+        nfaces = nothing  # unknown when plotly triangulates the points
 
         if series[:connections] ≢ nothing
             if typeof(series[:connections]) <: Tuple{Array, Array, Array}
@@ -1108,6 +1109,7 @@ function plotly_series(plt::Plot, series::Series)
                 plotattributes_out[:j] = j
                 plotattributes_out[:k] = k
                 face = eachindex(i)
+                nfaces = length(i)
             elseif series[:connections] isa AbstractVector{<:Tuple{Vararg{Integer}}}
                 # 1-based indexing, polygons split into triangles fanning out from their first corner
                 cns = series[:connections]
@@ -1116,7 +1118,8 @@ function plotly_series(plt::Plot, series::Series)
                 plotattributes_out[:j] = getindex.(tris, 2)
                 plotattributes_out[:k] = getindex.(tris, 3)
                 face = [m for (m, c) in enumerate(cns) for _ in 3:length(c)]
-                fill_z ≡ nothing || (fill_z = fill_z[face])
+                nfaces = length(cns)
+                fill_z ≡ nothing || PlotsBase.mesh3d_by_vertex(series, nfaces) || (fill_z = fill_z[face])
             else
                 throw(
                     ArgumentError(
@@ -1130,9 +1133,9 @@ function plotly_series(plt::Plot, series::Series)
             plotly_colorscale(series[:fillcolor], series[:fillalpha])
         plotattributes_out[:opacity] = series[:fillalpha]
         if fill_z ≢ nothing
-            # a value for each triangle
+            # a value for each triangle or vertex
             plotattributes_out[:intensity] = fill_z
-            plotattributes_out[:intensitymode] = "cell"
+            plotattributes_out[:intensitymode] = PlotsBase.mesh3d_by_vertex(series, nfaces) ? "vertex" : "cell"
             plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
         elseif series[:fillcolor] isa AVec && face ≢ nothing
             plotattributes_out[:facecolor] = map(m -> rgba_string(plot_color(get_fillcolor(series, m), get_fillalpha(series, m))), face)
