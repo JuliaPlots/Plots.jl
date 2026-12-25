@@ -1006,19 +1006,8 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
             ArgumentError |>
             throw
     end
-    # pgfplots shadings ignore the opacity, so a translucent mesh takes a color for each face
-    shaded = PlotsBase.mesh3d_by_vertex(series, cns isa Tuple ? length(cns[1]) : length(cns)) &&
-        something(get_fillalpha(series), 1) == 1
     flat = PlotsBase.mesh3d_flat_series(series, cns)
-    fill = if shaded
-        # on a colormap of its own, as each series can have another gradient
-        (
-            "patch table" => join(ptable .* "\\\\", "\n        "),
-            "shader" => "faceted interp",
-            "point meta" => "\\thisrow{meta}",
-            "colormap" => "{mesh3d}{$(pgfx_colormap(opt[:fillcolor]))}",
-        )
-    elseif opt[:fill_z] ≡ nothing && !(opt[:fillcolor] isa Union{AVec, ColorPalette})
+    fill = if opt[:fill_z] ≡ nothing && !(opt[:fillcolor] isa Union{AVec, ColorPalette})
         ("patch table" => join(ptable .* "\\\\", "\n        "), "fill" => single_color(opt[:fillcolor]))
     else
         # a color for each face, after a header, as pgfplots takes a first row that isn't numeric for one
@@ -1043,10 +1032,7 @@ function pgfx_add_series!(::Val{:mesh3d}, axis, series_opt, series, series_func,
         "opacity" => something(get_fillalpha(series), 1.0),
         "draw opacity" => something(get_linealpha(series), 1.0),
     )
-    shaded || return pgfx_add_series!(axis, series_opt, series, series_func, opt)
-    x, y, z = pgfx_series_arguments(series, opt)
-    push!(axis, series_func(series_opt, Table(["x" => x, "y" => y, "z" => z, "meta" => vec(opt[:fill_z])])))
-    return pgfx_add_legend!(axis, series, opt)
+    return pgfx_add_series!(axis, series_opt, series, series_func, opt)
 end
 
 function pgfx_add_series!(::Val{:contour}, axis, series_opt, series, series_func, opt)

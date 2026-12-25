@@ -5,8 +5,8 @@
 
 ### Features
 - `mesh3d` takes a value for each vertex in `fill_z`, without `connections` or when their number differs from that of
-  the faces: Plotly and PGFPlotsX shade between the vertices and GR and PythonPlot color each face by their mean, where
-  it threw an error with fewer vertices than faces and colored the faces by the first values with more (#3480)
+  the faces: Plotly shades between the vertices, the other backends color a face by the mean of its vertices, where it
+  threw an error with fewer vertices than faces and colored the faces by the first values with more (#3480)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
