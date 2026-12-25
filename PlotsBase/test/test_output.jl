@@ -163,6 +163,22 @@ end
     end
 end
 
+@testset "PlotlyJS plot fills its window" begin
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        ext = PlotsBase.get_backend_module(:PlotlyJS)[1]
+        pl = plot(1:2; size = (300, 200))
+        PlotsBase.prepare_output(pl)
+        layout_size(; kw...) = get.(Ref(ext.plotlyjs_syncplot(pl; kw...).plot.layout.fields), (:width, :height), nothing)
+        @test layout_size(responsive = true) == (nothing, nothing)
+        @test layout_size() == (300, 200)
+        @test ext.shows_in_window()
+        # a display above the one of PlotlyJS takes the plot instead, as in VS Code
+        pushdisplay(TextDisplay(devnull))
+        @test !ext.shows_in_window()
+        popdisplay()
+    end
+end
+
 @testset "plotly autoscale with lines and spans" begin
     with(:plotly) do
         layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.Plotly.plotly_layout(pl))

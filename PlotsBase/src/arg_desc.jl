@@ -37,7 +37,7 @@ const _arg_desc = KW(
     :z => (Any, "Input data (third dimension). May be wrapped by a `Surface` for surface and heatmap types."),
     :marker_z => (Union{AVec, Function}, "z-values for each series data point, which correspond to the color to be used from a markercolor gradient (`f(x,y,z) -> z_value` or `f(x,y) -> z_value`)."),
     :line_z => (Union{AVec, Function}, "z-values for each series line segment, which correspond to the color to be used from a linecolor gradient. Note that for N points, only the first N-1 values are used (one per line-segment)."),
-    :fill_z => (AMat, "Matrix of the same size as z matrix, which specifies the color of the 3D surface."),
+    :fill_z => (AMat, "Matrix of the same size as z matrix, which specifies the color of the 3D surface. A vector colors a `mesh3d`, with a value for each face, or for each vertex, without `connections` or if their number differs from that of the faces. Plotly shades between the vertices, the other backends color a face by the mean of its vertices."),
     :levels => (Union{AVec, Integer}, "Singleton for number of contours or iterable for contour values. Determines contour levels for a contour type."),
     :permute => (NTuple{2, Symbol}, "Permutes data and axis properties of the axes given in the tuple, e.g. (:x, :y)."),
     :bar_position => (Symbol, "Choose from `:overlay` (default), `:stack`. (warning: may only be partially implemented)."),
@@ -111,6 +111,7 @@ const _arg_desc = KW(
     :inset_subplots => (AVec{NTuple{2, Any}}, "Optionally pass a vector of (parent,bbox) tuples which are the parent layout and the relative bounding box of inset subplots. With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the bbox places the inset in its data coordinates (2d cartesian only)."),
     :dpi => (Real, "Dots Per Inch of output figures. Raster output scales with it from the default 100, so `dpi = 300` gives a png three times as wide and as high."),
     :thickness_scaling => (Real, "Scale for the thickness of all line elements like lines, borders, axes, grid lines, ... defaults to 1."),
+    :scaling => (NamedTuple, "Scale by category, e.g. `(fonts = 1.2, lines = 2, markers = 1.5)`, on top of `thickness_scaling`. What isn't given stays at 1, also after `plot!`, which replaces the whole tuple."),
     :display_type => (Symbol, "When supported, `display` will either open a GUI window or plot inline. Choose from (`:auto`, `:gui`, or `:inline`)."),
     :extra_kwargs => (
         Symbol, """
