@@ -477,6 +477,29 @@ end
     end
 end
 
+@testset "GR flips the radius of a polar plot with `yflip`" begin
+    with(:gr) do
+        # without radial labels, a flipped plot looks like one of mirrored data
+        png(f, args...; kw...) = sprint(show, MIME("image/png"), f(args...; proj = :polar, yformatter = :none, kw...))
+        θ = 0:0.1:2π
+        r = θ ./ 7
+        lims = (; ylims = (1, 2), legend = false)
+        @test png(plot, θ, 1 .+ r; yflip = true, lims...) == png(plot, θ, 2 .- r; lims...)
+        @test png(plot, θ, 1 .+ r; fillrange = 1.5, yflip = true, lims...) == png(plot, θ, 2 .- r; fillrange = 1.5, lims...)
+        shape(r) = Shape([0, 1, 2], r)
+        @test png(plot, shape([1.2, 1.9, 1.4]); yflip = true, lims...) == png(plot, shape([1.8, 1.1, 1.6]); lims...)
+        φ, ρ = range(0, 2π, 9), 0:0.25:1
+        z = repeat(1:4, 1, 8)
+        cells = (; ylims = (0, 1), clims = (1, 4))
+        @test png(heatmap, φ, ρ, z; yflip = true, cells...) == png(heatmap, φ, ρ, reverse(z; dims = 1); cells...)
+        lines = (; ylims = (0, 1), clims = (0, 1), levels = [0.2, 0.8], colorbar = false)
+        @test png(contour, φ, ρ, (a, b) -> b; yflip = true, lines...) == png(contour, φ, ρ, (a, b) -> 1 - b; lines...)
+        # the radial labels are flipped too
+        labelled(; kw...) = sprint(show, MIME("image/png"), plot(θ, fill(0.5, length(θ)); proj = :polar, ylims = (0, 1), kw...))
+        @test labelled(; yflip = true) != labelled()
+    end
+end
+
 @testset "GR draws the guides of a polar plot" begin
     with(:gr) do
         polar(; kw...) = sprint(show, MIME("image/png"), plot(1:3; proj = :polar, kw...))
