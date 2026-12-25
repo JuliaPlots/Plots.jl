@@ -65,6 +65,8 @@
   before the line, where the fill stayed along the old x axis (#2702)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
+- The plotly html output fills the width of its page or cell with `extra_plot_kwargs = Dict(:responsive => true)`,
+  keeping the height of `size`, where it had the width of `size` in pixels (#4775)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
   edges, on GR, PythonPlot, PGFPlotsX and Plotly, also on log axes (#2857)
 - `fmt` takes several formats in IJulia, as `fmt = (:svg, :pdf)` to show the svg and keep a pdf in the notebook for
