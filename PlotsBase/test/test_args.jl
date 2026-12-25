@@ -172,6 +172,33 @@ end
     @test swapped((; kw...) -> histogram(10 .^ range(0, 3, length = 100); xscale = :log10, kw...))
 end
 
+@testset "the formatter of a type recipe follows its data under permute" begin
+    dates = [Date(2022, 1, 1), Date(2023, 1, 1), Date(2022, 3, 1)]
+    labels(pl, letter) = PlotsBase.get_ticks(pl[1], pl[1][Symbol(letter, :axis)])[2]
+    isdate(l) = occursin(r"^\d{4}-\d\d-\d\d", l) && !startswith(l, "0")
+    for data in (dates, DateTime.(dates))
+        pl = plot(1:3, data; permute = (:x, :y))
+        @test all(isdate, labels(pl, :x)) && labels(pl, :y) == labels(plot(1:3, data), :x)
+        pl = plot(data, 1:3; permute = (:x, :y))
+        @test all(isdate, labels(pl, :y)) && labels(pl, :x) == labels(plot(data, 1:3), :y)
+    end
+    # a type on each axis
+    times = [Time(1), Time(2), Time(3)]
+    pl, ref = plot(dates, times; permute = (:x, :y)), plot(dates, times)
+    @test labels(pl, :x) == labels(ref, :y) && labels(pl, :y) == labels(ref, :x)
+
+    names = ["design", "build", "test"]
+    pl = bar(1:3, dates; fillrange = dates .- Day(100), permute = (:x, :y), xticks = (1:3, names))
+    @test all(isdate, labels(pl, :x)) && labels(pl, :y) == names
+    pl = plot(1:3, dates; permute = (:x, :y))
+    plot!(pl, 1:3, dates .- Day(100); permute = (:x, :y))
+    @test all(isdate, labels(pl, :x)) && !any(isdate, labels(pl, :y))
+
+    # a formatter of the user is permuted as before, and is called with the dates
+    pl = plot(1:3, dates; yformatter = d -> "f $d", permute = (:x, :y))
+    @test all(startswith("f 20"), labels(pl, :x)) && !any(startswith("f"), labels(pl, :y))
+end
+
 @testset "Permuted fill" begin
     # the fill of a permuted path is a shape between the line and its fillrange, #2702
     x, y = 1:4, [1.0, 3.0, 2.0, 4.0]
