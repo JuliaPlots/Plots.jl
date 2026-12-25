@@ -308,6 +308,32 @@ end
     @test pl[2][:colorbar] ≡ :none
 end
 
+@testset "lens! on log and flipped axes" begin
+    log = (xscale = :log10, yscale = :log10)
+    flip = (xflip = true, yflip = true)
+    for kw in ((;), log, (xscale = :log10,), (yscale = :log10,), flip, (; log..., flip...))
+        pl = plot(1:100, (1:100) .^ 2; kw...)
+        limits = [PlotsBase.xlims(pl[1]), PlotsBase.ylims(pl[1])]
+        lens!(pl, [5, 20], [25, 400]; inset = (1, bbox(0.1, 0.1, 0.3, 0.3)))
+        @test all(PlotsBase.xlims(pl[1]) .≈ limits[1])
+        @test all(PlotsBase.ylims(pl[1]) .≈ limits[2])
+        leader = pl[1].series_list[2]
+        @test length(pl[1].series_list) == 3
+        # where a point is in the plot area, from its left and from its top
+        function place(v, letter)
+            f = PlotsBase.RecipesPipeline.scale_func(pl[1][Symbol(letter, :axis)][:scale])
+            lo, hi = f.(limits[letter ≡ :x ? 1 : 2])
+            t = (f(v) - lo) / (hi - lo)
+            return (letter ≡ :y) ⊻ pl[1][Symbol(letter, :axis)][:flip] ? 1 - t : t
+        end
+        # it starts on the magnified region and ends on the edge of the inset
+        x, y = leader[:x][1], leader[:y][1]
+        @test clamp(x, 5, 20) ≈ x && clamp(y, 25, 400) ≈ y
+        @test x ≈ 5 || x ≈ 20 || y ≈ 25 || y ≈ 400
+        @test max(abs(place(leader[:x][2], :x) - 0.25), abs(place(leader[:y][2], :y) - 0.25)) ≈ 0.15
+    end
+end
+
 @testset "hline, vline colors" begin
     colors = [:red, :green, :blue, :yellow]
     expected = [RGBA(colorant"red"), RGBA(colorant"green"), RGBA(colorant"blue"), RGBA(colorant"yellow")]
@@ -936,4 +962,67 @@ end
     @test series[:seriestype] ≡ :scatter
     @test series[:markershape] ≡ (PlotsBase.is_marker_supported(:pixel) ? :pixel : :circle)
     @test series[:markerstrokewidth] == 0
+end
+
+@testset "decimate thins a long line (#1597)" begin
+    xy(pl, i = 1) = (pl.series_list[i][:x], pl.series_list[i][:y])
+    x = 1:1000
+    y = [sinpi(i / 7) * (1 + i / 1000) for i in x]
+    y[555] = 100
+    y0 = copy(y)
+
+    pl = plot(x, y; decimate = 10)
+    xs, ys = xy(pl)
+    @test length(ys) ≤ 40
+    @test issorted(xs) && ys == y[xs] && y == y0
+    for c in 0:9
+        chunk = (100c + 1):(100c + 100)
+        @test extrema(y[xs[in.(xs, Ref(chunk))]]) == extrema(y[chunk])
+    end
+    full = plot(x, y)
+    @test xlims(pl) == xlims(full) && ylims(pl) == ylims(full)
+    @test xy(plot(pl)) == (xs, ys)  # not thinned again
+
+    # gaps inside a chunk, across a chunk border and of whole chunks
+    ym = Vector{Union{Missing, Float64}}(y)
+    gaps = [30:30, 95:105, 201:400]
+    foreach(g -> ym[g] .= missing, gaps)
+    xs, ys = xy(plot(ym; decimate = 10))
+    @test all(i -> isnan(ys[i]) == any(g -> xs[i] in g, gaps), eachindex(ys))
+    for g in gaps
+        @test count(in(g), xs) ≥ 1
+        @test first(g) - 1 in xs && last(g) + 1 in xs
+    end
+
+    # a curve which goes back and forth keeps the limits of both axes
+    t = range(0, 20π, 1000)
+    pl, full = plot(t .* cos.(t), t .* sin.(t); decimate = 10), plot(t .* cos.(t), t .* sin.(t))
+    @test length(xy(pl)[1]) ≤ 60
+    @test xlims(pl) == xlims(full) && ylims(pl) == ylims(full)
+
+    # a log axis leaves out values ≤ 0, so the smallest positive one is kept
+    z = [0.0; range(1, 100, 999)]
+    @test ylims(plot(z; yscale = :log10, decimate = 10)) == ylims(plot(z; yscale = :log10))
+
+    u = reverse(x)
+    xs, ys = xy(plot(u, y; st = :line, decimate = 10))
+    @test issorted(xs) && ys == y[1001 .- Int.(xs)] && length(ys) ≤ 40
+
+    @test length.(last.(xy.(Ref(plot([y y]; decimate = [10 1000])), 1:2))) == [length(xy(plot(y; decimate = 10))[2]), 1000]
+    @test with(() -> length(xy(plot(y))[2]), :gr; decimate = 10) ≤ 40
+
+    grouped = plot(y; group = isodd.(x), label = ["odd"], decimate = 10).series_list
+    @test all(s -> length(s[:y]) ≤ 40, grouped)
+
+    # left as they are
+    for kw in (
+            (; decimate = 200), (; st = :scatter), (; marker = :circle), (; line_z = x), (; ribbon = 1),
+            (; fillrange = zero(y)), (; series_annotations = string.(x)), (; yerror = y), (; linewidth = x),
+        )
+        @test length(plot(x, y; decimate = 10, kw...).series_list[end][:y]) ≥ 1000
+    end
+    @test length(plot(x, y, y; decimate = 10).series_list[1][:y]) == 1000
+    for bad in (true, 0, 2.5)
+        @test_throws ArgumentError plot(y; decimate = bad)
+    end
 end

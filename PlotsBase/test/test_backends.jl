@@ -310,6 +310,31 @@ end
     end
 end
 
+@testset "PythonPlot puts an outer legend beyond the colorbar on the same side" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        function legend_and_colorbar(pl, leg_sp = pl[1])
+            sprint(show, MIME("image/png"), pl)
+            return extents(leg_sp.o.get_legend().get_window_extent()), extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+        end
+        for side in (:right, :left, :top, :bottom)
+            pl = heatmap(reshape(1:9, 3, 3); legend = Symbol(:outer, side), colorbar = side, colorbar_title = "z")
+            plot!(pl, 1:2; label = "a")
+            leg, cb = legend_and_colorbar(pl)
+            side ≡ :right && @test leg[1] ≥ cb[3]
+            side ≡ :left && @test leg[3] ≤ cb[1]
+            side ≡ :top && @test leg[2] ≥ cb[4]
+            side ≡ :bottom && @test leg[4] ≤ cb[2]
+        end
+        # the legend of a twin also goes beyond the colorbar of its subplot
+        pl = scatter(1:5; marker_z = 1:5, colorbar_title = "z", legend = false)
+        plot!(twinx(pl), 10:10:50; label = "a", legend = :outerright)
+        leg, cb = legend_and_colorbar(pl, pl.inset_subplots[1])
+        @test leg[1] ≥ cb[3]
+    end
+end
+
 @testset "PythonPlot draws a colorbar of a single value or of NaN" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for pl in (contour(ones(3, 3)), heatmap(fill(NaN, 3, 3)), scatter(1:3; marker_z = fill(NaN, 3)))
@@ -779,6 +804,33 @@ end
     end
 end
 
+@testset "annotations of a polar plot are placed by angle and radius" begin
+    polar(anns...) = plot([0, π], [1, 3]; proj = :polar, ylims = (1, 3), annotations = collect(anns), legend = false)
+    with(:gr) do
+        png(anns...) = sprint(show, MIME("image/png"), polar(anns...))
+        # any angle at the lower radial limit is the center, and a full turn comes back to the same point
+        @test png((0, 1, "text")) == png((π, 1, "text"))
+        @test png((π / 2, 2, "text")) == png((5π / 2, 2, "text"))
+        @test png((π / 2, 2, "text")) != png()
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        pl = polar((π / 2, 2, "text"), ((0.1, 0.9), "relative"))
+        plot!(pl, [π], [2]; series_annotations = ["series"])
+        tex = sprint(show, MIME("application/x-tex"), pl)
+        @test occursin("(axis cs:90.0,2", tex)
+        @test occursin("(axis cs:180.0,2", tex)
+        @test occursin("(axis cs:$(0.2π),2.8", tex)
+    end
+    with(:plotly) do
+        pl = polar((π / 2, 2, text("text", :left, :top)), ((0.1, 0.9), "relative"))
+        plot!(pl, [π], [2]; series_annotations = ["series"])
+        traces = filter(t -> get(t, :mode, nothing) ≡ :text, PlotsBase.plotly_series(pl))
+        @test [(only(t[:theta]), only(t[:r]), only(t[:text])) for t in traces] == [(90, 2, "text"), (180, 2, "series")]
+        @test first(traces)[:textposition] == "bottom right"
+        @test [a[:text] for a in PlotsBase.plotly_layout(pl)[:annotations]] == ["relative"]
+    end
+end
+
 @testset "GR keeps the color of the outer circle of a polar plot" begin
     with(:gr) do
         # the many colors of the markers once took the color index of the circle
@@ -897,6 +949,29 @@ end
     end
 end
 
+@testset "GR keeps a polar plot inside its radial limits" begin
+    with(:gr) do
+        png(args...; kw...) = sprint(show, MIME("image/png"), plot(args...; proj = :polar, legend = false, kw...))
+        θ = 0:0.1:2π
+        r = 1 .+ sin.(θ)
+        above = ifelse.(r .< 0.5, NaN, r)
+        lims = (; ylims = (0.5, 1.5))
+        # below the lower limit a line has a gap, where it was mirrored through the center
+        @test png(θ, r; lims...) == png(θ, above; lims...)
+        @test png(θ, r; seriestype = :scatter, lims...) == png(θ, above; seriestype = :scatter, lims...)
+        @test png(θ, -r; lims...) == png(θ .+ π, r; lims...)
+        # a fill and a shape reach the center
+        @test png(θ, r; fillrange = 0, lims...) == png(θ, r; fillrange = 0.5, lims...)
+        @test png(Shape([0, 1, 2], [0, 1.4, 1]); lims...) == png(Shape([0, 1, 2], [0.5, 1.4, 1]); lims...)
+        # nothing is drawn outside the outer circle
+        @test png(θ, fill(1.2, length(θ)); ylims = (0, 1)) == png(θ, fill(3, length(θ)); ylims = (0, 1))
+        # a shape isn't cut at the limits of the angle and radius, as it is drawn in other coordinates
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x, y = [0.0, 0, -1], [0.0, -1, -1]
+        @test GRExt.gr_clip_polygon(x, y, plot(1:3; proj = :polar, ylims = (2, 3))[1]) == (x, y)
+    end
+end
+
 @testset "GR turns a polar plot by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
     with(:gr) do
         for flip in (false, true)
@@ -959,6 +1034,15 @@ end
             cx, cy = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", svg).captures)
             @test isapprox([x, y], [cx, cy]; atol = 2)
         end
+    end
+end
+
+@testset "GR mirrors the columns of an image with `xflip`" begin
+    with(:gr) do
+        img = [RGB(1, 0, 0) RGB(0, 1, 0) RGB(0, 0, 1); RGB(0, 0, 0) RGB(1, 1, 1) RGB(1, 1, 0)]
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (framestyle = :none, legend = false)
+        @test png(plot(img; xflip = true, kw...)) == png(plot(img[:, end:-1:1]; kw...))
     end
 end
 
@@ -2184,6 +2268,48 @@ end
     end
 end
 
+@testset "positions of contour labels (#4531)" begin
+    z = [x + y for x in 1:10, y in 1:10]
+    clab(; kw...) = contour(1:10, 1:10, z; levels = [5, 10, 15], kw...)
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function labels(pl)
+            PlotsBase.prepare_output(pl)
+            return [(PythonPlot.pyconvert(String, t.get_text()), PythonPlot.pyconvert(Tuple, t.get_position())) for t in pl[1].o.texts]
+        end
+        near((text, pos), expected, point) = text == expected && all(isapprox.(pos, point; atol = 0.2))
+        points = [(2, 3), (7, 8), (8, 2)]
+        for (contour_labels, expected) in (
+                (false, ["5", "15", "10"]),
+                (l -> "z=$(round(Int, l))", ["z=5", "z=15", "z=10"]),
+                (["low", "mid", "high"], ["low", "high", "mid"]),
+            )
+            drawn = labels(clab(; contour_labels, contour_label_positions = points))
+            @test length(drawn) == 3 && all(near.(drawn, expected, points))
+        end
+        @test isempty(labels(clab(contour_label_positions = Tuple{Int, Int}[])))
+        # 3d contours have no labels
+        @test isempty(labels(contour3d(1:10, 1:10, z; contour_labels = true)))
+        @test isempty(labels(contour3d(1:10, 1:10, z; contour_label_positions = points)))
+        @test isempty(labels(clab(levels = [100, 200], contour_label_positions = points)))
+        @test length(labels(clab(contour_label_positions = [(NaN, 1), (2, 3)]))) == 1
+        # the nearest line as drawn, on a linear axis it would be the other one
+        x = 10 .^ range(0, 3, 100)
+        pl = contour(x, 1:10, (x, y) -> x; levels = [10, 100], xscale = :log10, contour_label_positions = [(40, 5)])
+        @test first(only(labels(pl))) == "100"
+        days = Date(2024, 1, 1):Day(1):Date(2024, 1, 31)
+        z_days = [day(d) + y for y in 1:10, d in days]
+        pl = contour(days, 1:10, z_days; levels = [10, 25], contour_label_positions = [(Date(2024, 1, 20), 5)])
+        @test first(only(labels(pl))) == "25"
+        pl = contour((1:10)u"m", (1:10)u"s", permutedims(z); levels = [5, 15], contour_label_positions = [(800u"cm", 7u"s")])
+        @test first(only(labels(pl))) == "15"
+    end
+    # other backends place the labels themselves
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        @test png(clab(contour_label_positions = [(2, 3)])) == png(clab(contour_labels = true)) != png(clab())
+    end
+end
+
 @testset "PythonPlot draws one legend for twins at the same position (#2417)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:2; label = "a")
@@ -2698,5 +2824,78 @@ end
         # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
         kw = (; kw..., xflip = true)
         @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+    end
+end
+
+@testset "GR scales fonts, lines and markers by category (#2811)" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        function img(pl)
+            fn = tempname() * ".png"
+            png(pl, fn)
+            return load(fn)
+        end
+        reds(pl) = count(c -> c.r > 0.9 && c.g < 0.1 && c.b < 0.1, img(pl))
+        line(; kw...) = plot(1:3; lw = 4, lc = :red, legend = false, kw...)
+        marker(; kw...) = scatter(1:3; mc = :red, msw = 0, ms = 10, legend = false, kw...)
+        note(; kw...) = plot(1:3; lc = :white, annotations = (2, 2, text("MMM", 20, :red)), legend = false, kw...)
+
+        @test img(line(; scaling = (fonts = 1, lines = 1, markers = 1))) == img(line())
+        @test reds(line(; scaling = (lines = 2,))) > 1.6reds(line())
+        @test reds(line(; scaling = (markers = 2,))) == reds(line())
+        @test reds(marker(; scaling = (markers = 2,))) > 3reds(marker())
+        @test reds(marker(; scaling = (lines = 2,))) == reds(marker())
+        @test reds(note(; scaling = (fonts = 2,))) > 2.5reds(note())
+        @test reds(note(; scaling = (lines = 2, markers = 2))) == reds(note())
+        # the room for the text follows its size
+        area(; kw...) = (pl = plot(1:3; title = "t", xguide = "x", kw...); img(pl); pl[1].plotarea)
+        @test PlotsBase.width(area(; scaling = (fonts = 2,))) < PlotsBase.width(area())
+        @test area(; scaling = (lines = 2, markers = 2)) == area()
+        @test area(; thickness_scaling = 2, scaling = (fonts = 0.5,)) == area()
+    end
+end
+
+@testset "PythonPlot scales fonts, lines and markers by category (#2811)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function sizes(; kw...)
+            pl = plot(1:3; lw = 2, title = "t", xguide = "x", label = "l", kw...)
+            scatter!(pl, 1:3; ms = 5, msw = 1)
+            show(IOBuffer(), MIME("image/png"), pl)
+            ax = pl[1].o
+            float(x) = PythonPlot.PythonCall.pyconvert(Float64, x)
+            return (
+                fonts = float.((ax.title.get_fontsize(), ax.xaxis.label.get_fontsize(), ax.get_legend().get_texts()[0].get_fontsize())),
+                lines = float.((ax.get_lines()[0].get_linewidth(), ax.collections[0].get_linewidths()[0])),
+                markers = float(ax.collections[0].get_sizes()[0]),
+            )
+        end
+        base = sizes()
+        @test sizes(; scaling = (fonts = 2,)) == (; base..., fonts = 2 .* base.fonts)
+        @test sizes(; scaling = (lines = 2,)) == (; base..., lines = 2 .* base.lines)
+        @test sizes(; scaling = (markers = 2,)) == (; base..., markers = 4base.markers)
+        @test sizes(; thickness_scaling = 2, scaling = (fonts = 0.5,)).fonts == base.fonts
+
+        # shapes holding their annotations follow the text
+        boxes(; kw...) = (pl = bar(1:2; series_annotations = PlotsBase.series_annotations(["a", "b"], :rect), kw...); show(IOBuffer(), MIME("image/png"), pl); PythonPlot.PythonCall.pyconvert(Float64, pl[1].o.collections[0].get_sizes()[0]))
+        @test boxes(; scaling = (fonts = 2,)) ≈ 4boxes()
+        @test boxes(; scaling = (markers = 2,)) == boxes()
+    end
+end
+
+@testset "Gaston scales fonts, lines and markers by category (#2811)" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function confs(; kw...)
+            pl = plot(1:3; lw = 2, label = "l", title = "t", kw...)
+            scatter!(pl, 1:3; ms = 5)
+            show(IOBuffer(), MIME("image/png"), pl)
+            gsp = pl[1].o
+            return gsp.settings, join((c.plotline for c in gsp.plots), '\n')
+        end
+        settings, curves = confs()
+        @test confs(; scaling = (fonts = 1, lines = 1, markers = 1)) == (settings, curves)
+        s, c = confs(; scaling = (fonts = 2,))
+        @test c == curves && occursin(",28'", s) && !occursin(",28'", settings)
+        s, c = confs(; scaling = (lines = 3,))
+        @test occursin("lw 6", c) && occursin("set key", s) && occursin("box lw 3", s)
+        @test occursin("ps 2.0", last(confs(; scaling = (markers = 2,)))) && occursin("ps 1.0", curves)
     end
 end

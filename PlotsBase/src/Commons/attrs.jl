@@ -322,6 +322,7 @@ const _series_defaults = KW(
     :yerror => nothing,
     :zerror => nothing,
     :markevery => nothing,
+    :decimate => nothing,
     :errorbar_capsize => :auto,
     :ribbon => nothing,
     :quiver => nothing,
@@ -331,6 +332,7 @@ const _series_defaults = KW(
     :show_empty_bins => false,     # should empty bins in 2D histogram be colored as zero (otherwise they are transparent)
     :contours => false,     # add contours to 3d surface and wireframe plots
     :contour_labels => false,
+    :contour_label_positions => nothing,  # points to place the contour labels at
     :interpolate => false,
     :subplot => :auto,     # which subplot(s) does this series belong to?
     :series_annotations => nothing,       # a list of annotations which apply to the coordinates of this series
@@ -390,6 +392,7 @@ const _plot_defaults = KW(
     # the parent layout and the relative bounding box of inset subplots
     :dpi => DPI,        # dots per inch for images, etc
     :thickness_scaling => 1,
+    :scaling => NamedTuple(),
     :display_type => :auto,
     :warn_on_unsupported => true,
     :extra_plot_kwargs => Dict(),
@@ -449,6 +452,7 @@ const _subplot_defaults = KW(
     :top_margin => :match,
     :right_margin => :match,
     :bottom_margin => :match,
+    :padding => nothing,
     :subplot_index => -1,
     :colorbar_title => "",
     :colorbar_title_font_size => 10,
@@ -688,6 +692,7 @@ const _base_supported_attrs = [
     :yerror,
     :zerror,
     :markevery,
+    :decimate,
     :errorbar_capsize,
     :subplot,
     :x,
