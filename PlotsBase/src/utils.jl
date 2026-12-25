@@ -1185,8 +1185,7 @@ function _legend_corner_scores(xl, yl, plt, weight = 100)
         ((0.75, 1.0), (0.75, 1.0)),   # topright
     )
     for series in plt.series_list
-        x = series[:x]
-        y = series[:y]
+        x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
         yoffset = firstindex(y) - firstindex(x)
         for (i, lim) in enumerate(Iterators.product(xl, yl))
             lim = lim ./ scale
