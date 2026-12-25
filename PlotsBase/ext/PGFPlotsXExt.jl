@@ -524,11 +524,12 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 if hascolorbar(series)
                     cg = get_colorgradient(series)
                     cm = pgfx_colormap(cg)
-                    PGFPlotsX.push_preamble!(
-                        pgfx_plot.the_plot,
-                        "\\pgfplotsset{\ncolormap={plots$(sp.attr[:subplot_index])}{$cm},\n}",
+                    # defined by the axis, so that the file needs no preamble of its own plot
+                    push!(
+                        axis_opt,
+                        "colormap" => "{plots$(sp.attr[:subplot_index])}{$cm}",
+                        "colormap name" => "plots$(sp.attr[:subplot_index])",
                     )
-                    push!(axis_opt, "colormap name" => "plots$(sp.attr[:subplot_index])")
                     if cg isa PlotUtils.CategoricalColorGradient
                         push!(
                             axis_opt,
@@ -1334,6 +1335,8 @@ end
 
 function pgfx_get_legend_style(sp)
     cstr = plot_color(sp[:legend_background_color])
+    lp = sp[:legend_position]
+    lp ≡ :best && (lp = PlotsBase._guess_best_legend_position(lp, sp))
     return merge(
         pgfx_linestyle(
             pgfx_thickness_scaling(sp),
@@ -1354,7 +1357,7 @@ function pgfx_get_legend_style(sp)
                     "west",
                 ),
             ),
-            pgfx_get_legend_pos(sp[:legend_position])...,
+            pgfx_get_legend_pos(lp)...,
             pgfx_outer_bottom_pos(sp)...,
         ),
     )
@@ -2014,7 +2017,7 @@ end
 # to fit ticks, tick labels, guides, colorbars, etc.
 PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) = sp.minpad =
 if (leg = sp[:legend_position]) in
-        (:best, :outertopright, :outerright, :outerbottomright) ||
+        (:outertopright, :outerright, :outerbottomright) ||
         (leg isa Tuple && leg[1] ≥ 1)
     (0mm, 0mm, 5mm, 0mm)
 else

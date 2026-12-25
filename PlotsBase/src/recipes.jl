@@ -1525,18 +1525,26 @@ end
 end
 @deps zerror path
 
-# the line of `smooth`, a linear fit on the scales of the axes, so it is drawn straight
+# the line of `smooth`, a linear fit on the scales of the axes, so it is drawn straight, or the curve of its function
 @recipe function f(::Type{Val{:smooth}}, x, y, z)  # COV_EXCL_LINE
     z ≡ nothing || throw(ArgumentError("`smooth` fits a line to 2d data only"))
     sp = plotattributes[:subplot]
     (fx, ix), (fy, iy) = map(l -> scale_inverse_scale_func(sp[get_attr_symbol(l, :axis)][:scale])[1:2], (:x, :y))
     sx, sy = fx.(x), fy.(y)
     ok = isfinite.(sx) .& isfinite.(sy)
-    β, α = [sx[ok] ones(count(ok))] \ sy[ok]
-    ends = collect(extrema(sx[ok]))
     seriestype := :path
-    x := ix.(ends)
-    y := iy.(β .* ends .+ α)
+    if (smoother = plotattributes[:smooth]) isa Function
+        f = smoother(float.(x[ok]), float.(y[ok]))
+        # the way through the scale and back can leave the range of the data, where `f` may not be defined
+        xs = clamp.(ix.(range(extrema(sx[ok])...; length = 200)), extrema(x[ok])...)
+        x := xs
+        y := map(f, xs)
+    else
+        β, α = [sx[ok] ones(count(ok))] \ sy[ok]
+        ends = collect(extrema(sx[ok]))
+        x := ix.(ends)
+        y := iy.(β .* ends .+ α)
+    end
     ()
 end
 @deps smooth path

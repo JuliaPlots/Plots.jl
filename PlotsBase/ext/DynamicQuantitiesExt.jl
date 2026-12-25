@@ -24,8 +24,10 @@ PlotsBase.Axes.latex_unit(u::AbstractDimensions) = latexstring(
     letter = plotattributes[:letter]
     key = Symbol(letter, :unit)
     plt, sp = plotattributes[:plot_object], get(plotattributes, :subplot, 1)
-    u = if sp ≤ length(plt) && plt.n > 0 && plt[sp][Symbol(letter, :axis)][:unit] isa AbstractDimensions
-        plt[sp][Symbol(letter, :axis)][:unit]
+    # the axis the data lands on, as `permute` swaps x and y after this recipe
+    axis = Symbol(PlotsBase._permuted(letter, get(plotattributes, :permute, :none)), :axis)
+    u = if sp ≤ length(plt) && plt.n > 0 && plt[sp][axis][:unit] isa AbstractDimensions
+        plt[sp][axis][:unit]
     else
         axis_unit(get(plotattributes, key, dimension(first(x))))
     end

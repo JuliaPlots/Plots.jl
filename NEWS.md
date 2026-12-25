@@ -4,6 +4,12 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
+  error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
+  `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
+- `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
+  `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
+  (#5525)
 - `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
   `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
   there was no search and these were unknown attributes (#676)
@@ -176,6 +182,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
+  a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -202,6 +210,8 @@
 - GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
   printed `String is too long in routine TEXT` (#2318)
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
+- `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
+  drawing the result threw a `MethodError` (#4066)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
@@ -368,10 +378,18 @@
   `cornerplot` of a matrix threw (#5524)
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
+- GR backend: `contourf` and its colorbar draw the lowest and highest of the given `levels` as edges when `z` and the
+  color limits reach beyond them, as `4` of `levels = [4, 8, 12]` with `z` from 2 to 18, where the outer levels were
+  replaced by the extremes of `z` (#2266)
 - StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
   `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
+- PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
+  and pushed a colorbar under the next subplot (#2424)
+- Unitful and DynamicQuantities: `plot!` with `permute = (:x, :y)` converts the data to the units of the axes it goes
+  to, where it took those of the other axes, which threw a `DimensionError` or, for units of one dimension, scaled the
+  data wrongly
 - A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
   was sliced by column. PGFPlotsX and Plotly draw the cells opaque, where Plotly threw (#3865)
 - `extra_kwargs` given to `plot!` without data reach the plot or the subplots, and a new series keeps those of a
@@ -379,6 +397,9 @@
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
+- PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
+  `colorbar`, and takes `colorbar_width` and `colorbar_height`, where it was at one place in the figure, over other
+  subplots and the colorbars of other polar plots
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
@@ -405,10 +426,6 @@
   matplotlib got an array of colors rather than numbers and threw
 - PythonPlot backend: `contour` and `contourf` with `clims` and a number of `levels` spread them over `clims`, as GR
   does, where matplotlib spread them over the data, so the colorbar ran past `clims`
-- StatsPlots: `corrplot` and `cornerplot` take a single color as `markercolor`, as `:black`, to color all the points
-  alike, where it threw as an unknown color gradient (#5442)
-- StatsPlots: `cornerplot(M; histpct = 0)` leaves the histograms out, where it threw for heights outside `(0, 1)`
-  (#5491)
 - A legend position given as a NamedTuple, as `legend = (at = (0.5, 0.5), anchor = "north")`, is kept as it is for the
   PGFPlotsX backend, and drawn at the top right by GR and PythonPlot, where it threw an error
 - GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,
@@ -427,6 +444,10 @@
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
   `:both` link the rows or columns of side by side layouts of the same shape, where only the subplots of the outer
   layout were linked (#4934)
+- StatsPlots: `corrplot` and `cornerplot` take a single color as `markercolor`, as `:black`, to color all the points
+  alike, where it threw as an unknown color gradient (#5442)
+- StatsPlots: `cornerplot(M; histpct = 0)` leaves the histograms out, where it threw for heights outside `(0, 1)`
+  (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
