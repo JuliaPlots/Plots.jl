@@ -567,6 +567,8 @@ PlotsBase.is_style_supported(::PredicatesOnlyBackend, style::Symbol) = style ≡
     for f in (:supported_attrs, :supported_seriestypes, :supported_markers, :supported_scales)
         @test isempty(getfield(PlotsBase, f)(UnimplementedBackend()))
     end
+    # `markershape = :auto` with no marker to pick from
+    @test PlotsBase.Commons.autopick_ignore_none_auto(Symbol[], 1) ≡ :auto
     @test_throws "is_seriestype_supported" RecipesBase.apply_recipe(Dict{Symbol, Any}(), Val{:path}, 1, 2, 3)
 end
 
