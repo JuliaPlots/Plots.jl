@@ -501,8 +501,7 @@ function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBacken
         ArgumentError |>
         throw
     PlotsBase.prepare_output(plt)
-    img = up_image(plt, plt.layout)
-    if img ≡ nothing
+    if (img = up_image(plt, plt.layout)) ≡ nothing
         @maxlog_warn "PlotsBase(UnicodePlots) failed to render `png` from plot (font issue)."
     elseif !isempty(img)  # early return on failing fonts
         UnicodePlots.save_image(io, img)
