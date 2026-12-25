@@ -592,6 +592,10 @@ end
         @test all(==(PlotsBase.mm), margins(corrplot(M)))
         @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
     end
+
+    # `@df` names the panels of a vector of columns
+    pl = @df (a = M[:, 1], b = M[:, 2]) corrplot([:a, :b])
+    @test (pl[1][:yaxis][:guide], pl[4][:xaxis][:guide]) == ("a", "b")
 end
 
 @testset "boxplot / dotplot / violin" begin

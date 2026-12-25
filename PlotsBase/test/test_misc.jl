@@ -517,6 +517,11 @@ end
     # matrices of columns are labeled column by column
     @test labels(PlotsBase.@df t plot(:a, [:b Symbol("a b")])) == ["b", "a b"]
     @test labels(PlotsBase.@df t plot(:a, hcat(:b, :a))) == ["b", "a"]
+    # as is a vector of columns, but not one of values
+    @test labels(PlotsBase.@df t plot(:a, [:b, Symbol("a b")])) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(:a, [1, 2, 3])) == [""]
+    # the groups name the series of a grouped call
+    @test labels(PlotsBase.@df t plot(:a, [:b, Symbol("a b")]; g = [1, 1, 2])) == ["1", "1", "2", "2"]
     # curly braces build a named tuple of columns, expressions and variables
     c = 1
     @test (PlotsBase.@df t identity({:a, s = :b, c})) == (a = t.a, s = t.b, c = 1)

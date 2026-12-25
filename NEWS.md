@@ -180,6 +180,8 @@
   both were left out
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
+  `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
