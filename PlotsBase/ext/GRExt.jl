@@ -2743,14 +2743,16 @@ function gr_add_series(sp, series)
         GR.gr3.clear()
         GR.gr3.volume(convert(Array{Float64, 3}, y.v), 0)
     elseif st ≡ :heatmap
+        alpha = PlotsBase.heatmap_alpha(series, z; transposed = true)
         if series[:interpolate] && !ispolar(series) && x isa AVec
+            alpha isa AbstractMatrix && (alpha = last(gr_interpolated_heatmap(x, xscale, y, yscale, alpha)))
             x, y, z = gr_interpolated_heatmap(x, xscale, y, yscale, z)
         else
             # `z` is already transposed, so we need to reverse before passing its size.
             x, y =
                 PlotsBase.heatmap_edges(x, xscale, y, yscale, reverse(size(z)), ispolar(series))
         end
-        gr_draw_heatmap(series, x, y, z, clims)
+        gr_draw_heatmap(series, x, y, z, clims, alpha)
     elseif st ≡ :image
         gr_draw_image(series, x, y, z, clims)
     end
@@ -3196,7 +3198,7 @@ function gr_visible_cells(e, lo, hi)
     return max(searchsortedlast(e, lo), 1):min(searchsortedfirst(e, hi) - 1, length(e) - 1)
 end
 
-function gr_draw_heatmap(series, x, y, z, clims)
+function gr_draw_heatmap(series, x, y, z, clims, alpha)
     fillgrad = _as_gradient(series[:fillcolor])
     GR.setprojectiontype(0)
     GR.setspace(clims..., 0, 90)
@@ -3205,7 +3207,7 @@ function gr_draw_heatmap(series, x, y, z, clims)
         x isa AbstractVector &&
         PlotsBase.is_uniformly_spaced(x) &&
         PlotsBase.is_uniformly_spaced(y)
-    cell_alpha = uniform ? PlotsBase.heatmap_alpha(series, z; transposed = true) : nothing
+    cell_alpha = uniform ? alpha : nothing
     if !ispolar(series) && x isa AbstractVector
         # only the cells within the axis limits are drawn, so nothing relies on clipping
         xr = gr_visible_cells(x, gr_x_axislims(sp)...)

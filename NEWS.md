@@ -203,6 +203,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR and PythonPlot backends: a matrix `alpha` applies to a `heatmap` with `interpolate = true`, shaded between the
+  centers of the cells like the colors, where it was ignored
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was

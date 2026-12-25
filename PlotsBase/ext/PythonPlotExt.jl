@@ -855,7 +855,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         xe, ye = PlotsBase.heatmap_edges(x, xaxis[:scale], y, yaxis[:scale], size(z))
         expand_extrema!(xaxis, xe)
         expand_extrema!(yaxis, ye)
+        alpha = PlotsBase.heatmap_alpha(series, z)
         if series[:interpolate] && x isa AVec
+            alpha isa AbstractMatrix &&
+                (alpha = last(PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], alpha)))
             x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
             extrakw[:shading] = "gouraud"
         else
@@ -868,7 +871,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
             cmap = _py_surfacecolormap(series),
             zorder,
-            alpha = PlotsBase.heatmap_alpha(series, z),
+            alpha,
             label,
             extrakw...,
         ) |> push_h

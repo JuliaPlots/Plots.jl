@@ -353,7 +353,7 @@ function heatmap_alpha(series, z; transposed = false)
     return transposed ? permutedims(a) : a
 end
 
-# a colorbar, a resampled heatmap and the backends without per cell alpha draw with no alpha for a matrix
+# a colorbar and the backends without per cell alpha draw with no alpha for a matrix
 uniform_fillalpha(series) = series[:fillalpha] isa AbstractMatrix ? nothing : get_fillalpha(series)
 
 function __heatmap_edges(v::AVec, isedges::Bool, ispolar::Bool)
