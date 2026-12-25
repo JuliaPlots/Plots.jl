@@ -1,6 +1,8 @@
 using PlotThemes
 using Test, PlotUtils
 
+println('='^20 * " PlotThemes " * '='^20)
+
 @testset "basics" begin
     @test :sand ∈ keys(PlotThemes._themes)
 
