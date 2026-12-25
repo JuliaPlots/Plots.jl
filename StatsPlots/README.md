@@ -50,6 +50,8 @@ t = table(1:10, rand(10), names = [:a, :b]) # IndexedTable
 @df t scatter(2 .* :b)
 ```
 
+A new plot of single columns, as `@df df scatter(:a, :b)`, has its axes named after them, unless labels are given, e.g. with `xlabel`. This does not apply to `plot!`, to calls with any other kind of argument or to plots with several subplots.
+
 Inside a `@df` macro call, the `cols` utility function can be used to refer to a range of columns:
 
 ```julia

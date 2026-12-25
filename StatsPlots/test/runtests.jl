@@ -1029,6 +1029,39 @@ end
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end
 
+@testset "@df axis labels" begin
+    t = (a = [1.0, 2, 3], b = [2.0, 1, 3], c = [3.0, 1, 2], g = ["u", "u", "v"])
+    guides(pl, letters = (:x, :y)) = map(l -> pl[1][Symbol(l, :axis)][:guide], letters)
+    with(:gr) do
+        @test guides(@df t scatter(:a, :b)) == ("a", "b")
+        @test guides(@df t violin(:g, :b)) == ("g", "b")
+        @test guides(@df t plot(Symbol("a"), cols(2))) == ("a", "b")
+        @test guides((@df t plot(:a, :b, :c)), (:x, :y, :z)) == ("a", "b", "c")
+        @test guides(@df t scatter(:a, :b; permute = (:x, :y))) == ("b", "a")
+
+        # labels given win
+        @test guides(@df t plot(:a, :b; ylab = "Y")) == ("a", "Y")
+        @test guides(@df t plot(:a, :b; xlabel = "")) == ("", "b")
+        @test guides(@df t plot(:a, :b; xaxis = ("X", :log10))) == ("X", "b")
+        @test guides(@df t plot(:a, :b; guide = "G")) == ("G", "G")
+
+        # nothing to name the axes after
+        for pl in (
+                (@df t plot(:a)), (@df t histogram(:a)), (@df t plot(sin, :a)), (@df t plot(:a ./ 2, :b)),
+                (@df t scatter(:a, [:b :c])), (@df t andrewsplot(:g, cols(1:3))), (@df t pie(:g, :a)),
+            )
+            @test guides(pl) == ("", "")
+        end
+
+        # `plot!` leaves the axes as they are, as do calls with several subplots
+        @test guides((plot(t.a, t.b); @df t plot!(:a, :c))) == ("", "")
+        pl = @df t scatter(:a, :b)
+        @df t plot!(pl, :a, :c)
+        @test guides(pl) == ("a", "b")
+        @test all(sp -> sp[:xaxis][:guide] == "", (@df t marginalhist(:a, :b)).subplots)
+    end
+end
+
 @testset "2d density, equal area bins and wand scales" begin
     x, y = sin.(1:50), cos.(1:50)
     with(:gr) do

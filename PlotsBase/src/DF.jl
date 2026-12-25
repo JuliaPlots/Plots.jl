@@ -17,6 +17,9 @@ If you want to avoid replacing the symbol, escape it with `^`.
 for strings and symbols respectively.
 
 `x` can be either a plot command or a block of plot commands.
+
+A new plot with one subplot, of a call whose two or three arguments are all single columns, has
+its axes named after them, unless the axes already have labels, as with `xlabel`.
 """
 macro df(d, x)
     return esc(Expr(:call, df_helper(x), d))
@@ -56,6 +59,7 @@ function df_helper(d, x)
             Expr(:call, :($(@__MODULE__).extract_columns_and_names), d, syms...),
         )
         argnames = _argnames(names, x)
+        axisnames = _axisnames(names, x)
         if (length(plot_call.args) ≥ 2) &&
                 isa(plot_call.args[2], Expr) &&
                 (plot_call.args[2].head ≡ :parameters)
@@ -63,13 +67,14 @@ function df_helper(d, x)
                 :call,
                 :($(@__MODULE__).add_label),
                 plot_call.args[2],
+                axisnames,
                 argnames,
                 plot_call.args[1],
                 plot_call.args[3:end]...,
             )
         else
             label_plot_call =
-                Expr(:call, :($(@__MODULE__).add_label), argnames, plot_call.args...)
+                Expr(:call, :($(@__MODULE__).add_label), axisnames, argnames, plot_call.args...)
         end
         return Expr(:block, compute_vars, label_plot_call)
 
@@ -149,6 +154,15 @@ end
 _argnames(names, x::Expr) =
     Expr(:vect, [_arg2string(names, s) for s in x.args[2:end] if not_kw(s)]...)
 
+# the names of the columns which are the x, y and z of a call, if all of its arguments are columns
+function _axisnames(names, x::Expr)
+    args = filter(not_kw, x.args[2:end])
+    return Expr(:tuple, (2 ≤ length(args) ≤ 3 && all(is_column, args) ? _arg2string.(Ref(names), args) : ())...)
+end
+
+is_column(x) = x isa QuoteNode
+is_column(x::Expr) = x.head ≡ :call && (x.args[1] ≡ :cols || is_symbol_call(x))
+
 _arg2string(names, x) = stringify(x)
 _arg2string(names, x::Expr) =
 if x.head ≡ :call && x.args[1] ≡ :cols
@@ -170,10 +184,14 @@ compute_name(names, i::Int) = names[i]
 compute_name(names, i::Symbol) = i
 compute_name(names, i) = reshape([compute_name(names, ii) for ii in i], 1, :)
 
-"""
-    add_label(argnames, f, args...; kwargs...)
+# plots have a method, which names their axes
+label_axes!(x, axisnames, kwargs) = x
 
-This function ensures that labels are passed to the plotting command, if it accepts them.
+"""
+    add_label(axisnames, argnames, f, args...; kwargs...)
+
+This function ensures that labels are passed to the plotting command, if it accepts them,
+and names the axes of the new plot after `axisnames`.
 
 If `f` does not accept keyword arguments, and `kwargs` is empty, it will only
 forward `args...`.
@@ -181,15 +199,15 @@ forward `args...`.
 If the user has provided keyword arguments, but `f` does not accept them,
 then it will error.
 """
-function add_label(argnames, f, args...; kwargs...)
+function add_label(axisnames, argnames, f, args...; kwargs...)
     grouped = any(k -> get(Commons._keyAliases, k, k) ≡ :group, keys(kwargs))
     argnames = map(n -> n isa Tuple ? (grouped ? "" : only(n)) : n, argnames)
     i = findlast(t -> isa(t, Expr) || isa(t, AbstractArray), argnames)
-    return try
+    result = try
         if i ≡ nothing
-            return f(args...; kwargs...)
+            f(args...; kwargs...)
         else
-            return f(label = stringify.(argnames[i]), args...; kwargs...)
+            f(label = stringify.(argnames[i]), args...; kwargs...)
         end
     catch e
         if e isa MethodError ||
@@ -197,11 +215,13 @@ function add_label(argnames, f, args...; kwargs...)
             # check if the user has supplied kwargs, then we need to rethrow the error
             isempty(kwargs) || rethrow(e)
             # transmit only args to `f`
-            return f(args...)
+            f(args...)
         else
             rethrow(e)
         end
     end
+    # a `plot!` adds to axes which other data may share
+    return endswith(string(f), '!') ? result : label_axes!(result, axisnames, kwargs)
 end
 
 get_col(s::Int, col_nt, names) = col_nt[names[s]]

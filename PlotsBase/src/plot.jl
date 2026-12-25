@@ -295,6 +295,23 @@ end
 
 # we're getting ready to display/output.  prep for layout calcs, then update
 # the plot object after
+# names the axes of a plot from `@df`, leaving the labels it already has
+function DF.label_axes!(plt::Plot, axisnames, kwargs)
+    length(plt.subplots) == 1 || return plt
+    sp = plt[1]
+    sp[:framestyle] in (:none, false) && return plt  # as `pie`
+    # `cols` of several columns, after which the first need not be `x`, as in `andrewsplot`
+    any(name -> name isa AbstractArray, axisnames) && return plt
+    perm = isempty(sp.series_list) ? :none : first(sp.series_list)[:permute]
+    given = [get(Commons._keyAliases, k, k) for k in keys(kwargs)]
+    for (letter, name) in zip((:x, :y, :z), axisnames)
+        any(in(given), (:guide, get_attr_symbol(letter, :guide))) && continue  # `xlabel = ""`
+        axis = sp[get_attr_symbol(_permuted(letter, perm), :axis)]
+        axis[:guide] == "" && (axis[:guide] = string(name))
+    end
+    return plt
+end
+
 function prepare_output(plt::Plot)
     _before_layout_calcs(plt)
 
