@@ -75,7 +75,7 @@ function compute_error(
     if errortype ≡ :std || errortype ≡ :sem
         y_error = mapslices(NaNMath.std, y, dims = 2)
         if errortype ≡ :sem
-            y_error = y_error ./ sqrt(size(y, 2))
+            y_error = y_error ./ sqrt.(count(!isnan, y, dims = 2))
         end
 
     elseif errortype ≡ :percentile

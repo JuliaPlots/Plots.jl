@@ -1072,4 +1072,6 @@ end
         @test length(errorline(1:10, y; errorstyle = :stick, secondarycolor = :red).series_list) > 1
     end
     @test_throws "axes must be [x, repeat, group]" errorline(1:10, rand(4, 10, 2))
+    sem = errorline(1:2, [1 2 3 NaN; 1 2 3 6]; errortype = :sem)[1][1][:ribbon]
+    @test vec(sem) ≈ [std(1:3) / sqrt(3), std([1, 2, 3, 6]) / 2]
 end

@@ -308,6 +308,8 @@
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
   colored by log z while the colorbar was linear
 - GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
+- StatsPlots: `errorline` with `errortype = :sem` divides by the square root of the number of values at each `x`,
+  where `NaN` values were counted, which made the error too small
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
