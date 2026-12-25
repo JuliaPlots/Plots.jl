@@ -37,6 +37,8 @@
 - `graphplot` takes the edge weights of a graph from `Graphs.weights`, as those of a `SimpleWeightedGraph`, for
   `edgewidth = (s, d, w) -> w` and for the `:sfdp` and `:spectral` layouts, where every edge of a graph weighed 1
   (#5243)
+- `plot!(p1, p2; inset = (1, bbox(...)))` places the plot `p2` as an inset of `p1`, where the plots were put side by
+  side and `inset` did nothing (#4066)
 - StatsPlots: `boxplot` takes two quantiles as `whisker_range`, as `whisker_range = (0.05, 0.95)`, for the ends of the
   whiskers, where it only took a multiple of the interquartile range (#5415)
 - StatsPlots: `covellipse` takes a 2d `MvNormal`, as `covellipse(MvNormal(μ, Σ))`, where it only took `μ` and `Σ`
@@ -200,6 +202,9 @@
 - `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
   where it was as wide as all the lines together and one line high (#5333)
 - `@layout` takes a whole number of `w` or `h`, as `a{1w}`, where the plot threw a `MethodError` (#1238)
+- `plotattr` and the attribute pages of the docs describe every attribute, where font, `plot_title` and a few other
+  attributes had no description and `plotattr` threw a `KeyError` for them. The subplot attribute page is split into
+  sections as Legend and Colorbar, and the search of the docs links each attribute to its section (#5648)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
@@ -244,9 +249,9 @@
   projection, where the hidden faces covered them
 - `plot(p1, p2; plot_title = "t")` keeps the `plot_title` of each plot above it, within the new one, where only one of
   the titles was shown (#2689)
-- `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
+- `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,

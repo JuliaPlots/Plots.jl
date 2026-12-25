@@ -137,6 +137,11 @@ function plot!(
         )
     end
 
+    # a second plot given with `inset` goes into the first one, rather than beside it
+    if n == 2 && (inset = pop!(plotattributes, :inset_subplots, nothing)) ≢ nothing
+        return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes)
+    end
+
     # compute the layout
     layout = layout_attrs(plotattributes, n)[1]
     grid_size = haskey(plotattributes, :size) ? nothing : grid_plots_size(layout, plts)
@@ -211,6 +216,48 @@ function plot!(
     end
 
     # finish up
+    current(plt)
+    _do_plot_show(plt, get(plotattributes, :show, default(:show)))
+    return plt
+end
+
+# move the subplot of `src`, with its series and twins, into `plt` as an inset
+function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW)
+    sps = filter(sp -> !(sp in src.inset_subplots || is_plot_text(sp)), src.subplots)
+    length(sps) == 1 ||
+        throw(ArgumentError("only a plot with one subplot can be an inset, got $(length(sps))"))
+    sp = only(sps)
+    inset isa AbstractVector && throw(ArgumentError("a plot takes one inset, got $inset"))
+    # an empty inset, whose place the subplot of `src` takes
+    _plot_setup(plt, KW(:inset_subplots => inset), KW[])
+    empty_sp = last(plt.subplots)
+    sp.parent, sp.attr[:relative_bbox] = empty_sp.parent, empty_sp[:relative_bbox]
+    pop!(plt.subplots)
+    pop!(plt.inset_subplots)
+    moved = [sp; filter(s -> s.parent ≡ sp, src.inset_subplots)]
+    for s in moved
+        s.plt = plt
+        push!(plt.subplots, s)
+        s.attr[:subplot_index] = length(plt.subplots)
+        push!(plt.inset_subplots, s)  # `sp` first, its twins are placed within it
+    end
+
+    series_attrs = KW()
+    for (k, v) in plotattributes
+        Commons.is_series_attrs(k) && (series_attrs[k] = pop!(plotattributes, k))
+    end
+    delete!(series_attrs, :subplot)
+    _update_plot_attrs(plt, plotattributes)
+    _add_plot_texts!(plt)
+    Plots._update_subplot_attrs(plt, sp, plotattributes, sp[:subplot_index], false)
+    for (i, series) in enumerate(filter(s -> s[:subplot] in moved, src.series_list))
+        merge!(series.plotattributes, series_attrs)
+        _slice_series_attrs!(series.plotattributes, plt, series[:subplot], i)
+        series[:series_plotindex] = (plt.n += 1)
+        push!(plt.series_list, series)
+        _series_added(plt, series)
+    end
+
     current(plt)
     _do_plot_show(plt, get(plotattributes, :show, default(:show)))
     return plt
