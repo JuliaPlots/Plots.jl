@@ -262,7 +262,7 @@ function gaston_saveopts(plt::Plot{GastonBackend}, term)
             rot = false,
             align = false,
             color = false,
-            scale = PlotsBase.get_category_scaling(plt, :fonts),
+            scale = 1,
         ),
         "background $(gaston_color(plt[:background_color]))",
         # "title '$(plt[:plot_title])'",  # FIXME: save hangs
