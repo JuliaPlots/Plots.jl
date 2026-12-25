@@ -21,6 +21,7 @@
   each plot needed a file of its own (#2908)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
+- `@layout` takes a layout made earlier with `$`, as `@layout [a; $l]`, where that was a syntax error (#3280)
 - `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
   so that those of each row do (#1564)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
