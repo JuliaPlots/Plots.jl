@@ -1767,6 +1767,10 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
             gr_w3tondc(gr_point3d(sp, x, y, z)...)
         else
             x, y, val = locate_annotation(sp, ann...)
+            # a position given relative to the limits is left as it is
+            if ispolar(sp) && length(ann) == 3
+                x, y = PlotsBase.convert_to_polar(gr_polar_theta(sp, x), y, gr_y_axislims(sp))
+            end
             GR.wctondc(x, y)
         end
         gr_set_font(val.font, sp)

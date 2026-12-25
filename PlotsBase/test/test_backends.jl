@@ -855,6 +855,33 @@ end
     end
 end
 
+@testset "annotations of a polar plot are placed by angle and radius" begin
+    polar(anns...) = plot([0, π], [1, 3]; proj = :polar, ylims = (1, 3), annotations = collect(anns), legend = false)
+    with(:gr) do
+        png(anns...) = sprint(show, MIME("image/png"), polar(anns...))
+        # any angle at the lower radial limit is the center, and a full turn comes back to the same point
+        @test png((0, 1, "text")) == png((π, 1, "text"))
+        @test png((π / 2, 2, "text")) == png((5π / 2, 2, "text"))
+        @test png((π / 2, 2, "text")) != png()
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        pl = polar((π / 2, 2, "text"), ((0.1, 0.9), "relative"))
+        plot!(pl, [π], [2]; series_annotations = ["series"])
+        tex = sprint(show, MIME("application/x-tex"), pl)
+        @test occursin("(axis cs:90.0,2", tex)
+        @test occursin("(axis cs:180.0,2", tex)
+        @test occursin("(axis cs:$(0.2π),2.8", tex)
+    end
+    with(:plotly) do
+        pl = polar((π / 2, 2, text("text", :left, :top)), ((0.1, 0.9), "relative"))
+        plot!(pl, [π], [2]; series_annotations = ["series"])
+        traces = filter(t -> get(t, :mode, nothing) ≡ :text, PlotsBase.plotly_series(pl))
+        @test [(only(t[:theta]), only(t[:r]), only(t[:text])) for t in traces] == [(90, 2, "text"), (180, 2, "series")]
+        @test first(traces)[:textposition] == "bottom right"
+        @test [a[:text] for a in PlotsBase.plotly_layout(pl)[:annotations]] == ["relative"]
+    end
+end
+
 @testset "GR turns a polar plot by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
     with(:gr) do
         for flip in (false, true)
