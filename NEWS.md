@@ -67,6 +67,8 @@
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
   edges, on GR, PythonPlot, PGFPlotsX and Plotly, also on log axes (#2857)
+- `fmt` takes several formats in IJulia, as `fmt = (:svg, :pdf)` to show the svg and keep a pdf in the notebook for
+  its conversion to pdf (#4288)
 - `seriestype = :pixel` draws a dot per point, a `scatter` with `markershape = :pixel` or, on backends without that
   marker, with tiny circles. PythonPlot draws the `:pixel` marker at the size of a pixel, where it was a square of
   `markersize` with a stroke (#2859)
@@ -220,6 +222,8 @@
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
   `ArgumentError` (#4046)
+- IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
+  every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid

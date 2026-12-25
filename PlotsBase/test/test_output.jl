@@ -121,6 +121,10 @@ end
         PlotsBase._show(io, MIME("text/html"), pl)
         pl.attr[:html_output_format] = :txt
         PlotsBase._show(io, MIME("text/html"), pl)
+        # several formats, of which html shows the first
+        pl.attr[:html_output_format] = (:auto, "pdf")
+        @test PlotsBase.html_output_types(pl) == (:png, :pdf)
+        @test startswith(sprint(show, MIME("text/html"), pl), "<img src=\"data:image/png")
         pl.attr[:html_output_format] = :foo
         @test_throws ErrorException("only png or svg allowed. got: :foo") PlotsBase._show(io, MIME("text/html"), pl)
     end
