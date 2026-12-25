@@ -27,6 +27,7 @@ PlotsBase.@extension_static GRBackend gr
 const _gr_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
+        :padding,
         :annotation_font_rotation,
         :annotation_font_halign,
         :annotation_font_size,

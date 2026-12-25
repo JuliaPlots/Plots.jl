@@ -200,6 +200,7 @@ const _arg_desc = KW(
     :top_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding on the top of the subplot (`:match` matches `:margin`)."),
     :right_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding to the right of the subplot (`:match` matches `:margin`)."),
     :bottom_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding on the bottom of the subplot (`:match` matches `:margin`)."),
+    :padding => (Union{NamedTuple, Nothing}, "Distances from the edges of the subplot to its plot area, as `(left = 30mm, bottom = 10mm)`, replacing the measured sizes and margins on those sides. Sides not given are measured. A colorbar or outer legend counted in the plot area stays inside it."),
     :subplot_index => (Integer, "Internal (not set by user). Specifies the index of this subplot in the Plot's `plt.subplot` list."),
     :colorbar_title => (AStr, "Title of colorbar."),
     :colorbar_title_location => (Symbol, "Position of the colorbar title, `:left`, `:center` or `:right`. No backend reads it yet."),

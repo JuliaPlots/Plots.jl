@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- GR, PythonPlot, Plotly and PlotlyJS backends: `padding = (left = 30mm,)` sets the distance from the edge of a subplot
+  to its plot area, for axes in the same place across plots and animation frames, where it always depended on the
+  labels (#4804)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

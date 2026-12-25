@@ -396,9 +396,6 @@ const _plot_defaults = KW(
     :extra_kwargs => :series,    # directs collection of extra_kwargs
 )
 
-# distances from the edges of a subplot to its axes, as `(left = 30mm,)`
-const _PADDING_ATTR = :padding
-
 const _subplot_defaults = KW(
     :title => "",
     :titlelocation => :center,           # also :left or :right
@@ -452,8 +449,8 @@ const _subplot_defaults = KW(
     :top_margin => :match,
     :right_margin => :match,
     :bottom_margin => :match,
+    :padding => nothing,
     :subplot_index => -1,
-    _PADDING_ATTR => nothing,
     :colorbar_title => "",
     :colorbar_title_font_size => 10,
     :colorbar_title_location => :center,           # also :left or :right

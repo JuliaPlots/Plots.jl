@@ -86,6 +86,7 @@ PlotsBase.@extension_static PythonPlotBackend pythonplot
 const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
+        :padding,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,

@@ -433,11 +433,6 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "show background rectangle" => nothing,
             )
         end
-        # the picture is cropped to what is drawn, which would move a fixed axis with its labels
-        if any(sp -> any(!isnothing, PlotsBase.fixed_padding(sp)), plt.subplots)
-            w, h = plt[:size] .* px
-            push!(the_plot, "\\path (0mm, 0mm) rectangle ($w, $(-h));")
-        end
         for sp in plt.subplots
             bb2 = bbox(sp)
             dx, dy = bb2.x0
@@ -462,7 +457,10 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 continue
             end
 
-            lpad, tpad, rpad, bpad = (leftpad(sp), toppad(sp), rightpad(sp), bottompad(sp)) .+ PlotsBase.free_margins(sp)
+            lpad = leftpad(sp) + sp[:left_margin]
+            rpad = rightpad(sp) + sp[:right_margin]
+            tpad = toppad(sp) + sp[:top_margin]
+            bpad = bottompad(sp) + sp[:bottom_margin]
             dx += lpad
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
@@ -505,7 +503,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
             # as must one with an inset in data coordinates, its twins and the inset itself, for them to line up
             exact = PlotsBase.isdatainset(sp) || any(s -> PlotsBase.isdatainset(s) && s.parent ∈ PlotsBase.twins(sp), plt.inset_subplots)
-            (exact || pgfx_bare_axis(sp) || all(!isnothing, PlotsBase.fixed_padding(sp))) && push!(axis_opt, "scale only axis" => nothing)
+            (exact || pgfx_bare_axis(sp)) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -1693,10 +1691,10 @@ end
 function pgfx_data_inset_box(sp)
     p, r = sp.parent, PlotsBase.inset_rect(sp)
     pa = plotarea(p)
-    ml, mt, mr, mb = PlotsBase.free_margins(p)
-    w, h = width(pa) - ml - mr, height(pa) - mt - mb
+    w = width(pa) - p[:left_margin] - p[:right_margin]
+    h = height(pa) - p[:top_margin] - p[:bottom_margin]
     return (
-        left(pa) + ml + left(r).value * w, top(pa) + mt + top(r).value * h,
+        left(pa) + p[:left_margin] + left(r).value * w, top(pa) + p[:top_margin] + top(r).value * h,
         width(r).value * w, height(r).value * h,
     )
 end
