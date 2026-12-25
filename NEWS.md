@@ -255,6 +255,8 @@
   frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
+- `show = :inline` and `show = :ijulia` display the plot without IJulia, as in the notebooks of VS Code, where they
+  threw a `MethodError` of `inline` (#4494)
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
 - A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
@@ -285,6 +287,8 @@
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
+- `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
+  axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
   PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
