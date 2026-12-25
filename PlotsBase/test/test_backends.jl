@@ -310,6 +310,31 @@ end
     end
 end
 
+@testset "PythonPlot puts an outer legend beyond the colorbar on the same side" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        function legend_and_colorbar(pl, leg_sp = pl[1])
+            sprint(show, MIME("image/png"), pl)
+            return extents(leg_sp.o.get_legend().get_window_extent()), extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+        end
+        for side in (:right, :left, :top, :bottom)
+            pl = heatmap(reshape(1:9, 3, 3); legend = Symbol(:outer, side), colorbar = side, colorbar_title = "z")
+            plot!(pl, 1:2; label = "a")
+            leg, cb = legend_and_colorbar(pl)
+            side ≡ :right && @test leg[1] ≥ cb[3]
+            side ≡ :left && @test leg[3] ≤ cb[1]
+            side ≡ :top && @test leg[2] ≥ cb[4]
+            side ≡ :bottom && @test leg[4] ≤ cb[2]
+        end
+        # the legend of a twin also goes beyond the colorbar of its subplot
+        pl = scatter(1:5; marker_z = 1:5, colorbar_title = "z", legend = false)
+        plot!(twinx(pl), 10:10:50; label = "a", legend = :outerright)
+        leg, cb = legend_and_colorbar(pl, pl.inset_subplots[1])
+        @test leg[1] ≥ cb[3]
+    end
+end
+
 @testset "PythonPlot draws a colorbar of a single value or of NaN" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         for pl in (contour(ones(3, 3)), heatmap(fill(NaN, 3, 3)), scatter(1:3; marker_z = fill(NaN, 3)))

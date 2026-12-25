@@ -266,6 +266,8 @@
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
+- PythonPlot backend: an outer legend goes beyond the colorbar, its tick labels and title on the same side of the
+  plot area, as `legend = :outerright` with a colorbar, where it was drawn over them
 - StatsPlots: `violin` and `density` keep their shape with values far from the rest, where one outlier left a coarse
   or empty plot (#1389)
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
