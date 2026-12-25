@@ -326,6 +326,10 @@
 - GraphRecipes: `graphplot` draws each edge of a `Multigraph` or `DiMultigraph` (Multigraphs.jl) as many times as its
   multiplicity, where the repeated edges were drawn once (#5250)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
+- `ticks = n` stays within limits which are not expanded to the ticks, as those of `xlims = (-3, 3)`, a colorbar or a
+  polar radius, with fewer than `n` ticks if need be, where ticks outside them were returned and GR drew their labels
+- `ticks = n` takes round ticks within the limits when `n` of them fit there, as `[0, 5, 10]` for `xticks = 3` on
+  `plot(sin, 0, 10)`, where the limits were widened to `(-20, 20)` (#4632)
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
 - GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
