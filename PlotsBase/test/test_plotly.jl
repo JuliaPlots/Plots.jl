@@ -752,3 +752,19 @@ Sys.isunix() && with(:plotly) do
         @test s[2][:marker][:size] == 2series[2][:marker][:size] && l == layout
     end
 end
+
+@testset "Plotly fills shapes and paths on polar plots" begin
+    with(:plotly) do
+        traces(args...; kw...) = PlotsBase.plotly_series(plot(args...; proj = :polar, fillcolor = :viridis, clims = (0, 3), kw...))
+        fills(t) = filter(d -> haskey(d, :fill), t)
+        color = [PlotsBase.rgba_string(cgrad(:viridis)[2 / 3])]
+
+        t = fills(traces(Shape([0, 1, 1], [0, 0.5, 1]); fill_z = 2))
+        @test [d[:fill] for d in t] == ["toself"] && [d[:fillcolor] for d in t] == color
+
+        # the outline goes back through the fill range
+        t = fills(traces([0, 1, 2], [1, 1, 1]; fill = 0, fill_z = 2))
+        @test [d[:fill] for d in t] == ["toself"] && [d[:fillcolor] for d in t] == color
+        @test t[1][:r] == [0, 0, 0, 1, 1, 1]
+    end
+end

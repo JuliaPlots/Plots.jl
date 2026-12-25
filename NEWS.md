@@ -203,6 +203,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly and PlotlyJS fill shapes and paths on polar plots, so that `fill_z` shows, where they were left unfilled
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
