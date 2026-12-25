@@ -435,7 +435,7 @@ function _wrap_plot_text!(plt, wrapper, text_pos, data_pos, kind)
     subplot[:subplot_index] = last(plt.subplots)[:subplot_index] + 1
     subplot[:framestyle] = :none
     subplot[:margin] = 0px
-    subplot[:background_color_inside] = plt[:background_color]
+    subplot[:background_color_inside] = plt[:background_color_outside]
     push!(plt.subplots, subplot)
     return subplot[:subplot_index]
 end

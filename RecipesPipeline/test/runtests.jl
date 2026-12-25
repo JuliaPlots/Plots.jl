@@ -161,6 +161,25 @@ end
     @test _apply_type_recipe(plotattributes, v, :y) ≡ v
 end
 
+@testset "callable objects are functions (#1087)" begin
+    struct Callable end
+    (::Callable)(x) = 2x
+    struct Callable2 end
+    (::Callable2)(x, y) = x + y
+    struct NotCallable end
+    plotattributes = Dict{Symbol, Any}(:plot_object => nothing)
+
+    f = _apply_type_recipe(plotattributes, Callable(), :x)
+    @test f isa Function && f(1.5) == 3.0
+    f = _apply_type_recipe(plotattributes, Callable2(), :z)
+    @test f isa Function && f(1, 2) == 3
+    fs = _apply_type_recipe(plotattributes, [Callable(), sin], :x)
+    @test all(f -> f isa Function, fs) && fs[1](1.5) == 3.0 && fs[2] ≡ sin
+    for v in (NotCallable(), Float64, identity, 1, "a", :a, 1:3, [NotCallable()])
+        @test _apply_type_recipe(plotattributes, v, :x) ≡ v
+    end
+end
+
 @testset "_prepare_series_data" begin
     @test_throws ErrorException _prepare_series_data(:test)
     @test _prepare_series_data(nothing) ≡ nothing

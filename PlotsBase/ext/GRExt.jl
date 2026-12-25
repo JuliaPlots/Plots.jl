@@ -547,10 +547,13 @@ gr_is_textext(s) =
 # GR.textext rejects a second script that is not in braces ("duplicate expression")
 gr_brace_scripts(s) = replace(s, r"(?<!\\)([_^])(\\[A-Za-z]+|[^{\\\s])" => s"\1{\2}")
 
+# GKS draws nothing of a line of 500 bytes or more
+gr_cut_lines(s) = join((ncodeunits(l) < 500 ? l : l[1:prevind(l, thisind(l, 500))] for l in split(s, '\n')), '\n')
+
 gr_inqtext(x, y, s) = gr_inqtext(x, y, string(s))
 gr_inqtext(x, y, s::AbstractString) =
     begin
-    s = PlotsBase.tex_rows(s)
+    s = gr_cut_lines(PlotsBase.tex_rows(s))
     coords =
     if gr_is_textext(s)
         GR.inqtextext(x, y, gr_brace_scripts(s))
@@ -567,7 +570,7 @@ end
 gr_text(x, y, s) = gr_text(x, y, string(s))
 gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
-    s = PlotsBase.tex_rows(s)
+    s = gr_cut_lines(PlotsBase.tex_rows(s))
     if gr_is_textext(s)
         GR.textext(x, y, gr_brace_scripts(s))
     else
@@ -1064,6 +1067,25 @@ function gr_cbar_title_dist(sp, vp, title)
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
 
+# the alpha of what a gradient colorbar stands for, opaque where it varies along the series, or hides it as `graphplot`
+# does with the markers under its nodes
+function gr_colorbar_alpha(series)
+    # in the order in which `get_colorgradient` picks the gradient
+    key = if (st = series[:seriestype]) in (:heatmap, :surface)
+        :fillalpha
+    elseif st ≡ :wireframe
+        :linealpha
+    elseif series[:marker_z] ≢ nothing
+        :markeralpha
+    elseif series[:line_z] ≢ nothing
+        :linealpha
+    else
+        :fillalpha
+    end
+    α = series[key]
+    return α isa AbstractArray || α == 0 ? nothing : α
+end
+
 # from the axes before the colorbar to the far end of its tick labels and title
 function gr_cbar_extent(sp, vp)
     horizontal = gr_cbar_horizontal(sp)
@@ -1108,7 +1130,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
-        gr_set_transparency(_cbar_unique(PlotsBase.uniform_fillalpha.(series), "fill alpha"))
+        gr_set_transparency(_cbar_unique(gr_colorbar_alpha.(series), "alpha"))
         if horizontal
             GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
         else
@@ -1818,7 +1840,7 @@ function gr_add_legend(sp, leg, viewport_area)
 
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
-            clims = gr_clims(sp, series)
+            clims = gr_clims(series[:subplot], series)
             lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
                 get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
@@ -3240,38 +3262,46 @@ end
 
 # ----------------------------------------------------------------
 
+# draw each of `plts` as a page of one file
+function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
+    filepath = tempname() * "." * fmt
+    # workaround  windows bug github.com/JuliaLang/julia/issues/46989
+    touch(filepath)
+    try
+        withenv("GKS_ENCODING" => "utf8") do
+            # ensure that the canvas' workstation viewport ist set
+            gr_display(first(plts), dpi_factor, false)
+
+            GR.beginprint(filepath)
+            gr_printing_pdf[] = fmt in ("pdf", "ps")
+            try
+                for (i, plt) in enumerate(plts)
+                    i > 1 && gr_display(plt, dpi_factor, false)  # the size of its page
+                    gr_display(plt, dpi_factor)
+                end
+            finally
+                gr_printing_pdf[] = false
+                GR.endprint()
+            end
+        end
+        write(io, read(filepath, String))
+    finally
+        rm(filepath)
+    end
+    return nothing
+end
+
 for (mime, fmt) in (
         "application/pdf" => "pdf",
         "image/png" => "png",
         "application/postscript" => "ps",
         "image/svg+xml" => "svg",
     )
-    @eval function PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend})
-        dpi_factor = $fmt == "png" ? plt[:dpi] / DPI : 1
-        filepath = tempname() * "." * $fmt
-        # workaround  windows bug github.com/JuliaLang/julia/issues/46989
-        touch(filepath)
-        try
-            withenv("GKS_ENCODING" => "utf8") do
-                # ensure that the canvas' workstation viewport ist set
-                gr_display(plt, dpi_factor, false)
-
-                GR.beginprint(filepath)
-                gr_printing_pdf[] = $fmt in ("pdf", "ps")
-                try
-                    gr_display(plt, dpi_factor)
-                finally
-                    gr_printing_pdf[] = false
-                    GR.endprint()
-                end
-            end
-            write(io, read(filepath, String))
-        finally
-            rm(filepath)
-        end
-        return nothing
-    end
+    @eval PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend}) =
+        gr_print(io, $fmt, (plt,), $fmt == "png" ? plt[:dpi] / DPI : 1)
 end
+
+PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts)
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline

@@ -670,3 +670,17 @@ end
         @test layout(plot3d(1:3, 1:3, 1:3; ticks = :native, zflip = true))[:scene][:zaxis][:autorange] == "reversed"
     end
 end
+
+@testset "Plotly draws ln and log2 axes as log axes" begin
+    with(:plotly) do
+        for (scale, base) in ((:ln, ℯ), (:log2, 2))
+            pl = plot([1, base^4], [1, base^4]; scale, lims = (1, base^4), annotations = (base, base, "a"))
+            lay = PlotsBase.plotly_layout(pl)
+            for ax in (lay[:xaxis], lay[:yaxis])
+                @test ax[:type] == "log"
+                @test collect(ax[:range]) ≈ [0, 4log10(base)]
+            end
+            @test lay[:annotations][end][:x] ≈ log10(base)
+        end
+    end
+end

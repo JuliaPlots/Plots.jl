@@ -50,6 +50,10 @@ end
     plot!(pl, plot_title = "My new title")
     @test pl[:plot_title] == "My new title"
     @test pl[:plot_titleindex] == 5
+
+    # the strip of the title is part of the outside of the plot
+    pl = plot(1:3; plot_title = "T", plot_xlabel = "x", background_color_outside = :yellow)
+    @test all(sp -> sp[:background_color_inside] == RGBA(colorant"yellow"), pl.subplots[2:3])
 end
 
 @testset "Plot x and y labels" begin
@@ -176,6 +180,11 @@ end
         @test plot(rand(3, 2); layout = wl).layout.widths[1] == 0.3PlotsBase.pct
     end
     @test all(c -> c isa PlotsBase.EmptyLayout, l.grid)
+end
+
+@testset "a whole length in curly brackets" begin
+    pl = plot(plot(1:2), plot(1:2); layout = @layout([a{1w}; b]))
+    @test pl.layout.widths == [1.0PlotsBase.pct]
 end
 
 @testset "Allowed grid widths/heights" begin
@@ -519,4 +528,16 @@ end
     pl = plot!(p1, p2; palette = :Dark2)
     plot!(pl, 3:-1:1; subplot = 2)
     @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
+end
+
+@testset "layouts interpolated into @layout (#3280)" begin
+    tree(l) = l isa PlotsBase.GridLayout ? (size(l), l.widths, l.heights, map(tree, l.grid)) : nothing
+    layoutof(l) = plot(rand(2, PlotsBase.layout_attrs(l)[2]); layout = l).layout
+
+    l1 = @layout [grid(2, 3) a{0.25h}]
+    l2 = @layout [b{0.25w}; $l1]
+    @test length(plot(rand(2, 8); layout = l2).subplots) == 8
+    @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
 end
