@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
+  error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
+  `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
 - `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
   `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
   (#5525)
@@ -179,6 +182,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
+  a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -373,6 +378,9 @@
   `cornerplot` of a matrix threw (#5524)
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
+- GR backend: `contourf` and its colorbar draw the lowest and highest of the given `levels` as edges when `z` and the
+  color limits reach beyond them, as `4` of `levels = [4, 8, 12]` with `z` from 2 to 18, where the outer levels were
+  replaced by the extremes of `z` (#2266)
 - StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
   `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
