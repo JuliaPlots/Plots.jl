@@ -276,6 +276,8 @@
   projection, where the hidden faces covered them
 - `plot(p1, p2; plot_title = "t")` keeps the `plot_title` of each plot above it, within the new one, where only one of
   the titles was shown (#2689)
+- A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
+  `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
@@ -285,22 +287,29 @@
   where it showed their dollars or, with a command such as `\times`, drew none
 - a `palette` colors the levels of a `contour`, `contour3d`, `heatmap` or `surface` as categories, as on GR, where
   PGFPlotsX failed on these and PythonPlot on contours
+- StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
+  where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
   densities at the edges took them too
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
+- GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
   gradient.
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- StatsPlots: `groupedbar` with a `group` keeps the error bars of a matrix `y` with their bars when `yerror` is a matrix
+  of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
   `:scientific` set how they are written, where they were always written by matplotlib (#1595)
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
   colored by log z while the colorbar was linear
 - GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
+- StatsPlots: `errorline` with `errortype = :sem` divides by the square root of the number of values at each `x`,
+  where `NaN` values were counted, which made the error too small
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
@@ -312,6 +321,8 @@
   where it showed `1000` (#2717)
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
+- A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
+  ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
 - PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
   a png or svg compiles less, where only html was precompiled (#6300)
 - PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it
@@ -319,6 +330,10 @@
 - GraphRecipes: `graphplot` draws each edge of a `Multigraph` or `DiMultigraph` (Multigraphs.jl) as many times as its
   multiplicity, where the repeated edges were drawn once (#5250)
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
+- `ticks = n` stays within limits which are not expanded to the ticks, as those of `xlims = (-3, 3)`, a colorbar or a
+  polar radius, with fewer than `n` ticks if need be, where ticks outside them were returned and GR drew their labels
+- `ticks = n` takes round ticks within the limits when `n` of them fit there, as `[0, 5, 10]` for `xticks = 3` on
+  `plot(sin, 0, 10)`, where the limits were widened to `(-20, 20)` (#4632)
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
 - GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
@@ -331,12 +346,16 @@
   cells took the default gradient
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it
   colored up to it, as on Plotly, where a hole of 2x2 cells was left (#2857)
+- StatsPlots: `errorline` with `errortype = :percentile` leaves a gap at an `x` whose values are all `NaN`, as with
+  `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
 - PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
   and pushed a colorbar under the next subplot (#2424)
 - A matrix `alpha` of the size of the `z` of a `heatmap` gives each cell its own opacity on GR and PythonPlot, where it
   was sliced by column. PGFPlotsX and Plotly draw the cells opaque, where Plotly threw (#3865)
+- `extra_kwargs` given to `plot!` without data reach the plot or the subplots, and a new series keeps those of a
+  subplot, where both were lost (#2741)
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
