@@ -953,6 +953,15 @@ end
     end
 end
 
+@testset "GR mirrors the columns of an image with `xflip`" begin
+    with(:gr) do
+        img = [RGB(1, 0, 0) RGB(0, 1, 0) RGB(0, 0, 1); RGB(0, 0, 0) RGB(1, 1, 1) RGB(1, 1, 0)]
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (framestyle = :none, legend = false)
+        @test png(plot(img; xflip = true, kw...)) == png(plot(img[:, end:-1:1]; kw...))
+    end
+end
+
 @testset "GR leaves room between the lines of a legend of math labels (#4787)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

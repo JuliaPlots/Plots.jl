@@ -24,6 +24,10 @@
   The other backends keep the values, with a warning (#4531)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
+- `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
+  `size = (800, :auto)` or `(:auto, 400)` fit one side only. With an `aspect_ratio` the automatic side follows the
+  shape of the plot area, where the size had to be picked by hand, and many subplots at the default size left almost
+  no room to draw in. The frames of an animation still need a `size` in numbers (#4046, #1238)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
 - `plot_xlabel` and `plot_ylabel` add a label below and left of the subplots, as `plot_title` adds one above them, with
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
@@ -203,8 +207,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
-  circle with `ylims` and ignored the lower limit
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
@@ -322,6 +324,8 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
+  circle with `ylims` and ignored the lower limit
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
@@ -490,12 +494,17 @@
   (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
+- GraphRecipes: opposite curved edges between two nodes one above the other bow to different sides, and the limits
+  take in all the curves of several edges between two nodes, where the two edges were drawn on top of each other and the
+  outer edges and large self edges were cut off (#5332)
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)
+- With `permute`, an axis attribute of a later series, as `xflip` or `ylabel`, leaves that of the other axis, where it
+  reset it to its default
 - A `shape` in 3d given a vector, as `fill_z` or `fillcolor`, takes a value of it for each polygon, as in 2d, where its
   triangles took one each, so the polygons came out in several colors or the plot threw a `BoundsError`
 - GR, PythonPlot and PGFPlotsX backends: `mesh3d` and `shape3d` with a gradient color, as `c = :viridis`, take one
@@ -512,6 +521,9 @@
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
   `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
   of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
+- `permute = (:x, :y)` transposes a matrix `z`, along with the colors of an image, the `fill_z` of a surface and the
+  matrix `alpha` of a heatmap, where only `x` and `y` were swapped, so that the cells stayed in place and a matrix that
+  is not square threw an `ArgumentError`
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
