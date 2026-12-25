@@ -2,6 +2,7 @@
 # or `import RecipesBase` to test that macros do not depend on the
 # namespace of the enclosing scope.
 import RecipesBase as RB
+using REPL
 using StableRNGs
 using Test
 
@@ -327,4 +328,34 @@ RB.@userplot MyPlot
     m = MyPlot(:my_arg)
     @test m.args ≡ :my_arg
     @test_throws "uppercase letter" RB._userplot(:myplot)
+end
+
+module Completed
+    import RecipesBase as RB
+    import RecipesBase: plot, plot!
+    struct Orbit end
+    const orbit = Orbit()
+    RB.@recipe f(::Orbit, n::Int = 1) = [n]
+    RB.@recipe f(::Type{Orbit}, ::Orbit) = [1]
+    RB.@recipe f(::Type{Val{:orbit}}, x, y, z) = ()
+end
+
+@testset "REPL completion of recipes" begin
+    function completions(str)
+        ret = REPL.REPLCompletions.completions(str, ncodeunits(str), Completed)[1]
+        return map(REPL.REPLCompletions.completion_text, ret)
+    end
+    orbits(str) = filter(contains("Orbit"), completions(str))
+
+    for str in ("plot(", "plot(orbit, ", "plot(Orbit(), "), name in ("plot", "plot!")
+        sigs = orbits(replace(str, "plot" => name))
+        # one method for each number of arguments, and neither the type nor the series recipe
+        @test length(sigs) == 2
+        @test all(startswith("$name(::"), sigs)
+    end
+    @test only(orbits("plot(orbit, 2, ")) |> contains("n::Int")
+    @test isempty(orbits("plot(1.5, "))
+    @test isempty(orbits("sin("))
+    @test !any(contains("apply_recipe"), completions("plot("))
+    @test !any(contains("__RecipesBasePrecompileType"), completions("plot("))
 end
