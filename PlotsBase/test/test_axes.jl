@@ -111,6 +111,28 @@ end
         @test all(amin .≤ ticks .≤ amax)
     end
 
+    # round ticks within the limits are preferred to wider limits (#4632)
+    for n in 2:6
+        pl = plot(sin, 0, 10; xticks = n)
+        @test PlotsBase.xlims(pl) == PlotsBase.xlims(plot(sin, 0, 10))
+        @test length(first(PlotsBase.get_ticks(pl[1], :x))) == n
+    end
+    # asking whether such ticks exist does not warn
+    @test_logs foreach(n -> PlotsBase.Ticks.optimize_int_ticks(-3.33, 3.33, n), 2:10)
+
+    # limits which are not expanded keep the ticks within them, fewer if `n` do not fit
+    inside(t, (lo, hi)) = !isempty(t) && all(lo .≤ t .≤ hi)
+    for n in 2:8, lims in ((-3, 3), (0.1, 0.9), (0, :auto))
+        pl = plot(sin, -π, π; xticks = n, xlims = lims)
+        ticks, labels = PlotsBase.get_ticks(pl[1], :x)
+        @test inside(ticks, PlotsBase.xlims(pl)) && length(labels) == length(ticks) ≤ n
+    end
+    @test first(PlotsBase.get_ticks(plot(sin, 0, 10; xticks = 4, xlims = (0, 10))[1], :x)) == [0, 3, 6, 9]
+    pl = heatmap(reshape(range(-3, 3, 9), 3, 3); colorbar_ticks = 5)
+    @test inside(first(PlotsBase.get_colorbar_ticks(pl[1])), PlotsBase.get_clims(pl[1]))
+    pl = plot(range(0, 2π, 50), range(-3, 3, 50); proj = :polar, yticks = 5)
+    @test inside(first(PlotsBase.get_ticks(pl[1], :y)), PlotsBase.ylims(pl))
+
     # user limits win over the tick count, `limits_modifiers = :none` does not
     pl = plot(sin, -π, π; xticks = 5, xlims = (-3, 3))
     @test PlotsBase.xlims(pl) == (-3, 3)

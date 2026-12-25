@@ -196,6 +196,25 @@ end
     end
 end
 
+@testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        θ = 0:0.1:2π
+        for side in (:right, :left, :top, :bottom)
+            polar = scatter(θ, sin.(θ); proj = :polar, marker_z = θ, colorbar = side)
+            pl = plot(polar, plot(1:3))
+            sprint(show, MIME("image/png"), pl)
+            box(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+            x, y, w, h = box(pl[1].o)
+            cx, cy, cw, ch = box(pl[1].attr[:cbar_ax])
+            # the bar is as long as the circle, on its side of it
+            along = side in (:top, :bottom) ? (cx, cw, x, w) : (cy, ch, y, h)
+            gap = (right = cx - x - w, left = x - cx - cw, top = cy - y - h, bottom = y - cy - ch)[side]
+            @test along[1] ≈ along[3] && along[2] ≈ along[4]
+            @test 0 < gap < 0.15
+        end
+    end
+end
+
 @testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
     with(:gr) do
         function fill(fr)
@@ -2066,6 +2085,29 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "GR fits an aspect ratio beside the colorbar (#2424)" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x = range(-2, 2; length = 30)
+        z = [a^2 + b^2 for b in x, a in x]
+        for f in (contour, heatmap), side in (:right, :left, :top, :bottom)
+            pl = plot(f(x, x, z; aspect_ratio = 1, colorbar = side), plot(1:3); size = (800, 400))
+            PlotsBase.prepare_output(pl)
+            w, h = pl[:size] .* PlotsBase.px
+            canvas = GRExt.GRViewport(0.0, 1.0, 0.0, h / w)
+            vp(sp) = first(GRExt.gr_plotarea_viewport(sp, w, h, canvas))
+            area = GRExt.gr_viewport_from_bbox(pl[1], PlotsBase.plotarea(pl[1]), w, h, canvas)
+            GRExt.gr_update_viewport_cbar!(area, pl[1])
+            drawn = vp(pl[1])
+            corners(v) = [v.xmin, v.xmax, v.ymin, v.ymax]
+            @test corners(drawn) ≈ corners(area)
+            side in (:right, :left) && @test corners(drawn)[3:4] ≈ corners(vp(pl[2]))[3:4]
+            dx, dy = -(-(PlotsBase.xlims(pl[1])...)), -(-(PlotsBase.ylims(pl[1])...))
+            @test dx / dy ≈ (drawn.xmax - drawn.xmin) / (drawn.ymax - drawn.ymin)
+        end
     end
 end
 

@@ -1546,6 +1546,7 @@ function plotly_colorbar_hack(series::Series, plotattributes_base::KW, sym::Symb
         # plotly takes the colorbar of a scatter trace from its marker
         :colorbar => plotattributes_base[:colorbar],
     )
+    plotly_polar!(plotattributes_out, series)
     return plotattributes_out
 end
 

@@ -52,6 +52,17 @@ with(:gr) do
     end
 end
 
+@testset "GR writes eps at the size of the pdf (#649)" begin
+    with(:gr) do
+        io = IOBuffer()
+        PlotsBase.eps(plot(1:3; size = (600, 400)), io)
+        s = String(take!(io))
+        @test startswith(s, "%!PS")
+        box = parse.(Int, split(match(r"%%BoundingBox: (.*)", s)[1]))
+        @test box[3:4] - box[1:2] == [600, 400]
+    end
+end
+
 with(:unicodeplots) do
     @test_save :txt
     UnicodePlots = PlotsBase.get_backend_module(:UnicodePlots)[1].UnicodePlots
@@ -239,4 +250,22 @@ end
 @testset "a backend without `_display` warns" begin
     pl = with(() -> plot(1:3), :gr)
     @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
+end
+
+struct ShownPlots <: AbstractDisplay
+    plots::Vector{Any}
+end
+Base.display(d::ShownPlots, plt::PlotsBase.Plot) = push!(d.plots, plt)
+
+@testset "`show = :inline` displays the plot without IJulia (#4494)" begin
+    d = ShownPlots([])
+    pushdisplay(d)
+    try
+        for show in (:inline, :ijulia)
+            pl = plot(1:3; show)
+            @test pop!(d.plots) === pl
+        end
+    finally
+        popdisplay(d)
+    end
 end

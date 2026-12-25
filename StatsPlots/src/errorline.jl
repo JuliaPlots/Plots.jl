@@ -14,12 +14,17 @@
         The second dimension is treated as the repeated observations and error is computed along this dimension. If the
         matrix has a 3rd dimension this is treated as a new group.
 
+    y (vector) - one value per element of x. Values with the same x are the repeated observations, so that long form
+        data can be passed, with `group` for more than one line. The number of observations may differ between x.
+
     error_style (`Symbol` - *:ribbon*, :stick, :plume) - determines whether to use a ribbon style or stick style error
      representation.
 
-    centertype (symbol - *:mean* or :median) - which approach to use to represent the central value of y at each x-value.
+    centertype (symbol - *:mean* or :median, or a function) - which approach to use to represent the central value of y at
+        each x-value. A function, such as `maximum`, is given the values at one x without the `NaN`s.
 
-    errortype (symbol - *:std*, :sem, :percentile) - which error metric to use to show the distribution of y at each x-value.
+    errortype (symbol - *:std*, :sem, :percentile, or a function) - which error metric to use to show the distribution of y
+        at each x-value. A function is given the same values as for `centertype` and returns one number, the error above and below.
 
     percentiles (Vector{Int64} *[25, 75]*) - if using errortype ≡ :percentile then which percentiles to use as bounds.
 
@@ -46,14 +51,30 @@ end
 
 y = reshape(1:100, 10, 10);
 errorline(1:10, y)
+
+# long form, with any statistic
+using StatsBase
+errorline(repeat(1:10, 10), vec(y); centertype = median, errortype = iqr)
 ```
 """
 errorline
 
+# `f` of the values which are not `NaN`, if there are any
+skipping_nan(f) = v -> (w = filter(!isnan, v); isempty(w) ? NaN : f(w))
+
+# one row per unique `x`, the shorter ones padded with `NaN`
+function repeats_to_matrix(x, y)
+    xs = sort!(unique(x))
+    row = Dict(zip(xs, eachindex(xs)))
+    values = [Float64[] for _ in xs]
+    foreach((xi, yi) -> push!(values[row[xi]], yi), x, y)
+    return xs, [get(v, j, NaN) for v in values, j in 1:maximum(length, values)]
+end
+
 function compute_error(
         y::AbstractMatrix,
-        centertype::Symbol,
-        errortype::Symbol,
+        centertype::Union{Symbol, Function},
+        errortype::Union{Symbol, Function},
         percentiles::AbstractVector,
     )
     y_central = fill(NaN, size(y, 1))
@@ -67,6 +88,8 @@ function compute_error(
         mapslices(NaNMath.mean, y, dims = 2)
     elseif centertype ≡ :median
         mapslices(NaNMath.median, y, dims = 2)
+    elseif centertype isa Function
+        mapslices(skipping_nan(centertype), y, dims = 2)
     else
         error("Invalid center type. Valid symbols include :mean or :median")
     end
@@ -75,7 +98,7 @@ function compute_error(
     if errortype ≡ :std || errortype ≡ :sem
         y_error = mapslices(NaNMath.std, y, dims = 2)
         if errortype ≡ :sem
-            y_error = y_error ./ sqrt(size(y, 2))
+            y_error = y_error ./ sqrt.(count(!isnan, y, dims = 2))
         end
 
     elseif errortype ≡ :percentile
@@ -84,6 +107,7 @@ function compute_error(
         if any(isnan.(y)) # NaNMath does not have a percentile function so have to go via StatsBase
             for i in axes(y, 1)
                 yi = y[i, .!isnan.(y[i, :])]
+                isempty(yi) && continue
                 y_lower[i] = percentile(yi, percentiles[1])
                 y_upper[i] = percentile(yi, percentiles[2])
             end
@@ -93,6 +117,8 @@ function compute_error(
         end
 
         y_error = (y_central .- y_lower, y_upper .- y_central) # Difference from center value
+    elseif errortype isa Function
+        y_error = mapslices(skipping_nan(errortype), y, dims = 2)
     else
         error("Invalid error type. Valid symbols include :std, :sem, :percentile")
     end
@@ -113,6 +139,7 @@ end
         numsecondarylines = 100,
         secondarylinewidth = 1,
     )
+    group_number = 1
     if length(e.args) == 1  # If only one input is given assume it is y-values in the form [x,obs]
         y = e.args[1]
         x = 1:size(y, 1)
@@ -131,6 +158,21 @@ end
             error(
                 "When passing a 3 dimensional matrix as y, the axes must be [x, repeat, group]",
             )
+        end
+
+        if y isa AbstractVector
+            # `group` runs this recipe once per group, with the rows of that group in `idxfilter`
+            idx = get(plotattributes, :idxfilter, nothing)
+            groups = idx ≡ nothing ? [eachindex(x)] :
+                RecipesPipeline._extract_group_attributes(plotattributes[:group]).group_indices
+            if !all(i -> allunique(x[i]), groups)
+                if idx ≢ nothing
+                    group_number = findfirst(==(idx), groups)
+                    x, y = x[idx], y[idx]
+                    delete!(plotattributes, :idxfilter)
+                end
+                x, y = repeats_to_matrix(x, y)
+            end
         end
     end
 
@@ -159,10 +201,12 @@ end
             end
         end
         # Start at next index and allow wrapping of indices
-        gsi_counter += 1
+        gsi_counter += group_number
         idx = (gsi_counter:(gsi_counter + size(y, 3))) .% length(palette(color_palette))
         idx[findall(x -> x == 0, idx)] .= length(palette(color_palette))
         groupcolor = palette(color_palette)[idx]
+    elseif group_number > 1
+        groupcolor = [_cycle(groupcolor, group_number)]
     end
 
     if errorstyle ≡ :plume && numsecondarylines > size(y, 2) # Override numsecondarylines

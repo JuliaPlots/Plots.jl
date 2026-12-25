@@ -30,7 +30,7 @@ const _arg_desc = KW(
         Default is :auto (the Freedman-Diaconis rule). For histogram-types, defines the approximate number of bins to aim for, or the auto-binning algorithm to use (:sturges, :sqrt, :rice, :scott or :fd).
         For fine-grained control pass a Vector of break values, e.g. `range(minimum(x), stop = maximum(x), length = 25)`.""",
     ),
-    :smooth => (Bool, "Add a regression line ?"),
+    :smooth => (Union{Bool, Function}, "`true` adds a linear regression line, fitted on the scales of the axes. A function `(x, y) -> f` draws the curve of `f` over the range of the data instead, as `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl. It gets the finite data as numbers (dates too), and `f` is called with one `x` at a time."),
     :group => (AVec, "Data is split into a separate series, one for each unique value in `group`."),
     :x => (Any, "Input data (first dimension)."),
     :y => (Any, "Input data (second dimension)."),
@@ -221,7 +221,7 @@ const _arg_desc = KW(
         `:auto` leaves them to the data.
         To round or symmetrize the limits, or to widen limits given explicitly, use `limits_modifiers`.""",
     ),
-    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
+    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), the number of ticks, `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
     :scale => (Symbol, "Scale of the axis. Choose from $(Commons._all_scales)."),
     :rotation => (Real, "Degrees rotation of tick labels."),
     :flip => (Bool, "Should we flip (reverse) the axis ?"),
