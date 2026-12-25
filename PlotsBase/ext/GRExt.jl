@@ -633,15 +633,13 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
 
+    color(axis) = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
+
     # draw angular grid
     if xaxis[:grid]
-        gr_set_line(
-            xaxis[:gridlinewidth],
-            xaxis[:gridstyle],
-            xaxis[:foreground_color_grid],
-            sp,
-        )
-        gr_set_transparency(xaxis[:foreground_color_grid], xaxis[:gridalpha])
+        c = color(xaxis)
+        gr_set_line(xaxis[:gridlinewidth], xaxis[:gridstyle], c, sp)
+        gr_set_transparency(c)
         for i in eachindex(θ)
             GR.polyline([sinf[i], 0], [cosf[i], 0])
         end
@@ -649,13 +647,9 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
 
     # draw radial grid
     if yaxis[:grid]
-        gr_set_line(
-            yaxis[:gridlinewidth],
-            yaxis[:gridstyle],
-            yaxis[:foreground_color_grid],
-            sp,
-        )
-        gr_set_transparency(yaxis[:foreground_color_grid], yaxis[:gridalpha])
+        c = color(yaxis)
+        gr_set_line(yaxis[:gridlinewidth], yaxis[:gridstyle], c, sp)
+        gr_set_transparency(c)
         for i in eachindex(rtick_values)
             r = (rtick_values[i] - rmin) / (rmax - rmin)
             (r ≤ 1 && r ≥ 0) && GR.drawarc(-r, r, -r, r, 0, 359)
@@ -2368,25 +2362,17 @@ end
 
 gr_draw_grid(sp, axis, segments, func = gr_polyline) =
 if axis[:grid]
-    gr_set_line(
-        axis[:gridlinewidth],
-        axis[:gridstyle],
-        axis[:foreground_color_grid],
-        sp,
-    )
-    gr_set_transparency(axis[:foreground_color_grid], axis[:gridalpha])
+    c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
+    gr_set_line(axis[:gridlinewidth], axis[:gridstyle], c, sp)
+    gr_set_transparency(c)
     func(coords(segments)...)
 end
 
 gr_draw_minorgrid(sp, axis, segments, func = gr_polyline) =
 if axis[:minorgrid]
-    gr_set_line(
-        axis[:minorgridlinewidth],
-        axis[:minorgridstyle],
-        axis[:foreground_color_minor_grid],
-        sp,
-    )
-    gr_set_transparency(axis[:foreground_color_minor_grid], axis[:minorgridalpha])
+    c = PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha])
+    gr_set_line(axis[:minorgridlinewidth], axis[:minorgridstyle], c, sp)
+    gr_set_transparency(c)
     func(coords(segments)...)
 end
 
@@ -2415,11 +2401,10 @@ gr_draw_ticks(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
     w = gr_axis_line_width(axis, :tick_line_width)
     if sp[:framestyle] in (:zerolines, :grid)
-        gr_set_line(w, :solid, axis[:foreground_color_grid], sp)
-        gr_set_transparency(
-            axis[:foreground_color_grid],
-            axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0,
-        )
+        α = axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0
+        c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], α)
+        gr_set_line(w, :solid, c, sp)
+        gr_set_transparency(c)
     else
         gr_set_line(w, :solid, axis[:foreground_color_axis], sp)
     end

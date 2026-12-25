@@ -1677,6 +1677,33 @@ end
     end
 end
 
+@testset "the grid is opaque over an opaque background (#4940)" begin
+    opacities(s) = sort!(unique(m[1] for m in eachmatch(r"stroke-opacity:([\d.]+)", s)))
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        @test opacities(svg(plot(1:3; minorgrid = true))) == ["1"]
+        @test "0.1" in opacities(svg(plot(1:3; background_color = :transparent)))
+        @test "0.1" in opacities(svg(heatmap(rand(3, 3))))
+        @test opacities(svg(plot(0:0.1:2π, sin; proj = :polar, minorgrid = true))) == ["1"]
+    end
+    with(:pythonplot) do
+        pl = plot(1:3)
+        png(pl, tempname())
+        line = pl[1].o.xaxis.get_gridlines()[0]
+        @test PythonPlot.pyconvert(Float64, line.get_alpha()) == 1
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_color())[1:3] ≈ fill(0.9, 3)
+    end
+    with(:pgfplotsx) do
+        tex = String(repr("application/x-tex", plot(1:3; minorgrid = true)))
+        grids = [m[1] for m in eachmatch(r"grid style=\{color=\{[^}]*\}, draw opacity=\{([\d.]+)\}", tex)]
+        @test length(grids) == 4 && all(==("1.0"), grids)
+    end
+    Sys.isunix() && with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(1:3))
+        @test layout[:xaxis][:gridcolor] == "rgba(230, 230, 230, 1.000)"
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))

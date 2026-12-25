@@ -1924,8 +1924,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "$(letter)ticklabel style" => pgfx_get_ticklabel_style(sp, axis),
             "$letter grid style" => pgfx_linestyle(
                 pgfx_thickness_scaling(sp) * axis[:gridlinewidth],
-                axis[:foreground_color_grid],
-                axis[:gridalpha],
+                PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha]),
+                nothing,
                 axis[:gridstyle],
             ),
         )
@@ -1946,8 +1946,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                     "grid" => axis[:minorgrid] ? "major" : "none",
                     "$letter grid style" => pgfx_linestyle(
                         pgfx_thickness_scaling(sp) * axis[:minorgridlinewidth],
-                        axis[:foreground_color_minor_grid],
-                        axis[:minorgridalpha],
+                        PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                        nothing,
                         axis[:minorgridstyle],
                     ),
                     if length(minor_ticks) > 0
