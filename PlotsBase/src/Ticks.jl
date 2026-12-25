@@ -3,6 +3,7 @@ module Ticks
 export _has_ticks, _transform_ticks, get_minor_ticks, optimize_int_ticks
 export no_minor_intervals, num_minor_intervals, ticks_type
 
+using Base.CoreLogging: NullLogger, with_logger
 using PlotUtils: optimize_ticks
 using ..Commons
 using ..Dates
@@ -24,6 +25,37 @@ function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
 end
 
+# the `(min, ideal, max)` numbers of ticks of `ticks = (min = ..., max = ..., ideal = ...)` or `ticks = (exact = ...,)`
+function tick_counts(ticks::NamedTuple, scale)
+    fail(why) = throw(ArgumentError("`ticks = $ticks`: $why"))
+    !isempty(ticks) && keys(ticks) ⊆ (:min, :max, :ideal, :exact) && all(v -> v isa Integer && v ≥ 0, ticks) ||
+        fail("give `min`, `max`, `ideal` or `exact` as nonnegative integers")
+    if haskey(ticks, :exact)
+        length(ticks) == 1 || fail("`exact` cannot be combined with `min`, `max` or `ideal`")
+        n = Int(ticks.exact)
+        return n, n, n
+    end
+    lo, ideal, hi = map(k -> haskey(ticks, k) ? Int(ticks[k]) : nothing, (:min, :ideal, :max))
+    issorted(filter(!isnothing, [lo, ideal, hi])) || fail("`min ≤ ideal ≤ max` is required")
+    lo = something(lo, min(scale ∈ _log_scales ? 2 : 4, cld(something(hi, 8), 2), something(ideal, 8)))
+    hi = something(hi, max(8, 2lo, something(ideal, 0) + 3))
+    return lo, something(ideal, clamp(5, lo, hi)), hi
+end
+
+# round ticks within `smin, smax` if a number of them in `lo:hi` fits, else `ideal` evenly spaced ones
+function optimize_counted_ticks(smin, smax, lo, ideal, hi; scale = :identity)
+    # a log axis with a limit at 0 has no span to place ticks in
+    isfinite(smin) && isfinite(smax) || return ideal == 0 ? Float64[] : [smin, smax]
+    ideal < 2 && return first(optimize_int_ticks(smin, smax, ideal; scale))
+    lo = max(lo, 2)
+    # without such ticks, `optimize_ticks` warns and returns others
+    ticks, = with_logger(NullLogger()) do
+        optimize_ticks(smin, smax; k_min = lo, k_max = hi, k_ideal = ideal, scale)
+    end
+    fits = lo ≤ length(ticks) ≤ hi && all(t -> smin ≤ t ≤ smax, ticks)
+    return fits ? ticks : collect(range(smin, smax, ideal))
+end
+
 ticks_type(ticks::AVec{<:Real}) = :ticks  # COV_EXCL_LINE
 ticks_type(ticks::AVec{<:AbstractString}) = :labels  # COV_EXCL_LINE
 ticks_type(ticks::Tuple{<:Union{AVec, Tuple}, <:Union{AVec, Tuple}}) = :ticks_and_labels  # COV_EXCL_LINE
@@ -43,6 +75,7 @@ _has_ticks(v::AVec) = !isempty(v)
 _has_ticks(t::Tuple{AVec, AVec}) = !isempty(t[1])
 _has_ticks(s::Symbol) = s ≢ :none
 _has_ticks(b::Bool) = b
+_has_ticks(t::NamedTuple) = !any(k -> get(t, k, 1) == 0, (:max, :ideal, :exact))
 _has_ticks(::Nothing) = false  # COV_EXCL_LINE
 _has_ticks(::Any) = true  # COV_EXCL_LINE
 
