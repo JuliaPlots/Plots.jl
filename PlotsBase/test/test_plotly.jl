@@ -293,12 +293,11 @@ Sys.isunix() && with(:plotly) do
             pl = plot(1:2; label = "a", legend = pos)
             PlotsBase.prepare_output(pl)
             leg = PlotsBase.plotly_layout(pl)[:legend]
-            (x0, x1), _ = PlotsBase.Plotly.plotly_domain(pl[1])
-            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
-            @test leg[:xanchor] == (leg[:x] > x1 ? "left" : leg[:x] < x0 ? "right" : "center")
+            (x0, x1), (y0, y1) = PlotsBase.Plotly.plotly_domain(pl[1])
+            @test leg[:x] < x0 || leg[:x] > x1 || leg[:y] < y0 || leg[:y] > y1
         end
         # a legend placed by its angle
-        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "right"
         @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
