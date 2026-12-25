@@ -409,6 +409,8 @@
   stayed linear (#6171)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
+- `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
+- `test_examples` works with only `Plots` installed, where it needed `PlotsBase` and `Random` too (#6438)
 - Gaston backend: the debug mode prints the settings and plot lines of each subplot, where it threw a `FieldError`
   (#6171)
 - `set_default_backend!(:plotly)` sets the default backend, where it warned that the package `nothing` is not
@@ -435,6 +437,8 @@
   PGFPlotsX backend, and drawn at the top right by GR and PythonPlot, where it threw an error
 - GR backend: the legend key of a dashed, dotted or dash-dotted line thicker than 2 is drawn 2 wide, so its dashes show,
   where GR's dashes, which grow with the width, made it look solid (#4892)
+- The PlotlyJS window opens with the plot at its `size` and the plot follows the window when that is resized, where
+  the plot kept its size (#1074)
 - PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
   where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
@@ -468,10 +472,10 @@
   Colorbar ticks beyond the bar are left out, where they widened it with blank space (#2266)
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
-- GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
-  pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - PythonPlot backend: with `colorbar_scale = :log10`, shapes, `fillrange` areas and `mesh3d` faces colored by `fill_z`
   match the colorbar, as do the legend keys of these and of `line_z` lines, where they were colored on a linear scale
+- GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
+  pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or
   `RGBA(1, 0, 0, 0.3)`, draws its stroke with its own alpha, as PythonPlot does, where the whole marker took the alpha
   of the fill. `markercolor = :transparent` gives an open marker, where nothing was drawn (#4616)
