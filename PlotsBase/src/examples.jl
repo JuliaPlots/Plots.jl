@@ -1440,8 +1440,9 @@ function test_examples(
     Base.eval(
         m, quote
             # COV_EXCL_START
-            using Random
-            using PlotsBase
+            # bound here, since they may not be in the environment of the user
+            const Random, PlotsBase = $Random, $PlotsBase
+            using .Random, .PlotsBase
             PlotsBase.Commons.debug!($debug)
             backend($(QuoteNode(pkgname)))
             rng = $rng

@@ -8,6 +8,8 @@ import RecipesPipeline: _prepare_series_data, _apply_type_recipe
 import RecipesBase
 import RecipesBase: @recipe
 
+println('='^20 * " RecipesPipeline " * '='^20)
+
 @testset "DefaultsDict" begin
     dd = DefaultsDict(Dict(:foo => 1, :bar => missing), Dict(:foo => nothing, :baz => 'x'))
 

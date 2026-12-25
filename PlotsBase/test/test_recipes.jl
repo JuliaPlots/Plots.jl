@@ -171,6 +171,30 @@ end
     @test pl[1][2][:y] ≈ [1, 4] && pl[2][2][:y] ≈ [1, 16]
     @test_throws "2d data only" plot3d(1:5, 1:5, 1:5; smooth = true)
     @test plot([1, 2, 3], [2, 4, 6]; smooth = true)[1][2][:y] ≈ [2, 6]
+    # a function as `smooth` fits the curve drawn over the range of the data (#5525)
+    seen = []
+    square(x, y) = (push!(seen, (x, y)); t -> t^2)
+    s = plot([3, 1, NaN, 2, 4, 5], [9, 1, 4, missing, 16, NaN]; smooth = square)[1][2]
+    @test only(seen) == ([3.0, 1.0, 4.0], [9.0, 1.0, 16.0])
+    @test issorted(s[:x]) && extrema(s[:x]) == (1, 4) && s[:y] == s[:x] .^ 2
+    # it gets the data itself, and on a log axis is sampled evenly along it
+    empty!(seen)
+    s = plot([3, 30, 300], [1, 2, 3]; smooth = square, xscale = :log10)[1][2]
+    @test only(seen)[1] == [3, 30, 300]
+    @test extrema(s[:x]) == (3, 300) && all(≈(s[:x][2] / s[:x][1]), s[:x][2:end] ./ s[:x][1:(end - 1)])
+    empty!(seen)
+    plot([-1, 1, 10], [1, 2, 3]; smooth = square, xscale = :log10)
+    @test only(seen) == ([1, 10], [2, 3])
+    @test added(plot(y; smooth = [square false])) == [1]
+    pl = plot(y; smooth = [true square])
+    @test length(pl[1][2][:x]) == 2 && length(pl[1][4][:x]) == 200
+    empty!(seen)
+    pl = scatter(1:6, 1:6; group = [1, 2, 1, 2, 1, 2], smooth = square)
+    scatter!(pl, 7:9, 1:3; smooth = square)
+    @test first.(seen) == [[1, 3, 5], [2, 4, 6], [7, 8, 9]]
+    dates = Date(2020):Day(1):Date(2020, 1, 5)
+    s = plot(dates, 1:5; smooth = (x, y) -> t -> first(y))[1][2]
+    @test extrema(s[:x]) == Dates.value.((first(dates), last(dates)))
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]
     @test added(plot(y; yerror = [0.5 1])) == [1, 2]
@@ -635,6 +659,49 @@ end
     @test_throws ArgumentError heatmap(1:2, 1:3, z)
     with(:plotly) do
         @test_throws ArgumentError heatmap(1:2, 1:3, z)
+    end
+end
+
+@testset "Heatmap of long data (#5493)" begin
+    x, y = ["b", "a", "b", "a", "c"], [2, 1, 1, 2, 1]
+    s = heatmap(x, y, 1:5)[1][1]
+    @test isequal(s[:z].surf, [3.0 2.0 5.0; 1.0 4.0 NaN])
+    @test s[:x] == heatmap(["b", "a", "c"], 1:2, zeros(2, 3))[1][1][:x]
+    @test s[:y] == [1, 2]
+
+    # numbers in ascending order, rows without a position are left out
+    s = heatmap([3, 1, NaN, 1, 3], [20, 10, 10, 20, 10], 1:5)[1][1]
+    @test s[:x] == [1, 3] && s[:y] == [10, 20]
+    @test s[:z].surf == [2 5; 4 1]
+
+    D = PlotsBase.Dates
+    days = D.Date(2024, 1, 1) .+ D.Day.([1, 0, 1, 0])
+    s = heatmap(days, [1, 1, 2, 2], 1:4)[1][1]
+    @test s[:x] == D.value.(days[[2, 1]])
+    @test s[:z].surf == [2 1; 4 3]
+
+    # a matrix for each group
+    pl = heatmap([1, 2, 3, 4], [1, 1, 1, 1], 1:4; group = [1, 1, 2, 2])
+    @test [s[:z].surf for s in pl.series_list] == [[1 2], [3 4]]
+
+    @test_throws "more than one value at x = 1.0, y = 2.0" heatmap([1, 1], [2, 2], [3, 4])
+    @test_throws "a grid of 4000 × 4000 cells" heatmap(1:4000, 1:4000, 1:4000)
+end
+
+@testset "Contours and wireframes of long data (#5493)" begin
+    x, y = [2, 1, 3, 1, 3, 2], [1, 2, 1, 1, 2, 2]
+    z = 10 .* y .+ x
+    for f in (contour, contourf, wireframe)
+        s = f(x, y, z)[1][1]
+        @test s[:x] == [1, 2, 3] && s[:y] == [1, 2]
+        @test s[:z].surf == [11 12 13; 21 22 23]
+    end
+    lines(args...) = contour3d(args...)[1][1][:z]
+    @test isequal(lines(x, y, z), lines(1:3, 1:2, [11 12 13; 21 22 23]))
+    # points which fill no grid, or only part of one, are left as they are, as are surfaces
+    for (f, i) in ((contour, 1:5), (contour, [1, 1, 2, 3, 4, 5]), (wireframe, 1:5), (surface, 1:6))
+        s = f(x[i], y[i], z[i])[1][1]
+        @test s[:x] == x[i] && s[:z] == z[i]
     end
 end
 
