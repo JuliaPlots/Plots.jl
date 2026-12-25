@@ -105,6 +105,17 @@ plot!(xticks = ([0:π:2π;], ["0", "\\pi", "2\\pi"]))
 yticks!([-1:1:1;], ["min", "zero", "max"])
 ```
 
+##### Number of ticks
+`ticks = 5` asks for about 5 ticks, and a named tuple says how many there have to be, always within the limits:
+```julia
+plot(sin, 0, 10; xticks = (min = 6, max = 12))  # round ticks, from 6 to 12 of them
+plot(sin, 0, 10; xticks = (ideal = 10,))        # round ticks, preferably 10 of them
+plot(sin, 0, 10; yticks = (exact = 7,))         # 7 ticks
+```
+Any of `min`, `max` and `ideal` can be given together, and `max = 0` removes the ticks.
+When no round ticks fit, as `exact = 7` can ask, they are evenly spaced from one limit to the other.
+The same holds for `yticks`, `zticks` and `colorbar_ticks`.
+
 ##### `line`
 Set attributes corresponding to a series line, it aliases to `l`.
 The following are equivalent:
@@ -157,6 +168,9 @@ This is a collection of some notable arguments that are not well-known:
 ```julia
 scatter(y; thickness_scaling = 2)  # increases fontsizes and linewidth by factor 2, good for presentations and posters
 # if your backend does not support this, use the function `scalefontsizes(2)` that scales  the default fontsizes.
+
+# scale `fonts`, `lines` and `markers` on their own, on top of `thickness_scaling`
+scatter(y; scaling = (fonts = 1.2, lines = 2, markers = 1.5))
 
 scatter(y; ticks=:native)  # tells backends to calculate ticks by itself
 # good idea if you use interactive backends where you perform mouse zooming.

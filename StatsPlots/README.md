@@ -162,7 +162,7 @@ marginalkde(x, x+y)
 
 
 ## corrplot and cornerplot
-This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
+This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`, or a single color, as `markercolor = :black`, to color all points alike. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
 
 ```julia
 gr(size = (600, 500))
@@ -234,6 +234,14 @@ each time the plot is recreated. `mode = :none` keeps the dots along the center.
 
 
 ![violin2](https://user-images.githubusercontent.com/16589944/98538618-52ce9180-228b-11eb-83d2-6d7b7c89fd52.png)
+
+A raincloud plot is a half violin, a narrow box plot and a dot plot on the other side, here turned on their side with `permute`:
+
+```julia
+@df singers violin(string.(:VoicePart), :Height, side=:right, linewidth=0, permute=(:x, :y), legend=false)
+@df singers boxplot!(string.(:VoicePart), :Height, bar_width=0.15, fillalpha=0.75, outliers=false, permute=(:x, :y))
+@df singers dotplot!(string.(:VoicePart), :Height, side=:left, mode=:uniform, bar_width=0.6, marker=(2, 0.6, stroke(0)), permute=(:x, :y))
+```
 
 ---
 
@@ -318,6 +326,15 @@ bar!(dist, func=cdf, alpha=0.3)
 ```
 
 ![](https://cloud.githubusercontent.com/assets/933338/16718720/729b6fea-46f0-11e6-9bff-fdf2541ce305.png)
+
+A mixture is drawn as its components, each scaled by its weight, or as a whole with `components=false`:
+
+```julia
+mix = MixtureModel([Normal(0, 1), Normal(4, 2)], [0.2, 0.8])
+histogram(rand(mix, 10_000), normalize=true, linewidth=0, label="data")
+plot!(mix, linewidth=2)
+plot!(mix, components=false, linewidth=2, label="mixture")
+```
 
 ### Quantile-Quantile plots
 

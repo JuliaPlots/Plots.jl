@@ -217,6 +217,14 @@ end
         m = MixtureModel([Normal(0, 1), Normal(3, 1)])
         @test length(plot(m)[1].series_list) == 2  # one per component
         @test length(plot(m; components = false)[1].series_list) == 1
+
+        # the components are drawn with their weights
+        c, w = [Normal(0, 1), Normal(4, 2)], [0.2, 0.8]
+        ys(; kw...) = [s[:y] for s in plot(MixtureModel(c, w); kw...)[1].series_list]
+        @test maximum.(ys()) ≈ w .* pdf.(c, mean.(c)) rtol = 1.0e-2
+        @test last.(ys(func = cdf)) ≈ w rtol = 1.0e-3
+        @test last.(ys(func = ccdf)) ≈ [0, 0] atol = 1.0e-3
+        @test maximum(only(ys(components = false))) ≈ maximum(x -> pdf(MixtureModel(c, w), x), 0:0.01:4) rtol = 1.0e-2
         @test length(plot([Normal(), Poisson(3)])[1].series_list) == 2
     end
 end
@@ -693,10 +701,48 @@ end
         @test all(==(PlotsBase.mm), margins(corrplot(M)))
         @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
     end
+    # one color for all the points, rather than a gradient, github.com/JuliaPlots/Plots.jl/issues/5442
+    with(:gr) do
+        for f in (corrplot, cornerplot), color in (:steelblue, "#4682b4", PlotsBase.colorant"steelblue")
+            for pl in (f(M; markercolor = color), f(M; markercolor = color, group = rand(StableRNG(1), 1:2, 1_000)))
+                colors = [s[:markercolor] for sp in pl.subplots for s in sp.series_list if s[:seriestype] ≡ :scatter && length(s[:x]) > 100]
+                @test !isempty(colors) && all(==(PlotsBase.plot_color(:steelblue)), colors)
+            end
+        end
+        @test length(corrplot(M; markercolor = :black, colorbar = true).subplots) == 16
+    end
+
+    # `histpct = 0` leaves the histograms out, github.com/JuliaPlots/Plots.jl/issues/5491
+    with(:gr) do
+        for (compact, n) in ((false, 16), (true, 6))
+            pl = cornerplot(M; histpct = 0, compact, label = ["a", "b", "c", "d"])
+            @test length(pl.subplots) == n
+            @test all(sp -> sp.series_list[1][:seriestype] ≡ :scatter, pl.subplots)
+            @test pl[n][:xaxis][:guide] == (compact ? "c" : "d") && pl[n][:yaxis][:guide] == ""
+        end
+        pl = cornerplot(M[:, 1:2]; histpct = 0, compact = true)
+        @test only(pl.subplots).series_list[1][:x] == M[:, 1]
+    end
 
     # `@df` names the panels of a vector of columns
     pl = @df (a = M[:, 1], b = M[:, 2]) corrplot([:a, :b])
     @test (pl[1][:yaxis][:guide], pl[4][:xaxis][:guide]) == ("a", "b")
+end
+
+@testset "layout order (#2047)" begin
+    M = randn(StableRNG(1337), 100, 3)
+    # what each cell of the figure shows
+    cells(l::PlotsBase.GridLayout) = map(cells, l.grid)
+    cells(sp::PlotsBase.Subplot) = [s[:y] for s in sp.series_list]
+    cells(l) = nothing
+    for f in (
+            () -> corrplot(M), () -> corrplot(M; colorbar = true), () -> cornerplot(M),
+            () -> cornerplot(M; compact = true), () -> marginalhist(M[:, 1], M[:, 2]),
+            () -> marginalscatter(M[:, 1], M[:, 2]), () -> marginalkde(M[:, 1], M[:, 2]),
+        )
+        column = PlotsBase.with(f, PlotsBase.LAYOUT_ORDER => :column)
+        @test isequal(cells(column.layout), cells(f().layout))
+    end
 end
 
 @testset "boxplot / dotplot / violin" begin

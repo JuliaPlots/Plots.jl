@@ -223,14 +223,27 @@ _update_plot_object(plt::Plot) = nothing
 
 # update attr from an input dictionary
 function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
+    size_in = haskey(plotattributes_in, :size)
     size_given = haskey(plotattributes_in, :size) || PlotsBase.is_explicit(plt.attr, :size)
     for (k, v) in PlotsBase._plot_defaults
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
 
+    Commons.check_scaling(plt[:scaling])
+
     # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
-    plt[:size] = map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), plt[:size])
-    size_given || delete!(plt.attr.explicit, :size)  # only a given size is explicit
+    topixels(s) = s isa Number ? s : round(Int, Commons.to_pixels(s))
+    spec = plt[:size] ≡ :auto ? (:auto, :auto) : plt[:size]
+    if PlotsBase.is_auto_size(spec)
+        # `:size` stays two numbers for its readers, the `:auto` sides are fitted before each output
+        plt.attr[:auto_size] = map(s -> s ≡ :auto ? s : topixels(s), spec)
+        plt[:size] = PlotsBase._provisional_size(plt.attr[:auto_size])
+    else
+        size_in && delete!(plt.attr.explicit, :auto_size)
+        plt[:size] = map(topixels, spec)
+    end
+    # only a given size is explicit, deleting the fitted one would bring `default(size = :auto)` back
+    size_given || get(plt.attr, :auto_size, nothing) ≢ nothing || delete!(plt.attr.explicit, :size)
 
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])
@@ -293,6 +306,7 @@ function _update_subplot_attrs(
 
     Subplots._update_subplot_colors(sp)
     Subplots._update_margins(sp)
+    Subplots._update_padding!(sp)
     # new series update the colorbar as they are added, but new `clims` apply to those already there
     haskey(plotattributes_in, :clims) && Colorbars._update_subplot_colorbars(sp)
 
@@ -323,5 +337,6 @@ function Commons.scale_lims!(plt::Union{Plot, Subplot}, factor)
 end
 Commons.get_size(plt::Plot) = get_size(plt.attr)
 Commons.get_thickness_scaling(plt::Plot) = get_thickness_scaling(plt.attr)
+Commons._scaling(plt::Plot) = Commons._scaling(plt.attr)
 
 end

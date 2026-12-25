@@ -119,6 +119,9 @@ There are a few important things to know, after which recipes boil down to updat
 !!! compat "RecipesBase 0.9"
     Use of the `return` keyword in a recipe requires at least  RecipesBase 0.9.
 
+In the REPL, TAB after `plot(` or `plot!(` lists the recipes which take the arguments typed so far, along with the
+methods of `plot`. To find the recipes of one type, use `methodswith(MyType, RecipesBase.apply_recipe)`.
+
 Breaking down the example:
 
 In the example above, we use `MyType` for dispatch, with optional positional argument `n::Integer`:

@@ -87,7 +87,7 @@ _get_showtheme_attrs(thm::Symbol, func::Symbol) = thm, get(_color_functions, fun
 
     label := ""
     colorbar := false
-    layout := (2, 3)
+    layout := grid(2, 3; order = :row)
 
     for j in 1:4
         @series begin
