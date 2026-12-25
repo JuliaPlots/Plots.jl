@@ -681,6 +681,10 @@ end
         pl = cornerplot(M[:, 1:2]; histpct = 0, compact = true)
         @test only(pl.subplots).series_list[1][:x] == M[:, 1]
     end
+
+    # `@df` names the panels of a vector of columns
+    pl = @df (a = M[:, 1], b = M[:, 2]) corrplot([:a, :b])
+    @test (pl[1][:yaxis][:guide], pl[4][:xaxis][:guide]) == ("a", "b")
 end
 
 @testset "boxplot / dotplot / violin" begin
@@ -1112,6 +1116,12 @@ end
     pl = @df t plot(:t0, Symbol("a b"))
     @test pl[1][1][:y] == t.a
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
+end
+
+@testset "@df heatmap of long data (#5493)" begin
+    t = (x = iris.Species[[51, 1, 51]], y = ["p", "p", "q"], z = [1, 2, 3])
+    pl = @df t heatmap(:x, :y, :z)
+    @test isequal(pl[1][1][:z].surf, [2.0 1.0; NaN 3.0])
 end
 
 @testset "2d density, equal area bins and wand scales" begin
