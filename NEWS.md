@@ -199,6 +199,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where
+  `plot_xlabel` or `plot_ylabel` threw about a nested layout and `plot_title` came with an empty frame.
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was

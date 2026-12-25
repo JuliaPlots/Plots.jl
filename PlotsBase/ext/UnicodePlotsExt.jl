@@ -38,6 +38,8 @@ const _unicodeplots_attrs = PlotsBase.merge_with_base_supported(
         :linestyle,
         :markershape,
         :plot_title,
+        :plot_xlabel,
+        :plot_ylabel,
         :quiver,
         :arrow,
         :seriesalpha,
@@ -150,8 +152,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
             up_c
         end
 
+        # of a plot title or label only the text shows, over the smallest canvas
+        is_text = PlotsBase.is_plot_text(sp)
+
         border = if (up_b = get(sp_kw, :border, :auto)) ≡ :auto
-            if plot_3d
+            if plot_3d || is_text
                 :none  # no plots border in 3d (consistency with other backends)
             else
                 PlotsBase.isijulia() ? :ascii : :solid
@@ -162,7 +167,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
 
         # blank plots will not be shown
         width = has_layout && isempty(series_list(sp)) ? 0 : get(sp_kw, :width, up_width)
-        height = get(sp_kw, :height, up_height)
+        height = is_text ? 2 : get(sp_kw, :height, up_height)
 
         blend = get(sp_kw, :blend, true)
         grid = xaxis[:grid] && yaxis[:grid]
@@ -204,7 +209,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{UnicodePlotsBackend})
             title = texmath2unicode(sp[:title]),
             xlabel = texmath2unicode(PlotsBase.get_guide(xaxis)),
             ylabel = texmath2unicode(PlotsBase.get_guide(yaxis)),
-            labels = !plot_3d,  # guide labels and limits do not make sense in 3d
+            labels = !(plot_3d || is_text),  # guide labels and limits do not make sense in 3d
             xscale = _up_scale(xaxis),
             yscale = _up_scale(yaxis),
             xflip = xaxis[:flip],
@@ -427,15 +432,65 @@ end
 
 # ------------------------------------------------------------------------------------------
 
-# the plot of the subplot in a cell of the layout, `nothing` for an empty cell
-function up_cell(plt, r, c)
-    l = plt.layout[r, c]
+up_is_plot_text(cell) = cell isa Subplot && PlotsBase.is_plot_text(cell)
+
+# the plot in a cell of a grid, `nothing` for an empty cell,
+# or a grid for a plot title or label and the layout next to it
+function up_cell(plt, grid, r, c)
+    l = grid[r, c]
+    l isa GridLayout && any(up_is_plot_text, grid.grid) && return l
     while l isa GridLayout
+        any(up_is_plot_text, l.grid) && return l
         size(l) == (1, 1) || unsupported_layout_error()
         l = l[1, 1]
     end
     i = findfirst(sp -> sp ≡ l, plt.subplots)
     return i ≡ nothing ? nothing : plt.o[i]
+end
+
+up_image(plt, ::Nothing) = nothing
+up_image(plt, p::UnicodePlots.Plot) = UnicodePlots.png_image(p; pixelsize = 32)
+
+function up_image(plt, l::GridLayout)
+    nr, nc = size(l)
+    imgs = [up_image(plt, up_cell(plt, l, r, c)) for r in 1:nr, c in 1:nc]
+    all(isnothing, imgs) && return nothing
+    m1 = maximum(i -> i ≡ nothing ? 0 : size(i, 1), imgs; dims = 2)
+    m2 = maximum(i -> i ≡ nothing ? 0 : size(i, 2), imgs; dims = 1)
+    img = zeros(eltype(something(imgs...)), sum(m1), sum(m2))
+    n1 = 1
+    for r in 1:nr
+        n2 = 1
+        for c in 1:nc
+            if (sp = imgs[r, c]) ≢ nothing
+                h, w = size(sp)
+                img[n1:(n1 + (h - 1)), n2:(n2 + (w - 1))] = sp
+            end
+            n2 += m2[c]
+        end
+        n1 += m1[r]
+    end
+    return img
+end
+
+up_lines(plt, ::Nothing, color) = String[]
+function up_lines(plt, p::UnicodePlots.Plot, color)
+    lines = split(string(p; color), '\n')
+    any(i -> plt.o[i] ≡ p && PlotsBase.is_plot_text(plt.subplots[i]), eachindex(plt.o)) || return lines
+    blank(line) = all(c -> isspace(c) || c == '\u2800', UnicodePlots.no_ansi_escape(line))
+    return lines[1:something(findlast(!blank, lines), 0)]
+end
+
+function up_lines(plt, l::GridLayout, color)
+    nr, nc = size(l)
+    cells = [up_lines(plt, up_cell(plt, l, r, c), color) for r in 1:nr, c in 1:nc]
+    textlen(line) = length(UnicodePlots.no_ansi_escape(line))
+    w_max = [maximum(cell -> maximum(textlen, cell; init = 0), cells[:, c]) for c in 1:nc]
+    pad(cell, n, w) = n > length(cell) ? ' '^w : cell[n] * ' '^(w - textlen(cell[n]))
+    return [
+        join((pad(cells[r, c], n, w_max[c]) for c in 1:nc), ' ')
+            for r in 1:nr for n in 1:maximum(length, cells[r, :])
+    ]
 end
 
 Base.showable(::MIME"image/png", ::Type{Plot{UnicodePlotsBackend}}) = applicable(UnicodePlots.save_image, devnull)
@@ -446,37 +501,10 @@ function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBacken
         ArgumentError |>
         throw
     PlotsBase.prepare_output(plt)
-    nr, nc = size(plt.layout)
-    s1, s2 = map(_ -> zeros(Int, nr, nc), 1:2)
-    canvas_type = nothing
-    imgs = Matrix{Any}(nothing, nr, nc)
-    for r in 1:nr, c in 1:nc
-        (p = up_cell(plt, r, c)) ≡ nothing && continue
-        img = UnicodePlots.png_image(p; pixelsize = 32)
-        img ≡ nothing && continue
-        canvas_type = eltype(img)
-        s1[r, c], s2[r, c] = size(img)
-        imgs[r, c] = img
-    end
-    if canvas_type ≡ nothing
+    img = up_image(plt, plt.layout)
+    if img ≡ nothing
         @maxlog_warn "PlotsBase(UnicodePlots) failed to render `png` from plot (font issue)."
-    else
-        m1 = maximum(s1; dims = 2)
-        m2 = maximum(s2; dims = 1)
-        img = zeros(canvas_type, sum(m1), sum(m2))
-        length(img) == 0 && return  # early return on failing fonts
-        n1 = 1
-        for r in 1:nr
-            n2 = 1
-            for c in 1:nc
-                if (sp = imgs[r, c]) ≢ nothing
-                    h, w = size(sp)
-                    img[n1:(n1 + (h - 1)), n2:(n2 + (w - 1))] = sp
-                end
-                n2 += m2[c]
-            end
-            n1 += m1[r]
-        end
+    elseif !isempty(img)  # early return on failing fonts
         UnicodePlots.save_image(io, img)
     end
     return nothing
@@ -497,42 +525,7 @@ function PlotsBase._show(io::IO, ::MIME"text/plain", plt::Plot{UnicodePlotsBacke
             i < n && println(io)
         end
     else
-        color = get(io, :color, false)
-        lines_colored = Array{Union{Nothing, Vector{String}}}(nothing, nr, nc)
-        lines_uncolored = color ? similar(lines_colored) : lines_colored
-        l_max = zeros(Int, nr)
-        w_max = zeros(Int, nc)
-        for r in 1:nr
-            lmax = 0
-            for c in 1:nc
-                (p = up_cell(plt, r, c)) ≡ nothing && continue
-                colored = string(p; color)
-                lines_colored[r, c] = lu = lc = split(colored, '\n')
-                if color
-                    uncolored = UnicodePlots.no_ansi_escape(colored)
-                    lines_uncolored[r, c] = lu = split(uncolored, '\n')
-                end
-                lmax = max(length(lc), lmax)
-                w_max[c] = max(maximum(length.(lu)), w_max[c])
-            end
-            l_max[r] = lmax
-        end
-        empty = map(w -> ' '^w, w_max)
-        for r in 1:nr
-            for n in 1:l_max[r]
-                for c in 1:nc
-                    pre = c == 1 ? '\0' : ' '
-                    if (lc = lines_colored[r, c]) ≡ nothing || length(lc) < n
-                        print(io, pre, empty[c])
-                    else
-                        lu = lines_uncolored[r, c]
-                        print(io, pre, lc[n], ' '^(w_max[c] - length(lu[n])))
-                    end
-                end
-                n < l_max[r] && println(io)
-            end
-            r < nr && println(io)
-        end
+        join(io, up_lines(plt, plt.layout, get(io, :color, false)), '\n')
     end
     return nothing
 end
