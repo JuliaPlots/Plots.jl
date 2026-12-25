@@ -484,6 +484,9 @@ Sys.isunix() && with(:plotly) do
         @test !haskey(polar[:angularaxis], :tickvals)
         @test polar[:angularaxis][:showgrid] && polar[:radialaxis][:showgrid]
 
+        polar = polar_layout(plot(1:5; proj = :polar, ticks = (max = 0,)))
+        @test isempty(polar[:angularaxis][:tickvals])
+
         polar = polar_layout(plot(1:5; proj = :polar, xticks = [0, π / 2], yflip = true, showaxis = false))
         @test polar[:angularaxis][:ticktext] == ["0°", "90°"]
         @test first(polar[:radialaxis][:range]) > last(polar[:radialaxis][:range])
@@ -717,5 +720,35 @@ end
             end
             @test lay[:annotations][end][:x] ≈ log10(base)
         end
+    end
+end
+
+Sys.isunix() && with(:plotly) do
+    @testset "`scaling` by category (#2811)" begin
+        dicts(; kw...) = begin
+            pl = plot(1:3; lw = 2, title = "t", xguide = "x", label = "l", grid = true, kw...)
+            scatter!(pl, 1:3; ms = 5, msw = 1)
+            PlotsBase._update_plot_object(pl)
+            PlotsBase.prepare_output(pl)
+            PlotsBase.plotly_series(pl), PlotsBase.plotly_layout(pl)
+        end
+        series, layout = dicts()
+        @test dicts(; scaling = (fonts = 1, lines = 1, markers = 1)) == (series, layout)
+        @test !haskey(layout[:xaxis], :linewidth) && !haskey(layout[:xaxis], :zerolinewidth)
+
+        s, l = dicts(; scaling = (fonts = 2,))
+        @test l[:xaxis][:tickfont][:size] == 2layout[:xaxis][:tickfont][:size]
+        @test l[:legend][:font][:size] == 2layout[:legend][:font][:size]
+        @test l[:annotations][1][:font][:size] ≈ 2layout[:annotations][1][:font][:size] atol = 1
+        @test s[1][:line][:width] == 2 && s[2][:marker][:size] == series[2][:marker][:size]
+        @test s[1][:colorbar][:tickfont][:size] == 2series[1][:colorbar][:tickfont][:size]
+
+        s, l = dicts(; scaling = (lines = 3,))
+        @test s[1][:line][:width] == 6 && s[2][:marker][:line][:width] == 3
+        @test l[:xaxis][:linewidth] == 3 && l[:xaxis][:tickwidth] == 3 && l[:legend][:borderwidth] == 3
+        @test l[:xaxis][:gridwidth] == 3layout[:xaxis][:gridwidth]
+
+        s, l = dicts(; scaling = (markers = 2,))
+        @test s[2][:marker][:size] == 2series[2][:marker][:size] && l == layout
     end
 end
