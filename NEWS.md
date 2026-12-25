@@ -170,6 +170,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Plotly backend: a y guide stays by its tick labels beside `plot_ylabel` or a colorbar, and a colorbar and an outer
+  legend on the right go beyond a right y axis, such as that of `twinx`, and the legend beyond the colorbar, where
+  they were drawn over one another. A colorbar of a `twinx` subplot alone has its room next to the plot area
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
