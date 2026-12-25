@@ -117,7 +117,7 @@ For example, this puts the axis titles at the top and right and sets their dista
 
 ```julia
 using Plots
-using Plots.PlotsBase: mm
+using Plots.PlotMeasures: mm
 
 scatter(1:5; marker_z=1:5, mirror=true, xlabel="Time", ylabel="Signal",
         colorbar=true, colorbar_title="Intensity", extra_kwargs=Dict(:subplot => Dict(
@@ -213,6 +213,8 @@ cell it is in, keeping the height, and follows the window when that is resized:
 ```julia
 plot(1:10; extra_plot_kwargs = KW(:responsive => true))
 ```
+
+The window of the `PlotlyJS` backend needs no option: it opens at `size` and the plot follows it in width and height.
 
 ### Fine tuning
 It is possible to add additional arguments to the plotly series and layout dictionaries via the [`extra_kwargs`](@ref extra_kwargs) mechanism.

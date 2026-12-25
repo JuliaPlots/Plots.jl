@@ -27,6 +27,7 @@ PlotsBase.@extension_static GRBackend gr
 const _gr_attrs = PlotsBase.merge_with_base_supported(
     [
         :annotations,
+        :padding,
         :annotation_font_rotation,
         :annotation_font_halign,
         :annotation_font_size,
@@ -185,6 +186,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :connections,
         :axis,
         :thickness_scaling,
+        :scaling,
         :minorgrid,
         :minorgridalpha,
         :minorgridlinewidth,
@@ -766,8 +768,8 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
 
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
-    # `strokewidth` comes scaled by `thickness_scaling` already
-    gr_set_line(strokewidth / get_thickness_scaling(series), _cycle(series[:markerstrokestyle], i), msc, series)
+    # `strokewidth` comes scaled already
+    gr_set_line(strokewidth / get_scaling(series, :lines), _cycle(series[:markerstrokestyle], i), msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
@@ -814,7 +816,7 @@ end
 # GR draws its thinnest line for a width of 0, so the callers leave such a line out
 function gr_set_line(lw, style, c, s)  # s can be Subplot or Series
     GR.setlinetype(gr_linetypes[style])
-    GR.setlinewidth(get_thickness_scaling(s) * max(0, lw / gr_nominal_size(s)))
+    GR.setlinewidth(get_scaling(s, :lines) * max(0, lw / gr_nominal_size(s)))
     gr_set_linecolor(c)
     return nothing
 end
@@ -823,7 +825,7 @@ gr_set_fill(c) = (gr_set_fillcolor(c); GR.setfillintstyle(GR.INTSTYLE_SOLID); no
 
 # this stores the conversion from a font pointsize to "percentage of the larger window side"
 # (which is what GR uses). `s` can be a Series, Subplot or Plot
-gr_point_mult(s) = 1.5get_thickness_scaling(s) * px / pt / maximum(get_size(s))
+gr_point_mult(s) = 1.5get_scaling(s, :fonts) * px / pt / maximum(get_size(s))
 
 # the length of one GR normalized unit, along either side
 gr_unit(s) = maximum(get_size(s)) * px
@@ -1910,6 +1912,9 @@ function gr_add_legend(sp, leg, viewport_area)
                 else
                     msz = PlotsBase.legend_markersize(sp, series)  # not capped and keeps the stroke of the series
                 end
+                # a key sized from the legend font follows the fonts
+                msz *= get_category_scaling(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
+                msw *= get_category_scaling(sp, :lines)
                 gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
             end
 
@@ -2273,7 +2278,7 @@ function gr_set_aspect3d(sp, ϕ, θ, fov, lims)
 end
 
 function gr_draw_axes(sp, vp)
-    GR.setlinewidth(sp.plt[:thickness_scaling])
+    GR.setlinewidth(get_scaling(sp, :lines))
     if gr_is3d(sp)
         # set space
         x_min, x_max, y_min, y_max = gr_xy_axislims(sp)
@@ -2790,7 +2795,7 @@ function gr_draw_butt_segment(series, x, y, lw)
     (x1, y1), (x2, y2) = GR.wctondc(x[1], y[1]), GR.wctondc(x[2], y[2])
     len = hypot(x2 - x1, y2 - y1)
     len > 0 || return
-    h = get_thickness_scaling(series) * lw / maximum(get_size(series)) / 2
+    h = get_scaling(series, :lines) * lw / maximum(get_size(series)) / 2
     dx, dy = h * (y1 - y2) / len, h * (x2 - x1) / len
     corners = [GR.ndctowc(x1 + dx, y1 + dy), GR.ndctowc(x2 + dx, y2 + dy), GR.ndctowc(x2 - dx, y2 - dy), GR.ndctowc(x1 - dx, y1 - dy)]
     GR.setfillintstyle(GR.INTSTYLE_SOLID)
@@ -2879,8 +2884,8 @@ function gr_draw_markers(
         rng = intersect(eachindex(IndexLinear(), x), segment.range)
         isempty(rng) && continue
         i = segment.attr_index
-        ms = get_thickness_scaling(series) * _cycle(msize, i)
-        msw = get_thickness_scaling(series) * _cycle(strokewidth, i)
+        ms = get_scaling(series, :markers) * _cycle(msize, i)
+        msw = get_scaling(series, :lines) * _cycle(strokewidth, i)
         iszero(ms) && continue
         shape = _cycle(shapes, i)
         if !(shape isa Shape)
@@ -3097,8 +3102,9 @@ function gr_draw_surface(series, x, y, z, clims)
                 throw
         end
         fillalpha = get_fillalpha(series)
-        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(series, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
-        GR.setborderwidth(get_linewidth(series))
+        flat = PlotsBase.mesh3d_flat_series(series, [@view(c[2:end]) for c in cns])
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(flat, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
+        GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
@@ -3143,7 +3149,7 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
     if series[:seriestype] ≡ :wireframe
         colors = fill(plot_color(series[:subplot][:background_color_inside]), length(cells))
-        GR.setborderwidth(get_linewidth(series))
+        GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
         # `z` is in the coordinates of its axis
