@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
+  `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
+  (#5525)
 - `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
   `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
   there was no search and these were unknown attributes (#676)
