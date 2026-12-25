@@ -187,8 +187,8 @@ compute_name(names, i::Int) = names[i]
 compute_name(names, i::Symbol) = i
 compute_name(names, i) = reshape([compute_name(names, ii) for ii in i], 1, :)
 
-# the column names and keywords of the running `@df` call, for the new plot to name its axes before it is shown
-const AXIS_NAMES = ScopedValue{Any}(((), (;)))
+# the column names, arguments and keywords of the running `@df` call, for its plot to name its axes before it is shown
+const AXIS_NAMES = ScopedValue{Any}(((), (), (;)))
 
 """
     add_label(axisnames, argnames, f, args...; kwargs...)
@@ -206,7 +206,7 @@ function add_label(axisnames, argnames, f, args...; kwargs...)
     grouped = any(k -> get(Commons._keyAliases, k, k) ≡ :group, keys(kwargs))
     argnames = map(n -> n isa Tuple ? (grouped ? "" : only(n)) : n, argnames)
     i = findlast(t -> isa(t, Expr) || isa(t, AbstractArray), argnames)
-    return with(AXIS_NAMES => (axisnames, kwargs)) do
+    return with(AXIS_NAMES => (axisnames, args, kwargs)) do
         try
             if i ≡ nothing
                 f(args...; kwargs...)

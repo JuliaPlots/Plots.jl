@@ -1066,6 +1066,11 @@ end
         display_guides(x, y; kw...) = (pl = plot(x, y; kw...); push!(shown, guides(pl)); pl)
         @df t display_guides(:a, :b)
         @test shown == [("a", "b")]
+
+        # other plots which the function makes are not of these two columns
+        composed(x, y) = plot(scatter(x, y), histogram(x))
+        @test [sp[:yaxis][:guide] for sp in (@df t composed(:a, :b)).subplots] == ["b", ""]
+        @test guides(@df t qqplot(:a, :b)) == ("a", "b")
     end
 end
 
