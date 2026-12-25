@@ -290,6 +290,12 @@ end
     @test printed("lims") == printed("xlims")
     @test startswith(printed("linewidth"), ":linewidth\n")
     @test_throws ErrorException printed("nothere")
+
+    # every attribute has a description (#5648)
+    defaults = (:_series_defaults, :_plot_defaults, :_subplot_defaults, :_axis_defaults)
+    attrs = union((keys(getproperty(PlotsBase.Commons, d)) for d in defaults)...)
+    @test isempty(setdiff(attrs, keys(PlotsBase._arg_desc)))
+    @test startswith(printed("plot_title_font_size"), ":plot_title_font_size\n")
 end
 
 @testset "userplot! on a subplot" begin
