@@ -170,9 +170,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
-  `colorbar`, and takes `colorbar_width` and `colorbar_height`, where it was at one place in the figure, over other
-  subplots and the colorbars of other polar plots
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
@@ -362,6 +359,9 @@
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
+- PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
+  `colorbar`, and takes `colorbar_width` and `colorbar_height`, where it was at one place in the figure, over other
+  subplots and the colorbars of other polar plots
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
