@@ -1794,7 +1794,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
 
     nseries = 0
     for series in PlotsBase.legend_series_list(sp)
-        clims = get_clims(sp, series)
+        clims = get_clims(series[:subplot], series)
         nseries += 1
         # add a line/marker and a label
         if series[:seriestype] ≡ :shape || series[:fillrange] ≢ nothing
@@ -1841,7 +1841,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             # a path whose markers are a series of their own, as steps or `markevery`, keeps them in its key
             marker = _py_marker(_cycle(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
             mc = _py_color(
-                single_color(get_markercolor(series, clims, 1, sp[:colorbar_scale])),
+                single_color(get_markercolor(series, clims, 1, series[:subplot][:colorbar_scale])),
                 get_markeralpha(series),
             )
             # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
