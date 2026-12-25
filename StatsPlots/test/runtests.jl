@@ -81,6 +81,15 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
         @test gph[1][:xaxis][:lims] == (0, 5)
     end
 
+    # matrix errors follow their bars into the sorted groups (#5423)
+    y, err = [3 2 1; 3 2 1], [0.3 0.2 0.1; 0.3 0.2 0.1]
+    for kw in ((; yerror = err), (; yerr = err), (; yerror = (err, err)))
+        pl = groupedbar(repeat(["a", "b"], 3), y; group = repeat(["x", "z", "y"], inner = 2), kw...)
+        bars = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+        @test [maximum(filter(isfinite, s[:y])) for s in bars] == [3, 1, 2]
+        @test [first(vcat(s[:yerror]...)) for s in bars] == [0.3, 0.1, 0.2]
+    end
+
     # each group gets its own annotations (#5398)
     pl = groupedbar(["A", "A", "B"], [1, 2, 3]; group = ["2020", "2021", "2020"], series_annotations = [1, 2, 3])
     anns = [s[:series_annotations] for s in pl[1].series_list]
@@ -583,6 +592,10 @@ end
     pl = corrplot([M[:, 1], M[:, 2]])
     @test length(pl.subplots) == 4
     @test pl[3][1][:x] == M[:, 1] && pl[3][1][:y] == M[:, 2]
+    pl = cornerplot([M[:, 1], M[:, 2]]; label = ["a", "b"])
+    scatters = [sp for sp in pl.subplots if sp.series_list[1][:seriestype] ≡ :scatter]
+    @test [(sp[:xaxis][:guide], sp[:yaxis][:guide]) for sp in scatters] == [("", "a"), ("", ""), ("a", "b"), ("b", "")]
+    @test scatters[2][1][:x] == M[:, 2] && scatters[2][1][:y] == M[:, 1]
 
     # `colorbar` gives one bar, for the correlations, next to the panels, github.com/JuliaPlots/Plots.jl/issues/5470
     pl = corrplot(M; colorbar = true)
@@ -1055,8 +1068,13 @@ end
     y[3, 5] = NaN
     with(:gr) do
         @test !any(isnan, errorline(1:10, y; errortype = :percentile)[1][1][:y])
+        # an `x` without values has no band, as with `:std`
+        lower, upper = errorline(1:2, [1 2 3; NaN NaN NaN]; errortype = :percentile)[1][1][:ribbon]
+        @test isequal(vec(lower), [0.5, NaN]) && isequal(vec(upper), [0.5, NaN])
         @test length(errorline(1:10, y; errorstyle = :plume, color_palette = :Set1_3).series_list) == 21
         @test length(errorline(1:10, y; errorstyle = :stick, secondarycolor = :red).series_list) > 1
     end
     @test_throws "axes must be [x, repeat, group]" errorline(1:10, rand(4, 10, 2))
+    sem = errorline(1:2, [1 2 3 NaN; 1 2 3 6]; errortype = :sem)[1][1][:ribbon]
+    @test vec(sem) ≈ [std(1:3) / sqrt(3), std([1, 2, 3, 6]) / 2]
 end

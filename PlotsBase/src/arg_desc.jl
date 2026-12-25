@@ -221,7 +221,7 @@ const _arg_desc = KW(
         `:auto` leaves them to the data.
         To round or symmetrize the limits, or to widen limits given explicitly, use `limits_modifiers`.""",
     ),
-    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
+    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), the number of ticks, `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
     :scale => (Symbol, "Scale of the axis. Choose from $(Commons._all_scales)."),
     :rotation => (Real, "Degrees rotation of tick labels."),
     :flip => (Bool, "Should we flip (reverse) the axis ?"),
