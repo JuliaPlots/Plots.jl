@@ -216,6 +216,10 @@ end
     2y
 end
 
+@testset "examples" begin
+    @test test_examples(:gr, 1; disp = false) isa PlotsBase.Plot
+end
+
 @testset "recipes" begin
     @test plot(UserType([1, 2]))[1][1][:label] == "user type"
     pl = twolines([1, 2])
