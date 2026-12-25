@@ -179,8 +179,33 @@ RecipesPipeline.type_alias(::Plot, st) = get(Commons._typeAliases, st, st)
 ## Plot setup
 
 function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
+    given = haskey(plotattributes, :extra_kwargs)  # popped by `_plot_setup`, the plot keeps it
     _plot_setup(plt, plotattributes, kw_list)
     _subplot_setup(plt, plotattributes, kw_list)
+    isempty(kw_list) && _extra_kwargs_without_series!(plt, plotattributes, given)
+    return nothing
+end
+
+# merged, so that a later series or call keeps what an earlier one gave
+_merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], extra)
+
+# with no series to go through, as in `plot!(pl; kw...)`
+function _extra_kwargs_without_series!(plt::Plot, plotattributes::AKW, given::Bool)
+    kw = plt[:extra_kwargs]
+    plot_extra, sp_extra = if kw isa AbstractDict
+        given || return nothing  # a `Dict` from an earlier call is not for every subplot
+        get(kw, :plot, KW()), get(kw, :subplot, KW())
+    else
+        unknown = filter(
+            ((k, _),) -> k ∉ Commons._suppress_warnings && ismissing(default(k)), plotattributes,
+        )
+        kw ≡ :plot ? (unknown, KW()) : kw ≡ :subplot ? (KW(), unknown) : (KW(), KW())
+    end
+    _merge_extra_kwargs!(plt.attr, :extra_plot_kwargs, plot_extra)
+    for (idx, sp) in enumerate(plt.subplots)
+        is_plot_text(sp) || get(plotattributes, :subplot, idx) != idx ||
+            _merge_extra_kwargs!(sp.attr, :extra_kwargs, sp_extra)
+    end
     return nothing
 end
 
@@ -599,13 +624,13 @@ end
 function _add_the_series(plt, sp, plotattributes)
     extra_kwargs = warn_on_unsupported_attrs(plt, plotattributes)
     if (kw = plt[:extra_kwargs]) isa AbstractDict
-        plt[:extra_plot_kwargs] = get(kw, :plot, KW())
-        sp[:extra_kwargs] = get(kw, :subplot, KW())
+        _merge_extra_kwargs!(plt.attr, :extra_plot_kwargs, get(kw, :plot, KW()))
+        _merge_extra_kwargs!(sp.attr, :extra_kwargs, get(kw, :subplot, KW()))
         plotattributes[:extra_kwargs] = get(kw, :series, KW())
     elseif kw ≡ :plot
-        plt[:extra_plot_kwargs] = extra_kwargs
+        _merge_extra_kwargs!(plt.attr, :extra_plot_kwargs, extra_kwargs)
     elseif kw ≡ :subplot
-        sp[:extra_kwargs] = extra_kwargs
+        _merge_extra_kwargs!(sp.attr, :extra_kwargs, extra_kwargs)
     elseif kw ≡ :series
         plotattributes[:extra_kwargs] = extra_kwargs
     else

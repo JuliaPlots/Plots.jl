@@ -75,7 +75,7 @@ function compute_error(
     if errortype ≡ :std || errortype ≡ :sem
         y_error = mapslices(NaNMath.std, y, dims = 2)
         if errortype ≡ :sem
-            y_error = y_error ./ sqrt(size(y, 2))
+            y_error = y_error ./ sqrt.(count(!isnan, y, dims = 2))
         end
 
     elseif errortype ≡ :percentile
@@ -84,6 +84,7 @@ function compute_error(
         if any(isnan.(y)) # NaNMath does not have a percentile function so have to go via StatsBase
             for i in axes(y, 1)
                 yi = y[i, .!isnan.(y[i, :])]
+                isempty(yi) && continue
                 y_lower[i] = percentile(yi, percentiles[1])
                 y_upper[i] = percentile(yi, percentiles[2])
             end
