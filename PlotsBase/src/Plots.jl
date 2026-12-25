@@ -232,12 +232,12 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
     # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
     topixels(s) = s isa Number ? s : round(Int, Commons.to_pixels(s))
     spec = plt[:size] ≡ :auto ? (:auto, :auto) : plt[:size]
-    if spec isa Tuple && :auto in spec
+    if PlotsBase.is_auto_size(spec)
         # `:size` stays two numbers for its readers, the `:auto` sides are fitted before each output
         plt.attr[:auto_size] = map(s -> s ≡ :auto ? missing : topixels(s), spec)
         plt[:size] = map(coalesce, plt.attr[:auto_size], PlotsBase._default_size())
     else
-        size_in && (plt.attr[:auto_size] = nothing)
+        size_in && delete!(plt.attr.explicit, :auto_size)
         plt[:size] = map(topixels, spec)
     end
     # only a given size is explicit, deleting the fitted one would bring `default(size = :auto)` back

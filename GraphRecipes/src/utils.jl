@@ -153,7 +153,9 @@ end
 function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0.096)
     str = string(annotation[3])
     position = annotation[1:2]
-    plot_size = get(p, :size, (600, 400))
+    # an `:auto` side is only fitted when the plot is drawn, after the recipe
+    given = get(p, :size, (600, 400))
+    plot_size = map((s, d) -> s isa Real ? s : d, given ≡ :auto ? (600, 400) : given, (600, 400))
     fontsize = annotation[4]
     lines = split(str, '\n')
     yextent_length = height_scalar * (400 / plot_size[2]) * fontsize * length(lines)

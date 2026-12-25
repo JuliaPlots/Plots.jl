@@ -161,14 +161,23 @@ function plot!(
         plt.n += p.n
     end
     delete!(plt.attr.explicit, :size)
-    plt.attr[:auto_size] = nothing
+    delete!(plt.attr.explicit, :auto_size)
     # the plots keep their own title and labels, in the subplots they bring along
     for name in (:plot_title, :plot_xlabel, :plot_ylabel), k in (name, Symbol(name, :index))
         delete!(plt.attr.explicit, k)
     end
-    plt.attr.defaults[:size] = last(sort(getindex.(plts, :size), by = x -> x[1] * x[2]))
+    # an `:auto` plot counts as one without a size, and `default(size = :auto)` makes the combined plot auto too
+    plt.attr.defaults[:size] = if is_auto_size(_plot_defaults[:size])
+        _plot_defaults[:size]
+    else
+        sizes = [get(p.attr, :auto_size, nothing) ≡ nothing ? p[:size] : _default_size() for p in plts]
+        last(sort(sizes, by = x -> x[1] * x[2]))
+    end
     _update_plot_attrs(plt, plotattributes)
-    grid_size ≡ nothing || (plt[:size] = grid_size)
+    if grid_size ≢ nothing
+        plt[:size] = grid_size
+        delete!(plt.attr.explicit, :auto_size)
+    end
 
     # pass new plot to the backend
     plt.o = _create_backend_figure(plt)
@@ -347,33 +356,43 @@ function _layout_padding!(plt::Plot)
     return _force_text_minpad!(plt.layout)
 end
 
+is_auto_size(s) = s ≡ :auto || (s isa Tuple && :auto in s)
+
 # the size the `:auto` sides start from, also under `default(size = :auto)`
 function _default_size()
     d = _plot_defaults[:size]
-    d isa Tuple && !(:auto in d) || return (600, 400)
+    is_auto_size(d) && return (600, 400)
     return map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), d)
 end
 
 # the smallest plot area `size = :auto` gives a subplot
 const _min_plotarea = (40mm, 30mm)
+# the largest side `size = :auto` picks, three times it (`dpi = 300`) is still within what cairo can draw
+const _max_auto_side = 10_000
 
-has_aspect(sp::Subplot) = get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp)
+has_aspect(sp::Subplot) = get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp) && !ispolar(sp)
 
 # width over height of the box an aspect ratio gives the limits
 function _box_ratio(sp)
     ratio = (r = get_aspect_ratio(sp)) isa Number ? r : 1
     dx, dy = map((:x, :y)) do letter
-        lo, hi = axis_limits(sp, letter, limits_modifiers(sp[get_attr_symbol(letter, :axis)]), false)
+        axis = sp[get_attr_symbol(letter, :axis)]
+        lims = axis_limits(sp, letter, limits_modifiers(axis), false)
+        lo, hi = map(_aspect_scale(sp.plt.backend, axis), lims)
         hi - lo
     end
     return dx / dy / ratio
 end
+
+# GR draws the box of an aspect ratio from the limits, on a log axis too, `PythonPlot` from their logarithms
+_aspect_scale(::AbstractBackend, axis) = identity
 
 # the plot area a layout needs, `avail` being what it would get at the given and default sizes
 function _needed_plotarea(sp::Subplot, perim, avail, free)
     is_plot_text(sp) && return (0mm, 0mm)
     has_aspect(sp) || return _min_plotarea
     b = _box_ratio(sp)
+    isfinite(b) && b > 0 || return _min_plotarea
     w = !free[1] ? avail[1] : !free[2] ? b * avail[2] : min(avail[1], b * avail[2])
     return (w, w / b)
 end
@@ -388,23 +407,25 @@ _perim_total(p) = (p[1] + p[3], p[2] + p[4])
 
 # mirrors how `update_child_bboxes!` splits a layout of size `total`
 function _needed_size(layout::GridLayout, perim, total, free)
-    pl, pt, pr, pb = paddings(layout.grid)
-    pad_left, pad_top = vec(maximum(pl, dims = 1)), vec(maximum(pt, dims = 2))
-    pad_right, pad_bottom = vec(maximum(pr, dims = 1)), vec(maximum(pb, dims = 2))
-    pad_left[1] = max(pad_left[1], perim[1])
-    pad_top[1] = max(pad_top[1], perim[2])
-    pad_right[end] = max(pad_right[end], perim[3])
-    pad_bottom[end] = max(pad_bottom[end], perim[4])
+    pad_left, pad_top, pad_right, pad_bottom = _grid_paddings(layout, perim)
     pads = (sum(pad_left) + sum(pad_right), sum(pad_top) + sum(pad_bottom))
     avail = map((t, p, m) -> max(t - p, m), total, pads, _min_plotarea)
     widths = map(l -> l.value, recompute_lengths(layout.widths))
-    heights = map(l -> l.value, recompute_lengths(layout.heights))
+    # the heights of a plot title strip are those of the last output, derive them again
+    title = _title_subplot(layout)
+    strip = title ≡ nothing ? 0mm : _plot_title_height(title)
+    share = title ≡ nothing ? 0.0 : _plot_title_share(title, strip, avail[2])
+    heights = title ≡ nothing ? map(l -> l.value, recompute_lengths(layout.heights)) : [share, 1 - share]
     area_w, area_h = 0mm, 0mm
     for r in axes(layout.grid, 1), c in axes(layout.grid, 2)
-        share = (widths[c], heights[r])
+        shares = (widths[c], heights[r])
         child_perim = (pad_left[c], pad_top[r], pad_right[c], pad_bottom[r])
-        w, h = _needed_plotarea(layout.grid[r, c], child_perim, map(*, avail, share), free)
-        area_w, area_h = max(area_w, w / share[1]), max(area_h, h / share[2])
+        w, h = _needed_plotarea(layout.grid[r, c], child_perim, map(*, avail, shares), free)
+        area_w, area_h = max(area_w, w / shares[1]), max(area_h, h / shares[2])
+    end
+    if title ≢ nothing
+        content = area_h * (1 - share)
+        area_h = max(content / (1 - title.plt[:plot_titlevspan]), min(content + strip, 2content))
     end
     return (area_w + pads[1], area_h + pads[2])
 end
@@ -418,10 +439,10 @@ function _fit_size(plt::Plot, auto)
     needed = _needed_size(plt.layout, (0mm, 0mm, 0mm, 0mm), total, free)
     needed = (needed[1], needed[2] + above)
     # a figure of boxes with a fixed shape shrinks to them, others only grow
-    shrink = all(sp -> is_plot_text(sp) || has_aspect(sp), plt.subplots)
+    shrink = all(has_aspect, leaf_subplots(plt.layout))
     return map(free, given, needed) do isfree, g, n
         isfree || return g
-        fitted = ceil(Int, n / px - 1.0e-6)
+        fitted = ceil(Int, min(n / px, _max_auto_side) - 1.0e-6)
         return shrink ? fitted : max(g, fitted)
     end
 end
