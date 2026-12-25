@@ -13,6 +13,8 @@ using Dates
 using Test
 import GR
 
+println('='^20 * " StatsPlots " * '='^20)
+
 const PlotsBase = Plots.PlotsBase
 
 const iris = dataset("datasets", "iris")
@@ -215,6 +217,14 @@ end
         m = MixtureModel([Normal(0, 1), Normal(3, 1)])
         @test length(plot(m)[1].series_list) == 2  # one per component
         @test length(plot(m; components = false)[1].series_list) == 1
+
+        # the components are drawn with their weights
+        c, w = [Normal(0, 1), Normal(4, 2)], [0.2, 0.8]
+        ys(; kw...) = [s[:y] for s in plot(MixtureModel(c, w); kw...)[1].series_list]
+        @test maximum.(ys()) ≈ w .* pdf.(c, mean.(c)) rtol = 1.0e-2
+        @test last.(ys(func = cdf)) ≈ w rtol = 1.0e-3
+        @test last.(ys(func = ccdf)) ≈ [0, 0] atol = 1.0e-3
+        @test maximum(only(ys(components = false))) ≈ maximum(x -> pdf(MixtureModel(c, w), x), 0:0.01:4) rtol = 1.0e-2
         @test length(plot([Normal(), Poisson(3)])[1].series_list) == 2
     end
 end
@@ -320,6 +330,38 @@ end
     errorline!(t[10:20], randn(StableRNG(2), 11, 5))
     @test isempty(pl[1][:xaxis][:discrete_values])
     @test show(devnull, MIME("image/png"), pl) isa Nothing
+end
+
+@testset "errorline with long form data and statistics given as functions" begin
+    x, y = [3, 1, 2, 3, 1, 2, 3], [10, 2, 4, 14, 4, 6, 18]  # unsorted, two or three values per `x`
+    g = ["b", "a", "a", "a", "b", "b", "b"]
+    with(:gr) do
+        s = errorline(x, y)[1][1]
+        @test s[:x] == 1:3 && s[:y] == [3, 5, 14]
+        @test s[:ribbon] ≈ [std([2, 4]), std([4, 6]), std([10, 14, 18])]
+        s = errorline(Date(2000) .+ Day.(x), y)[1][1]
+        @test s[:y] == [3, 5, 14]
+        s = errorline(string.(x), y)[1][1]
+        @test s[:y] == [3, 5, 14]
+
+        a, b = errorline(x, y; group = g).subplots[1].series_list
+        @test a[:x] == 1:3 && a[:y] == [2, 4, 14] && a[:label] == "a"
+        @test b[:x] == 1:3 && b[:y] == [4, 6, 14]
+        @test isequal(b[:ribbon], [NaN, NaN, std([10, 18])])
+        @test a[:linecolor] != b[:linecolor]
+        a, b = errorline(x, y; group = g, groupcolor = [:red, :blue])[1].series_list
+        @test a[:linecolor] == plot_color(:red) && b[:linecolor] == plot_color(:blue)
+        df = DataFrame(; x, y, g)
+        @test (@df df errorline(:x, :y; group = :g))[1][2][:y] == [4, 6, 14]
+
+        # one value per `x` in each group is drawn as before
+        @test errorline([2, 1, 2, 1], 1:4; group = [1, 1, 2, 2])[1][1][:x] == [2, 1]
+
+        s = errorline(x, y; centertype = maximum, errortype = length)[1][1]
+        @test s[:y] == [4, 6, 18] && s[:ribbon] == [2, 2, 3]
+        s = errorline([1, 2], [1 2 3; 4 5 NaN]; centertype = median, errortype = length)[1][1]
+        @test s[:y] == [2, 4.5] && s[:ribbon] == [3, 2]
+    end
 end
 
 @testset "qqplot" begin
@@ -578,6 +620,50 @@ end
     end
 end
 
+@testset "corrplot / cornerplot point colors" begin
+    M = randn(StableRNG(1), 90, 3)
+    g = repeat(["a", "b", "c"], 30)
+    colors = repeat([:red, :green, :blue], inner = 30)
+    rgb = PlotsBase.plot_color.([:red, :green, :blue])
+    # the colors of each point cloud, leaving out the markers of the histograms
+    clouds(pl) = [
+        [s[:markercolor] for s in sp.series_list if s[:seriestype] ≡ :scatter && length(s[:x]) ≥ 30]
+            for sp in pl.subplots if any(s -> s[:seriestype] ≡ :scatter && length(s[:x]) ≥ 30, sp.series_list)
+    ]
+    with(:gr) do
+        for f in (corrplot, cornerplot)
+            # each group has the same color of the palette in every panel, github.com/JuliaPlots/Plots.jl/issues/5524
+            grouped = clouds(f(M; group = g, label = ["x", "y", "z"], color_palette = [:red, :green, :blue]))
+            @test !isempty(grouped) && all(==(rgb), grouped)
+            @test all(c -> c[1] == PlotsBase.plot_color.(colors), clouds(f(M; markercolor = colors)))
+            split = clouds(f(M; group = g, label = ["x", "y", "z"], markercolor = colors))
+            @test all(==([PlotsBase.plot_color.(colors[g .== x]) for x in ["a", "b", "c"]]), split)
+            # a gradient still colors by correlation, also when it is as short as a list of colors
+            for gradient in (:viridis, [:red, :white, :blue])
+                plain = clouds(f(M; markercolor = gradient))
+                @test allunique(first.(plain[1:2])) || allunique(first.(plain[2:3]))
+                bygroup = clouds(f(M; group = g, label = ["x", "y", "z"], markercolor = gradient))
+                @test all(c -> allequal(c), bygroup) && first.(bygroup) == first.(plain)
+            end
+        end
+        # the name of a group is not taken for the names of the columns
+        guides(pl) = [(sp[:xaxis][:guide], sp[:yaxis][:guide]) for sp in pl.subplots]
+        @test guides(corrplot(M; group = g)) == guides(corrplot(M))
+        @test guides(cornerplot(M; group = g)) == guides(cornerplot(M))
+        for f in (corrplot, cornerplot)
+            named = guides(f(M; group = g, label = ["u", "v", "w"]))
+            @test named == guides(f(M; label = ["u", "v", "w"])) && any(==("w") ∘ first, named)
+        end
+        t = (a = M[:, 1], b = M[:, 2], c = M[:, 3], g = g)
+        @test guides(@df t corrplot([:a :b :c], group = :g)) == guides(@df t corrplot([:a :b :c]))
+        @test guides(@df t cornerplot([:a :b :c], group = :g)) == guides(@df t cornerplot([:a :b :c]))
+        # the colors of `group` leave no correlations for a colorbar to show
+        @test length(corrplot(M; group = g, colorbar = true).subplots) == 9
+        pl = corrplot(M; group = g, colorbar = true, markercolor = :viridis)
+        @test length(pl.subplots) == 10 && PlotsBase.Commons.get_clims(pl[10]) == (-1, 1)
+    end
+end
+
 @testset "corrplot / cornerplot" begin
     M = randn(StableRNG(1337), 1_000, 4)
     @. M[:, 2] += 0.8sqrt(abs(M[:, 1])) - 0.5M[:, 3] + 5
@@ -614,6 +700,26 @@ end
         margins(pl) = [sp[:margin] for sp in pl.subplots]
         @test all(==(PlotsBase.mm), margins(corrplot(M)))
         @test all(==(5PlotsBase.mm), margins(corrplot(M; margin = 5PlotsBase.mm)))
+    end
+
+    # `@df` names the panels of a vector of columns
+    pl = @df (a = M[:, 1], b = M[:, 2]) corrplot([:a, :b])
+    @test (pl[1][:yaxis][:guide], pl[4][:xaxis][:guide]) == ("a", "b")
+end
+
+@testset "layout order (#2047)" begin
+    M = randn(StableRNG(1337), 100, 3)
+    # what each cell of the figure shows
+    cells(l::PlotsBase.GridLayout) = map(cells, l.grid)
+    cells(sp::PlotsBase.Subplot) = [s[:y] for s in sp.series_list]
+    cells(l) = nothing
+    for f in (
+            () -> corrplot(M), () -> corrplot(M; colorbar = true), () -> cornerplot(M),
+            () -> cornerplot(M; compact = true), () -> marginalhist(M[:, 1], M[:, 2]),
+            () -> marginalscatter(M[:, 1], M[:, 2]), () -> marginalkde(M[:, 1], M[:, 2]),
+        )
+        column = PlotsBase.with(f, PlotsBase.LAYOUT_ORDER => :column)
+        @test isequal(cells(column.layout), cells(f().layout))
     end
 end
 
@@ -1046,6 +1152,12 @@ end
     pl = @df t plot(:t0, Symbol("a b"))
     @test pl[1][1][:y] == t.a
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
+end
+
+@testset "@df heatmap of long data (#5493)" begin
+    t = (x = iris.Species[[51, 1, 51]], y = ["p", "p", "q"], z = [1, 2, 3])
+    pl = @df t heatmap(:x, :y, :z)
+    @test isequal(pl[1][1][:z].surf, [2.0 1.0; NaN 3.0])
 end
 
 @testset "2d density, equal area bins and wand scales" begin

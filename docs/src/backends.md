@@ -214,6 +214,8 @@ cell it is in, keeping the height, and follows the window when that is resized:
 plot(1:10; extra_plot_kwargs = KW(:responsive => true))
 ```
 
+The window of the `PlotlyJS` backend needs no option: it opens at `size` and the plot follows it in width and height.
+
 ### Fine tuning
 It is possible to add additional arguments to the plotly series and layout dictionaries via the [`extra_kwargs`](@ref extra_kwargs) mechanism.
 Arbitrary arguments are supported but one needs to be careful since no checks are performed and thus it is possible to unintentionally overwrite existing entries.

@@ -14,6 +14,8 @@ using the [`@df`](@ref) macro like so:
 
 The marker color in scatter plots reveals the degree of correlation.
 Pass the desired colorgradient to `markercolor`.
+With `group`, or a vector with one color per row as `markercolor`, the points take those colors instead,
+and there is no `colorbar`. A colorgradient given along with `group` still shows the correlation.
 
 With the default gradient positive correlations are blue, neutral are yellow
 and negative are red. In the 2d-histograms, the color gradient shows the frequency
@@ -44,19 +46,35 @@ function update_ticks_guides(d::KW, labs, i, j, n)
     return d[:yguide] = (j == 1 ? _cycle(labs, i) : "")
 end
 
+# whether the scatters are colored by correlation, rather than by `group` or a color per point
+function color_by_correlation(plotattributes, nrows)
+    color = get(plotattributes, :markercolor, nothing)
+    group = get(plotattributes, :idxfilter, nothing)
+    color isa AbstractVector && length(color) == (group ≡ nothing ? nrows : length(group)) && return false
+    return group ≡ nothing || color ≢ nothing
+end
+
+# the names of the columns: `group` labels each group of series with its own name, which is not one
+function column_labels!(plotattributes, default)
+    labs = pop!(plotattributes, :label, default)
+    return haskey(plotattributes, :idxfilter) && labs isa AbstractString ? default : labs
+end
+
 @recipe function f(cp::CorrPlot)
     mat = to_corrplot_matrix(cp.args[1])
     n = size(mat, 2)
     C = cor(mat)
-    labs = pop!(plotattributes, :label, [""])
+    labs = column_labels!(plotattributes, [""])
 
     link := :x  # need custom linking for y
+    by_cor = color_by_correlation(plotattributes, size(mat, 1))
     # a colorbar asked for goes on a subplot of its own, for the correlations that color the scatters
-    if (cbar = get(plotattributes, :colorbar, false)) ∈ (false, :none)
-        layout := (n, n)
+    cbar = by_cor ? get(plotattributes, :colorbar, false) : false
+    if cbar ∈ (false, :none)
+        layout := PlotsBase.grid(n, n; order = :row)  # as `indices` counts
     else
         l = PlotsBase.grid(1, 2, widths = [0.9, 0.1])
-        l[1, 1] = PlotsBase.grid(n, n)
+        l[1, 1] = PlotsBase.grid(n, n; order = :row)
         layout := l
     end
     colorbar := :none
@@ -66,7 +84,7 @@ end
     title_font := font(11)
     linecolor --> PlotsBase.fg_color(plotattributes)
     markeralpha := 0.4
-    grad = cgrad(get(plotattributes, :markercolor, :RdYlBu))
+    grad = cgrad(by_cor ? get(plotattributes, :markercolor, :RdYlBu) : :RdYlBu)
     indices = reshape(1:(n^2), n, n)'
     title = get(plotattributes, :title, "")
     title_location = get(plotattributes, :title_location, :center)
@@ -102,7 +120,7 @@ end
                 #below diag... scatter
                 @series begin
                     seriestype := :scatter
-                    markercolor := grad[0.5 + 0.5C[i, j]]
+                    by_cor && (markercolor := grad[0.5 + 0.5C[i, j]])
                     smooth := true
                     markerstrokewidth --> 0
                     xformatter --> ((i == n) ? :auto : (x -> ""))
@@ -133,6 +151,7 @@ end
     if cbar ∉ (false, :none)
         @series begin
             subplot := n^2 + 1
+            idxfilter := nothing  # `group` would index the single point below
             seriestype := :scatter
             marker_z := [0.0]
             markercolor := grad
