@@ -243,6 +243,8 @@
 - Plotly backend: an x guide stays by its tick labels, where it was drawn onto the subplot below in a layout (#4046)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
+- A legend finds its corner next to a series with matrices as `x` and `y`, as a `surface` or `heatmap` over a
+  curvilinear grid, where it threw a `MethodError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
