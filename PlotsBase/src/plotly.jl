@@ -372,6 +372,10 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :mirror => framestyle ≡ :box,
         :showticklabels => axis[:showaxis],
     )
+    # plotly puts an x guide further out than the padding reaches, onto the subplot below
+    if letter ≡ :x && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
+        ax[:title] = KW(:text => ax[:title], :standoff => 2)
+    end
     axis[:border_width] ≡ :auto || (ax[:linewidth] = axis[:border_width])
     axis[:tick_line_width] ≡ :auto || (ax[:tickwidth] = axis[:tick_line_width])
     anchor ≡ nothing || (ax[:anchor] = anchor)
