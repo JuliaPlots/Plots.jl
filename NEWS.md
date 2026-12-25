@@ -168,6 +168,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
+  per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient
+  (#5524)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
