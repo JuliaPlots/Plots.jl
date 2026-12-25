@@ -209,6 +209,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
+  `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was

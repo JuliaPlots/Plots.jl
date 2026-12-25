@@ -222,13 +222,24 @@ isdatainset(sp) = sp.parent isa Subplot && sp[:relative_bbox] isa NamedTuple
 # the part of its parent's plot area an inset covers, data coordinates taken at the current limits
 inset_rect(sp) = isdatainset(sp) ? data_rect(sp.parent, sp[:relative_bbox]) : sp[:relative_bbox]
 
+# a value as the number its axis has for it, as for the data of that axis
+data_value(axis, v::Real) = v
+data_value(axis, v::Dates.TimeType) = Dates.value(v)
+data_value(axis, v::Number) = first(Axes.process_limits((v, v), axis))  # a quantity, in the unit of the axis
+function data_value(axis, v)
+    i = get(axis[:discrete_map], v, nothing)
+    isnothing(i) && throw(ArgumentError("$(repr(v)) is not a category of the $(axis[:letter]) axis"))
+    return axis[:continuous_values][i]
+end
+
 function data_rect(sp, (; x, y))
     (RecipesPipeline.is3d(sp) || ispolar(sp)) &&
         throw(ArgumentError("an inset in data coordinates needs a 2d cartesian parent"))
     function fractions(values, lims, axis)
         f = RecipesPipeline.scale_func(axis[:scale])
         lo, hi = f.(lims)
-        t = @. (f(values) - lo) / (hi - lo)
+        v = map(v -> data_value(axis, v), values)
+        t = @. (f(v) - lo) / (hi - lo)
         return minmax((axis[:flip] ? 1 .- t : t)...)
     end
     x1, x2 = fractions(x, xlims(sp), sp[:xaxis])
