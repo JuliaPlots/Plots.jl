@@ -319,6 +319,8 @@
   where it showed `1000` (#2717)
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
+- A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
+  ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
 - PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
   a png or svg compiles less, where only html was precompiled (#6300)
 - PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it
