@@ -236,6 +236,8 @@
   where both took the `fillalpha`, as of a line with a faint `fillrange`
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
+- GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
+  wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
