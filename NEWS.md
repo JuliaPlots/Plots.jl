@@ -251,6 +251,8 @@
   frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
+- `show = :inline` and `show = :ijulia` display the plot without IJulia, as in the notebooks of VS Code, where they
+  threw a `MethodError` of `inline` (#4494)
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
 - A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
