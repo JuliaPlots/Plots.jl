@@ -584,6 +584,24 @@ gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, seri
 # the angle at which a polar subplot draws `θ`, counterclockwise from the right
 gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
 
+# GR applies a clip region only when clipping is switched on
+function gr_set_clip_region(region)
+    GR.setclip(0)
+    GR.setclipregion(region)
+    return GR.setclip(1)
+end
+
+# as on PythonPlot, a negative radius turns the point around, and one below the lower limit becomes `below`, so that
+# it is left out, or lies at the center with `below` set to that limit
+function gr_convert_to_polar(θ, r, lims, below = NaN)
+    rmin = first(lims)
+    if rmin ≥ 0
+        θ = @. ifelse(r < 0, θ + π, θ)
+        r = abs.(r)
+    end
+    return PlotsBase.convert_to_polar(θ, ifelse.(r .< rmin, below, r), lims)
+end
+
 function gr_polar_angle_ticks(sp)
     xaxis = sp[:xaxis]
     # degrees every 45°, unless the angle ticks are given or turned off
@@ -2671,15 +2689,15 @@ function gr_add_series(sp, series)
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
         x = gr_polar_theta(sp, x)
-        if is_2tuple(frng)
-            (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
+        if frng ≢ nothing
+            fills = is_2tuple(frng) ? frng : (y, frng)
+            (fx1, fy1), (fx2, fy2) = map(f -> gr_convert_to_polar(x, f, extrema_r, first(extrema_r)), fills)
             frng, fillx = (fy1, fy2), (fx1, fx2)
-        elseif frng ≢ nothing
-            fx, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
-            fillx = (PlotsBase.convert_to_polar(x, y, extrema_r)[1], fx)
         end
-        x, y = PlotsBase.convert_to_polar(x, y, extrema_r)
+        x, y = gr_convert_to_polar(x, y, extrema_r)
     end
+    # cut off at the outer circle
+    ispolar(sp) && z ≡ nothing && gr_set_clip_region(GR.REGION_ELLIPSE)
 
     # add custom frame shapes to markershape?
     series_annotations_shapes!(series)
@@ -2736,6 +2754,8 @@ function gr_add_series(sp, series)
     elseif st ≡ :image
         gr_draw_image(series, x, y, z, clims)
     end
+
+    ispolar(sp) && z ≡ nothing && gr_set_clip_region(GR.REGION_RECTANGLE)
 
     # this is all we need to add the series_annotations text
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
@@ -2894,10 +2914,10 @@ end
 # span, where the edges added are out of sight. On a log axis it is cut in log space, where a value the axis can't
 # show lies below the limits, as GR drops such a point and the polygon loses its corner
 function gr_clip_polygon(x, y, sp)
-    scales = sp[:xaxis][:scale], sp[:yaxis][:scale]
-    ispolar(sp) && any(in(_log_scales), scales) && return x, y  # already turned into cartesian coordinates
+    # a polar shape is already turned into cartesian coordinates on the unit disk
+    scales = ispolar(sp) ? (:identity, :identity) : (sp[:xaxis][:scale], sp[:yaxis][:scale])
     (xlo, xhi), (ylo, yhi) = map((:x, :y), scales) do l, s
-        a = RecipesPipeline.scale_func(s).(axis_limits(sp, l))
+        a = ispolar(sp) ? (-1.0, 1.0) : RecipesPipeline.scale_func(s).(axis_limits(sp, l))
         a .+ (-1, 1) .* (a[2] - a[1])
     end
     scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
@@ -2925,7 +2945,8 @@ end
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
-        x, y = PlotsBase.convert_to_polar(gr_polar_theta(series[:subplot], x), y, gr_y_axislims(series[:subplot]))
+        lims = gr_y_axislims(series[:subplot])
+        x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims))
     end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range

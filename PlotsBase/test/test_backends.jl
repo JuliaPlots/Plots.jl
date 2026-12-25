@@ -855,6 +855,29 @@ end
     end
 end
 
+@testset "GR keeps a polar plot inside its radial limits" begin
+    with(:gr) do
+        png(args...; kw...) = sprint(show, MIME("image/png"), plot(args...; proj = :polar, legend = false, kw...))
+        θ = 0:0.1:2π
+        r = 1 .+ sin.(θ)
+        above = ifelse.(r .< 0.5, NaN, r)
+        lims = (; ylims = (0.5, 1.5))
+        # below the lower limit a line has a gap, where it was mirrored through the center
+        @test png(θ, r; lims...) == png(θ, above; lims...)
+        @test png(θ, r; seriestype = :scatter, lims...) == png(θ, above; seriestype = :scatter, lims...)
+        @test png(θ, -r; lims...) == png(θ .+ π, r; lims...)
+        # a fill and a shape reach the center
+        @test png(θ, r; fillrange = 0, lims...) == png(θ, r; fillrange = 0.5, lims...)
+        @test png(Shape([0, 1, 2], [0, 1.4, 1]); lims...) == png(Shape([0, 1, 2], [0.5, 1.4, 1]); lims...)
+        # nothing is drawn outside the outer circle
+        @test png(θ, fill(1.2, length(θ)); ylims = (0, 1)) == png(θ, fill(3, length(θ)); ylims = (0, 1))
+        # a shape isn't cut at the limits of the angle and radius, as it is drawn in other coordinates
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x, y = [0.0, 0, -1], [0.0, -1, -1]
+        @test GRExt.gr_clip_polygon(x, y, plot(1:3; proj = :polar, ylims = (2, 3))[1]) == (x, y)
+    end
+end
+
 @testset "GR turns a polar plot by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
     with(:gr) do
         for flip in (false, true)

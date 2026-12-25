@@ -170,6 +170,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a polar plot stays within its radial limits, as with `ylims = (0.5, 1.5)`, where data above them was drawn
+  outside the circle and data below them was mirrored through the center. PlotsBase needs GR 0.73.3 or later
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
