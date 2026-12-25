@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
+  threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
+  grid (#5493)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
