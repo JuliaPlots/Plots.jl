@@ -306,7 +306,7 @@ end
 function prepare_output(plt::Plot)
     auto = get(plt.attr, :auto_size, nothing)
     # start from the same size each time, not from the one of the last output
-    auto ≡ nothing || (plt[:size] = map(coalesce, auto, _plot_defaults[:size]))
+    auto ≡ nothing || (plt[:size] = map(coalesce, auto, _default_size()))
     _layout_padding!(plt)
     if auto ≢ nothing
         # the padding depends a little on the size, so fit once more
@@ -345,6 +345,13 @@ function _layout_padding!(plt::Plot)
     _update_min_padding!(plt.layout)
 
     return _force_text_minpad!(plt.layout)
+end
+
+# the size the `:auto` sides start from, also under `default(size = :auto)`
+function _default_size()
+    d = _plot_defaults[:size]
+    d isa Tuple && !(:auto in d) || return (600, 400)
+    return map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), d)
 end
 
 # the smallest plot area `size = :auto` gives a subplot
@@ -403,7 +410,7 @@ function _needed_size(layout::GridLayout, perim, total, free)
 end
 
 function _fit_size(plt::Plot, auto)
-    default = _plot_defaults[:size]
+    default = _default_size()
     free = map(ismissing, auto)
     given = map(coalesce, auto, default)
     above = _plot_title_margin(plt)

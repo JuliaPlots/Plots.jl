@@ -235,12 +235,13 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
     if spec isa Tuple && :auto in spec
         # `:size` stays two numbers for its readers, the `:auto` sides are fitted before each output
         plt.attr[:auto_size] = map(s -> s ≡ :auto ? missing : topixels(s), spec)
-        plt[:size] = map(coalesce, plt.attr[:auto_size], PlotsBase._plot_defaults[:size])
+        plt[:size] = map(coalesce, plt.attr[:auto_size], PlotsBase._default_size())
     else
         size_in && (plt.attr[:auto_size] = nothing)
         plt[:size] = map(topixels, spec)
     end
-    size_given || delete!(plt.attr.explicit, :size)  # only a given size is explicit
+    # only a given size is explicit, deleting the fitted one would bring `default(size = :auto)` back
+    size_given || get(plt.attr, :auto_size, nothing) ≢ nothing || delete!(plt.attr.explicit, :size)
 
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])
