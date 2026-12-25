@@ -100,7 +100,7 @@ const _arg_desc = KW(
     :background_color => (ColorType, " Base color for all backgrounds."),
     :background_color_outside => (ColorType, "Color outside the plot area(s) (`:match` matches `:background_color`)."),
     :foreground_color => (ColorType, "Base color for all foregrounds."),
-    :size => (NTuple{2, Integer}, "`(width_px, height_px)` of the whole Plot, at the default `dpi = 100`, or lengths, as `(7cm, 4cm)`."),
+    :size => (Union{Symbol, NTuple{2, Union{Integer, Symbol}}}, "`(width_px, height_px)` of the whole Plot, at the default `dpi = 100`, or lengths, as `(7cm, 4cm)`. `:auto`, as the whole value or as one side, as `(800, :auto)`, fits the figure to the subplots, as described on the layouts page of the documentation."),
     :pos => (NTuple{2, Integer}, "`(left_px, top_px)` position of the GUI window (note: currently unimplemented)."),
     :window_title => (AStr, "Title of the standalone gui-window."),
     :show => (Bool, "Should this command open/refresh a GUI/display ? Allows to display plots in scripts or functions without explicitly calling `display`."),
