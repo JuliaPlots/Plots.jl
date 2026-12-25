@@ -1,6 +1,6 @@
 const AStr = AbstractString
 const ColorType = Union{Symbol, Colorant, PlotUtils.ColorSchemes.ColorScheme, Integer}
-const TicksType = Union{AVec{Real}, Tuple{AVec{Real}, AVec{AStr}}, Symbol, Bool, Nothing}
+const TicksType = Union{AVec{Real}, Tuple{AVec{Real}, AVec{AStr}}, Integer, NamedTuple, Symbol, Bool, Nothing}
 
 # NOTE: when updating `arg_desc`, don't forget to modify `PlotDocs.make_attr_df` accordingly.
 const _arg_desc = KW(
@@ -37,7 +37,7 @@ const _arg_desc = KW(
     :z => (Any, "Input data (third dimension). May be wrapped by a `Surface` for surface and heatmap types."),
     :marker_z => (Union{AVec, Function}, "z-values for each series data point, which correspond to the color to be used from a markercolor gradient (`f(x,y,z) -> z_value` or `f(x,y) -> z_value`)."),
     :line_z => (Union{AVec, Function}, "z-values for each series line segment, which correspond to the color to be used from a linecolor gradient. Note that for N points, only the first N-1 values are used (one per line-segment)."),
-    :fill_z => (AMat, "Matrix of the same size as z matrix, which specifies the color of the 3D surface."),
+    :fill_z => (AMat, "Matrix of the same size as z matrix, which specifies the color of the 3D surface. A vector colors a `mesh3d`, with a value for each face, or for each vertex, without `connections` or if their number differs from that of the faces. Plotly shades between the vertices, the other backends color a face by the mean of its vertices."),
     :levels => (Union{AVec, Integer}, "Singleton for number of contours or iterable for contour values. Determines contour levels for a contour type."),
     :permute => (NTuple{2, Symbol}, "Permutes data and axis properties of the axes given in the tuple, e.g. (:x, :y)."),
     :bar_position => (Symbol, "Choose from `:overlay` (default), `:stack`. (warning: may only be partially implemented)."),
@@ -50,6 +50,7 @@ const _arg_desc = KW(
     :connections => (Union{NTuple{3, AVec}, AVec}, "Faces of a `mesh3d`: a tuple `(i, j, k)` of vertex indices of the triangles, or a vector with one tuple of vertex indices per face."),
     :errorbar_capsize => (Union{Symbol, Real}, "Size of the caps of the error bars, as `markersize`. `:auto` takes the marker size of the series, `0` leaves the caps out."),
     :markevery => (Union{Nothing, Integer, AVec{<:Integer}}, "Draws the markers of a path at every n-th point, or at the points of the given indices, as `markevery = 10`."),
+    :decimate => (Union{Nothing, Integer}, "Thins a long line to the first, last and extreme points of each of `n` chunks of it, as `decimate = 2000`, which is quicker to draw and makes smaller files. A series with markers, `z` or values given point by point is left as it is."),
     :ribbon => (Union{Real, AVec}, "Creates a fillrange around the data points."),
     :quiver => (Union{AVec, NTuple{2, AVec}}, "The directional vectors U,V which specify velocity/gradient vectors for a quiver plot."),
     :arrow => (Union{Bool, Arrow}, "Defines arrowheads that should be displayed at the end of path line segments (just before a NaN and the last non-NaN point). Used in quiverplot, streamplot, or similar."),
@@ -58,6 +59,7 @@ const _arg_desc = KW(
     :show_empty_bins => (Bool, "Whether empty bins in a 2D histogram are colored as 0 (true), or transparent (the default)."),
     :contours => (Bool, "Add contours to the side-grids of 3D plots?  Used in surface/wireframe."),
     :contour_labels => (Union{Bool, Function, AVec{<:AbstractString}}, "Show labels at the contour lines ? `true` labels each level with its value. A function of the level, or a vector with a text per level, gives other labels (PythonPlot, PGFPlotsX)."),
+    :contour_label_positions => (AVec{<:Tuple}, "Where to label the contour lines, as `(x, y)` points: each labels the line nearest to it on screen, instead of the labels placed by the backend. `contour_labels` sets the texts (PythonPlot, 2d)."),
     :interpolate => (Bool, "Colors a heatmap linearly between the centers of its cells, rather than each cell in one color."),
     :subplot => (Union{Integer, NTuple{2, Integer}, Subplot}, "The subplot that this series belongs to, as an index or the row and column of a grid layout."),
     :series_annotations => (Union{AVec, AStr, PlotText}, "These are annotations which are mapped to data points/positions."),
@@ -98,7 +100,7 @@ const _arg_desc = KW(
     :background_color => (ColorType, " Base color for all backgrounds."),
     :background_color_outside => (ColorType, "Color outside the plot area(s) (`:match` matches `:background_color`)."),
     :foreground_color => (ColorType, "Base color for all foregrounds."),
-    :size => (NTuple{2, Integer}, "`(width_px, height_px)` of the whole Plot, at the default `dpi = 100`, or lengths, as `(7cm, 4cm)`."),
+    :size => (Union{Symbol, NTuple{2, Union{Integer, Symbol}}}, "`(width_px, height_px)` of the whole Plot, at the default `dpi = 100`, or lengths, as `(7cm, 4cm)`. `:auto`, as the whole value or as one side, as `(800, :auto)`, fits the figure to the subplots, as described on the layouts page of the documentation."),
     :pos => (NTuple{2, Integer}, "`(left_px, top_px)` position of the GUI window (note: currently unimplemented)."),
     :window_title => (AStr, "Title of the standalone gui-window."),
     :show => (Bool, "Should this command open/refresh a GUI/display ? Allows to display plots in scripts or functions without explicitly calling `display`."),
@@ -110,6 +112,7 @@ const _arg_desc = KW(
     :inset_subplots => (AVec{NTuple{2, Any}}, "Optionally pass a vector of (parent,bbox) tuples which are the parent layout and the relative bounding box of inset subplots. With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the bbox places the inset in its data coordinates (2d cartesian only)."),
     :dpi => (Real, "Dots Per Inch of output figures. Raster output scales with it from the default 100, so `dpi = 300` gives a png three times as wide and as high."),
     :thickness_scaling => (Real, "Scale for the thickness of all line elements like lines, borders, axes, grid lines, ... defaults to 1."),
+    :scaling => (NamedTuple, "Scale by category, e.g. `(fonts = 1.2, lines = 2, markers = 1.5)`, on top of `thickness_scaling`. What isn't given stays at 1, also after `plot!`, which replaces the whole tuple."),
     :display_type => (Symbol, "When supported, `display` will either open a GUI window or plot inline. Choose from (`:auto`, `:gui`, or `:inline`)."),
     :extra_kwargs => (
         Symbol, """
@@ -166,7 +169,7 @@ const _arg_desc = KW(
     :colorbar => (Union{Bool, Symbol}, "Show the colorbar ? A symbol specifies a colorbar position. Choose from (`:none`, `:best`, `:right`, `:left`, `:top`, `:bottom`, `:legend`): `:legend` takes the place of the legend, and stays when the legend is hidden (note: only some may be supported in each backend)."),
     :clims => (Union{NTuple{2, Real}, Symbol, Function}, "Fixes the limits of the colorbar: values, `:auto`, or a function taking series data in and returning a NTuple{2,Real}."),
     :colorbar_font_family => (Union{AStr, Symbol}, "Font family of colorbar entries."),
-    :colorbar_ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `:auto`/`true`, or `:none`/`false`/`nothing` (ticks disabled)."),
+    :colorbar_ticks => (TicksType, "Tick values, (tickvalues, ticklabels), `(min = 4, max = 8, ideal = 6)` (any of them) or `(exact = 7,)` for the number of ticks within the limits, `:auto`/`true`, or `:none`/`false`/`nothing` (ticks disabled)."),
     :colorbar_tick_font_family => (Union{AStr, Symbol}, "String or Symbol. Font family of colorbar tick labels."),
     :colorbar_tick_font_size => (Integer, "Font pointsize of colorbar tick entries, or a length as `10pt`."),
     :colorbar_tick_font_color => (ColorType, "Font color of colorbar tick entries."),
@@ -200,6 +203,7 @@ const _arg_desc = KW(
     :top_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding on the top of the subplot (`:match` matches `:margin`)."),
     :right_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding to the right of the subplot (`:match` matches `:margin`)."),
     :bottom_margin => (Union{Tuple, Real, Symbol}, "Specifies the extra padding on the bottom of the subplot (`:match` matches `:margin`)."),
+    :padding => (Union{NamedTuple, Nothing}, "Distances from the edges of the subplot to its plot area, as `(left = 30mm, bottom = 10mm)`, replacing the measured sizes and margins on those sides. Sides not given are measured. A colorbar or outer legend counted in the plot area stays inside it."),
     :subplot_index => (Integer, "Internal (not set by user). Specifies the index of this subplot in the Plot's `plt.subplot` list."),
     :colorbar_title => (AStr, "Title of colorbar."),
     :colorbar_title_location => (Symbol, "Position of the colorbar title, `:left`, `:center` or `:right`. No backend reads it yet."),
@@ -221,7 +225,7 @@ const _arg_desc = KW(
         `:auto` leaves them to the data.
         To round or symmetrize the limits, or to widen limits given explicitly, use `limits_modifiers`.""",
     ),
-    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), the number of ticks, `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
+    :ticks => (TicksType, "Tick values, (tickvalues, ticklabels), the number of ticks, `(min = 4, max = 8, ideal = 6)` (any of them) or `(exact = 7,)` for the number of ticks within the limits, `:auto`/`true`, `:none`/`false`/`nothing` (ticks disabled), or `:native` (tells backend to calculate ticks by itself; good idea for interactive backends with mouse zooming)."),
     :scale => (Symbol, "Scale of the axis. Choose from $(Commons._all_scales)."),
     :rotation => (Real, "Degrees rotation of tick labels."),
     :flip => (Bool, "Should we flip (reverse) the axis ?"),

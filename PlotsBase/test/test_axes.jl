@@ -87,6 +87,70 @@ end
     @test PlotsBase.get_ticks(p3[1], p3[1][:xaxis])[2] == string.('A':'Z')
 end
 
+@testset "Number of ticks as a named tuple" begin
+    xticks_(x, ticks; kw...) = PlotsBase.get_ticks(plot(x, eachindex(x); xticks = ticks, kw...)[1], :x)
+    line(a, b; kw...) = plot([a, b], [1, 2]; xlims = (a, b), kw...)
+    positions(a, b, ticks; kw...) = first(PlotsBase.get_ticks(line(a, b; xticks = ticks, kw...)[1], :x))
+
+    for n in 0:12
+        ticks = positions(-0.3, 10.3, (exact = n,))
+        @test length(ticks) == n && all(-0.3 .≤ ticks .≤ 10.3)
+        n > 2 && @test all(≈(ticks[2] - ticks[1]), diff(ticks))
+    end
+    @test positions(0, 10, (exact = 3,)) == [0, 5, 10]
+    @test positions(0, 10, (exact = 7,)) ≈ range(0, 10, 7)
+    @test last(PlotsBase.get_ticks(line(0, 10; xticks = (exact = 7,))[1], :x))[2] == "1.67"
+
+    @test 6 ≤ length(positions(0, 10, (min = 6, max = 12))) ≤ 12
+    @test length(positions(0, 10, (min = 10,))) ≥ 10
+    @test length(positions(0, 10, (max = 3,))) ≤ 3
+    @test length(positions(0, 10, (min = 7, max = 7))) == 7
+    @test length(positions(0, 10, (ideal = 11,))) == 11
+    @test isempty(positions(0, 10, (max = 0,)))
+    for ticks in ((max = 0,), (exact = 0,), (ideal = 0,))
+        @test !PlotsBase.has_ticks(plot(1:10; xticks = ticks)[1][:xaxis])
+    end
+
+    # evenly spaced on the axis scale, with minor ticks
+    pl = line(2.3, 777; xscale = :log10, xticks = (exact = 4,), minorticks = true)
+    ticks = PlotsBase.get_ticks(pl[1], :x)
+    @test first(ticks) ≈ exp10.(range(log10(2.3), log10(777), 4))
+    @test all(2.3 .≤ first(ticks) .≤ 777)
+    @test !isempty(PlotsBase.get_minor_ticks(pl[1], pl[1][:xaxis], ticks))
+
+    # a log axis with a limit at 0
+    for ticks in ((exact = 5,), (min = 7,), (max = 3,), (max = 0,))
+        pl = plot(1:10; xscale = :log10, xlims = (0, 10), xticks = ticks)
+        @test all(0 .≤ first(PlotsBase.get_ticks(pl[1], :x)) .≤ 10)
+    end
+
+    # dates get calendar ticks where enough of them fit
+    days = Date(2020, 1, 1):Day(1):Date(2020, 12, 31)
+    @test all(endswith("-01"), last(xticks_(days, (max = 4,))))
+    for n in (3, 5, 12)
+        @test length(first(xticks_(days, (exact = n,)))) == n
+    end
+    @test all(!contains('T'), last(xticks_(days, (exact = 12,))))
+
+    @test last(xticks_('a':'z', (exact = 4,))) == ["a", "i", "r", "z"]
+    @test length(first(xticks_('a':'z', (max = 5,)))) == 5
+
+    pl = heatmap(rand(3, 3); clims = (0, 1), colorbar_ticks = (exact = 3,))
+    @test first(PlotsBase.get_colorbar_ticks(pl[1])) == [0, 0.5, 1]
+    pl = plot(1:10)
+    PlotsBase.yticks!(pl, (exact = 4,))
+    @test length(first(PlotsBase.get_ticks(pl[1], :y))) == 4
+
+    for ticks in ((min = 5, max = 4), (min = 3, ideal = 2), (exact = 3, min = 2), (foo = 1,), (min = -1,), (min = 2.5,))
+        err = try
+            xticks_(1:10, ticks)
+        catch e
+            e
+        end
+        @test err isa ArgumentError && startswith(err.msg, "`ticks = ")
+    end
+end
+
 @testset "Integer number of ticks" begin
     # github.com/JuliaPlots/Plots.jl/issues/5738: `ticks = n` requests `n` ticks, which
     # `optimize_ticks` honors with a span wider than the data - the limits must be expanded
