@@ -738,6 +738,23 @@ end
     end
 end
 
+@testset "An interpolated heatmap takes a matrix alpha" begin
+    z, a = [1.0 2 3; 4 5 6], [1.0 0.8 0.6; 0.4 0.3 0.2]
+    with(:gr) do
+        png(; kw...) = sprint(show, MIME("image/png"), heatmap(z; interpolate = true, kw...))
+        @test png(; fillalpha = a) != png()
+        # a matrix of one value looks as that value does, apart from the colorbar
+        @test png(; fillalpha = fill(0.4, 2, 3), colorbar = false) == png(; fillalpha = 0.4, colorbar = false)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(z; interpolate = true, fillalpha = a)
+        show(IOBuffer(), MIME("image/png"), pl)
+        alpha = PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_alpha())
+        @test size(alpha) == (5, 7)
+        @test alpha[2, 2] == 1 && alpha[4, 6] == 0.2
+    end
+end
+
 @testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))
@@ -2790,22 +2807,5 @@ end
         s, c = confs(; scaling = (lines = 3,))
         @test occursin("lw 6", c) && occursin("set key", s) && occursin("box lw 3", s)
         @test occursin("ps 2.0", last(confs(; scaling = (markers = 2,)))) && occursin("ps 1.0", curves)
-    end
-end
-
-@testset "An interpolated heatmap takes a matrix alpha" begin
-    z, a = [1.0 2 3; 4 5 6], [1.0 0.8 0.6; 0.4 0.3 0.2]
-    with(:gr) do
-        png(; kw...) = sprint(show, MIME("image/png"), heatmap(z; interpolate = true, kw...))
-        @test png(; fillalpha = a) != png()
-        # a matrix of one value looks as that value does, apart from the colorbar
-        @test png(; fillalpha = fill(0.4, 2, 3), colorbar = false) == png(; fillalpha = 0.4, colorbar = false)
-    end
-    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
-        pl = heatmap(z; interpolate = true, fillalpha = a)
-        show(IOBuffer(), MIME("image/png"), pl)
-        alpha = PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_alpha())
-        @test size(alpha) == (5, 7)
-        @test alpha[2, 2] == 1 && alpha[4, 6] == 0.2
     end
 end
