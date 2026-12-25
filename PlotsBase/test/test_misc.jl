@@ -559,6 +559,17 @@ struct UnimplementedBackend <: PlotsBase.AbstractBackend end
     @test_logs (:info, r"backend_package_name.*not implemented") PlotsBase.backend_package_name(UnimplementedBackend())
 end
 
+struct PredicatesOnlyBackend <: PlotsBase.AbstractBackend end
+PlotsBase.is_style_supported(::PredicatesOnlyBackend, style::Symbol) = style ≡ :dash
+
+@testset "a backend without supported_* methods or series types (#4440)" begin
+    @test PlotsBase.supported_styles(PredicatesOnlyBackend()) == [:dash]
+    for f in (:supported_attrs, :supported_seriestypes, :supported_markers, :supported_scales)
+        @test isempty(getfield(PlotsBase, f)(UnimplementedBackend()))
+    end
+    @test_throws "is_seriestype_supported" RecipesBase.apply_recipe(Dict{Symbol, Any}(), Val{:path}, 1, 2, 3)
+end
+
 @testset "_check_installed" begin
     @test_logs (:warn, r"package `NoSuchPackage` is not installed") PlotsBase._check_installed("NoSuchPackage"; warn = false) ≡ nothing
     @test PlotsBase._check_installed(:plotly) isa VersionNumber  # no package to install
