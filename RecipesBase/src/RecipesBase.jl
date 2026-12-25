@@ -383,25 +383,25 @@ macro recipe(funcexpr::Expr)
 
     # now build a function definition for apply_recipe, wrapping the return value in a tuple if needed.
     # we are creating a vector of RecipeData objects, one per series.
-    return Expr(
-        :function,
-        func,
-        quote
-            @nospecialize
-            $kw_body
-            $cleanup_body
-            series_list = $RecipesBase.RecipeData[]
-            func_return = $func_body
-            func_return ≡ nothing || push!(
-                series_list,
-                $RecipesBase.RecipeData(
-                    plotattributes,
-                    $RecipesBase.wrap_tuple(func_return),
-                ),
-            )
-            series_list
-        end |> esc,
-    )
+    body = quote
+        @nospecialize
+        $kw_body
+        $cleanup_body
+        series_list = $RecipesBase.RecipeData[]
+        func_return = $func_body
+        func_return ≡ nothing || push!(
+            series_list,
+            $RecipesBase.RecipeData(
+                plotattributes,
+                $RecipesBase.wrap_tuple(func_return),
+            ),
+        )
+        series_list
+    end
+    # line numbers of this file would hide the caller's, in the method table and in backtraces
+    filter!(x -> !(x isa LineNumberNode), body.args)
+    pushfirst!(body.args, __source__)
+    return Expr(:function, func, esc(body))
 end
 
 # --------------------------------------------------------------------------
