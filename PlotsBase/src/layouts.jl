@@ -186,8 +186,9 @@ function _fit_plot_title!(layout::GridLayout, available)
     plt.backend isa get(_backendType, :pythonplot, NoneBackend) && return nothing
     lines, size = 1 + count('\n', string(sp[:title])), sp[:title_font_size]
     # a title of one line at the default size keeps the strip of `plot_titlevspan`
+    size *= get_category_scaling(plt, :fonts)
     lines == 1 && size ≤ _plot_defaults[:plot_title_font_size] && return nothing
-    needed = (1.3lines - 0.3) * size * plt[:thickness_scaling] * pt
+    needed = (1.3lines - 0.3) * size * get_thickness_scaling(plt) * pt
     share = max(plt[:plot_titlevspan], min(needed / available, 0.5))
     layout.heights = [share * pct, (1 - share) * pct]
     return nothing

@@ -38,6 +38,7 @@ const _gaston_attrs = PlotsBase.merge_with_base_supported(
         :markercolor,
         :markersize,
         :markeralpha,
+        :scaling,
         # :markerstrokewidth, :markerstrokecolor, :markerstrokealpha, :markerstrokestyle,
         # :fillrange, :fillcolor, :fillalpha,
         # :bins,
@@ -149,7 +150,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
         sp ≡ nothing && continue
         for ann in sp[:annotations]
             x, y, val = locate_annotation(sp, ann...)
-            sp.o.settings *= "; set label '$(val.str)' at $x,$y $(gaston_font(val.font))"
+            sp.o.settings *= "; set label '$(val.str)' at $x,$y $(gaston_font(val.font; scale = PlotsBase.get_category_scaling(sp, :fonts)))"
         end
         if _debug[]
             sp.o.settings = replace(sp.o.settings, "; " => "\n")
@@ -601,7 +602,7 @@ function gaston_parse_axes_attrs(
         end
         push!(
             settings,
-            "set $(letter)$(I)label '$(PlotsBase.get_guide(axis))' $(gaston_font(guide_font))",
+            "set $(letter)$(I)label '$(PlotsBase.get_guide(axis))' $(gaston_font(guide_font; scale = PlotsBase.get_category_scaling(sp, :fonts)))",
         )
 
         logscale, base = if (scale = axis[:scale]) ≡ :log10
@@ -624,7 +625,7 @@ function gaston_parse_axes_attrs(
                 tf = tickfont(axis)
                 rot = axis[:rotation] == 0 ? tf.rotation : axis[:rotation]
                 tf = font(tf; rotation = rot, (letter ≡ :x && rot != 0 ? (; halign = (rot > 0) == isempty(I) ? :right : :left) : (;))...)
-                push!(settings, "set $(letter)$(I)tics $(axis[:tick_direction]) $(gaston_font(tf))")
+                push!(settings, "set $(letter)$(I)tics $(axis[:tick_direction]) $(gaston_font(tf; scale = PlotsBase.get_category_scaling(sp, :fonts)))")
 
                 # major tick locations
                 if axis[:ticks] ≢ :native
@@ -654,16 +655,16 @@ function gaston_parse_axes_attrs(
             end
         end
         if fs in (:zerolines, :origin)
-            push!(settings, "set $(letter)zeroaxis")
+            push!(settings, "set $(letter)zeroaxis$(gaston_lw(sp))")
         end
         if !axis[:showaxis] || fs ≡ :none
             push!(settings, "set tics scale 0", "set format x \"\"", "set format y \"\"")
         end
 
         if axis[:grid]
-            push!(settings, "set grid " * (polar ? "polar" : "$(letter)tics"))
+            push!(settings, "set grid " * (polar ? "polar" : "$(letter)tics") * gaston_lw(sp))
             axis[:minorgrid] &&
-                push!(settings, "set grid " * (polar ? "polar" : "m$(letter)tics"))
+                push!(settings, "set grid " * (polar ? "polar" : "m$(letter)tics") * gaston_lw(sp))
         end
 
         if (ratio = get_aspect_ratio(sp)) ≢ :none
@@ -711,7 +712,7 @@ function gaston_parse_axes_attrs(
                 gp_borders[:left_vertical]
         )
     end
-    push!(settings, border > 0 ? "set border $border back" : "unset border")
+    push!(settings, border > 0 ? "set border $border back$(gaston_lw(sp))" : "unset border")
 
     # the range and scale of the palette, also without a colorbar
     lo, hi = get_clims(sp)
@@ -726,7 +727,7 @@ function gaston_parse_axes_attrs(
         push!(
             settings,
             "set colorbox",
-            "set cbtics border offset 0 $(gaston_font(colorbartitlefont(sp); align = false))",  # centered labels cover the bar
+            "set cbtics border offset 0 $(gaston_font(colorbartitlefont(sp); align = false, scale = PlotsBase.get_category_scaling(sp, :fonts)))",  # centered labels cover the bar
         )
         cticks = sp[:colorbar_ticks]
         # gnuplot places them itself on a log scale it has to draw linear, and on a range which `get_clims` leaves empty
@@ -750,7 +751,7 @@ function gaston_parse_axes_attrs(
     if sp[:title] |> !isempty
         # NOTE: `set title` is hard centered, cannot use `sp[:titlelocation]`
         # on `set label` takes `right`, `center` or `left` justification
-        push!(settings, "set title '$(sp[:title])' $(gaston_font(titlefont(sp)))")
+        push!(settings, "set title '$(sp[:title])' $(gaston_font(titlefont(sp); scale = PlotsBase.get_category_scaling(sp, :fonts)))")
     end
 
     if polar
@@ -761,10 +762,10 @@ function gaston_parse_axes_attrs(
         gaston_ticks = ["'$l' $t" for (t, l) in zip(rticks...)]
         push!(
             settings,
-            "set rtics ( $(join(gaston_ticks, ", ")) ) $(gaston_font(tickfont(sp[:yaxis])))",
+            "set rtics ( $(join(gaston_ticks, ", ")) ) $(gaston_font(tickfont(sp[:yaxis]); scale = PlotsBase.get_category_scaling(sp, :fonts)))",
             "set trange [$(min(0, tmin)):$(max(2π, tmax))]",
             "set rrange [$rmin:$rmax]",
-            "set ttics 0,30 format \"%g\".GPVAL_DEGREE_SIGN $(gaston_font(tickfont(sp[:xaxis])))",
+            "set ttics 0,30 format \"%g\".GPVAL_DEGREE_SIGN $(gaston_font(tickfont(sp[:xaxis]); scale = PlotsBase.get_category_scaling(sp, :fonts)))",
             "set mttics 3",
         )
     end
@@ -836,8 +837,8 @@ function gaston_set_legend!(settings, sp, any_label)
             end
         end
         pos *= sp[:legend_column] == 1 ? "vertical" : "horizontal"
-        push!(settings, "set key $pos box lw 1 opaque noautotitle")
-        push!(settings, "set key $(gaston_font(legendfont(sp), rot = false, align = false))")
+        push!(settings, "set key $pos box lw $(PlotsBase.get_category_scaling(sp, :lines)) opaque noautotitle")
+        push!(settings, "set key $(gaston_font(legendfont(sp), rot = false, align = false, scale = PlotsBase.get_category_scaling(sp, :fonts)))")
         if sp[:legend_title] ≢ nothing
             # NOTE: cannot use legendtitlefont(sp) as it will override legendfont
             push!(settings, "set key title '$(sp[:legend_title])'")
@@ -871,7 +872,7 @@ gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
 gaston_lc_ls_lw(series::Series, clims, i::Int) = (
     gaston_color(get_linecolor(series, clims, i, gaston_cb_scale(series[:subplot], clims)), get_linealpha(series, i)),
     gaston_linestyle(get_linestyle(series, i)),
-    get_linewidth(series, i),
+    PlotsBase.get_category_scaling(series, :lines) * get_linewidth(series, i),
 )
 
 function gaston_mk_ms_mc(series::Series, clims, i::Int)
@@ -882,8 +883,11 @@ function gaston_mk_ms_mc(series::Series, clims, i::Int)
     else
         gaston_color(get_markercolor(series, clims, i, gaston_cb_scale(series[:subplot], clims)), ma)
     end
-    return gaston_marker(_cycle(series[:markershape], i), ma), 0.2_cycle(series[:markersize], i), mc
+    return gaston_marker(_cycle(series[:markershape], i), ma), 0.2PlotsBase.get_category_scaling(series, :markers) * _cycle(series[:markersize], i), mc
 end
+
+# the lines of the frame have gnuplot's own width, which is only spelled out to scale it
+gaston_lw(sp) = (w = PlotsBase.get_category_scaling(sp, :lines)) == 1 ? "" : " lw $w"
 
 function gaston_font(f; rot = true, align = true, color = true, scale = 1)
     font = "font '$(f.family),$(round(Int, scale * f.pointsize))'"

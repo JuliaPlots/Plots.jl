@@ -322,6 +322,7 @@ const _series_defaults = KW(
     :yerror => nothing,
     :zerror => nothing,
     :markevery => nothing,
+    :decimate => nothing,
     :errorbar_capsize => :auto,
     :ribbon => nothing,
     :quiver => nothing,
@@ -390,6 +391,7 @@ const _plot_defaults = KW(
     # the parent layout and the relative bounding box of inset subplots
     :dpi => DPI,        # dots per inch for images, etc
     :thickness_scaling => 1,
+    :scaling => NamedTuple(),
     :display_type => :auto,
     :warn_on_unsupported => true,
     :extra_plot_kwargs => Dict(),
@@ -689,6 +691,7 @@ const _base_supported_attrs = [
     :yerror,
     :zerror,
     :markevery,
+    :decimate,
     :errorbar_capsize,
     :subplot,
     :x,
