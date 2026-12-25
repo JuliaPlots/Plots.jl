@@ -1078,3 +1078,59 @@ end
     sem = errorline(1:2, [1 2 3 NaN; 1 2 3 6]; errortype = :sem)[1][1][:ribbon]
     @test vec(sem) ≈ [std(1:3) / sqrt(3), std([1, 2, 3, 6]) / 2]
 end
+
+@testset "gantt" begin
+    # the bars of a series as `(row, from, to)`
+    bars(s) = [((s[:y][i] + s[:y][i + 2]) / 2, s[:x][i + 1], s[:x][i]) for i in 1:6:length(s[:x])]
+    shapes(pl) = [s for s in pl[1].series_list if s[:seriestype] ≡ :shape]
+    rows(pl) = PlotsBase.get_ticks(pl[1], pl[1][:yaxis])[2]
+    names = ["design", "build", "test"]
+    start, stop = Date.(2021, [1, 4, 9]), Date.(2021, [5, 10, 12])
+    days = Dates.value
+    with(:gr) do
+        pl = gantt(names, start, stop)
+        @test bars(only(shapes(pl))) == collect(zip([0.5, 1.5, 2.5], days.(start), days.(stop)))
+        @test rows(pl) == names
+        @test pl[1][:yaxis][:flip] && !pl[1][:xaxis][:flip]
+        @test pl[1][:legend_position] ≡ :none
+        @test PlotsBase.get_ticks(pl[1], pl[1][:xaxis])[2][1] == "2021-02-01"
+
+        # a duration instead of an end
+        pl = gantt(names, start, Month.([4, 6, 3]))
+        @test bars(only(shapes(pl))) == bars(only(shapes(gantt(names, start, stop))))
+
+        # dates and datetimes together
+        for (a, b) in ((start, DateTime.(stop)), (DateTime.(start), stop))
+            @test bars(only(shapes(gantt(names, a, b)))) ==
+                collect(zip([0.5, 1.5, 2.5], days.(DateTime.(start)), days.(DateTime.(stop))))
+        end
+
+        # numeric names are rows too, and a name given twice has one row
+        pl = gantt([3, 1, 3], [11, 14, 16], [13, 18, 19])
+        @test bars(only(shapes(pl))) == [(0.5, 11, 13), (1.5, 14, 18), (0.5, 16, 19)]
+        @test rows(pl) == ["3", "1"]
+
+        # the rows keep the order of `names`, each group its own starts
+        pl = gantt(names, start, stop; group = ["a", "b", "a"])
+        a, b = shapes(pl)
+        @test bars(a) == [(0.5, days(start[1]), days(stop[1])), (2.5, days(start[3]), days(stop[3]))]
+        @test bars(b) == [(1.5, days(start[2]), days(stop[2]))]
+        @test [a[:label], b[:label]] == ["a", "b"]
+        @test rows(pl) == names
+        @test pl[1][:legend_position] ≢ :none
+
+        pl = gantt(names, [1, 4, 6], [3, 8, 9])
+        gantt!(pl, ["design"], [5], [7])
+        @test bars(shapes(pl)[2]) == [(0.5, 5, 7)]
+        @test pl[1][:yaxis][:flip]
+
+        # `xflip` acts on the rows, since `bar` is permuted
+        pl = gantt(names, [1, 4, 6], [3, 8, 9]; xflip = false, color = :red, bar_width = 0.8)
+        @test !pl[1][:yaxis][:flip]
+        s = only(shapes(pl))
+        @test s[:fillcolor] == PlotsBase.plot_color(:red)
+        @test s[:y][3] - s[:y][1] ≈ 0.8
+    end
+    @test_throws "same length, got 3, 2 and 3" gantt(names, [1, 4], [3, 8, 9])
+    @test_throws "same length, got 3, 3 and 1" gantt(names, start, [Day(1)])
+end
