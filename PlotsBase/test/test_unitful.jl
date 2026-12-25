@@ -550,3 +550,24 @@ end
     lens!(pl, [2m, 4m], [2s, 4s]; inset = (1, (x = (500cm, 9m), y = (2s, 6s))), subplot = 2)
     @test PlotsBase.width(PlotsBase.inset_rect(pl[2])).value ≈ 4 / -(reverse(PlotsBase.xlims(pl[1]))...)
 end
+
+@testset "plot! reads the unit of the axis the data is permuted to" begin
+    P = (:x, :y)
+    units(pl) = (pl[1][:xaxis][:unit], pl[1][:yaxis][:unit])
+    u, v = [1.0, 2.0]m, [3.0, 4.0]s
+    u2, v2 = [100.0, 200.0]cm, [1.0, 2.0]u"minute"
+    for first_plot in (() -> plot(u, v; permute = P), () -> plot(v, u))
+        pl = plot!(first_plot(), u2, v2; permute = P)
+        @test units(pl) == (s, m) && pl[1][2][:x] ≈ [60, 120] && pl[1][2][:y] ≈ [1, 2]
+    end
+    # the same dimension on both axes, where the numbers were converted to the unit of the other axis
+    pl = plot(u, [1.0, 2.0]u"km"; permute = P)
+    plot!(pl, u, [1.0, 2.0]u"km"; permute = P)
+    @test units(pl) == (u"km", m) && pl[1][2][:x] ≈ [1, 2] && pl[1][2][:y] ≈ [1, 2]
+    pl = plot(u, v; permute = P, xunit = u"km", yunit = u"ms", xguide = "d", yguide = "t")
+    plot!(pl, u2, v2; permute = P, yerror = [1.0, 1.0]s, fillrange = 0s)
+    @test units(pl) == (u"ms", u"km") && PlotsBase.get_guide(pl[1][:xaxis]) == "t (ms)"
+    line = last(filter(series -> series[:primary], pl[1].series_list))
+    @test line[:x] ≈ [60_000, 120_000] && line[:y] ≈ [0.001, 0.002]
+    @test_throws DimensionError plot!(pl, v, u; permute = P)
+end
