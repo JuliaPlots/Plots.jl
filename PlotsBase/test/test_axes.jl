@@ -743,7 +743,7 @@ end
 
     @test yguide(plot(1:3, ylabel = "hello")) == "hello"
     @test yguide(plot(1:3, ylabel = L"hello")) == L"hello"
-    @test yguide(plot(1:3, ylabel = :hello)) == :hello
+    @test yguide(plot(1:3, ylabel = :hello)) == "hello"
 
     @test yguide(plot(1:3, yunit = 1)) == "1"
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello)) == "hello (1)"
@@ -811,6 +811,24 @@ end
     @test PlotsBase.get_ticks(pl[1], :y)[2] == ["1µ", "10µ", "100µ", "1m", "10m", "100m", "1"]
     @test all(endswith("µ"), PlotsBase.get_colorbar_ticks(heatmap(1.0e-6 .* [1 2; 3 4]; colorbar_formatter = :si)[1])[2])
     @test_throws "Unknown formatter" PlotsBase.get_ticks(plot(1:3; formatter = :bogus)[1], :y)
+end
+
+@testset "offset and factor taken out of tick labels (#2341, #5201)" begin
+    pl = plot(10 .+ 1.0e-13 .* (1:10); yformatter = :offset, ylabel = "v")
+    @test PlotsBase.get_ticks(pl[1], :y)[2] == ["0.2", "0.4", "0.6", "0.8", "1.0"]
+    @test PlotsBase.get_guide(pl[1][:yaxis]) == "v (×1e-12 +10)"
+    pl = plot(1.0e-8 .* (1:10); yformatter = :offset)
+    @test all(l -> length(l) ≤ 3, PlotsBase.get_ticks(pl[1], :y)[2])
+    @test PlotsBase.get_guide(pl[1][:yaxis]) == "×1e-7"
+    pl = plot(1:10; yformatter = :offset, ylabel = "v")
+    @test PlotsBase.get_ticks(pl[1], :y) == PlotsBase.get_ticks(plot(1:10)[1], :y)
+    @test PlotsBase.get_guide(pl[1][:yaxis]) == "v"
+    pl = plot(1:3, [1.0e-6, 1.0e-3, 1]; yscale = :log10, yformatter = :offset)
+    @test PlotsBase.get_guide(pl[1][:yaxis]) == ""
+    pl = plot(300 .+ (0:9) .% 3 .* Base.eps(300.0); yformatter = :offset)  # rounding noise (#3100)
+    @test allunique(PlotsBase.get_ticks(pl[1], :y)[2])
+    hm = heatmap(1.0e-8 .* [1 2; 3 4]; colorbar_formatter = :offset)
+    @test PlotsBase.get_colorbar_ticks(hm[1]) == PlotsBase.get_colorbar_ticks(heatmap(1.0e-8 .* [1 2; 3 4])[1])
 end
 
 @testset "PythonPlot tick labels follow xrotation and yrotation (#2992, #3185)" begin

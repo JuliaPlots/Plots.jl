@@ -50,6 +50,27 @@ end
     plot!(pl, plot_title = "My new title")
     @test pl[:plot_title] == "My new title"
     @test pl[:plot_titleindex] == 5
+
+    # the strip of the title is part of the outside of the plot
+    pl = plot(1:3; plot_title = "T", plot_xlabel = "x", background_color_outside = :yellow)
+    @test all(sp -> sp[:background_color_inside] == RGBA(colorant"yellow"), pl.subplots[2:3])
+end
+
+@testset "the strip of the plot title fits its lines, font and margin" begin
+    strip(; kw...) = (pl = plot(1:3; plot_title = "T", kw...); PlotsBase.prepare_output(pl); pl)
+    top_of(pl) = PlotsBase.top(PlotsBase.bbox(pl[1]))
+    one = strip()
+    @test one.layout.heights == [0.05PlotsBase.pct, 0.95PlotsBase.pct]
+    @test PlotsBase.top(one.layout.bbox) == 0PlotsBase.mm
+    two = strip(plot_title = "T\nsecond line")
+    @test two.layout.heights[1] > 0.1PlotsBase.pct && top_of(two) > top_of(one)
+    @test top_of(strip(plot_title_font_size = 30)) > top_of(one)
+    plot!(two; plot_title = "T")
+    PlotsBase.prepare_output(two)
+    @test two.layout.heights == one.layout.heights
+    wide = strip(margin = 10PlotsBase.mm)
+    @test PlotsBase.top(wide.layout.bbox) == 7PlotsBase.mm
+    @test PlotsBase.bottom(wide.layout.bbox) == PlotsBase.bottom(one.layout.bbox)
 end
 
 @testset "Plot x and y labels" begin
@@ -524,4 +545,54 @@ end
     pl = plot!(p1, p2; palette = :Dark2)
     plot!(pl, 3:-1:1; subplot = 2)
     @test [s[:linecolor] for s in pl[2].series_list] == [pal(1), pal(2)]
+end
+
+@testset "a plot is placed as an inset of another (#4066)" begin
+    p1 = plot(1:10)
+    p2 = plot(3:-1:1; title = "in", lc = :red, xlims = (0, 5))
+    plot!(twinx(p2), [1, 5, 2])
+    pl = plot(p1, p2; inset = (1, bbox(0.5, 0.1, 0.4, 0.3)))
+    @test length(pl.subplots) == 3 && length(pl.inset_subplots) == 2
+    sp = pl.subplots[2]
+    @test sp.parent ≡ pl.subplots[1] && sp in pl.inset_subplots
+    @test sp[:title] == "in" && sp[:xaxis][:lims] == (0, 5)
+    @test [s[:subplot].attr[:subplot_index] for s in pl.series_list] == [1, 2, 3]
+    @test sp[1][:linecolor] == RGBA(colorant"red")
+    @test [s[:series_plotindex] for s in pl.series_list] == 1:3
+    PlotsBase.prepare_output(pl)
+    area = PlotsBase.plotarea(pl[1])
+    @test PlotsBase.width(PlotsBase.plotarea(sp)).value ≈ 0.4PlotsBase.width(area).value
+    @test PlotsBase.plotarea(pl.subplots[3]) == PlotsBase.plotarea(sp)
+    # neither plot is changed, unless added to with `plot!`
+    @test length(p1.subplots) == 1 && length(p2.subplots) == 2 && p2.subplots[1].plt ≡ p2
+    @test plot!(p1, p2; inset = bbox(0.1, 0.1, 0.3, 0.3), title = "other") ≡ p1
+    @test p1.subplots[2][:title] == "other" && p2[1][:title] == "in"
+    png(p1, tempname())
+    ib = bbox(0.5, 0.1, 0.4, 0.3)
+    pl = plot(plot(1:3), p2; inset = (1, ib), size = (800, 300), plot_title = "t")
+    @test pl[:size] == (800, 300) && count(PlotsBase.is_plot_text, pl.subplots) == 1
+    @test_throws "takes one inset" plot(plot(1:3), plot(1:2); inset = [(1, ib)])
+    # as an inset drawn there to begin with
+    z = [1 2; 3 4]
+    a = plot(plot(1:3), heatmap(z); inset = (1, ib))
+    b = heatmap!(plot(1:3), z; inset = (1, ib), subplot = 2)
+    foreach(PlotsBase.prepare_output, (a, b))
+    @test PlotsBase.plotarea(a[2]) == PlotsBase.plotarea(b[2])
+    for k in (:seriescolor, :linecolor, :fillcolor, :label)
+        @test a[2][1][k] == b[2][1][k]
+    end
+    @test a[2][:legend_position] == b[2][:legend_position] && a[2][:framestyle] == b[2][:framestyle]
+    @test_throws "one subplot" plot!(p1, plot(p2, p2); inset = bbox(0, 0, 0.5, 0.5))
+end
+
+@testset "layouts interpolated into @layout (#3280)" begin
+    tree(l) = l isa PlotsBase.GridLayout ? (size(l), l.widths, l.heights, map(tree, l.grid)) : nothing
+    layoutof(l) = plot(rand(2, PlotsBase.layout_attrs(l)[2]); layout = l).layout
+
+    l1 = @layout [grid(2, 3) a{0.25h}]
+    l2 = @layout [b{0.25w}; $l1]
+    @test length(plot(rand(2, 8); layout = l2).subplots) == 8
+    @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
+    @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
 end

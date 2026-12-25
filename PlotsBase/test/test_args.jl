@@ -66,6 +66,22 @@ foo = Foo(x, sin.(x))
     @test [sp[:xaxis][:guide_font_size] for sp in p.subplots] == [15, 11, 11]
     p = plot(rand(10, 2); layout = 2, title = permutedims([text("a", :red), text("b")]))
     @test [sp[:title] for sp in p.subplots] == ["a", "b"] && p[1][:title_font_color] == colorant"red"
+    p = plot(rand(10, 2); layout = 2, title = ['a' 'b'], xlabel = 'x', plot_title = 'p')
+    @test [sp[:title] for sp in p.subplots[1:2]] == ["a", "b"] && p[:plot_title] == "p"
+    @test p[1][:xaxis][:guide] ≡ "x"
+    p = plot(rand(10, 2); layout = 2, title = [:a :b], xlabel = :x, plot_title = :p)
+    @test [sp[:title] for sp in p.subplots[1:2]] == ["a", "b"] && p[:plot_title] == "p"
+    @test p[1][:xaxis][:guide] ≡ "x"
+    # values that do not iterate, as a `CategoricalValue`
+    lv = VersionNumber.(1:2)
+    p = plot(rand(10, 2); layout = 2, title = reshape(lv, 1, :), xlabel = lv[1], plot_title = lv[2])
+    @test [sp[:title] for sp in p.subplots[1:2]] == ["1.0.0", "2.0.0"] && p[:plot_title] == "2.0.0"
+    @test p[1][:xaxis][:guide] ≡ "1.0.0"
+    p = plot(1:3; title = nothing, plot_title = nothing, xlabel = nothing)
+    @test p[1][:title] == "" && p[:plot_title] == "" && p[1][:xaxis][:guide] ≡ nothing
+    @test plot(1:3; title = 7)[1][:title] ≡ 7
+    p = plot(1:3; guide = (x = "a", y = "b"))
+    @test (p[1][:xaxis][:guide], p[1][:yaxis][:guide]) == ("a", "b")
     @test_logs (:warn, "Skipped minorgrid arg foo.") plot(1:3; minorgrid = :foo)
 end
 
@@ -287,6 +303,12 @@ end
     @test printed("lims") == printed("xlims")
     @test startswith(printed("linewidth"), ":linewidth\n")
     @test_throws ErrorException printed("nothere")
+
+    # every attribute has a description (#5648)
+    defaults = (:_series_defaults, :_plot_defaults, :_subplot_defaults, :_axis_defaults)
+    attrs = union((keys(getproperty(PlotsBase.Commons, d)) for d in defaults)...)
+    @test isempty(setdiff(attrs, keys(PlotsBase._arg_desc)))
+    @test startswith(printed("plot_title_font_size"), ":plot_title_font_size\n")
 end
 
 @testset "userplot! on a subplot" begin

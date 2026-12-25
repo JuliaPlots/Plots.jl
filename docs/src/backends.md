@@ -198,6 +198,14 @@ PlotsBase.html("plotly_mathjax")  #hide
 <object type="text/html" data="plotly_mathjax.html" style="width:100%;height:450px;"></object>
 ```
 
+### Responsive width
+The `html` output has the width of `size` in pixels. With `responsive` it fills the width of the page or of the notebook
+cell it is in, keeping the height, and follows the window when that is resized:
+
+```julia
+plot(1:10; extra_plot_kwargs = KW(:responsive => true))
+```
+
 ### Fine tuning
 It is possible to add additional arguments to the plotly series and layout dictionaries via the [`extra_kwargs`](@ref extra_kwargs) mechanism.
 Arbitrary arguments are supported but one needs to be careful since no checks are performed and thus it is possible to unintentionally overwrite existing entries.

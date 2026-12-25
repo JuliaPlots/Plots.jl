@@ -1067,6 +1067,25 @@ function gr_cbar_title_dist(sp, vp, title)
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
 
+# the alpha of what a gradient colorbar stands for, opaque where it varies along the series, or hides it as `graphplot`
+# does with the markers under its nodes
+function gr_colorbar_alpha(series)
+    # in the order in which `get_colorgradient` picks the gradient
+    key = if (st = series[:seriestype]) in (:heatmap, :surface)
+        :fillalpha
+    elseif st ≡ :wireframe
+        :linealpha
+    elseif series[:marker_z] ≢ nothing
+        :markeralpha
+    elseif series[:line_z] ≢ nothing
+        :linealpha
+    else
+        :fillalpha
+    end
+    α = series[key]
+    return α isa AbstractArray || α == 0 ? nothing : α
+end
+
 # from the axes before the colorbar to the far end of its tick labels and title
 function gr_cbar_extent(sp, vp)
     horizontal = gr_cbar_horizontal(sp)
@@ -1111,7 +1130,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
-        gr_set_transparency(_cbar_unique(PlotsBase.uniform_fillalpha.(series), "fill alpha"))
+        gr_set_transparency(_cbar_unique(gr_colorbar_alpha.(series), "alpha"))
         if horizontal
             GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
         else
@@ -1821,7 +1840,7 @@ function gr_add_legend(sp, leg, viewport_area)
 
         for series in PlotsBase.legend_series_list(sp)
             st = series[:seriestype]
-            clims = gr_clims(sp, series)
+            clims = gr_clims(series[:subplot], series)
             lc = st ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
                 get_linecolor(series, clims, 1, gr_colorbar_scale(series))
             lw = get_linewidth(series)
@@ -3017,23 +3036,25 @@ function gr_draw_surface(series, x, y, z, clims)
         end
     end
     if st ≡ :surface
-        gr_has_gaps(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
         fillalpha = get_fillalpha(series)
         fillcolor = get_fillcolor(series)
+        translucent = (!isnothing(fillalpha) && fillalpha < 1) || alpha(single_color(fillcolor, 0.0)) < 1
+        gr_needs_cells(series[:subplot], x, y, z; ascending = translucent) &&
+            return gr_draw_surface_cells(series, x, y, z, clims)
         # NOTE: setting nx = 0 or ny = 0 disables GR.gridit interpolation
         nx, ny = get(e_kwargs, :nx, 200), get(e_kwargs, :ny, 200)
         if length(x) == length(y) == length(z) && nx > 0 && ny > 0
             x, y, z = gr_gridit(x, y, z, nx, ny)
         end
         d_opt = get(e_kwargs, :display_option, GR.OPTION_COLORED_MESH)
-        if (!isnothing(fillalpha) && fillalpha < 1) || alpha(single_color(fillcolor, 0.0)) < 1
+        if translucent
             gr_set_transparency(fillcolor, fillalpha)
             GR.surface(x, y, z, d_opt)
         else
             GR.gr3.surface(x, y, z, d_opt)
         end
     elseif st ≡ :wireframe
-        gr_has_gaps(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
+        gr_needs_cells(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
         GR.setfillcolorind(0)
         gr_set_line(get_linewidth(series), get_linestyle(series), get_linecolor(series), series)
         GR.surface(x, y, z, get(e_kwargs, :display_option, GR.OPTION_FILLED_MESH))
@@ -3085,10 +3106,14 @@ function gr_polygonmesh3d(sp, x, y, z, cns, colors)
     return nothing
 end
 
-# nonpositive values on a log axis become NaN, which GR can't leave out, so such a grid is drawn cell by cell
-gr_has_gaps(sp, x, y, z) =
-    ndims(z) == 2 && any(l -> sp[Symbol(l, :axis)][:scale] ≢ :identity, (:x, :y, :z)) &&
-    !(all(isfinite, x) && all(isfinite, y) && all(isfinite, z))
+# grids GR can't draw are drawn cell by cell: `GR.surface` takes `x` and `y` in strictly ascending order only, `gr3` in
+# any order unless all are equal, and neither leaves out the NaN that nonpositive values become on a log axis
+function gr_needs_cells(sp, x, y, z; ascending = true)
+    ndims(z) == 2 || return false
+    all(v -> ascending ? issorted(v; lt = <=) : !allequal(v), (x, y)) || return true
+    return any(l -> sp[Symbol(l, :axis)][:scale] ≢ :identity, (:x, :y, :z)) &&
+        !(all(isfinite, x) && all(isfinite, y) && all(isfinite, z))
+end
 
 function gr_draw_surface_cells(series, x, y, z, clims)
     fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
@@ -3243,38 +3268,46 @@ end
 
 # ----------------------------------------------------------------
 
+# draw each of `plts` as a page of one file
+function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
+    filepath = tempname() * "." * fmt
+    # workaround  windows bug github.com/JuliaLang/julia/issues/46989
+    touch(filepath)
+    try
+        withenv("GKS_ENCODING" => "utf8") do
+            # ensure that the canvas' workstation viewport ist set
+            gr_display(first(plts), dpi_factor, false)
+
+            GR.beginprint(filepath)
+            gr_printing_pdf[] = fmt in ("pdf", "ps")
+            try
+                for (i, plt) in enumerate(plts)
+                    i > 1 && gr_display(plt, dpi_factor, false)  # the size of its page
+                    gr_display(plt, dpi_factor)
+                end
+            finally
+                gr_printing_pdf[] = false
+                GR.endprint()
+            end
+        end
+        write(io, read(filepath, String))
+    finally
+        rm(filepath)
+    end
+    return nothing
+end
+
 for (mime, fmt) in (
         "application/pdf" => "pdf",
         "image/png" => "png",
         "application/postscript" => "ps",
         "image/svg+xml" => "svg",
     )
-    @eval function PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend})
-        dpi_factor = $fmt == "png" ? plt[:dpi] / DPI : 1
-        filepath = tempname() * "." * $fmt
-        # workaround  windows bug github.com/JuliaLang/julia/issues/46989
-        touch(filepath)
-        try
-            withenv("GKS_ENCODING" => "utf8") do
-                # ensure that the canvas' workstation viewport ist set
-                gr_display(plt, dpi_factor, false)
-
-                GR.beginprint(filepath)
-                gr_printing_pdf[] = $fmt in ("pdf", "ps")
-                try
-                    gr_display(plt, dpi_factor)
-                finally
-                    gr_printing_pdf[] = false
-                    GR.endprint()
-                end
-            end
-            write(io, read(filepath, String))
-        finally
-            rm(filepath)
-        end
-        return nothing
-    end
+    @eval PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GRBackend}) =
+        gr_print(io, $fmt, (plt,), $fmt == "png" ? plt[:dpi] / DPI : 1)
 end
+
+PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts)
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline

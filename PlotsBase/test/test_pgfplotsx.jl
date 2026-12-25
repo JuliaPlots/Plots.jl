@@ -1053,6 +1053,16 @@ end
     end
 end
 
+@testset "PGFPlotsX draws contours of x and y matrices" begin
+    with(:pgfplotsx) do
+        X = [a - 2b for b in 0:0.5:1, a in 0:0.5:1]
+        Y = [b for b in 0:0.5:1, a in 0:0.5:1]
+        for f in (contour, contourf, contour3d)
+            @test occursin(r"-1\.0\s+0\.5", sprint(show, MIME("application/x-tex"), f(X, Y, X .+ Y; levels = [-0.5])))
+        end
+    end
+end
+
 @testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
     with(:pgfplotsx) do
         x = range(-2, 2, 10)
