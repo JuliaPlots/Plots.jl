@@ -170,11 +170,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
-  their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
-  (#5333)
-- GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
-  off at the edge of the plot (#5333)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
@@ -256,6 +251,8 @@
   frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
   labeled the angles every 45°
+- `show = :inline` and `show = :ijulia` display the plot without IJulia, as in the notebooks of VS Code, where they
+  threw a `MethodError` of `inline` (#4494)
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
 - A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
@@ -347,6 +344,11 @@
   a marker was given
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
+- GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
+  their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
+  (#5333)
+- GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
+  off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
   cells took the default gradient
 - `heatmap(z; interpolate = true)` on GR, PythonPlot and PGFPlotsX leaves only a `NaN` cell blank, the cells around it

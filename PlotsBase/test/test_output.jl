@@ -251,3 +251,21 @@ end
     pl = with(() -> plot(1:3), :gr)
     @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
 end
+
+struct ShownPlots <: AbstractDisplay
+    plots::Vector{Any}
+end
+Base.display(d::ShownPlots, plt::PlotsBase.Plot) = push!(d.plots, plt)
+
+@testset "`show = :inline` displays the plot without IJulia (#4494)" begin
+    d = ShownPlots([])
+    pushdisplay(d)
+    try
+        for show in (:inline, :ijulia)
+            pl = plot(1:3; show)
+            @test pop!(d.plots) === pl
+        end
+    finally
+        popdisplay(d)
+    end
+end
