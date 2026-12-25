@@ -24,6 +24,10 @@
   The other backends keep the values, with a warning (#4531)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
+- `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
+  `size = (800, :auto)` or `(:auto, 400)` fit one side only. With an `aspect_ratio` the automatic side follows the
+  shape of the plot area, where the size had to be picked by hand, and many subplots at the default size left almost
+  no room to draw in. The frames of an animation still need a `size` in numbers (#4046, #1238)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
 - `plot_xlabel` and `plot_ylabel` add a label below and left of the subplots, as `plot_title` adds one above them, with
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
@@ -179,6 +183,10 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- TAB after `plot(` or `plot!(` in the REPL also lists the signatures of the recipes defined with `@recipe`, narrowed
+  by the arguments already typed, where only the methods of `plot` were listed (#4433)
+- `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
+  the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
 - PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
   as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
   their own places, with a warning (#4531)
@@ -199,8 +207,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where
-  `plot_xlabel` or `plot_ylabel` threw about a nested layout and `plot_title` came with an empty frame
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
@@ -318,6 +324,8 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where
+  `plot_xlabel` or `plot_ylabel` threw about a nested layout and `plot_title` came with an empty frame
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
@@ -389,6 +397,11 @@
   supported, where they threw a `DivideError` (#4440)
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
+- GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
+  their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
+  (#5333)
+- GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
+  off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
   cells took the default gradient
 - StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
@@ -423,6 +436,8 @@
   subplots and the colorbars of other polar plots
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
+- `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
+  `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
@@ -459,6 +474,8 @@
   where only the head at its end was drawn
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
   the ticks, where it only set the ticks (#2687)
+- A method made by `@recipe` reports the file and line of the recipe, in `methods`, `methodswith` and backtraces,
+  where it reported a line of RecipesBase (#4433)
 - PGFPlotsX and Plotly backends: `mesh3d` given a vector of fill colors colors each face, as GR and PythonPlot do, so a
   `shape` in 3d takes a color for each polygon there too, where both threw. Plotly takes `connections` of polygons of
   different sizes, where it took one size only
@@ -471,6 +488,10 @@
 - `link` reaches into plots with layouts of their own: `:all` and `:square` link every subplot, and `:x`, `:y` and
   `:both` link the rows or columns of side by side layouts of the same shape, where only the subplots of the outer
   layout were linked (#4934)
+- StatsPlots: `corrplot` and `cornerplot` take a single color as `markercolor`, as `:black`, to color all the points
+  alike, where it threw as an unknown color gradient (#5442)
+- StatsPlots: `cornerplot(M; histpct = 0)` leaves the histograms out, where it threw for heights outside `(0, 1)`
+  (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its

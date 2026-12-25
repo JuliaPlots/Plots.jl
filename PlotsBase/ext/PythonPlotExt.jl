@@ -1198,6 +1198,8 @@ end
 _py_hide_spines(ax) =
     foreach(spine -> getproperty(ax.spines, string(spine)).set_visible(false), ax.spines)
 
+PlotsBase._aspect_scale(::PythonPlotBackend, axis) = RecipesPipeline.scale_func(axis[:scale])
+
 function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
     # update the fig
     w, h = plt[:size]

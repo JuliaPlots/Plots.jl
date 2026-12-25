@@ -458,6 +458,8 @@ more details.
         axis_buffer = fill(axis_buffer, dim)
     end
 
+    user_lims = haskey(plotattributes, :xlims), haskey(plotattributes, :ylims)
+
     # center and rescale to the widest of all dimensions
     if method ≡ :arcdiagram
         xl, yl = arcdiagram_limits(x, source, destiny)
@@ -945,6 +947,16 @@ more details.
         # an edge has the points of its curve, which are more for one looping back in a tree
         stops = cumsum(edge_npoints)
         edges_list = map(v -> [v[(stop - len + 1):stop] for (stop, len) in zip(stops, edge_npoints)], edges_list[1:2])
+    end
+
+    # widen the limits set above where they would cut a named node, a chord diagram draws none
+    for (d, key) in enumerate((:xlims, :ylims))
+        (user_lims[d] || !haskey(plotattributes, key)) && continue
+        (isempty(names) || isempty(node_vec_vec_xy) || method ≡ :chorddiagram) && continue
+        lo, hi = plotattributes[key]
+        a, b = ignorenan_extrema([point[d] for node in node_vec_vec_xy for point in node])
+        pad = 0.01 * (hi - lo)
+        plotattributes[key] = (a < lo ? a - pad : lo, b > hi ? b + pad : hi)
     end
 
     @series begin

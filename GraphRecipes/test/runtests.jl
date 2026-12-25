@@ -260,6 +260,40 @@ end
         @test extent("a\nb\nc")[1][2] ≈ 1.3extent("a\nb\nc")[2][2]
     end
 
+    @testset "`size = :auto`" begin
+        g = [0 1 1; 1 0 1; 1 1 0]
+        for size in (:auto, (800, :auto), (:auto, 400))
+            p = graphplot(g; names = ["a", "b", "c"], edgelabel = Dict((1, 2) => "x"), size)
+            @test p isa PlotsBase.Plot
+        end
+        @test GraphRecipes.annotation_extent(Dict(:size => (1200, :auto)), (0, 0, "a", 10)) ==
+            GraphRecipes.annotation_extent(Dict(:size => (1200, 400)), (0, 0, "a", 10))
+    end
+
+    @testset "width of a label" begin
+        width(str, p = Dict()) = GraphRecipes.annotation_extent(p, (0, 0, str, 1))[1][2]
+        @test width("mmmmmm") > width("aaaaaa")
+        @test width("AAAAAA") > width("aaaaaa")
+        @test width("字字字字") > width("aaaa")
+        @test width("iiiiii") == width("aaaaaa") == width("123456")
+        wide = Dict(:size => (1200, 400), :aspect_ratio => 1)
+        @test width("abc", wide) ≈ width("abc")
+        @test width("abc", Dict(:size => (1200, 400), :aspect_ratio => :none)) ≈ width("abc") / 2
+        height(p) = GraphRecipes.annotation_extent(p, (0, 0, "abc", 1))[2][2]
+        @test height(Dict(:size => (400, 1200))) ≈ height(Dict())
+    end
+
+    @testset "limits take in the named nodes" begin
+        name = "a name too long for the margin"
+        kw = (names = [name, "b"], x = [0.0, 1.0], y = [0.0, 1.0], nodeshape = :rect, curves = false)
+        p = graphplot(path_graph(2); kw...)
+        left = minimum(minimum(filter(isfinite, s[:x])) for s in p[1].series_list if s[:seriestype] ≡ :shape)
+        @test PlotsBase.xlims(p[1])[1] < left
+        # limits given are kept, and those around nodes that fit are not changed
+        @test PlotsBase.xlims(graphplot(path_graph(2); kw..., xlims = (-0.1, 1.1))[1]) == (-0.1, 1.1)
+        @test all(PlotsBase.xlims(graphplot(path_graph(2); kw..., names = ["a", "b"])[1]) .≈ (-0.2, 1.2))
+    end
+
     @testset "5287" begin
         widths(; kw...) = [
             maximum(s[:x]) - minimum(s[:x]) for s in graphplot(
