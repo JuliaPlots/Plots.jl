@@ -2561,8 +2561,9 @@ end
         pl = contour(rand(5, 5); levels = 3)
         contour!(pl, rand(5, 5); levels = 5)
         @test_logs (:warn, r"different levels share a colorbar") match_mode = :any png(pl)
-        @test_logs (:warn, r"transparency not supported") match_mode = :any png(heatmap([1, 2, 4], 1:2, rand(2, 3); fillalpha = 0.5))
+        @test_logs (:warn, r"transparency not supported") match_mode = :any png(heatmap(0:2, 0:1, rand(2, 3); proj = :polar, fillalpha = 0.5))
         for pl in (
+                heatmap([1, 2, 4], 1:2, rand(2, 3); fillalpha = 0.5),
                 heatmap([1, 2, 4], 1:2, rand(2, 3) .+ 1; colorbar_scale = :log10),
                 plot3d(1:3, 1:3, 1:3; annotations = (2, 2, 2, "a")),
                 plot3d(1:3, 1:3, 1:3; xguide = "x", yguide = "y", camera = (-60, 30)),
