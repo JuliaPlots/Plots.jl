@@ -141,7 +141,12 @@ function control_point(xi, xj, yi, yj, dist_from_mid)
     ymid = 0.5 * (yi + yj)
 
     # get the angle of y relative to x
-    theta = (xi == xj && yi == yj ? 0.0 : atan((yj - yi) / (xj - xi))) + 0.5pi
+    # it must not depend on the order of the points, which `atan(±Inf)` of a vertical pair would
+    theta = if xi == xj
+        yi == yj ? 0.5pi : 0.0
+    else
+        atan((yj - yi) / (xj - xi)) + 0.5pi
+    end
 
     # dist = sqrt((xj-xi)^2 + (yj-yi)^2)
     # dist_from_mid = curvature_scalar * 0.5dist

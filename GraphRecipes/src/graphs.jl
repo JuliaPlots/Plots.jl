@@ -454,6 +454,7 @@ more details.
     # Since we do nodehapes manually, they only work with aspect_ratio=1.
     # TODO: rescale the nodeshapes based on the ranges of x,y,z.
     aspect_ratio --> 1
+    user_lims = haskey.(Ref(plotattributes), (:xlims, :ylims))
     if length(axis_buffer) == 1
         axis_buffer = fill(axis_buffer, dim)
     end
@@ -932,6 +933,18 @@ more details.
         (npoints = count(!isnan, xseg)) > 0 && push!(edge_npoints, npoints)
         is3d && append!(edges_list[3], zseg[.!isnan.(zseg)])
         append!(edges_list[4], l_wg[.!isnan.(l_wg)])
+    end
+
+    # several edges between two nodes can bow out further than the limits set from the nodes
+    if curves && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram) &&
+            !all(axis_buffer .< 0)
+        for (key, v, user) in zip((:xlims, :ylims), edges_list, user_lims)
+            (user || isempty(v)) && continue
+            lo, hi = plotattributes[key]
+            vmin, vmax = ignorenan_extrema(v)
+            pad = 0.05 * (hi - lo)
+            plotattributes[key] = (vmin < lo ? vmin - pad : lo, vmax > hi ? vmax + pad : hi)
+        end
     end
 
     if is3d
