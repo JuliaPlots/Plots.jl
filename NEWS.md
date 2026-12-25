@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `decimate = n` draws a large `heatmap` in at most `n` cells per side, each in the value of its block of cells farthest
+  from the median of `z`, or in the value `f` gives for the block with `decimate = (n, f)`, as `(500, maximum)`, so
+  that narrow peaks stay, where every cell was drawn and which of them showed was left to the backend (#702)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
