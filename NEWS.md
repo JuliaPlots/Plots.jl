@@ -172,7 +172,7 @@
 ### Fixed
 - GraphRecipes: opposite curved edges between two nodes one above the other bow to different sides, and the limits
   take in all the curves of several edges between two nodes, where the two edges were drawn on top of each other and the
-  outer edges fell outside the plot (#5332)
+  outer edges and large self edges were cut off (#5332)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
