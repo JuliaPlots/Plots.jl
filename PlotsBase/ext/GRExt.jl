@@ -2476,7 +2476,10 @@ function gr_label_ticks(sp, letter, ticks)
         # a long label next to the edge of the figure is pushed inwards rather than cut off
         if !isy && rot == 0
             half = first(sz) / 2
-            xt = clamp(xt, half, right - half)
+            pushed = clamp(xt, half, right - half)
+            # unless it would run into another label there
+            hits((c, d)) = c != cv && abs(first(GR.wctondc(c, ov)) - pushed) < half + first(gr_text_size(d)) / 2
+            pushed == xt || any(hits, zip(ticks...)) || (xt = pushed)
         end
         gr_text(xt, y + sgn * y_off, dv)
     end
