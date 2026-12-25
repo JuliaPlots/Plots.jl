@@ -50,6 +50,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
         n,
         widths = vcat(scatterpcts, histpct),
         heights = vcat(histpct, scatterpcts),
+        order = :row,  # as `indices` counts
     )
     spidx = 1
     indices = zeros(Int, n, n)

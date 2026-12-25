@@ -324,6 +324,23 @@ layout_attrs(n_override::Integer, layout::Union{AbstractVecOrMat, GridLayout}) =
 
 # ----------------------------------------------------------------------
 
+function check_layout_order(order)
+    Symbol(order) in (:row, :column) && return Symbol(order)
+    throw(ArgumentError("the layout order (preference `layout_order`) is `row` or `column`, got `$order`"))
+end
+
+# read during precompilation, as `SAVEFIG_OVERWRITE` is
+const LAYOUT_ORDER =
+    ScopedValue(check_layout_order(Preferences.load_preference(PlotsBase, "layout_order", "row")))
+
+# the cells of a grid, in the order in which its subplots are numbered
+function numbered_cells(layout::GridLayout)
+    cells = CartesianIndices(layout.grid)
+    # the `order` of a grid preempts `LAYOUT_ORDER`, for recipes which count on one
+    order = check_layout_order(get(layout.attr, :order, LAYOUT_ORDER[]))
+    return order ≡ :column ? cells : permutedims(cells)
+end
+
 function build_layout(args...)
     layout, n = layout_attrs(args...)
     return build_layout(layout, n, Array{Plot}(undef, 0))
@@ -339,8 +356,8 @@ function grid_plots_size(layout, plts)
             !get(l.attr, :blank, false)
     end || return nothing
     widths, heights = zeros(Int, nc), zeros(Int, nr)
-    for (k, p) in enumerate(plts)
-        r, c = fldmod1(k, nc)
+    for (cell, p) in zip(numbered_cells(layout), plts)
+        r, c = Tuple(cell)
         w, h = p[:size]
         widths[c] = max(widths[c], w)
         heights[r] = max(heights[r], h)
@@ -350,12 +367,12 @@ end
 
 # n is the number of subplots...
 function build_layout(layout::GridLayout, n::Integer, plts::AVec{Plot})
-    nr, nc = size(layout)
     subplots = Subplot[]
     spmap = Plots.SubplotMap()
     empty = isempty(plts)
     i = 0
-    for r in 1:nr, c in 1:nc
+    for cell in numbered_cells(layout)
+        r, c = Tuple(cell)
         l = layout[r, c]
         if isa(l, EmptyLayout) && !get(l.attr, :blank, false)
             if empty

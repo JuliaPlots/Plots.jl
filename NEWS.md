@@ -4,6 +4,10 @@
 ## Unreleased
 
 ### Features
+- The subplots of a layout can be numbered column by column, so that the second series of `layout = (2, 2)` goes below
+  the first one, with the `layout_order` preference of PlotsBase set to `"column"`, or within
+  `with(PlotsBase.LAYOUT_ORDER => :column) do ... end`, where they were numbered row by row, which stays the default
+  (#2047)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

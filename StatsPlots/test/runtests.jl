@@ -617,6 +617,22 @@ end
     end
 end
 
+@testset "layout order (#2047)" begin
+    M = randn(StableRNG(1337), 100, 3)
+    # what each cell of the figure shows
+    cells(l::PlotsBase.GridLayout) = map(cells, l.grid)
+    cells(sp::PlotsBase.Subplot) = [s[:y] for s in sp.series_list]
+    cells(l) = nothing
+    for f in (
+            () -> corrplot(M), () -> corrplot(M; colorbar = true), () -> cornerplot(M),
+            () -> cornerplot(M; compact = true), () -> marginalhist(M[:, 1], M[:, 2]),
+            () -> marginalscatter(M[:, 1], M[:, 2]), () -> marginalkde(M[:, 1], M[:, 2]),
+        )
+        column = PlotsBase.with(f, PlotsBase.LAYOUT_ORDER => :column)
+        @test isequal(cells(column.layout), cells(f().layout))
+    end
+end
+
 @testset "boxplot / dotplot / violin" begin
     @df singers violin(string.(:VoicePart), :Height, show_mean = true, show_median = true)
     @df singers boxplot!(string.(:VoicePart), :Height, fillalpha = 0.75, linewidth = 2)
