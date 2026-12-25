@@ -58,6 +58,7 @@ with(:unicodeplots) do
     if UnicodePlots.get_font_face() ≢ nothing
         @test_save :png
     end
+    @test_throws "cannot write `application/pdf`" PlotsBase.pdf(plot(1:3), IOBuffer())
 end
 
 if Sys.isunix()
@@ -120,6 +121,10 @@ end
         PlotsBase._show(io, MIME("text/html"), pl)
         pl.attr[:html_output_format] = :txt
         PlotsBase._show(io, MIME("text/html"), pl)
+        # several formats, of which html shows the first
+        pl.attr[:html_output_format] = (:auto, "pdf")
+        @test PlotsBase.html_output_types(pl) == (:png, :pdf)
+        @test startswith(sprint(show, MIME("text/html"), pl), "<img src=\"data:image/png")
         pl.attr[:html_output_format] = :foo
         @test_throws ErrorException("only png or svg allowed. got: :foo") PlotsBase._show(io, MIME("text/html"), pl)
     end
@@ -130,6 +135,28 @@ end
         # the page a browser window shows
         page = read(PlotsBase.write_temp_html(plot(1:2; window_title = "wt")), String)
         @test occursin("<title>wt</title>", page) && occursin("Plotly.newPlot(", page)
+    end
+end
+
+@testset "plotly autoscale with lines and spans" begin
+    with(:plotly) do
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.Plotly.plotly_layout(pl))
+        function clips(pl, axis)
+            o = layout(pl)[axis][:autorangeoptions]
+            return o[:clipmin], o[:clipmax]
+        end
+        # plotly's autorange stops at the limits, not at the far ends of the lines
+        for f in (() -> vline!([1.5]), () -> hline!([1.5]), () -> hspan!([1.5, 2]), () -> vspan!([1.5, 2]))
+            pl = plot(1:3, ticks = :native)
+            f()
+            @test all(clips(pl, :xaxis) .≈ xlims(pl))
+            @test all(clips(pl, :yaxis) .≈ ylims(pl))
+        end
+        @test !haskey(layout(plot(1:3))[:xaxis], :autorangeoptions)
+        # all the data with explicit limits
+        pl = plot(1:10, xlims = (2, 4))
+        hline!([5])
+        @test clips(pl, :xaxis) == (1, 10)
     end
 end
 

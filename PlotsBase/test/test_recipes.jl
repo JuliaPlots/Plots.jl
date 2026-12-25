@@ -834,3 +834,10 @@ end
     pl = plot(1:3; yerror = 1, markerstrokecolor = :auto, linecolor = :red)
     @test pl.series_list[2][:markerstrokecolor] == RGBA(1, 0, 0, 1)
 end
+
+@testset "the pixel series type scatters a dot per point" begin
+    series = plot(1:3, 4:6; st = :pixel)[1][1]
+    @test series[:seriestype] ≡ :scatter
+    @test series[:markershape] ≡ (PlotsBase.is_marker_supported(:pixel) ? :pixel : :circle)
+    @test series[:markerstrokewidth] == 0
+end

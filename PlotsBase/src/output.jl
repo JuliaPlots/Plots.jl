@@ -240,8 +240,15 @@ const _best_html_output_type = KW(
     :gr => :png,
 )
 
-function html_output_type(plt::Plot)
-    output_type = Symbol(plt.attr[:html_output_format])
+# `html_output_format` takes one format or several, of which an html page shows the first
+function html_output_types(plt::Plot)
+    formats = plt.attr[:html_output_format]
+    formats isa Union{Tuple, AbstractVector} || (formats = (formats,))
+    return map(f -> _html_output_type(plt, Symbol(f)), formats)
+end
+html_output_type(plt::Plot) = first(html_output_types(plt))
+
+function _html_output_type(plt::Plot, output_type::Symbol)
     output_type ≡ :auto || return output_type
     output_type = get(_best_html_output_type, backend_name(plt.backend), :svg)
     # unicodeplots needs FreeType and FileIO for png
@@ -295,6 +302,10 @@ for mime in (
         if haskey(io, :juno_plotsize)
             showjuno(io, m, plt)
         else
+            if !hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)})
+                hint = plt.backend isa NoneBackend ? ", activate one first, e.g. `import GR; gr()`" : ""
+                throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`$hint"))
+            end
             prepare_output(plt)
             Base.invokelatest(_show, io, m, plt)
         end
@@ -316,15 +327,6 @@ function inline end  # for IJulia
 
 function hdf5plot_write end
 function hdf5plot_read end
-
-"""
-Add extra jupyter mimetypes to display_dict based on the plot backed.
-
-The default is nothing, except for plotly based backends, where it
-adds data for `application/vnd.plotly.v1+json` that is used in
-frontends like jupyterlab and nteract.
-"""
-_ijulia__extra_mime_info!(::Plot, out::Dict) = out
 
 # Atom PlotPane
 function showjuno(io::IO, m, plt)

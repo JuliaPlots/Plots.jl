@@ -82,12 +82,6 @@ end
 
 Base.showable(::MIME"application/prs.juno.plotpane+html", plt::Plot{PlotlyJSBackend}) = true  # COV_EXCL_LINE
 
-function PlotsBase._ijulia__extra_mime_info!(plt::Plot{PlotlyJSBackend}, out::Dict)
-    out["application/vnd.plotly.v1+json"] =
-        Dict(:data => plotly_series(plt), :layout => plotly_layout(plt))
-    return out
-end
-
 PlotsBase.@precompile_backend PlotlyJS
 
 end
