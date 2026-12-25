@@ -1092,6 +1092,12 @@ end
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end
 
+@testset "@df heatmap of long data (#5493)" begin
+    t = (x = iris.Species[[51, 1, 51]], y = ["p", "p", "q"], z = [1, 2, 3])
+    pl = @df t heatmap(:x, :y, :z)
+    @test isequal(pl[1][1][:z].surf, [2.0 1.0; NaN 3.0])
+end
+
 @testset "2d density, equal area bins and wand scales" begin
     x, y = sin.(1:50), cos.(1:50)
     with(:gr) do
