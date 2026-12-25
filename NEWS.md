@@ -24,6 +24,10 @@
   The other backends keep the values, with a warning (#4531)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
+- `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
+  `size = (800, :auto)` or `(:auto, 400)` fit one side only. With an `aspect_ratio` the automatic side follows the
+  shape of the plot area, where the size had to be picked by hand, and many subplots at the default size left almost
+  no room to draw in. The frames of an animation still need a `size` in numbers (#4046, #1238)
 - `corrplot` takes `margin`, the space around each panel, where it was fixed at `1mm` (#5474)
 - `plot_xlabel` and `plot_ylabel` add a label below and left of the subplots, as `plot_title` adds one above them, with
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and

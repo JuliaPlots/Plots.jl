@@ -260,6 +260,16 @@ end
         @test extent("a\nb\nc")[1][2] ≈ 1.3extent("a\nb\nc")[2][2]
     end
 
+    @testset "`size = :auto`" begin
+        g = [0 1 1; 1 0 1; 1 1 0]
+        for size in (:auto, (800, :auto), (:auto, 400))
+            p = graphplot(g; names = ["a", "b", "c"], edgelabel = Dict((1, 2) => "x"), size)
+            @test p isa PlotsBase.Plot
+        end
+        @test GraphRecipes.annotation_extent(Dict(:size => (1200, :auto)), (0, 0, "a", 10)) ==
+            GraphRecipes.annotation_extent(Dict(:size => (1200, 400)), (0, 0, "a", 10))
+    end
+
     @testset "width of a label" begin
         width(str, p = Dict()) = GraphRecipes.annotation_extent(p, (0, 0, str, 1))[1][2]
         @test width("mmmmmm") > width("aaaaaa")

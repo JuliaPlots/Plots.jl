@@ -47,6 +47,12 @@ end
     @test pread[1][1][:z].surf == pl[1][1][:z].surf
     pl, pread = round_trip(() -> plot(1:3; ribbon = (fill(0.1, 3), fill(0.2, 3))))
     @test pread[1][1][:fillrange] == pl[1][1][:fillrange]
+    for (size, auto) in ((:auto, (:auto, :auto)), ((800, :auto), (800, :auto)))
+        pread = round_trip(() -> plot(rand(3, 24); layout = 24, size))[2]
+        @test pread.attr[:auto_size] == auto
+        PlotsBase.prepare_output(pread)
+        @test pread[:size][2] > 400
+    end
     @test round_trip(() -> plot(1:3))[2][:scaling] == (;)
     @test round_trip(() -> plot(1:3; scaling = (fonts = 1.2, lines = 2)))[2][:scaling] == (fonts = 1.2, lines = 2)
     hdf5()
