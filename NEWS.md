@@ -179,6 +179,11 @@
   PythonPlot. The default `:auto` keeps sizing them from `legend_font_size` (#2655, #2620)
 - GR and PythonPlot backends: `mesh3d` without `connections` joins the points by the triangles of their projection on
   the xy plane, as Plotly does, where it threw an error (#4692)
+- `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
+  the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
+- PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
+  as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
+  their own places, with a warning (#4531)
 - The subplots of a layout can be numbered column by column, so that the second series of `layout = (2, 2)` goes below
   the first one, with the `layout_order` preference of PlotsBase set to `"column"`, or within
   `with(PlotsBase.LAYOUT_ORDER => :column) do ... end`, where they were numbered row by row, which stays the default
@@ -287,9 +292,6 @@
   threw a `MethodError` of `inline` (#4494)
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
-- GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
-  `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
-  default size, now 432 by 288, and ps files tiny (#3788)
 - A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
   `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
   threw a `MethodError` or an `ArgumentError` (#839)
@@ -304,6 +306,9 @@
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
+  `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
+  default size, now 432 by 288, and ps files tiny (#3788)
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
@@ -421,6 +426,8 @@
   subplots and the colorbars of other polar plots
 - Gaston backend: `yscale = :ln` and `xscale = :ln` draw a log axis, where gnuplot rejected the base and the axis
   stayed linear (#6171)
+- `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
+  `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
