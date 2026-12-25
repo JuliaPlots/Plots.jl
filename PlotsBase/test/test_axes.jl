@@ -743,7 +743,7 @@ end
 
     @test yguide(plot(1:3, ylabel = "hello")) == "hello"
     @test yguide(plot(1:3, ylabel = L"hello")) == L"hello"
-    @test yguide(plot(1:3, ylabel = :hello)) == :hello
+    @test yguide(plot(1:3, ylabel = :hello)) == "hello"
 
     @test yguide(plot(1:3, yunit = 1)) == "1"
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello)) == "hello (1)"

@@ -81,10 +81,29 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
         @test gph[1][:xaxis][:lims] == (0, 5)
     end
 
+    # matrix errors follow their bars into the sorted groups (#5423)
+    y, err = [3 2 1; 3 2 1], [0.3 0.2 0.1; 0.3 0.2 0.1]
+    for kw in ((; yerror = err), (; yerr = err), (; yerror = (err, err)))
+        pl = groupedbar(repeat(["a", "b"], 3), y; group = repeat(["x", "z", "y"], inner = 2), kw...)
+        bars = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+        @test [maximum(filter(isfinite, s[:y])) for s in bars] == [3, 1, 2]
+        @test [first(vcat(s[:yerror]...)) for s in bars] == [0.3, 0.1, 0.2]
+    end
+
     # each group gets its own annotations (#5398)
     pl = groupedbar(["A", "A", "B"], [1, 2, 3]; group = ["2020", "2021", "2020"], series_annotations = [1, 2, 3])
     anns = [s[:series_annotations] for s in pl[1].series_list]
     @test [[t.str for t in a.strs] for a in filter(!isnothing, anns)] == [["1", "3"], ["2", ""]]
+
+    # the groups of each subplot are dodged and stacked among themselves (#5429)
+    with(:gr) do
+        x, grp = repeat(["a", "b"], 4), repeat(["p", "q", "r", "s"], inner = 2)
+        ends(letter) = [f(filter(isfinite, s[letter])) for s in pl[2].series_list if s[:seriestype] ≡ :shape for f in (minimum, maximum)]
+        pl = groupedbar(x, 1:8; group = grp, layout = (2, 1))
+        @test ends(:x) ≈ [0.1, 1.5, 0.5, 1.9]
+        pl = groupedbar(x, 1:8; group = grp, layout = (2, 1), bar_position = :stack)
+        @test ends(:y) ≈ [7, 12, 0, 8]
+    end
 end # testset
 
 @testset "dendrogram" begin

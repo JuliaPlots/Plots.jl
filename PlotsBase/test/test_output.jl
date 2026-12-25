@@ -52,6 +52,17 @@ with(:gr) do
     end
 end
 
+@testset "GR writes eps at the size of the pdf (#649)" begin
+    with(:gr) do
+        io = IOBuffer()
+        PlotsBase.eps(plot(1:3; size = (600, 400)), io)
+        s = String(take!(io))
+        @test startswith(s, "%!PS")
+        box = parse.(Int, split(match(r"%%BoundingBox: (.*)", s)[1]))
+        @test box[3:4] - box[1:2] == [600, 400]
+    end
+end
+
 with(:unicodeplots) do
     @test_save :txt
     UnicodePlots = PlotsBase.get_backend_module(:UnicodePlots)[1].UnicodePlots
