@@ -130,6 +130,11 @@ function expand_limits_to_ticks(amin, amax, n::Int, scale::Symbol)
     )
 end
 
+# whether `axis_limits` expands the limits to the ticks of `ticks = n`
+widens_to_ticks(axis) =
+    !(process_limits(axis[:lims], axis) isa Tuple) && !ispolar(axis.sps[1]) &&
+    (n = axis[:ticks]) isa Int && n > 0 && isempty(axis[:discrete_values])
+
 function Commons.axis_limits(
         sp,
         letter,
@@ -177,13 +182,8 @@ function Commons.axis_limits(
         end
     end
 
-    if expand_int_ticks &&
-            !has_user_lims &&
-            !ispolar(axis.sps[1]) &&
-            (n = axis[:ticks]) isa Int &&
-            n > 0 &&
-            isempty(axis[:discrete_values])
-        amin, amax = expand_limits_to_ticks(amin, amax, n, axis[:scale])
+    if expand_int_ticks && widens_to_ticks(axis)
+        amin, amax = expand_limits_to_ticks(amin, amax, axis[:ticks], axis[:scale])
     end
 
     if !has_user_lims && consider_aspect && letter in (:x, :y)
@@ -698,8 +698,9 @@ function Commons.get_ticks(
             # NOTE: unexpanded, see `expand_limits_to_ticks`
             alims = axis_limits(sp, axis[:letter]; expand_int_ticks = false)
             formatter = PlotsBase.typed_formatter(formatter, axis[:formatted])
+            widen = ticks isa Int ? (widens_to_ticks(axis),) : ()
             Base.ScopedValues.@with PlotsBase.TICK_LABEL_BACKEND => sp.plt.backend Commons.get_ticks(
-                ticks, cvals, dvals, alims, axis[:scale], formatter,
+                ticks, cvals, dvals, alims, axis[:scale], formatter, widen...,
             )
         end
     end

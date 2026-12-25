@@ -23,7 +23,7 @@ cornerplot(randn(100, 3), compact = true)
 recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
 @recipe function f(cp::CornerPlot; compact = false, maxvariables = 30, histpct = 0.1)
-    mat = cp.args[1]
+    mat = to_corrplot_matrix(cp.args[1])
     C = cor(mat)
     @assert typeof(mat) <: AbstractMatrix
     N = size(mat, 2)
