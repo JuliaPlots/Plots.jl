@@ -512,6 +512,20 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(pl)[:polar][:domain][:x][2] < 0.6
     end
 
+    @testset "The colorbar trace of a polar subplot is on it" begin
+        θ = 0:0.1:2π
+        pl = plot(
+            heatmap([1 2; 3 4]),
+            scatter(θ, sin.(θ); proj = :polar, marker_z = θ),
+            plot(θ, sin.(θ); proj = :polar, line_z = θ),
+            plot(θ, sin.(θ); proj = :polar, fill_z = θ, fill = 0),
+        )
+        PlotsBase.prepare_output(pl)
+        traces = PlotsBase.plotly_series(pl)[2:end]
+        @test all(t -> t[:type] in (:scatterpolar, "scatterpolar"), traces)
+        @test unique(t[:subplot] for t in traces) == ["polar2", "polar3", "polar4"]
+    end
+
     @testset "Surface with mismatched arrays" begin
         xs = range(-1, 1, length = 5)
         zs = [x^2 + y^2 for x in xs, y in xs]
