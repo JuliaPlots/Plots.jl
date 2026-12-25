@@ -39,7 +39,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     # n is the total number of rows/columns.  hists always shown
     n = N + 1 - k
 
-    labs = pop!(plotattributes, :label, ["x$i" for i in 1:N])
+    labs = column_labels!(plotattributes, ["x$i" for i in 1:N])
     if labs != [""] && length(labs) != N
         error("Number of labels not identical to number of datasets")
     end

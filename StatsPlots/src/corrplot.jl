@@ -54,11 +54,17 @@ function color_by_correlation(plotattributes, nrows)
     return group ≡ nothing || color ≢ nothing
 end
 
+# the names of the columns: `group` labels each group of series with its own name, which is not one
+function column_labels!(plotattributes, default)
+    labs = pop!(plotattributes, :label, default)
+    return haskey(plotattributes, :idxfilter) && labs isa AbstractString ? default : labs
+end
+
 @recipe function f(cp::CorrPlot)
     mat = to_corrplot_matrix(cp.args[1])
     n = size(mat, 2)
     C = cor(mat)
-    labs = pop!(plotattributes, :label, [""])
+    labs = column_labels!(plotattributes, [""])
 
     link := :x  # need custom linking for y
     by_cor = color_by_correlation(plotattributes, size(mat, 1))

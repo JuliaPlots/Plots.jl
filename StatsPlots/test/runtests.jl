@@ -585,6 +585,17 @@ end
                 @test all(c -> allequal(c), bygroup) && first.(bygroup) == first.(plain)
             end
         end
+        # the name of a group is not taken for the names of the columns
+        guides(pl) = [(sp[:xaxis][:guide], sp[:yaxis][:guide]) for sp in pl.subplots]
+        @test guides(corrplot(M; group = g)) == guides(corrplot(M))
+        @test guides(cornerplot(M; group = g)) == guides(cornerplot(M))
+        for f in (corrplot, cornerplot)
+            named = guides(f(M; group = g, label = ["u", "v", "w"]))
+            @test named == guides(f(M; label = ["u", "v", "w"])) && any(==("w") ∘ first, named)
+        end
+        t = (a = M[:, 1], b = M[:, 2], c = M[:, 3], g = g)
+        @test guides(@df t corrplot([:a :b :c], group = :g)) == guides(@df t corrplot([:a :b :c]))
+        @test guides(@df t cornerplot([:a :b :c], group = :g)) == guides(@df t cornerplot([:a :b :c]))
         # the colors of `group` leave no correlations for a colorbar to show
         @test length(corrplot(M; group = g, colorbar = true).subplots) == 9
         pl = corrplot(M; group = g, colorbar = true, markercolor = :viridis)
