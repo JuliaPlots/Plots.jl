@@ -427,6 +427,17 @@ end
 
 # ------------------------------------------------------------------------------------------
 
+# the plot of the subplot in a cell of the layout, `nothing` for an empty cell
+function up_cell(plt, r, c)
+    l = plt.layout[r, c]
+    while l isa GridLayout
+        size(l) == (1, 1) || unsupported_layout_error()
+        l = l[1, 1]
+    end
+    i = findfirst(sp -> sp ≡ l, plt.subplots)
+    return i ≡ nothing ? nothing : plt.o[i]
+end
+
 Base.showable(::MIME"image/png", ::Type{Plot{UnicodePlotsBackend}}) = applicable(UnicodePlots.save_image, devnull)
 
 function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBackend})
@@ -438,18 +449,14 @@ function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBacken
     nr, nc = size(plt.layout)
     s1, s2 = map(_ -> zeros(Int, nr, nc), 1:2)
     canvas_type = nothing
-    imgs = []
-    sps = 0
+    imgs = Matrix{Any}(nothing, nr, nc)
     for r in 1:nr, c in 1:nc
-        if (l = plt.layout[r, c]) isa GridLayout && size(l) != (1, 1)
-            unsupported_layout_error()
-        else
-            img = UnicodePlots.png_image(plt.o[sps += 1]; pixelsize = 32)
-            img ≡ nothing && continue
-            canvas_type = eltype(img)
-            s1[r, c], s2[r, c] = size(img)
-            push!(imgs, img)
-        end
+        (p = up_cell(plt, r, c)) ≡ nothing && continue
+        img = UnicodePlots.png_image(p; pixelsize = 32)
+        img ≡ nothing && continue
+        canvas_type = eltype(img)
+        s1[r, c], s2[r, c] = size(img)
+        imgs[r, c] = img
     end
     if canvas_type ≡ nothing
         @maxlog_warn "PlotsBase(UnicodePlots) failed to render `png` from plot (font issue)."
@@ -458,13 +465,14 @@ function PlotsBase._show(io::IO, ::MIME"image/png", plt::Plot{UnicodePlotsBacken
         m2 = maximum(s2; dims = 1)
         img = zeros(canvas_type, sum(m1), sum(m2))
         length(img) == 0 && return  # early return on failing fonts
-        sps = 0
         n1 = 1
         for r in 1:nr
             n2 = 1
             for c in 1:nc
-                h, w = (sp = imgs[sps += 1]) |> size
-                img[n1:(n1 + (h - 1)), n2:(n2 + (w - 1))] = sp
+                if (sp = imgs[r, c]) ≢ nothing
+                    h, w = size(sp)
+                    img[n1:(n1 + (h - 1)), n2:(n2 + (w - 1))] = sp
+                end
                 n2 += m2[c]
             end
             n1 += m1[r]
@@ -494,28 +502,18 @@ function PlotsBase._show(io::IO, ::MIME"text/plain", plt::Plot{UnicodePlotsBacke
         lines_uncolored = color ? similar(lines_colored) : lines_colored
         l_max = zeros(Int, nr)
         w_max = zeros(Int, nc)
-        nsp = length(plt.o)
-        sps = 0
         for r in 1:nr
             lmax = 0
             for c in 1:nc
-                if (l = plt.layout[r, c]) isa GridLayout && size(l) != (1, 1)
-                    unsupported_layout_error()
-                else
-                    if get(l.attr, :blank, false)
-                        continue
-                    elseif (sps += 1) > nsp
-                        continue
-                    end
-                    colored = string(plt.o[sps]; color)
-                    lines_colored[r, c] = lu = lc = split(colored, '\n')
-                    if color
-                        uncolored = UnicodePlots.no_ansi_escape(colored)
-                        lines_uncolored[r, c] = lu = split(uncolored, '\n')
-                    end
-                    lmax = max(length(lc), lmax)
-                    w_max[c] = max(maximum(length.(lu)), w_max[c])
+                (p = up_cell(plt, r, c)) ≡ nothing && continue
+                colored = string(p; color)
+                lines_colored[r, c] = lu = lc = split(colored, '\n')
+                if color
+                    uncolored = UnicodePlots.no_ansi_escape(colored)
+                    lines_uncolored[r, c] = lu = split(uncolored, '\n')
                 end
+                lmax = max(length(lc), lmax)
+                w_max[c] = max(maximum(length.(lu)), w_max[c])
             end
             l_max[r] = lmax
         end

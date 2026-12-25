@@ -53,6 +53,8 @@ end
         PlotsBase.prepare_output(pread)
         @test pread[:size][2] > 400
     end
+    @test round_trip(() -> plot(1:3))[2][:scaling] == (;)
+    @test round_trip(() -> plot(1:3; scaling = (fonts = 1.2, lines = 2)))[2][:scaling] == (fonts = 1.2, lines = 2)
     hdf5()
     @test_logs (:warn, r"does not support `display\(\)`") PlotsBase._display(plot(1:3))
     gr()

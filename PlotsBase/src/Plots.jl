@@ -229,6 +229,8 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
 
+    Commons.check_scaling(plt[:scaling])
+
     # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
     topixels(s) = s isa Number ? s : round(Int, Commons.to_pixels(s))
     spec = plt[:size] ≡ :auto ? (:auto, :auto) : plt[:size]
@@ -304,6 +306,7 @@ function _update_subplot_attrs(
 
     Subplots._update_subplot_colors(sp)
     Subplots._update_margins(sp)
+    Subplots._update_padding!(sp)
     # new series update the colorbar as they are added, but new `clims` apply to those already there
     haskey(plotattributes_in, :clims) && Colorbars._update_subplot_colorbars(sp)
 
@@ -334,5 +337,6 @@ function Commons.scale_lims!(plt::Union{Plot, Subplot}, factor)
 end
 Commons.get_size(plt::Plot) = get_size(plt.attr)
 Commons.get_thickness_scaling(plt::Plot) = get_thickness_scaling(plt.attr)
+Commons._scaling(plt::Plot) = Commons._scaling(plt.attr)
 
 end
