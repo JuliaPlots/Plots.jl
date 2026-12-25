@@ -138,6 +138,7 @@ julia> histogram3d(randn(10_000), randn(10_000), bins = 15, color = :viridis)
     heatmap!(x,y,z)
 
 Plot a heatmap of the rectangular array `z`.
+Vectors `x`, `y` and `z` of one length, with a value of `z` per cell, as the columns of a table, work too.
 
 # Keyword arguments
 - $(_document_argument(:aspect_ratio))
