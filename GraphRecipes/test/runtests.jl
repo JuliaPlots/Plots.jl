@@ -271,6 +271,17 @@ end
         @test height(Dict(:size => (400, 1200))) ≈ height(Dict())
     end
 
+    @testset "limits take in the named nodes" begin
+        name = "a name too long for the margin"
+        kw = (names = [name, "b"], x = [0.0, 1.0], y = [0.0, 1.0], nodeshape = :rect, curves = false)
+        p = graphplot(path_graph(2); kw...)
+        left = minimum(minimum(filter(isfinite, s[:x])) for s in p[1].series_list if s[:seriestype] ≡ :shape)
+        @test PlotsBase.xlims(p[1])[1] < left
+        # limits given are kept, and those around nodes that fit are not changed
+        @test PlotsBase.xlims(graphplot(path_graph(2); kw..., xlims = (-0.1, 1.1))[1]) == (-0.1, 1.1)
+        @test all(PlotsBase.xlims(graphplot(path_graph(2); kw..., names = ["a", "b"])[1]) .≈ (-0.2, 1.2))
+    end
+
     @testset "5287" begin
         widths(; kw...) = [
             maximum(s[:x]) - minimum(s[:x]) for s in graphplot(
