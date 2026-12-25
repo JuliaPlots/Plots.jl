@@ -541,13 +541,31 @@ function RecipesPipeline.add_series!(plt::Plot, plotattributes)
                 sp[get_attr_symbol(letter2, :axis)][:lims],
                 sp[get_attr_symbol(letter1, :axis)][:lims]
         end
-        (perm == (:x, :y) || perm == (:y, :x)) && _add_permuted_fill(plt, sp, plotattributes)
+        if perm == (:x, :y) || perm == (:y, :x)
+            _transpose_grid!(plotattributes)
+            _add_permuted_fill(plt, sp, plotattributes)
+        end
         plotattributes[letter1], plotattributes[letter2] =
             plotattributes[letter2], plotattributes[letter1]
     end
     _expand_subplot_extrema(sp, plotattributes, plotattributes[:seriestype])
     _update_series_attributes!(plotattributes, plt, sp)
     return _add_the_series(plt, sp, plotattributes)
+end
+
+# the columns of a matrix `z` run along x and its rows along y, so permuting x and y transposes it
+function _transpose_grid!(plotattributes::AKW)
+    x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
+    (x isa AVec && y isa AVec && z isa Surface) || return nothing
+    # but not for a point per value, as in `surface(vec(X), vec(Y), Z)`
+    length(x) == length(y) == length(z.surf) && return nothing
+    for key in (:z, :fill_z, :seriesalpha, :fillalpha)
+        v = plotattributes[key]
+        a = v isa Surface ? v.surf : v
+        a isa AbstractMatrix && size(a) == size(z.surf) || continue
+        plotattributes[key] = v isa Surface ? Surface(permutedims(a)) : permutedims(a)
+    end
+    return nothing
 end
 
 # the fill of a path is drawn between its y and its fillrange, so once x and y are permuted it is a shape of its own

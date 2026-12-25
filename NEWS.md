@@ -170,6 +170,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `permute = (:x, :y)` transposes a matrix `z`, along with the colors of an image, the `fill_z` of a surface and the
+  matrix `alpha` of a heatmap, where only `x` and `y` were swapped, so that the cells stayed in place and a matrix that
+  is not square threw an `ArgumentError`
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
