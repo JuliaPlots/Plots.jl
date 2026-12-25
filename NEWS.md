@@ -185,9 +185,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- GR, PythonPlot, PGFPlotsX and Plotly blend the grid lines with an opaque background of the subplot, so that vector
-  files have no transparency in them by default, where the grid made PDF files slow or impossible to print. Grids over
-  a transparent background, heatmap, image or filled contour stay transparent (#4940)
+- GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
+  their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
+  filled contour stay transparent (#4940)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
