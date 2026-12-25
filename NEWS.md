@@ -253,6 +253,9 @@
   labeled the angles every 45°
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` draw on `x` and `y` matrices, such as a skewed grid, where
   they threw a `MethodError` (#2290).
+- A `Symbol` title or axis label, as `xlabel = :time`, or the `CategoricalValue` of a data column, as
+  `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
+  threw a `MethodError` or an `ArgumentError` (#839)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
