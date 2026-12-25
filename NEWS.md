@@ -183,6 +183,8 @@
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
+- GR and PythonPlot backends: a plot with `marker_z` and a legend draws with a `twinx`, where the legend threw an
+  `InexactError`
 - A function returning complex numbers, as in `plot(t, t -> exp(im * t))`, is plotted as the vector of its values is,
   where it errored (#1517).
 - Units given to an empty plot, as `plot(; xunit = u"mm")`, apply to the series added to it, where they were replaced
