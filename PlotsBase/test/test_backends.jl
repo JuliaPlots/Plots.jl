@@ -196,6 +196,25 @@ end
     end
 end
 
+@testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        θ = 0:0.1:2π
+        for side in (:right, :left, :top, :bottom)
+            polar = scatter(θ, sin.(θ); proj = :polar, marker_z = θ, colorbar = side)
+            pl = plot(polar, plot(1:3))
+            sprint(show, MIME("image/png"), pl)
+            box(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+            x, y, w, h = box(pl[1].o)
+            cx, cy, cw, ch = box(pl[1].attr[:cbar_ax])
+            # the bar is as long as the circle, on its side of it
+            along = side in (:top, :bottom) ? (cx, cw, x, w) : (cy, ch, y, h)
+            gap = (right = cx - x - w, left = x - cx - cw, top = cy - y - h, bottom = y - cy - ch)[side]
+            @test along[1] ≈ along[3] && along[2] ≈ along[4]
+            @test 0 < gap < 0.15
+        end
+    end
+end
+
 @testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
     with(:gr) do
         function fill(fr)
@@ -2072,6 +2091,29 @@ end
     end
 end
 
+@testset "GR fits an aspect ratio beside the colorbar (#2424)" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x = range(-2, 2; length = 30)
+        z = [a^2 + b^2 for b in x, a in x]
+        for f in (contour, heatmap), side in (:right, :left, :top, :bottom)
+            pl = plot(f(x, x, z; aspect_ratio = 1, colorbar = side), plot(1:3); size = (800, 400))
+            PlotsBase.prepare_output(pl)
+            w, h = pl[:size] .* PlotsBase.px
+            canvas = GRExt.GRViewport(0.0, 1.0, 0.0, h / w)
+            vp(sp) = first(GRExt.gr_plotarea_viewport(sp, w, h, canvas))
+            area = GRExt.gr_viewport_from_bbox(pl[1], PlotsBase.plotarea(pl[1]), w, h, canvas)
+            GRExt.gr_update_viewport_cbar!(area, pl[1])
+            drawn = vp(pl[1])
+            corners(v) = [v.xmin, v.xmax, v.ymin, v.ymax]
+            @test corners(drawn) ≈ corners(area)
+            side in (:right, :left) && @test corners(drawn)[3:4] ≈ corners(vp(pl[2]))[3:4]
+            dx, dy = -(-(PlotsBase.xlims(pl[1])...)), -(-(PlotsBase.ylims(pl[1])...))
+            @test dx / dy ≈ (drawn.xmax - drawn.xmin) / (drawn.ymax - drawn.ymin)
+        end
+    end
+end
+
 @testset "an inset in data coordinates follows the plot area as drawn (#2359)" begin
     # a colorbar and an aspect ratio narrow the plot area of the parent
     function inset(; kw...)
@@ -2491,6 +2533,34 @@ end
     end
 end
 
+@testset "mesh3d with a value for each vertex colors a face by their mean (#3480)" begin
+    x, y, z = [0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 2, 2], [0, 0, 1, 1, 0, 0]
+    tris = [(1, 2, 3), (2, 4, 3), (3, 4, 5), (4, 6, 5)]
+    ijk = ([0, 1, 2, 3], [1, 3, 3, 5], [2, 2, 4, 4])
+    values, means = [1, 2, 3, 4, 5, 12], [2.0, 3.0, 4.0, 7.0]
+    for pkg in (:GR, :PythonPlot)
+        haskey(TEST_BACKENDS, pkg) && with(Symbol(lowercase(string(pkg)))) do
+            img(connections, fill_z) = sprint(show, MIME("image/png"), mesh3d(x, y, z; connections, fill_z, clims = (1, 12)))
+            img(tris, means)  # the first render differs from the next ones
+            for connections in (tris, ijk)
+                @test img(connections, values) == img(connections, means)
+            end
+            # as many triangles found as points: their order is unknown, so the values stay with the vertices
+            found(fill_z) = sprint(
+                show, MIME("image/svg+xml"),
+                mesh3d([0, 4, 2, 1.5, 2.5], [0, 0, 4, 1, 1.5], zeros(5); fill_z, c = cgrad([:black, :red]), clims = (1, 100), colorbar = false),
+            )
+            red = r"fill(=\"|: )#ff0000"
+            @test occursin(red, found(fill(100, 5)))
+            @test !occursin(red, found([1, 1, 1, 1, 100]))
+            # fewer vertices than faces
+            faces = [(1, 2, 3), (1, 3, 4), (1, 4, 2), (2, 3, 4), (1, 2, 4)]
+            pl = mesh3d([0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]; connections = faces, fill_z = 1:4)
+            @test !isempty(sprint(show, MIME("image/png"), pl))
+        end
+    end
+end
+
 @testset "GR mirrors meshes, markers, annotations and arrows on flipped 3d axes" begin
     with(:gr) do
         # the faces, markers, arrows and annotations in the order they are drawn
@@ -2632,5 +2702,78 @@ end
         # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
         kw = (; kw..., xflip = true)
         @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+    end
+end
+
+@testset "GR scales fonts, lines and markers by category (#2811)" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        function img(pl)
+            fn = tempname() * ".png"
+            png(pl, fn)
+            return load(fn)
+        end
+        reds(pl) = count(c -> c.r > 0.9 && c.g < 0.1 && c.b < 0.1, img(pl))
+        line(; kw...) = plot(1:3; lw = 4, lc = :red, legend = false, kw...)
+        marker(; kw...) = scatter(1:3; mc = :red, msw = 0, ms = 10, legend = false, kw...)
+        note(; kw...) = plot(1:3; lc = :white, annotations = (2, 2, text("MMM", 20, :red)), legend = false, kw...)
+
+        @test img(line(; scaling = (fonts = 1, lines = 1, markers = 1))) == img(line())
+        @test reds(line(; scaling = (lines = 2,))) > 1.6reds(line())
+        @test reds(line(; scaling = (markers = 2,))) == reds(line())
+        @test reds(marker(; scaling = (markers = 2,))) > 3reds(marker())
+        @test reds(marker(; scaling = (lines = 2,))) == reds(marker())
+        @test reds(note(; scaling = (fonts = 2,))) > 2.5reds(note())
+        @test reds(note(; scaling = (lines = 2, markers = 2))) == reds(note())
+        # the room for the text follows its size
+        area(; kw...) = (pl = plot(1:3; title = "t", xguide = "x", kw...); img(pl); pl[1].plotarea)
+        @test PlotsBase.width(area(; scaling = (fonts = 2,))) < PlotsBase.width(area())
+        @test area(; scaling = (lines = 2, markers = 2)) == area()
+        @test area(; thickness_scaling = 2, scaling = (fonts = 0.5,)) == area()
+    end
+end
+
+@testset "PythonPlot scales fonts, lines and markers by category (#2811)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function sizes(; kw...)
+            pl = plot(1:3; lw = 2, title = "t", xguide = "x", label = "l", kw...)
+            scatter!(pl, 1:3; ms = 5, msw = 1)
+            show(IOBuffer(), MIME("image/png"), pl)
+            ax = pl[1].o
+            float(x) = PythonPlot.PythonCall.pyconvert(Float64, x)
+            return (
+                fonts = float.((ax.title.get_fontsize(), ax.xaxis.label.get_fontsize(), ax.get_legend().get_texts()[0].get_fontsize())),
+                lines = float.((ax.get_lines()[0].get_linewidth(), ax.collections[0].get_linewidths()[0])),
+                markers = float(ax.collections[0].get_sizes()[0]),
+            )
+        end
+        base = sizes()
+        @test sizes(; scaling = (fonts = 2,)) == (; base..., fonts = 2 .* base.fonts)
+        @test sizes(; scaling = (lines = 2,)) == (; base..., lines = 2 .* base.lines)
+        @test sizes(; scaling = (markers = 2,)) == (; base..., markers = 4base.markers)
+        @test sizes(; thickness_scaling = 2, scaling = (fonts = 0.5,)).fonts == base.fonts
+
+        # shapes holding their annotations follow the text
+        boxes(; kw...) = (pl = bar(1:2; series_annotations = PlotsBase.series_annotations(["a", "b"], :rect), kw...); show(IOBuffer(), MIME("image/png"), pl); PythonPlot.PythonCall.pyconvert(Float64, pl[1].o.collections[0].get_sizes()[0]))
+        @test boxes(; scaling = (fonts = 2,)) ≈ 4boxes()
+        @test boxes(; scaling = (markers = 2,)) == boxes()
+    end
+end
+
+@testset "Gaston scales fonts, lines and markers by category (#2811)" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        function confs(; kw...)
+            pl = plot(1:3; lw = 2, label = "l", title = "t", kw...)
+            scatter!(pl, 1:3; ms = 5)
+            show(IOBuffer(), MIME("image/png"), pl)
+            gsp = pl[1].o
+            return gsp.settings, join((c.plotline for c in gsp.plots), '\n')
+        end
+        settings, curves = confs()
+        @test confs(; scaling = (fonts = 1, lines = 1, markers = 1)) == (settings, curves)
+        s, c = confs(; scaling = (fonts = 2,))
+        @test c == curves && occursin(",28'", s) && !occursin(",28'", settings)
+        s, c = confs(; scaling = (lines = 3,))
+        @test occursin("lw 6", c) && occursin("set key", s) && occursin("box lw 3", s)
+        @test occursin("ps 2.0", last(confs(; scaling = (markers = 2,)))) && occursin("ps 1.0", curves)
     end
 end

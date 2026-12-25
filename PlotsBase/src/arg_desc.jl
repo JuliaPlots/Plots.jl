@@ -30,14 +30,14 @@ const _arg_desc = KW(
         Default is :auto (the Freedman-Diaconis rule). For histogram-types, defines the approximate number of bins to aim for, or the auto-binning algorithm to use (:sturges, :sqrt, :rice, :scott or :fd).
         For fine-grained control pass a Vector of break values, e.g. `range(minimum(x), stop = maximum(x), length = 25)`.""",
     ),
-    :smooth => (Bool, "Add a regression line ?"),
+    :smooth => (Union{Bool, Function}, "`true` adds a linear regression line, fitted on the scales of the axes. A function `(x, y) -> f` draws the curve of `f` over the range of the data instead, as `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl. It gets the finite data as numbers (dates too), and `f` is called with one `x` at a time."),
     :group => (AVec, "Data is split into a separate series, one for each unique value in `group`."),
     :x => (Any, "Input data (first dimension)."),
     :y => (Any, "Input data (second dimension)."),
     :z => (Any, "Input data (third dimension). May be wrapped by a `Surface` for surface and heatmap types."),
     :marker_z => (Union{AVec, Function}, "z-values for each series data point, which correspond to the color to be used from a markercolor gradient (`f(x,y,z) -> z_value` or `f(x,y) -> z_value`)."),
     :line_z => (Union{AVec, Function}, "z-values for each series line segment, which correspond to the color to be used from a linecolor gradient. Note that for N points, only the first N-1 values are used (one per line-segment)."),
-    :fill_z => (AMat, "Matrix of the same size as z matrix, which specifies the color of the 3D surface."),
+    :fill_z => (AMat, "Matrix of the same size as z matrix, which specifies the color of the 3D surface. A vector colors a `mesh3d`, with a value for each face, or for each vertex, without `connections` or if their number differs from that of the faces. Plotly shades between the vertices, the other backends color a face by the mean of its vertices."),
     :levels => (Union{AVec, Integer}, "Singleton for number of contours or iterable for contour values. Determines contour levels for a contour type."),
     :permute => (NTuple{2, Symbol}, "Permutes data and axis properties of the axes given in the tuple, e.g. (:x, :y)."),
     :bar_position => (Symbol, "Choose from `:overlay` (default), `:stack`. (warning: may only be partially implemented)."),
@@ -50,6 +50,7 @@ const _arg_desc = KW(
     :connections => (Union{NTuple{3, AVec}, AVec}, "Faces of a `mesh3d`: a tuple `(i, j, k)` of vertex indices of the triangles, or a vector with one tuple of vertex indices per face."),
     :errorbar_capsize => (Union{Symbol, Real}, "Size of the caps of the error bars, as `markersize`. `:auto` takes the marker size of the series, `0` leaves the caps out."),
     :markevery => (Union{Nothing, Integer, AVec{<:Integer}}, "Draws the markers of a path at every n-th point, or at the points of the given indices, as `markevery = 10`."),
+    :decimate => (Union{Nothing, Integer}, "Thins a long line to the first, last and extreme points of each of `n` chunks of it, as `decimate = 2000`, which is quicker to draw and makes smaller files. A series with markers, `z` or values given point by point is left as it is."),
     :ribbon => (Union{Real, AVec}, "Creates a fillrange around the data points."),
     :quiver => (Union{AVec, NTuple{2, AVec}}, "The directional vectors U,V which specify velocity/gradient vectors for a quiver plot."),
     :arrow => (Union{Bool, Arrow}, "Defines arrowheads that should be displayed at the end of path line segments (just before a NaN and the last non-NaN point). Used in quiverplot, streamplot, or similar."),
@@ -110,6 +111,7 @@ const _arg_desc = KW(
     :inset_subplots => (AVec{NTuple{2, Any}}, "Optionally pass a vector of (parent,bbox) tuples which are the parent layout and the relative bounding box of inset subplots. With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the bbox places the inset in its data coordinates (2d cartesian only)."),
     :dpi => (Real, "Dots Per Inch of output figures. Raster output scales with it from the default 100, so `dpi = 300` gives a png three times as wide and as high."),
     :thickness_scaling => (Real, "Scale for the thickness of all line elements like lines, borders, axes, grid lines, ... defaults to 1."),
+    :scaling => (NamedTuple, "Scale by category, e.g. `(fonts = 1.2, lines = 2, markers = 1.5)`, on top of `thickness_scaling`. What isn't given stays at 1, also after `plot!`, which replaces the whole tuple."),
     :display_type => (Symbol, "When supported, `display` will either open a GUI window or plot inline. Choose from (`:auto`, `:gui`, or `:inline`)."),
     :extra_kwargs => (
         Symbol, """

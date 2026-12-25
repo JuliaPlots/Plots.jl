@@ -33,6 +33,14 @@ plotattr("size")  # specific attribute example
 For example, `plotattr("levels")` shows the contour levels attribute. To see every
 attribute available to a contour plot, call `plotattr(:Series)` and `plotattr(:Plot)`.
 
+To find an attribute, search the names and descriptions with a string or a `Regex`. `plotattr`
+also describes magic arguments and series types:
+```julia
+plotattr(search = "limit")
+plotattr("marker")
+plotattr("scatter")
+```
+
 !!! note
     Do not forget to enclose the attribute you are attempting to use with double quotes!
 
@@ -149,6 +157,9 @@ This is a collection of some notable arguments that are not well-known:
 ```julia
 scatter(y; thickness_scaling = 2)  # increases fontsizes and linewidth by factor 2, good for presentations and posters
 # if your backend does not support this, use the function `scalefontsizes(2)` that scales  the default fontsizes.
+
+# scale `fonts`, `lines` and `markers` on their own, on top of `thickness_scaling`
+scatter(y; scaling = (fonts = 1.2, lines = 2, markers = 1.5))
 
 scatter(y; ticks=:native)  # tells backends to calculate ticks by itself
 # good idea if you use interactive backends where you perform mouse zooming.
