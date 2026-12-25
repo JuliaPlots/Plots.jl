@@ -14,17 +14,67 @@ function lookup_aliases(attrtype::Symbol, attribute::Symbol)
     error("There is no attribute named $attribute in $attrtype")
 end
 
+_matches(pattern::Regex, str) = occursin(pattern, str)
+_matches(pattern::AbstractString, str) = occursin(lowercase(pattern), lowercase(str))
+
+function _search_attributes(pattern)
+    hits = String[]
+    for attr in sort!(collect(union(keys(_arg_desc), keys(Commons._magic_components))))
+        if haskey(_arg_desc, attr)
+            (_matches(pattern, string(attr)) || _matches(pattern, _arg_desc[attr][2])) &&
+                push!(hits, _argument_description(attr))
+        elseif _matches(pattern, string(attr))
+            push!(hits, "`$attr`: magic argument, see `plotattr(\"$attr\")`.")
+        end
+    end
+    isempty(hits) && return println("No attribute matches $(repr(pattern)).")
+    return println(join(hits, "\n\n"))
+end
+
+function _print_magic(attr::Symbol)
+    components = Commons._magic_components[attr]
+    # the fonts of the plot labels set plot attributes, though they are listed as subplot ones
+    attrtype = findfirst(defaults -> haskey(defaults, first(components)), _attribute_defaults)
+    al = Commons.aliases(attr)
+    return println(
+        ":$attr\n\n",
+        "Magic argument, takes one value or a tuple of values, each assigned by its type and value, ",
+        "or a named tuple of the attributes it sets:\n\n",
+        join(("- " * _argument_description(c) for c in components), '\n'),
+        "\n\n",
+        isempty(al) ? "" : "Aliases: $(Tuple(al)).\n\n",
+        "`$attrtype` attribute.",
+        attrtype ≡ :Axis ? " Prefix it with `x`, `y` or `z` to set a single axis." : "",
+    )
+end
+
+function _print_seriestype(st::Symbol)
+    println(":$st series type, set with `seriestype = :$st`.")
+    al = Commons.aliases(Commons._typeAliases, st)
+    isempty(al) || println("\nAliases: $(Tuple(al)).")
+    # the docstring of the shorthand, as in `?scatter`
+    binding = Base.Docs.Binding(PlotsBase, st)
+    haskey(Base.Docs.meta(PlotsBase), binding) || return
+    println()
+    show(stdout, MIME"text/plain"(), Base.Docs.doc(binding))
+    return println()
+end
+
 # NOTE: the following cannot be tested in CI (interactive)
 # COV_EXCL_START
 """
     plotattr([attr])
+    plotattr(; search)
 
 Look up the properties of a Plots attribute, or specify an attribute type.
 Options are $(attrtypes()).
-Call `plotattr()` to search for an attribute via fuzzy finding.
+Call `plotattr()` to search for an attribute via fuzzy finding, or `plotattr(search = pattern)`
+to list those whose name or description matches a string (ignoring case) or a `Regex`.
+`attr` can also be a magic argument, as `"marker"`, or a series type, as `"scatter"`.
 The information is the same as that given on https://docs.juliaplots.org/stable/attributes/.
 """
-function plotattr()
+function plotattr(; search = nothing)
+    search ≡ nothing || return _search_attributes(search)
     if isijulia()
         @maxlog_warn "Fuzzy finding of attributes is disabled in notebooks."
         return
@@ -75,6 +125,9 @@ function plotattr(attribute::AbstractString)
     for (k, v) in _attribute_defaults
         attribute ∈ keys(v) && return plotattr(k, attribute)
     end
+    haskey(Commons._magic_components, attribute) && return _print_magic(attribute)
+    st = get(Commons._typeAliases, attribute, attribute)
+    (st in Commons._all_seriestypes || st in all_seriestypes()) && return _print_seriestype(st)
     error("There is no attribute named $attribute")
 end
 

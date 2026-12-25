@@ -468,6 +468,12 @@ with(:pgfplotsx) do
         @test wireframe(xs, ys, z, aspect_ratio = 1) isa PlotsBase.Plot
         # TODO: clims are wrong
 
+        # the colormap comes with the axis, so that figures can share one preamble (#2741)
+        pl = plot(heatmap(rand(3, 3); color = :reds), heatmap(rand(3, 3); color = :blues))
+        maps = [axis["colormap"] for axis in get_pgf_axes(pl)]
+        @test startswith(maps[1], "{plots1}{rgb(") && startswith(maps[2], "{plots2}{rgb(")
+        @test !occursin("colormap={plots", PlotsBase.pgfx_preamble(pl))
+
         # the axis shrinks to the aspect ratio, as with the other backends, github.com/JuliaPlots/Plots.jl/issues/4766
         axis = first(get_pgf_axes(heatmap(1:4, 1:4, rand(4, 4); aspect_ratio = :equal, xlims = (0.5, 4.5))))
         @test axis["unit vector ratio"] == "1 1" && axis["unit rescale keep size"] == "false"
@@ -1124,6 +1130,7 @@ end
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options
         r = 1:3
+        @test axis_options(r)["legend style"]["at"] == "(0.02, 0.98)"  # `:best`, away from the data
         @test axis_options(r; legend_position = (0.2, 0.3))["legend style"]["at"] == "{(0.2, 0.3)}"
         @test axis_options(r; legend_position = (30, :inner))["legend style"]["anchor"] == "north east"
         title = axis_options(r; title = "a", titlelocation = (at = (0.2, 0.9), anchor = :north))["title style"]
