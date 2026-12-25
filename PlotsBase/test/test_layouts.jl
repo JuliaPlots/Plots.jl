@@ -669,6 +669,95 @@ end
     @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
 end
 
+@testset "`size = :auto` (#4046, #1238)" begin
+    with(:gr) do
+        fit(pl) = (PlotsBase.prepare_output(pl); pl[:size])
+        subplots(pl) = filter(!PlotsBase.is_plot_text, pl.subplots)
+        areas(pl) = [PlotsBase.plotarea(sp) for sp in subplots(pl)]
+        roomy(pl) = all(a -> PlotsBase.width(a).value > 39.9 && PlotsBase.height(a).value > 29.9, areas(pl))
+        ratios(pl) = [PlotsBase.width(a).value / PlotsBase.height(a).value for a in areas(pl)]
+        panels(n) = [plot(1:3; xlabel = "x", legend = false) for _ in 1:n]
+        grid24(; kw...) = plot(panels(24)...; layout = (8, 3), size = :auto, kw...)
+        png_bytes(pl) = sprint(show, MIME("image/png"), pl)
+
+        @test png_bytes(plot(1:3; size = :auto)) == png_bytes(plot(1:3))
+        for kw in (
+                (;), (; plot_title = "title"), (; plot_title = "a\nb\nc\nd\ne"),
+                (; plot_xlabel = "x\ny\nz", plot_ylabel = "v"),
+            )
+            pl = grid24(; kw...)
+            sz = fit(pl)
+            @test sz[2] > 400 && roomy(pl)
+            @test fit(pl) == sz
+        end
+
+        pl = grid24()
+        sz = fit(pl)
+        plot!(pl[1]; title = "a\nb\nc\nd")
+        @test fit(pl)[2] > sz[2]
+        plot!(pl; size = (500, 300))
+        @test fit(pl) == (500, 300)
+        plot!(pl; size = (700, :auto))
+        @test fit(pl)[1] == 700 && pl[:size][2] > 400
+
+        @test fit(plot(1:3; size = (7PlotsBase.cm, :auto))) == (276, 400)
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 1), ylims = (0, 2), size = (800, :auto))
+        @test fit(pl)[1] == 800
+        @test only(ratios(pl)) ≈ 0.5 atol = 0.01
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 4), ylims = (0, 1), size = (:auto, 400))
+        @test fit(pl)[2] == 400
+        @test only(ratios(pl)) ≈ 4 atol = 0.02
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 2), ylims = (0, 1), size = :auto)
+        @test all(fit(pl) .≤ (600, 400))
+        @test only(ratios(pl)) ≈ 2 atol = 0.02
+        @test fit(plot(1:(10^6), rand(10^6); aspect_ratio = 1, size = (:auto, 400))) == (10_000, 400)
+        @test fit(plot(1:3; yscale = :log10, ylims = (-1, 1), aspect_ratio = 1, size = (800, :auto)))[1] == 800
+
+        # a twin doesn't stop the figure from shrinking to the box, and a polar plot has no box
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 1), ylims = (0, 2), size = (:auto, 400))
+        plot!(twinx(pl), 3:-1:1)
+        @test fit(pl)[1] < 600
+        @test fit(plot(1:3; proj = :polar, aspect_ratio = 1, size = (800, :auto))) == (800, 400)
+
+        # a copy of one plot stays auto, unless given a size
+        for size in (:auto, (800, :auto))
+            pl = grid24(; size)
+            sz = fit(pl)
+            @test fit(plot(pl)) == sz
+            @test fit(plot(pl; title = "t"))[2] > 400
+            @test fit(plot(pl; size = (700, 300))) == (700, 300)
+        end
+
+        # a combined plot does not depend on whether its parts were drawn
+        column() = plot(panels(4)...; layout = (4, 1), size = :auto)
+        p1, p2 = column(), column()
+        sz = fit(plot(p1, p2))
+        foreach(fit, (p1, p2))
+        @test fit(plot(p1, p2)) == sz == (600, 400)
+        @test fit(plot(p1, p2; size = :auto))[2] > 400
+        @test fit(plot(p1, p2; size = (700, 300))) == (700, 300)
+
+        try
+            default(size = :auto)
+            p1, p2 = column(), column()
+            sz = fit(plot(p1, p2))
+            foreach(fit, (p1, p2))
+            pl = plot(p1, p2)
+            @test fit(pl) == sz && sz[2] > 400
+            plot!(pl; title = "t")
+            @test fit(pl)[2] > 400 && roomy(pl)
+            @test fit(plot(p1, p2; size = (700, 300))) == (700, 300)
+            fixed = plot(1:3; size = (300, 200))
+            @test fit(fixed) == (300, 200)
+            @test fit(plot(fixed, fixed)) == (600, 200)
+            default(size = (900, :auto))
+            @test fit(plot(1:3)) == (900, 400)
+        finally
+            default(size = (600, 400))
+        end
+    end
+end
+
 @testset "`padding` fixes the axis positions (#4804)" begin
     mm = PlotsBase.mm
     big(x) = 10_000sin(x)
