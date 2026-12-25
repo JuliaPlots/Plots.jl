@@ -296,6 +296,39 @@ end
     attrs = union((keys(getproperty(PlotsBase.Commons, d)) for d in defaults)...)
     @test isempty(setdiff(attrs, keys(PlotsBase._arg_desc)))
     @test startswith(printed("plot_title_font_size"), ":plot_title_font_size\n")
+
+    # magic arguments list what they set (#676)
+    for (attr, canonical) in (
+            "marker" => "marker",
+            "m" => "marker",
+            "l" => "line",
+            "xaxis" => "axis",
+            "ytickfont" => "tick_font",
+        )
+        @test startswith(printed(attr), ":$canonical\n\nMagic argument")
+    end
+    @test occursin("`markershape::", printed("marker"))
+    @test occursin("`Series` attribute.", printed("marker"))
+    @test occursin("`Subplot` attribute.", printed("titlefont"))
+    @test occursin("single axis", printed("xaxis"))
+
+    # series types print the docstring of their shorthand
+    @test occursin("Make a scatter plot", printed("scatter"))
+    @test startswith(printed("hist"), ":histogram series type")
+    @test startswith(printed("path"), ":path series type")
+
+    searched(pattern) = mktemp() do path, io
+        redirect_stdout(() -> plotattr(search = pattern), io)
+        close(io)
+        read(path, String)
+    end
+    # by name, description and regular expression
+    @test occursin("`linewidth::", searched("linewidth"))
+    @test occursin("`lims::", searched("force AXIS limits"))
+    @test occursin("`lims::", searched(r"^Force .* limits"))
+    @test !occursin("`lims::", searched(r"force axis limits"))
+    @test occursin("plotattr(\"marker\")", searched("marker"))
+    @test searched("nothere") == "No attribute matches \"nothere\".\n"
 end
 
 @testset "userplot! on a subplot" begin

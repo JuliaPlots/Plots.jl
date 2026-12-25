@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
+  `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
+  there was no search and these were unknown attributes (#676)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
