@@ -241,6 +241,17 @@ with(:pgfplotsx) do
             ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
     end
 
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        mesh(connections, fill_z) = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections, fill_z, fillcolor = cgrad([:red, :blue]))
+        rows(pl) = split(only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options["patch table with point meta"], r"\\\\\s*"; keepempty = false)[2:end]
+        # each face takes the color of the mean of its polygon, here 2.5 and 10 / 3 of 1 to 5
+        @test rows(mesh([(1, 2, 3, 4), (2, 5, 3)], 1:5)) ==
+            ["0 1 2 rgb=0.625,0.0,0.375", "0 2 3 rgb=0.625,0.0,0.375", "1 4 2 rgb=0.4166666666666665,0.0,0.5833333333333335"]
+        # as many values as faces color the faces
+        ijk = ([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2])
+        @test rows(mesh(ijk, 1:5))[[1, end]] == ["0 1 2 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
+    end
+
     @testset "Surface of matrix x and y" begin
         u, v = range(0, 2π, 6), range(0, π, 4)
         X, Y, Z = [cos(a) * sin(b) for b in v, a in u], [sin(a) * sin(b) for b in v, a in u], [cos(b) for b in v, a in u]
@@ -1130,6 +1141,7 @@ end
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options
         r = 1:3
+        @test axis_options(r)["legend style"]["at"] == "(0.02, 0.98)"  # `:best`, away from the data
         @test axis_options(r; legend_position = (0.2, 0.3))["legend style"]["at"] == "{(0.2, 0.3)}"
         @test axis_options(r; legend_position = (30, :inner))["legend style"]["anchor"] == "north east"
         title = axis_options(r; title = "a", titlelocation = (at = (0.2, 0.9), anchor = :north))["title style"]

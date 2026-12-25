@@ -513,6 +513,18 @@ end
 _py_bbox_legend(ax) = _py_bbox(ax.get_legend())
 _py_scale(x, category, ptsz) = ptsz * PlotsBase.get_scaling(x, category)
 
+# the colorbar of a polar plot is as long as its circle, not as the area which holds the circle
+function _py_span_cbar!(cax, ax, horizontal::Bool)
+    locator = cax.get_axes_locator()
+    spanned = (_, renderer) -> begin
+        bar, circle = locator(cax, renderer), ax.get_position(original = false)
+        along, across = horizontal ? (circle, bar) : (bar, circle)
+        mpl.transforms.Bbox.from_bounds(along.x0, across.y0, along.width, across.height)
+    end
+    cax.set_axes_locator(PythonCall.pyfunc(spanned))
+    return cax
+end
+
 """
     _py_shrink_cbar!(cax, frac, horizontal)
 
@@ -848,11 +860,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 ArgumentError |>
                 throw
         end
+        flat = PlotsBase.mesh3d_flat_series(series, cns)
         mpl_toolkits.mplot3d.art3d.Poly3DCollection(
             polygons;
             linewidths,
             edgecolors,
-            facecolors = _py_color(map(i -> single_color(get_fillcolor(series, clims, i)), eachindex(polygons))),
+            facecolors = _py_color(map(i -> single_color(get_fillcolor(flat, clims, i)), eachindex(polygons))),
             zorder,
             alpha,
         ) |>
@@ -1260,13 +1273,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
 
             cb_sym = sp[:colorbar]
             label = string("cbar", sp[:subplot_index])
-            cbar = if RecipesPipeline.is3d(sp) || ispolar(sp)
+            cbar = if RecipesPipeline.is3d(sp)
                 # the colorbar axes is repositioned in `_update_plot_object`,
                 # where `colorbar_width` and `colorbar_height` are taken into account
                 cax = fig.add_axes([0.9, 0.1, 0.03, 0.8]; label)
                 fig.colorbar(handle; cax, kw...)
             else
-                # divider approach works only with 2d plots, a subplot and its twins share one
+                # divider approach works only with 2d and polar plots, a subplot and its twins share one
                 base = first(PlotsBase.twins(sp)).o
                 divider = get!(() -> mpl_toolkits.axes_grid1.make_axes_locatable(base), dividers, base)
                 pos = cb_sym in (:left, :top, :bottom) ? cb_sym : :right  # `:right` or `:best`
@@ -1275,12 +1288,19 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 Size = mpl_toolkits.axes_grid1.axes_size
                 sp.attr[:cbar_pad] = Size.Fixed(0)
                 ref = orientation == "vertical" ? Size.AxesX(base) : Size.AxesY(base)
-                pad = Size.from_any("2.5%", fraction_ref = ref) + sp.attr[:cbar_pad]
+                # the labels of a circle move as it is resized, so a polar plot gets more room than measured
+                pad = Size.from_any(ispolar(sp) ? "5%" : "2.5%", fraction_ref = ref) + sp.attr[:cbar_pad]
                 # thickness of the bar, `5%` is a reasonable value for most usecases
                 thickness =
                     sp[orientation == "vertical" ? :colorbar_width : :colorbar_height]
                 cbar_size = thickness ≡ :auto ? "5%" : "$(100thickness)%"
-                cax = divider.append_axes(string(pos); size = cbar_size, label, pad)
+                cax = divider.append_axes(string(pos); size = cbar_size, axes_class = mpl.axes.Axes, label, pad)
+                if ispolar(sp)
+                    # the divider would keep the aspect of angle against radius, the circle keeps its own
+                    divider.set_aspect(false)
+                    base.set_anchor((right = "E", left = "W", top = "N", bottom = "S")[pos])
+                    _py_span_cbar!(cax, base, orientation == "horizontal")
+                end
                 # length of the bar, along the plot area
                 _py_shrink_cbar!(
                     cax,
@@ -1679,6 +1699,8 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
         past(bb, d) = ispos(width(bb)) && ispos(height(bb)) ? max(0mm, d) : 0mm
         sp.attr[:cbar_pad].fixed_size = maximum(PlotsBase.twins(sp)) do s
             axbb, xbb, ybb = _py_bbox(s.o), _py_bbox_axis(s.o, :x), _py_bbox_axis(s.o, :y)
+            # the angle and radius labels of a polar plot stick out on any side
+            ispolar(s) && (xbb = ybb = xbb + ybb)
             topbb = xbb + _py_bbox_title(s.o)
             ext = if side ≡ :right
                 past(ybb, right(ybb) - right(axbb))
