@@ -3,6 +3,7 @@
     cornerplot!(mat; kw...)
 
 Draw a scatter plot matrix of the columns of `mat`, with a histogram of each column along the top and right edges. Scatter points are colored by the correlation of the pair.
+With `group`, or a vector with one color per row as `markercolor`, the points take those colors instead.
 
 # Keyword arguments
 - `compact = false`: show only the lower triangle of scatter plots
@@ -38,7 +39,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     # n is the total number of rows/columns.  hists always shown
     n = N + 1 - k
 
-    labs = pop!(plotattributes, :label, ["x$i" for i in 1:N])
+    labs = column_labels!(plotattributes, ["x$i" for i in 1:N])
     if labs != [""] && length(labs) != N
         error("Number of labels not identical to number of datasets")
     end
@@ -75,7 +76,8 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     xformatter := x -> ""
     yformatter := y -> ""
     link := :both
-    grad = cgrad(get(plotattributes, :markercolor, :RdYlBu))
+    by_cor = color_by_correlation(plotattributes, size(mat, 1))
+    grad = cgrad(by_cor ? get(plotattributes, :markercolor, :RdYlBu) : :RdYlBu)
 
     # figure out good defaults for scatter plot dots:
     pltarea = 1 / (2n)
@@ -128,7 +130,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                 end
                 seriestype := :scatter
                 subplot := indices[i + 1 - k, j]
-                markercolor := grad[0.5 + 0.5C[i, j]]
+                by_cor && (markercolor := grad[0.5 + 0.5C[i, j]])
                 smooth --> true
                 markerstrokewidth --> 0
                 vj, vi
