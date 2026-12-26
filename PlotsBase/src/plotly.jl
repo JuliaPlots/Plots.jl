@@ -398,13 +398,14 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :showticklabels => axis[:showaxis],
     )
     # plotly puts a guide further out than the padding reaches, onto the subplot below an x guide,
-    # or what is beside a y guide: a plot label, a colorbar or an outer legend, also of the subplot to its left
+    # or what is beside a y guide: a plot label, a subplot, a colorbar or an outer legend, also of the subplot to its left
     beside(s, side) = (legend = plotly_outer_legend(s)) ≢ nothing && first(legend) ≡ side
     main = PlotsBase.istwin(sp) ? sp.parent : sp
     crowded = if letter ≡ :x
         true
     elseif axis[:mirror]
-        beside(main, :right) || any(hascolorbar, PlotsBase.twins(sp))
+        beside(main, :right) || any(hascolorbar, PlotsBase.twins(sp)) ||
+            any(s -> left(bbox(s)) + width(bbox(s)) / 2 > right(bbox(main)), sp.plt.subplots)
     else
         beside(main, :left) || !isempty(sp.plt[:plot_ylabel]) || any(s -> beside(s, :right), sp.plt.subplots)
     end

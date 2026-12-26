@@ -145,6 +145,11 @@ Sys.isunix() && with(:plotly) do
         pl = plot(1:5; label = "a", legend = :outerright)
         plot!(twinx(pl), 10:10:50; label = "b", ylabel = "right")
         @test layout(pl)[:yaxis2][:title][:standoff] == 2
+        # and short of the subplot to its right
+        pl = plot(1:5)
+        plot!(twinx(pl), 10:10:50; ylabel = "right")
+        @test layout(pl)[:yaxis2][:title] == "right"
+        @test layout(plot(pl, plot(1:5)))[:yaxis2][:title][:standoff] == 2
     end
 
     @testset "Annotations on a log axis (#2604)" begin
