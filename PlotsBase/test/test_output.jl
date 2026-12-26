@@ -278,10 +278,21 @@ end
     @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
 end
 
+# stand in for the window of electron, which does not start on every machine
+if haskey(TEST_BACKENDS, :PlotlyJS)
+    let Blink = PlotsBase.get_backend_module(:PlotlyJS)[1].PlotlyJS.Blink
+        @eval struct NoShell <: $(Blink.AtomShell.Shell) end
+        @eval mutable struct OpenPage
+            open::Bool
+        end
+        @eval $Blink.active(page::OpenPage) = page.open
+    end
+end
+
 @testset "`gui(; wait = true)` waits for the window to close (#4920)" begin
     with(:unicodeplots) do
         redirect_stdout(devnull) do
-            @test_logs (:warn, r"cannot wait") gui(plot(1:3); wait = true)
+            @test_logs (:warn, r"cannot wait") match_mode = :any gui(plot(1:3); wait = true)
         end
     end
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
@@ -299,26 +310,22 @@ end
             pyplot.show = show
         end
     end
-    haskey(TEST_BACKENDS, :PlotlyJS) && !is_pkgeval() && with(:plotlyjs) do
-        Blink = PlotsBase.get_backend_module(:PlotlyJS)[1].PlotlyJS.Blink
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
         pl = plot(1:3)
-        # electron can take longer to start than `Blink` waits for it, the second time less
-        try
-            gui(pl)
-        catch
-            sleep(10)
-            gui(pl)
-        end
+        # a display above the one of PlotlyJS takes the plot, so there is no window
+        pushdisplay(TextDisplay(devnull))
+        @test_logs (:warn, r"cannot wait") match_mode = :any gui(pl; wait = true)
+        popdisplay()
+        page = OpenPage(true)
+        Blink = PlotsBase.get_backend_module(:PlotlyJS)[1].PlotlyJS.Blink
+        pl.o.window = Blink.Window(1, NoShell(), page, nothing)
         waiting = @async PlotsBase._wait_window(pl)
         sleep(1)
         @test !istaskdone(waiting)
-        window = pl.o.window
-        @async close(window)  # a call to electron, which would hang the tests if not answered
+        page.open = false
         @test timedwait(() -> istaskdone(waiting), 60) ≡ :ok
-        # a display above the one of PlotlyJS takes the plot instead, so there is no window
-        pushdisplay(TextDisplay(devnull))
-        @test_logs (:warn, r"cannot wait") gui(pl; wait = true)
-        popdisplay()
+        @test !istaskfailed(waiting)
+        pl.o.window = nothing
     end
 end
 
