@@ -1300,6 +1300,17 @@ end
     end
 end
 
+@testset "UnicodePlots draws plot_xlabel and plot_ylabel next to a layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = plot(plot(1:2), plot(1:2); plot_title = "TTT", plot_xlabel = "XXX", plot_ylabel = "YYY")
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        @test contains(first(lines), "YYY") && contains(first(lines), "TTT")
+        @test contains(last(lines), "XXX")
+        @test count("┌", join(lines)) == 2  # no frame around the labels
+        @test allequal(length, lines)
+    end
+end
+
 @testset "UnicodePlots refuses a nested layout" begin
     haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
         @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
