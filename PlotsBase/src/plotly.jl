@@ -1395,6 +1395,10 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
     hasmarker = plotly_hasmarker(series, isscatter)
     hasline = st in (:path, :path3d, :straightline)
     fr = series[:fillrange]
+    # a polar trace only fills its own outline, so take the outline out to the fill range and back
+    if ispolar(sp) && fr isa Union{Real, AbstractVector} && fr ≢ false
+        fr = (fr ≡ true ? 0 : fr, y)
+    end
     tozero = fr ≡ true || fr == 0
     hasfillrange =
         st in (:path, :scatter, :scattergl, :straightline) &&
@@ -1491,7 +1495,6 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             )
         end
 
-        plotly_polar!(plotattributes_out, series)
         plotly_adjust_hover_label!(plotattributes_out, _cycle(series[:hover], rng))
 
         if hasfillrange
@@ -1531,6 +1534,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             plotattributes_outs[k] = plotattributes_out
         end
         j = hasfillrange ? 2k : k
+        foreach(t -> plotly_polar!(t, series), view(plotattributes_outs, (hasfillrange ? j - 1 : j):j))
         plotattributes_outs[j] = merge(plotattributes_outs[j], series[:extra_kwargs])
     end
     isscatter && !hasfillrange && length(segments) > 1 &&
@@ -1599,6 +1603,8 @@ end
 
 plotly_polar!(plotattributes_out::KW, series::Series) =
 if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
+    # a polar trace has no `tozeroy`
+    get(plotattributes_out, :fill, nothing) == "tozeroy" && (plotattributes_out[:fill] = "toself")
     theta, r = pop!(plotattributes_out, :x), pop!(plotattributes_out, :y)
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
