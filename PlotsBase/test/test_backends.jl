@@ -3300,6 +3300,7 @@ end
         @test length(shaded(two, [v; v])) == 2
         @test isempty(shaded(Shape(x, y), [3]))
         @test isempty(shaded(two, [3, 4]))
+        @test isempty(shaded(Shape(Float64[], Float64[]), [1]))
         @test isempty(shaded(Shape(x .+ 1, y), v; xscale = :log10))
     end
 end
