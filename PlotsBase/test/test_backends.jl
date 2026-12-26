@@ -243,6 +243,37 @@ end
     end
 end
 
+@testset "PythonPlot draws a filled or 3D contour with a single level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = 1:5
+        render(pl) = (sprint(show, MIME("image/png"), pl); pl)
+        # inside the data, and outside of it on either side
+        for (level, bounds) in ((5, [2, 5, 10]), (50, [2, 10, 10]), (-1, [2, 2, 10]))
+            pl = render(contourf(x, x, +; levels = [level]))
+            fill = pl.series_list[1][:serieshandle][end]
+            @test PythonPlot.pyconvert(Vector{Float64}, fill.levels) ≈ bounds
+            colors = [PythonPlot.pyconvert(Tuple, fill.to_rgba(v)) for v in (3, 9)]
+            @test (colors[1] == colors[2]) == (level != 5)
+        end
+        pl = render(plot(x, x, +; seriestype = :contour3d, levels = [5]))
+        @test PythonPlot.pyconvert(Tuple, pl[1].attr[:cbar_handle].ax.get_ylim()) == (2, 10)
+    end
+end
+
+@testset "PythonPlot draws a filled 3D contour, and one without lines to extrude" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = 1:5
+        render(f; kw...) = (pl = plot(x, x, f; seriestype = :contour3d, kw...); sprint(show, MIME("image/png"), pl); pl)
+        # the lines and the bands between them
+        @test length(render(+; fill = true).series_list[1][:serieshandle]) == 2
+        @test length(render(+; fill = true, levels = [4, 6]).series_list[1][:serieshandle]) == 2
+        for fill in (false, true)
+            @test length(render((x, y) -> 1; fill).series_list[1][:serieshandle]) == 1 + fill
+        end
+        @test length(render(+; levels = [20, 30]).series_list[1][:serieshandle]) == 1
+    end
+end
+
 @testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         θ = 0:0.1:2π
