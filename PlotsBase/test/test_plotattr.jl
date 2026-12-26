@@ -129,8 +129,8 @@
             C._lettered_all_axis_attrs,
             C._all_magic_attrs,
         )
-        # the series' own subplot and its processed group are state rather than input
-        attrs = setdiff(attrs, (:subplot, :group))
+        # the series' own subplot and its processed group are state rather than input, as is `facet`, which splits
+        attrs = setdiff(attrs, (:subplot, :group, :facet))
         # these do not take a row of values, one per series or per subplot, yet
         rows = (:permute,)
         one(; kw...) = plot([1.0, 3.0, 2.0]; kw...)
