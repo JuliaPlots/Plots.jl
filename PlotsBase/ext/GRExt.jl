@@ -1738,6 +1738,19 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     return vp, leg
 end
 
+function PlotsBase._legend_room(sp::Subplot{GRBackend})
+    unit = gr_unit(sp)
+    room = (0.0, 0.0)
+    # the legend keys scale with the plot area, so measure it again with the room added
+    for _ in 1:3
+        w, h = PlotsBase._min_plotarea ./ unit .+ room
+        vp = GRViewport(0.0, w, 0.0, h)
+        foreach(s -> gr_update_viewport_legend!(vp, s, gr_get_legend_geometry(vp, s)), PlotsBase.twins(sp))
+        room = (w - width(vp), h - height(vp))
+    end
+    return room .* unit
+end
+
 # subplots linked on x in the same column, or on y in the same row, share the extent of their plot areas
 function gr_align_linked!(vp, sp, args...)
     pa = plotarea(sp)
