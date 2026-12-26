@@ -424,6 +424,8 @@ with(:pgfplotsx) do
         tex = sprint(show, MIME("application/x-tex"), pl)
         @test occursin("y coord trafo", tex)
         @test !occursin("ymode", tex)
+        tex = sprint(show, MIME("application/x-tex"), plot(pl; ylims = (1, 100), yflip = true))
+        @test occursin("ymin={100", tex) && occursin("($(log(100)))-(\\pgfmathresult)", tex)
         for lims in ((-1, 100), (0, 100))
             pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10, ylims = lims)
             tex = sprint(show, MIME("application/x-tex"), pl)
@@ -1198,6 +1200,11 @@ end
         @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
         @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
         @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
+        # a flipped one has the upper limit at the center, and leaves the angles alone
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5), yflip = true)
+        @test !haskey(opts, "y dir")
+        @test (opts["ymin"], opts["ymax"]) == (5, 2)
+        @test opts["y coord trafo/.code"] == opts["y coord inv trafo/.code"] == "\\pgfmathparse{(5)-(#1)}"
         # a circle in the middle of the plot area, which takes a layout to have a size
         polar(size) = only(get_pgf_axes(first(create_plot(r, r; proj = :polar, size)))).options
         wide, tall, square = polar((600, 300)), polar((300, 600)), polar((300, 300))
@@ -1240,5 +1247,23 @@ with(:pgfplotsx) do
         @test occursin(width, lines) && !occursin(width, base)
         markers = tex(; scaling = (markers = 2,))
         @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
+    end
+
+    @testset "surfaces of vectors of points (#2290)" begin
+        function mesh(pl)
+            s = sprint(show, MIME("application/x-tex"), pl)
+            return [parse(Int, match(Regex("mesh/$k=\\{(\\d+)\\}"), s)[1]) for k in ("rows", "cols")]
+        end
+        pts = [(a, b) for a in 0:0.25:1 for b in 0:2]  # `y` runs fastest
+        surf(p) = surface(first.(p), last.(p), first.(p) .^ 2 .+ last.(p))
+        @test mesh(surf(pts)) == [5, 3]
+        @test mesh(surf(sort(pts; by = reverse))) == [3, 5]  # `x` runs fastest
+        # in no order, or with lines which jump back and forth, the points of a grid are sorted
+        table(pl) = replace(sprint(show, MIME("application/x-tex"), pl), r"name path=\{\d+\}" => "")
+        for order in ([4; 1:3; 5:15], [1:3; 13:15; 4:12], [2; 1; 3; 5; 4; 6; 8; 7; 9; 11; 10; 12; 14; 13; 15])
+            @test table(surf(pts[order])) == table(surf(pts))
+        end
+        @test mesh(surf([(a - 2b, b) for a in 0:0.25:1 for b in 0:2])) == [5, 3]  # sheared
+        @test_throws ArgumentError mesh(surf([(sin(i), cos(2i)) for i in 1:15]))
     end
 end

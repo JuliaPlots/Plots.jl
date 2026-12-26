@@ -590,6 +590,9 @@ gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[
 gr_polar_scale(scale) =
     scale ∈ _log_scales ? v -> v > 0 ? RecipesPipeline.scale_func(scale)(v) : NaN : identity
 
+# the radii at the center and at the outer circle of a polar plot
+gr_polar_rlims(sp) = sp[:yaxis][:flip] ? reverse(gr_y_axislims(sp)) : gr_y_axislims(sp)
+
 # GR applies a clip region only when clipping is switched on
 function gr_set_clip_region(region)
     GR.setclip(0)
@@ -600,28 +603,24 @@ end
 # as on PythonPlot, a negative radius turns the point around, and one below the lower limit becomes `below`, so that
 # it is left out, or lies at the center with `below` set to that limit
 function gr_convert_to_polar(θ, r, lims, below = NaN; scale = :identity)
-    rmin = first(lims)
-    if rmin ≥ 0
+    center, outer = lims
+    if min(center, outer) ≥ 0
         θ = @. ifelse(r < 0, θ + π, θ)
         r = abs.(r)
     end
     f = gr_polar_scale(scale)
-    return PlotsBase.convert_to_polar(θ, f.(ifelse.(r .< rmin, below, r)), f.(lims))
+    r = ifelse.(center < outer ? r .< center : r .> center, below, r)
+    return PlotsBase.convert_to_polar(θ, f.(r), f.(lims))
 end
 
 function gr_polar_angle_ticks(sp)
     xaxis = sp[:xaxis]
-    # degrees every 45°, unless the angle ticks are given or turned off
-    return if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
-        θ, labels = get_ticks(sp, xaxis, update = false)
-        # a full turn lands on the first tick again
-        keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
-        θ[keep], [_cycle(labels, i) for i in keep], gr_text
+    θ, labels = get_ticks(sp, xaxis, update = false)
+    # GR draws the degree sign as a superscript
+    return if xaxis[:ticks] isa Tuple || xaxis[:formatter] isa Function
+        θ, labels, gr_text
     else
-        degrees = 0:45:315
-        f = xaxis[:formatter]
-        labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
-        deg2rad.(degrees), labels, text
+        θ, replace.(labels, "°" => "^o"), GR.textext
     end
 end
 
@@ -1747,6 +1746,23 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     return vp, leg
 end
 
+function PlotsBase._side_room(sp::Subplot{GRBackend}, side)
+    unit = gr_unit(sp)
+    legend = cbar = (0.0, 0.0)
+    # legend keys and a given colorbar thickness scale with the plot area, so measure again with the room added
+    for _ in 1:3
+        w, h = PlotsBase._min_plotarea ./ unit .+ legend
+        vp = GRViewport(0.0, w, 0.0, h)
+        foreach(s -> gr_update_viewport_legend!(vp, s, gr_get_legend_geometry(vp, s)), PlotsBase.twins(sp))
+        legend = (w - width(vp), h - height(vp))
+        # GR reserves the colorbar in fractions of the longer side of the figure
+        w, h = PlotsBase._min_plotarea ./ side .+ cbar
+        vp = gr_update_viewport_cbar!(GRViewport(0.0, w, 0.0, h), sp; right_axes = false)
+        cbar = (w - width(vp), h - height(vp))
+    end
+    return legend .* unit .+ cbar .* side
+end
+
 # subplots linked on x in the same column, or on y in the same row, share the extent of their plot areas
 function gr_align_linked!(vp, sp, args...)
     pa = plotarea(sp)
@@ -1800,7 +1816,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
 
     if gr_polar_heatmap(sp)
         gr_set_viewport_polar(sp, vp_plt)
-        gr_polaraxes(axis_limits(sp, :y)..., sp)
+        gr_polaraxes(gr_polar_rlims(sp)..., sp)
     end
 
     # draw the colorbar
@@ -1820,7 +1836,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
             x, y, val = locate_annotation(sp, ann...)
             # a position given relative to the limits is left as it is
             if ispolar(sp) && length(ann) == 3
-                x, y = gr_convert_to_polar(gr_polar_theta(sp, x), y, gr_y_axislims(sp); scale = sp[:yaxis][:scale])
+                x, y = gr_convert_to_polar(gr_polar_theta(sp, x), y, gr_polar_rlims(sp); scale = sp[:yaxis][:scale])
                 isfinite(x) || continue
             end
             GR.wctondc(x, y)
@@ -2346,7 +2362,7 @@ function gr_draw_axes(sp, vp)
         r = gr_set_viewport_polar(sp, vp)
         gr_fill_polararea(sp)
         # rmin, rmax = GR.adjustrange(ignorenan_minimum(r), ignorenan_maximum(r))
-        rmin, rmax = axis_limits(sp, :y)
+        rmin, rmax = gr_polar_rlims(sp)
         gr_polar_heatmap(sp) || gr_polaraxes(rmin, rmax, sp)
     elseif sp[:framestyle] ≢ :none
         foreach(letter -> gr_draw_axis_minorgrid(sp, letter, vp), (:x, :y))
@@ -2488,6 +2504,8 @@ function gr_label_ticks(sp, letter, ticks)
     else
         rot < -270 || -90 < rot < 90 || rot > 270 ? 1 : -1
     end
+    w, h = get_size(sp.plt)
+    right = min(1, w / h)  # the right edge of the figure
     for (cv, dv) in zip(ticks...)
         x, y = GR.wctondc(reverse_if((cv, ov), isy)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
@@ -2503,7 +2521,16 @@ function gr_label_ticks(sp, letter, ticks)
             end
             y_off += -last(sz_rot) / 2
         end
-        gr_text(x + sgn * x_off, y + sgn * y_off, dv)
+        xt = x + sgn * x_off
+        # a long label next to the edge of the figure is pushed inwards rather than cut off
+        if !isy && rot == 0
+            half = first(sz) / 2
+            pushed = clamp(xt, half, right - half)
+            # unless it would run into another label there
+            hits((c, d)) = c != cv && abs(first(GR.wctondc(c, ov)) - pushed) < half + first(gr_text_size(d)) / 2
+            pushed == xt || any(hits, zip(ticks...)) || (xt = pushed)
+        end
+        gr_text(xt, y + sgn * y_off, dv)
     end
     return
 end
@@ -2720,7 +2747,7 @@ function gr_add_series(sp, series)
 
     # recompute data
     if ispolar(sp) && z ≡ nothing
-        extrema_r = gr_y_axislims(sp)
+        extrema_r = gr_polar_rlims(sp)
         x = gr_polar_theta(sp, x)
         scale = sp[:yaxis][:scale]
         if frng ≢ nothing
@@ -2777,14 +2804,16 @@ function gr_add_series(sp, series)
         GR.gr3.clear()
         GR.gr3.volume(convert(Array{Float64, 3}, y.v), 0)
     elseif st ≡ :heatmap
+        alpha = PlotsBase.heatmap_alpha(series, z; transposed = true)
         if series[:interpolate] && !ispolar(series) && x isa AVec
+            alpha isa AbstractMatrix && (alpha = last(gr_interpolated_heatmap(x, xscale, y, yscale, alpha)))
             x, y, z = gr_interpolated_heatmap(x, xscale, y, yscale, z)
         else
             # `z` is already transposed, so we need to reverse before passing its size.
             x, y =
                 PlotsBase.heatmap_edges(x, xscale, y, yscale, reverse(size(z)), ispolar(series))
         end
-        gr_draw_heatmap(series, x, y, z, clims)
+        gr_draw_heatmap(series, x, y, z, clims, alpha)
     elseif st ≡ :image
         gr_draw_image(series, x, y, z, clims)
     end
@@ -2979,7 +3008,7 @@ end
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
-        lims = gr_y_axislims(series[:subplot])
+        lims = gr_polar_rlims(series[:subplot])
         scale = series[:subplot][:yaxis][:scale]
         x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims); scale)
     end
@@ -3050,7 +3079,7 @@ function gr_draw_contour(series, x, y, z, clims)
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
         sp = series[:subplot]
-        r, lims = gr_polar_scale(sp[:yaxis][:scale]), gr_y_axislims(sp)
+        r, lims = gr_polar_scale(sp[:yaxis][:scale]), gr_polar_rlims(sp)
         x, y, z = gr_polar_contour_grid(gr_polar_theta(sp, x), r.(max.(y, minimum(lims))), z, r.(lims))
     end
     # GR contours a rectangular grid only, so the lines of another one come from Contour
@@ -3083,6 +3112,10 @@ end
 function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     st = series[:seriestype]
+    # GR colors by `z` only, so a `fill_z` of its own is drawn cell by cell
+    if st ≡ :surface && (w = series[:fill_z]) ≢ nothing && ndims(z) == 2 && size(handle_surface(w)) == size(z)
+        return gr_draw_surface_cells(series, x, y, z, clims)
+    end
     st ≡ :surface && gr_set_surface_gradient(series, clims)
     if st in (:surface, :wireframe) && ndims(x) == ndims(y) == ndims(z) == 2
         # GR takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
@@ -3181,9 +3214,11 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
+    w = series[:seriestype] ≡ :wireframe || series[:fill_z] ≡ nothing ? nothing : handle_surface(series[:fill_z])
+    w ≡ nothing || size(w) == size(z) || (w = nothing)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(
-        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]),
+        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) && (w ≡ nothing || all(isfinite, w[c])),
         [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
     )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
@@ -3192,10 +3227,15 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
-        # `z` is in the coordinates of its axis
         sp = series[:subplot]
-        zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
-        fractions = gr_colorbar_fractions(sp, [zi(sum(z[c]) / 4) for c in cells], clims)
+        values = if w ≡ nothing
+            # `z` is in the coordinates of its axis
+            zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
+            [zi(sum(z[c]) / 4) for c in cells]
+        else
+            [sum(w[c]) / 4 for c in cells]
+        end
+        fractions = gr_colorbar_fractions(sp, values, clims)
         colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end
@@ -3236,7 +3276,7 @@ function gr_visible_cells(e, lo, hi)
     return max(searchsortedlast(e, lo), 1):min(searchsortedfirst(e, hi) - 1, length(e) - 1)
 end
 
-function gr_draw_heatmap(series, x, y, z, clims)
+function gr_draw_heatmap(series, x, y, z, clims, alpha)
     fillgrad = _as_gradient(series[:fillcolor])
     GR.setprojectiontype(0)
     GR.setspace(clims..., 0, 90)
@@ -3245,7 +3285,7 @@ function gr_draw_heatmap(series, x, y, z, clims)
         x isa AbstractVector &&
         PlotsBase.is_uniformly_spaced(x) &&
         PlotsBase.is_uniformly_spaced(y)
-    cell_alpha = uniform ? PlotsBase.heatmap_alpha(series, z; transposed = true) : nothing
+    cell_alpha = uniform ? alpha : nothing
     if x isa AbstractVector
         # only the cells within the axis limits are drawn, so nothing relies on clipping
         xr = ispolar(series) ? (1:(length(x) - 1)) : gr_visible_cells(x, gr_x_axislims(sp)...)
@@ -3290,9 +3330,12 @@ function gr_draw_heatmap(series, x, y, z, clims)
             rmin, rmax = gr_y_axislims(sp)
             f = gr_polar_scale(sp[:yaxis][:scale])
             y, rmin, rmax = f.(clamp.(y, rmin, rmax)), f(rmin), f(rmax)
+            ρ = y .- rmin
+            # flipped, as distances from the outer limit, which goes to the center
+            sp[:yaxis][:flip] && ((ρ, rgba) = (rmax - rmin .- reverse(ρ), reverse(rgba; dims = 2)))
             GR.setwindow(rmin - rmax, rmax - rmin, rmin - rmax, rmax - rmin)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
-            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), clamp.(y, rmin, rmax) .- rmin, w, h, rgba)
+            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), ρ, w, h, rgba)
         elseif x isa AbstractMatrix  # a curvilinear grid, with the corners of each cell
             GR.setfillintstyle(GR.INTSTYLE_SOLID)
             GR.setlinetype(GR.LINETYPE_SOLID)

@@ -912,28 +912,58 @@ function pgfx_add_series!(::Val{:scatter3d}, axis, series_opt, args...)
     return pgfx_add_series!(Val(:path), axis, series_opt, args...)
 end
 
+# the mesh which the points of a surface of vectors form: the length of its lines and the order to write them in
+function pgfx_mesh_lines(x, y)
+    n = length(x)
+    n < 2 && return 1, Colon()
+    ny = length(unique(y))
+    grid = length(unique(x)) * ny == n && allunique(zip(x, y))
+    monotonic(v) = issorted(v) || issorted(v; rev = true)
+    # listed line by line, one coordinate starts over with each line, as it does on a grid, sheared or not
+    for (v, w) in ((y, x), (x, y)), k in 2:(n ÷ 2)
+        n % k == 0 || continue
+        line = view(v, firstindex(v):(firstindex(v) + k - 1))
+        !all(isequal(first(line)), line) && all(isequal.(v, repeat(line, n ÷ k))) || continue
+        # a grid whose lines jump back and forth would fold, so it gets sorted
+        grid && !(monotonic(line) && monotonic(w)) || return k, Colon()
+    end
+    grid && return ny, sortperm(collect(zip(x, y)))
+    throw(
+        ArgumentError(
+            "PGFPlotsX draws a `surface` of vectors only when their points form a grid, listed line by line. GR and PythonPlot also take scattered points",
+        ),
+    )
+end
+
 function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func, opt)
+    x, y, z = pgfx_series_arguments(series, opt)
+    rows, cols = if opt[:z] isa AVec
+        cols, order = pgfx_mesh_lines(x, y)
+        x, y, z = x[order], y[order], z[order]
+        length(z) ÷ cols, cols
+    else
+        size(opt[:z], 2), size(opt[:z], 1)
+    end
     push!(
         series_opt,
         "surf" => nothing,
-        # unique if its all vectors
-        "mesh/rows" => opt[:z] isa AVec ? length(unique(opt[:x])) : size(opt[:z], 2),
-        "mesh/cols" => opt[:z] isa AVec ? length(unique(opt[:y])) : size(opt[:z], 1),
+        "mesh/rows" => rows,
+        "mesh/cols" => cols,
         "z buffer" => "sort",
         "opacity" => something(get_fillalpha(series), 1.0),
         "unbounded coords" => "jump",  # a NaN dropped from the mesh breaks it
     )
-    if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
+    table = if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
         # `surf` colors by the z coordinate, which has to be replaced by scaled meta data
-        x, y, z = pgfx_series_arguments(series, opt)
         push!(series_opt, "point meta" => "\\thisrow{meta}")
-        table = Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
-        push!(axis, series_func(series_opt, table))
-        return pgfx_add_legend!(axis, series, opt)
+        Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
+    else
+        # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
+        series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
+        Table(x, y, z)
     end
-    # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
-    series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
-    return pgfx_add_series!(axis, series_opt, series, series_func, opt)
+    push!(axis, series_func(series_opt, table))
+    return pgfx_add_legend!(axis, series, opt)
 end
 
 function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_func, opt)
@@ -1082,6 +1112,9 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
         key = PlotsBase.contour_key_color(series, get_clims(series[:subplot], series))
         push!(series_opt, "legend image post style" => Options("draw" => key))
     end
+    # the nodes and not the label style as a whole, whose `scale` also spreads the labels further apart
+    (scale = pgfx_scaling(series, :fonts)) == 1 ||
+        push!(contour_opt, "contour label style" => Options("every node/.append style" => Options("scale" => scale)))
     push!(series_opt, "contour prepared" => contour_opt)
     contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
     levels = Contour.level.(Contour.levels(contours))
@@ -1784,18 +1817,12 @@ function wrap_power_labels(labels::AVec{<:AbstractString})
     return new_labels
 end
 
-# angles are given in radians and labelled in degrees, by default every 45° as on GR
+# the degree sign of the angle ticks, in math mode
 function pgfx_angle_ticks(sp, axis)
     formatter = axis[:formatter]
-    vals = if axis[:ticks] ≡ :auto && !(formatter isa Function)
-        range(0, step = π / 4, length = 8)
-    else
-        vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
-        (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
-        vals
-    end
-    labs = [formatter ≡ :none ? "" : @sprintf("\$%g^\\circ\$", rad2deg(v)) for v in vals]
-    return vals, labs
+    vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
+    (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
+    return vals, replace.(labs, r"^(.*)°$" => s"$\1^\\circ$")
 end
 
 # --------------------------------------------------------------------------------------
@@ -1854,7 +1881,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     letter ≡ :x && pgfx_legend_below_labels(sp) && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
 
     # flip/reverse?
-    axis[:flip] && push!(opt, "$letter dir" => "reverse")
+    flip_radius = ispolar(sp) && letter ≡ :y
+    axis[:flip] && !flip_radius && push!(opt, "$letter dir" => "reverse")
 
     # scale
     scale = axis[:scale]
@@ -1891,18 +1919,25 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
-    if ispolar(sp) && letter ≡ :y && (is_log_scale || lims[1] != 0)
-        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit
-        trafo, inv_trafo = if is_log_scale
-            # a `polaraxis` has no log mode, and TeX's fixed point numbers are too small for the radii
-            lo = log(lims[1])
-            "\\pgfmathfloatparsenumber{#1}\\pgfmathfloatln{\\pgfmathresult}\\pgfmathfloattofixed{\\pgfmathresult}" *
-                "\\pgfmathparse{\\pgfmathresult-($lo)}",
-                "\\pgfmathparse{#1+($lo)}\\pgfmathfloatparsenumber{\\pgfmathresult}\\pgfmathfloatexp{\\pgfmathresult}"
+    if flip_radius && (is_log_scale || axis[:flip] || lims[1] != 0)
+        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit,
+        # or mirror them to end it at its upper one when flipped
+        lo, hi = is_log_scale ? log.(lims) : lims
+        trafo, inverse = if axis[:flip]
+            push!(opt, "ymin" => lims[2], "ymax" => lims[1])
+            "($hi)-(#1)", "($hi)-(#1)"
         else
-            "\\pgfmathparse{#1-($(lims[1]))}", "\\pgfmathparse{#1+($(lims[1]))}"
+            "#1-($lo)", "#1+($lo)"
         end
-        push!(opt, "y coord trafo/.code" => trafo, "y coord inv trafo/.code" => inv_trafo)
+        trafo, inverse = "\\pgfmathparse{$trafo}", "\\pgfmathparse{$inverse}"
+        if is_log_scale
+            # a `polaraxis` has no log mode, and TeX's fixed point numbers are too small for the radii
+            trafo =
+                "\\pgfmathfloatparsenumber{#1}\\pgfmathfloatln{\\pgfmathresult}\\pgfmathfloattofixed{\\pgfmathresult}" *
+                replace(trafo, "#1" => "\\pgfmathresult")
+            inverse *= "\\pgfmathfloatparsenumber{\\pgfmathresult}\\pgfmathfloatexp{\\pgfmathresult}"
+        end
+        push!(opt, "y coord trafo/.code" => trafo, "y coord inv trafo/.code" => inverse)
     end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
