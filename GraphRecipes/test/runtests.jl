@@ -309,8 +309,10 @@ end
         @test widths(10) ≈ widths()
         @test widths(ylims = (-1, 2)) ≈ widths()
         # limits left to the backend keep the size
-        @test GraphRecipes.annotation_extent(Dict(:xlims => :auto), (0, 0, "a", 1)) ==
-            GraphRecipes.annotation_extent(Dict(), (0, 0, "a", 1))
+        for lims in (:auto, (:auto, 2), (-2, Inf))
+            @test GraphRecipes.annotation_extent(Dict(:xlims => lims), (0, 0, "a", 1)) ==
+                GraphRecipes.annotation_extent(Dict(), (0, 0, "a", 1))
+        end
     end
 
     @testset "5287" begin

@@ -173,7 +173,7 @@ function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0
     # the text keeps its pixel size, so wider limits need a larger box. 1.4 is the span at the default `axis_buffer`
     xscale, yscale = map((:xlims, :ylims)) do key
         lims = get(p, key, :auto)
-        lims isa Union{Tuple, AbstractVector} ? abs(lims[2] - lims[1]) / 1.4 : 1.0
+        lims isa Union{Tuple, AbstractVector} && all(x -> x isa Real && isfinite(x), lims) ? abs(lims[2] - lims[1]) / 1.4 : 1.0
     end
     if get(p, :aspect_ratio, 1) in (1, :equal)
         width, height = min(width, 1.5height), min(height, width)
