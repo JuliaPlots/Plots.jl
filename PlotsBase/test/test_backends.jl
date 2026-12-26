@@ -453,7 +453,7 @@ end
             end
             return (b - a) / (100^2 - 50^2)
         end
-        @test per_cell(n -> 1:n) < 6  # 2 of which are from `PlotUtils`
+        @test per_cell(n -> 1:n) < 6  # `PlotUtils` makes 2 per cell
         @test per_cell(n -> (1:n) .^ 2) < 2
     end
 end
