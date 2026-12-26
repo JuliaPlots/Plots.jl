@@ -332,6 +332,7 @@ end
         @test all(PlotsBase.ylims(pl[1]) .≈ limits[2])
         leader = pl[1].series_list[2]
         @test length(pl[1].series_list) == 3
+        @test all(pl[2][a][:flip] == pl[1][a][:flip] for a in (:xaxis, :yaxis))
         # where a point is in the plot area, from its left and from its top
         function place(v, letter)
             f = PlotsBase.RecipesPipeline.scale_func(pl[1][Symbol(letter, :axis)][:scale])
@@ -418,6 +419,15 @@ end
         @test s[:seriestype] ≡ :path3d
         @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
         @test isequal(s[:line_z], s[:z])
+        # a number of levels is spread between the finite extrema, leaving a gap at `NaN`
+        s = contour3d([1 2 3; 2 3 4; 3 4 NaN]; levels = 1)[1][1]
+        @test unique(filter(!isnan, s[:z])) == [2.5]
+        @test any(isnan, s[:x])
+        # on a grid of matrices `x` and `y` each point of a line has the value of its level
+        X = [a + b / 2 for b in 0:2, a in 0:3]
+        Y = [b for b in 0:2, a in 0:3]
+        s = contour3d(X, Y, X + 10Y; levels = [5])[1][1]
+        @test !isempty(s[:x]) && s[:x] + 10s[:y] ≈ s[:z]
     end
 end
 
@@ -604,6 +614,18 @@ with(:gr) do
         @test isequal(bars[:x], [NaN, 0.5, 1.5, NaN, 1.5, 2.5, NaN, 2.5, 3.5])
         @test plot(h; seriestype = :step)[1][1][:y] == [0, 1, 1, 2, 2, 3, 3, 0]
         @test length(plot([h, h])[1].series_list) == 2length(plot(h)[1].series_list)
+    end
+
+    @testset "`line_z` of curves" begin
+        x, y = [1, 2, 3, NaN, 4, 6], [1, 3, 1, NaN, 2, 4]
+        s = plot(x, y; seriestype = :curves, line_z = [0, 4, 2, NaN, 6, 8])[1][1]
+        # interpolated along each curve, as its points are
+        @test length(s[:line_z]) == length(s[:x])
+        @test s[:line_z][[2, 31, 33, 62]] == [0, 2, 6, 8]
+        @test all(0 .< s[:line_z][3:30] .< 4)
+        s = plot(x, y; seriestype = :curves, line_z = (x, y) -> y)[1][1]
+        @test s[:line_z][[2, 31, 33, 62]] == [1, 1, 2, 4]
+        @test plot(x, y; seriestype = :curves, line_z = 2)[1][1][:line_z] == 2
     end
 
     @testset "sticks and curves in 3d" begin

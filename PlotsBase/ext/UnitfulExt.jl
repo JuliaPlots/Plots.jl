@@ -289,6 +289,8 @@ Surround unit string with specified delimiters
 
 getaxisunit(::Nothing) = nothing
 getaxisunit(u) = u
+# the colorbar title carries the unit of the colorbar
+getaxisunit(label::UnitfulString) = label.unit
 getaxisunit(a::Axis) = getaxisunit(a[:unit])
 
 #==============

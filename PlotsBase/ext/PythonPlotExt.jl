@@ -256,6 +256,15 @@ _py_color(grad::PlotUtils.ColorGradient, α) = _py_color(single_color(grad), α)
 # matplotlib draws no colorbar for a single value or none
 _py_clims((lo, hi)) = !(isfinite(lo) && isfinite(hi)) ? (0.0, 1.0) : lo == hi ? (lo - 0.5, hi + 0.5) : (lo, hi)
 
+# the color limits of a subplot, or of one of its series
+function _py_clims(sp::Subplot, series::Series...)
+    lo, hi = get_clims(sp, series...)
+    # a single value gets widened to both sides, below zero for a small one
+    usable = lo > 0 && hi > 0 && (lo != hi || lo > 0.5)
+    (sp[:colorbar_scale] ∈ _log_scales && !usable) || return _py_clims((lo, hi))
+    return _py_clims(PlotsBase.Colorbars.positive_clims(sp, (lo, hi), series...))
+end
+
 function _py_colormap(cg::PlotUtils.ColorGradient)
     pyvals = collect(zip(cg.values, _py_color(PlotUtils.color_list(cg))))
     cm = mpl.colors.LinearSegmentedColormap.from_list("tmp", pyvals)
@@ -658,7 +667,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # handle zcolor and get c/cmap
     needs_colorbar = hascolorbar(sp)
-    vmin, vmax = clims = _py_clims(get_clims(sp, series))
+    vmin, vmax = clims = _py_clims(sp, series)
 
     # Dict to store extra kwargs
     extrakw = if st ≡ :wireframe || st ≡ :hexbin
@@ -859,25 +868,46 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         expand_extrema!(xaxis, xe)
         expand_extrema!(yaxis, ye)
         cell_alpha = PlotsBase.heatmap_alpha(series, z)
-        if series[:interpolate] && x isa AVec
-            cell_alpha isa AbstractMatrix &&
-                (cell_alpha = last(PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], cell_alpha)))
-            x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
-            extrakw[:shading] = "gouraud"
-        else
-            x, y = xe, ye
-        end
-        ax.pcolormesh(
-            x,
-            y,
-            _py_mask_nans(z);
-            # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
+        opts = (;
             cmap = _py_surfacecolormap(series),
             zorder,
-            alpha = cell_alpha,
             label,
             extrakw...,
-        ) |> push_h
+        )
+        # agg and vector files show the edges of translucent gouraud triangles, an image of the cells does not
+        as_image = series[:interpolate] && x isa AVec && cell_alpha ≢ nothing && !ispolar(series) &&
+            xaxis[:scale] ≡ yaxis[:scale] ≡ :identity && !any(isnan, z) &&
+            PlotsBase.is_uniformly_spaced(xe) && PlotsBase.is_uniformly_spaced(ye)
+        if as_image
+            ax.imshow(
+                z;
+                interpolation = "bilinear",
+                origin = "lower",
+                extent = (first(xe), last(xe), first(ye), last(ye)),
+                aspect = get_aspect_ratio(sp) ≡ :equal ? "equal" : "auto",
+                alpha = cell_alpha,
+                opts...,
+            ) |> push_h
+        else
+            if series[:interpolate] && x isa AVec
+                cell_alpha isa AbstractMatrix &&
+                    (cell_alpha = last(PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], cell_alpha)))
+                x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
+                opts = (; opts..., shading = "gouraud")
+            else
+                x, y = xe, ye
+            end
+            # matplotlib leaves out a whole cell which has a corner below the center of the circle
+            ispolar(sp) && (y = clamp.(y, axis_limits(sp, :y)...))
+            ax.pcolormesh(
+                x,
+                y,
+                _py_mask_nans(z);
+                # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
+                alpha = cell_alpha,
+                opts...,
+            ) |> push_h
+        end
     elseif st ≡ :mesh3d
         # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
         cns = @something series[:connections] begin
@@ -929,10 +959,18 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw...,
         ) |> push_h
     elseif st ∈ (:contour, :contour3d)
+        contour, contourf = ax.contour, ax.contourf
+        # a vector of `z` has a value per point, which matplotlib triangulates
+        if (scattered = z isa AbstractVector)
+            finite = @. isfinite(x) & isfinite(y) & isfinite(z)
+            x, y, z = x[finite], y[finite], z[finite]
+            contour, contourf = ax.tricontour, ax.tricontourf
+        end
         if st ≡ :contour3d
-            # matplotlib takes the depth of the extrusion from the distance between two levels
-            extrakw[:extend3d] = !(isvector(levels) && length(levels) == 1)
-            if !ismatrix(x) || !ismatrix(y)
+            # matplotlib takes the depth of the extrusion from the distance between two levels, and fails without a line
+            zmin, zmax = ignorenan_extrema(z)
+            extrakw[:extend3d] = isvector(levels) ? length(levels) > 1 && any(l -> zmin < l < zmax, levels) : zmin < zmax
+            if !scattered && (!ismatrix(x) || !ismatrix(y))
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
         end
@@ -944,7 +982,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw[:colors] = [_py_color(series[:linecolor], get_linealpha(series))]
         end
         (
-            handle = ax.contour(
+            handle = contour(
                 x,
                 y,
                 z,
@@ -961,14 +999,16 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             handle.get_paths()[0] = mpl.path.Path(numpy.empty((0, 2)))
         end
         # `extend3d` puts another collection in place of the contour set
-        st ≡ :contour3d && haskey(series[:extra_kwargs], :rasterized) &&
+        if st ≡ :contour3d && extrakw[:extend3d] && haskey(series[:extra_kwargs], :rasterized)
             ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])
+        end
         # labels at given positions wait for `_update_plot_object`
         DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
             _py_clabel(series, handle)
 
         # contour fills
         if series[:fillrange] ≢ nothing
+            delete!(extrakw, :extend3d)  # `contourf` does not take it
             # `contourf` needs two levels, so the sides of a lone one are bands of their own, in the end colors
             if isvector(levels) && length(levels) == 1
                 # one outside both the data and the `clims` colors the same from their edge
@@ -985,13 +1025,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 above = ignorenan_maximum(z) > maximum(levels)
                 extrakw[:extend] = below && above ? "both" : below ? "min" : above ? "max" : "neither"
             end
-            ax.contourf(
+            contourf(
                 x,
                 y,
                 z,
                 levelargs...;
                 zorder = zorder + 0.5,
-                label,
                 alpha,
                 extrakw...,
             ) |> push_h
@@ -1007,8 +1046,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
-                    extrakw[:facecolors] =
-                        _py_shading(series[:fillcolor], _py_handle_surface(series[:fill_z]))
+                    fill_z = _py_handle_surface(series[:fill_z])
+                    if series[:lighting]
+                        extrakw[:facecolors] = _py_shading(series[:fillcolor], fill_z)
+                    else
+                        norm = get(() -> mpl.colors.Normalize(vmin, vmax), extrakw, :norm)
+                        extrakw[:facecolors] = _py_surfacecolormap(series)(norm(numpy.asarray(fill_z)))
+                    end
                     extrakw[:shade] = false
                 else
                     extrakw[:cmap] = _py_surfacecolormap(series)
@@ -1065,7 +1109,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # handleSmooth(plt, ax, series, series[:smooth])
 
     # handle area filling
-    if (fillrange = series[:fillrange]) ≢ nothing && st ≢ :contour
+    if (fillrange = series[:fillrange]) ≢ nothing && st ∉ (:contour, :contour3d)
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
@@ -1108,8 +1152,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     if haskey(series[:extra_kwargs], :rasterized)
-        # `setp` goes into the lists that `plot` returns
-        mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
+        # matplotlib warns that it ignores the flag of a contour set, and rasterizes the set all the same
+        warnings = PythonCall.pyimport("warnings")
+        PythonCall.pywith(warnings.catch_warnings()) do _
+            warnings.filterwarnings("ignore"; message = "Rasterization of .*ContourSet")
+            # `setp` goes into the lists that `plot` returns
+            mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
+        end
     end
     return
 end
@@ -1318,7 +1367,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             elseif lone_level || any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
-                cmin, cmax = _py_clims(get_clims(sp))
+                cmin, cmax = _py_clims(sp)
                 norm = if cbar_scale ≡ :identity
                     mpl.colors.Normalize(vmin = cmin, vmax = cmax)
                 else
@@ -1370,8 +1419,10 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     sp[orientation == "vertical" ? :colorbar_width : :colorbar_height]
                 cbar_size = thickness ≡ :auto ? "5%" : "$(100thickness)%"
                 cax = divider.append_axes(string(pos); size = cbar_size, axes_class = mpl.axes.Axes, label, pad)
-                if ispolar(sp)
-                    # the divider would keep the aspect of angle against radius, the circle keeps its own
+                # matplotlib takes the aspect ratio of a log axis from its own transform, not from the limits
+                log_aspect = ratio ≢ :none && any(l -> parent[l][:scale] ≢ :identity, (:xaxis, :yaxis))
+                if ispolar(sp) || log_aspect
+                    # the divider would keep the aspect of the limits, the plot area or circle keeps its own
                     divider.set_aspect(false)
                     base.set_anchor((right = "E", left = "W", top = "N", bottom = "S")[pos])
                     _py_span_cbar!(cax, base, orientation == "horizontal")
@@ -1388,7 +1439,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             if lone_level
                 cs = cbar_series[:serieshandle][end]
                 level = PythonCall.pyconvert(Float64, cs.levels[0])
-                lo, hi = _py_clims(get_clims(sp))
+                lo, hi = _py_clims(sp)
                 if lo ≤ level ≤ hi
                     # not `add_lines`, which misplaces the line on a log scale
                     mark = sp[:colorbar] in (:top, :bottom) ? cbar.ax.axvline : cbar.ax.axhline
@@ -1411,6 +1462,10 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             cbar.update_ticks()
 
             ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
+            # the automatic ticks are of the limits as given, where matplotlib knows those of the bar
+            if cbar_scale ∈ _log_scales && sp[:colorbar_ticks] ≡ :auto && !all(>(0), get_clims(sp))
+                ticks = :auto
+            end
             axis, cbar_axis, ticks_letter = if sp[:colorbar] ∈ (:top, :bottom)
                 xaxis, cbar.ax.xaxis, :x  # colorbar inherits from x axis
             else
@@ -1695,7 +1750,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     ax.set_box_aspect(axis_spans(sp) .* (1, ratio, 1))
                 end
             else
-                ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio, anchor = "C")
+                ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio)  # anchored by a colorbar
             end
         end
 

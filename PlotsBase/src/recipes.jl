@@ -346,7 +346,11 @@ end
 # the contour lines at the height of their level, for a backend without 3d contours
 @recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
     xs, ys, zs = Float64[], Float64[], Float64[]
-    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+    # matrix `x` and `y` come wrapped like `z`, so all three are transposed alike
+    x, y, zm = map(handle_surface, (x, y, z))
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = plotattributes[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(zm), n))
+    for cl in Contour.levels(Contour.contours(x, y, zm, n))
         for line in Contour.lines(cl)
             lx, ly = Contour.coordinates(line)
             isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
@@ -491,6 +495,9 @@ end
     newx, newy = zeros(0), zeros(0)
     newfr = (fr = plotattributes[:fillrange]) ≢ nothing ? zeros(0) : nothing
     newz = z ≢ nothing ? zeros(0) : nothing
+    # a `line_z` with one value per control point is interpolated as the coordinates are
+    lz = get(plotattributes, :line_z, nothing)
+    newlz = lz isa AVec && length(lz) == length(x) ? zeros(0) : nothing
 
     # for each line segment (point series with no NaNs), convert it into a bezier curve
     # where the points are the control points of the curve
@@ -505,6 +512,9 @@ end
         if fr ≢ nothing
             nanappend!(newfr, map(t -> bezier_value(_cycle(fr, rng), t), ts))
         end
+        if newlz ≢ nothing
+            nanappend!(newlz, map(t -> bezier_value(_cycle(lz, rng), t), ts))
+        end
     end
 
     x := newx
@@ -517,6 +527,9 @@ end
     end
     if fr ≢ nothing
         fillrange := newfr
+    end
+    if newlz ≢ nothing
+        line_z := newlz
     end
     ()
 end
@@ -1367,8 +1380,13 @@ export lens!
             # the data of a permuted series is in place already, and its ribbon is a shape of its own
             permute := :none
             series[:permute] ≡ :none || (ribbon := nothing)
+            # else an axis with a unit is labelled by it, over the parent
+            isnothing(sp[:xaxis][:unit]) || (xguide --> nothing)
+            isnothing(sp[:yaxis][:unit]) || (yguide --> nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
+            xflip --> sp[:xaxis][:flip]
+            yflip --> sp[:yaxis][:flip]
             # the inset has no categories of its own, it takes the labels of those it shows
             for (letter, v1, v2) in ((:x, x1, x2), (:y, y1, y2))
                 axis = sp[get_attr_symbol(letter, :axis)]

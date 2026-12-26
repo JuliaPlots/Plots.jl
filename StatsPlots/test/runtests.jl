@@ -428,6 +428,19 @@ end
         @test ylims(side[3]) == ylims(side[2])
     end
 
+    # the limits of the edge densities follow their `bandwidth` and `kernel`
+    with(:gr) do
+        g = repeat(["a", "b"], 512)
+        for kw in ((bandwidth = 0.05,), (kernel = StatsPlots.Uniform,), (group = g, bandwidth = [0.05 0.5]))
+            edges = marginalkde(x, y; kw...)
+            for (sp, key) in ((1, :y), (3, :x))
+                peak = maximum(maximum(filter(isfinite, s[key])) for s in edges[sp].series_list)
+                limit = (key ≡ :y ? ylims : xlims)(edges[sp])[2]
+                @test limit ≈ 1.1 * peak rtol = 0.02
+            end
+        end
+    end
+
     # github.com/JuliaPlots/Plots.jl/issues/5310
     with(:gr) do
         g = repeat(["b", "a"], 512)
@@ -661,6 +674,23 @@ end
         @test length(corrplot(M; group = g, colorbar = true).subplots) == 9
         pl = corrplot(M; group = g, colorbar = true, markercolor = :viridis)
         @test length(pl.subplots) == 10 && PlotsBase.Commons.get_clims(pl[10]) == (-1, 1)
+    end
+end
+
+@testset "`cornerplot` densities take `bandwidth` and `kernel`" begin
+    rng = StableRNG(1337)
+    m = randn(rng, 100, 2)
+    g = repeat(["a", "b"], 50)
+    curve(sample; kw...) = (d = first(StatsPlots.violin_coords(sample; trim = true, kw...)); d ./ maximum(d))
+    with(:gr) do
+        for kw in ((bandwidth = 0.05,), (kernel = StatsPlots.Uniform,))
+            @test cornerplot(m; density = true, kw...)[1][1][:y] ≈ curve(m[:, 1]; kw...)
+        end
+        pl = cornerplot(m; density = true, group = g, bandwidth = [0.05 0.5])
+        @test pl[1][2][:y] ≈ curve(m[g .== "b", 1]; bandwidth = 0.5)
+        # a tuple is the `bandwidth` of the 2D densities, so the edges keep their own
+        pl = cornerplot(m; density = true, seriestype = :density, bandwidth = (0.5, 0.5))
+        @test pl[1][1][:y] ≈ curve(m[:, 1])
     end
 end
 
