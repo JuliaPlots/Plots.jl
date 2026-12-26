@@ -988,8 +988,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             handle.get_paths()[0] = mpl.path.Path(numpy.empty((0, 2)))
         end
         # `extend3d` puts another collection in place of the contour set
-        st ≡ :contour3d && extrakw[:extend3d] && haskey(series[:extra_kwargs], :rasterized) &&
+        if st ≡ :contour3d && extrakw[:extend3d] && haskey(series[:extra_kwargs], :rasterized)
             ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])
+        end
         # labels at given positions wait for `_update_plot_object`
         DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
             _py_clabel(series, handle)
