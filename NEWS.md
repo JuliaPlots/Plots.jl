@@ -553,6 +553,8 @@
   stayed linear (#6171)
 - `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
   `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
+- GR backend: a large `heatmap` draws faster and allocates a quarter of the memory objects, or next to none on an uneven
+  grid, where it allocated 4 to 8 times per cell (#357)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
