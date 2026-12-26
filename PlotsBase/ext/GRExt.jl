@@ -938,7 +938,7 @@ function gr_update_viewport_cbar!(vp, sp; right_axes = true)
     return vp
 end
 
-PlotsBase.Colorbars.colors_surface_by_fill_z(::GRBackend, zsize, wsize) = wsize == zsize
+PlotsBase.Colorbars.colors_surface_by_fill_z(::GRBackend, zsize, wsize) = wsize == zsize || wsize == zsize .- 1
 
 function PlotsBase.Axes.aspect_ratio_area(sp::Subplot{GRBackend})
     pa = plotarea(sp)
@@ -3137,7 +3137,8 @@ function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     st = series[:seriestype]
     # GR colors by `z` only, so a `fill_z` of its own is drawn cell by cell
-    if st ≡ :surface && (w = series[:fill_z]) ≢ nothing && ndims(z) == 2 && size(handle_surface(w)) == size(z)
+    if st ≡ :surface && (w = series[:fill_z]) ≢ nothing && ndims(z) == 2 &&
+            PlotsBase.Colorbars.colors_surface_by_fill_z(series[:subplot].plt.backend, size(z), size(handle_surface(w)))
         return gr_draw_surface_cells(series, x, y, z, clims)
     end
     st ≡ :surface && gr_set_surface_gradient(series, clims)
@@ -3255,10 +3256,12 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
     w = series[:seriestype] ≡ :wireframe || series[:fill_z] ≡ nothing ? nothing : handle_surface(series[:fill_z])
-    w ≡ nothing || size(w) == size(z) || (w = nothing)
+    faces = w ≢ nothing && size(w) == size(z) .- 1  # a value for each cell instead of each point
+    w ≡ nothing || faces || size(w) == size(z) || (w = nothing)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(
-        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) && (w ≡ nothing || all(isfinite, w[c])),
+        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) &&
+            (w ≡ nothing || all(isfinite, w[faces ? c[1:1] : c])),
         [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
     )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
@@ -3273,7 +3276,7 @@ function gr_draw_surface_cells(series, x, y, z, clims)
             zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
             [zi(sum(z[c]) / 4) for c in cells]
         else
-            [sum(w[c]) / 4 for c in cells]
+            faces ? [w[first(c)] for c in cells] : [sum(w[c]) / 4 for c in cells]
         end
         fractions = gr_colorbar_fractions(sp, values, clims)
         colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)

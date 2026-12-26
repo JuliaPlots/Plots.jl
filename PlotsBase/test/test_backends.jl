@@ -2216,6 +2216,26 @@ end
     end
 end
 
+@testset "GR colors a surface by a `fill_z` with a value for each face" begin
+    with(:gr) do
+        x, y, z = 1:5, 1:4, zeros(4, 5)
+        X, Y = [i for j in y, i in x], [j for j in y, i in x]
+        face = zeros(3, 4)
+        face[2, 4] = 1
+        for grid in ((x, y), (X .+ 0.3Y, Y))
+            svg(w) = sprint(show, MIME("image/svg+xml"), surface(grid..., z; fill_z = w, camera = (0, 90), clims = (0, 1)))
+            fills(w) = [m.match for m in eachmatch(r"fill=\"#\w+\"", svg(w))]
+            # one cell of the twelve takes another color
+            plain, marked = fills(zeros(3, 4)), fills(face)
+            @test length(marked) == length(plain) && count(marked .!= plain) == 1
+            # a cell without a color is left out
+            @test length(fills(replace(face, 1 => NaN))) == length(plain) - 1
+        end
+        pl = surface(x, y, z; fill_z = 100 .+ face)
+        @test PlotsBase.Commons.get_clims(pl[1]) == (100, 101)
+    end
+end
+
 @testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

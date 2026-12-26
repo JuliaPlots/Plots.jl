@@ -466,6 +466,8 @@
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
   in its categories, matching the other backends, where both used the default gradient
+- GR backend: a `surface` takes a `fill_z` with a value for each face, as PythonPlot does, where it threw a
+  `MethodError`, or ignored it on a curvilinear grid
 - GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
   was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
@@ -515,6 +517,9 @@
   a `MethodError` for `supported_styles` and the like, and the error for a series type it cannot draw names
   `is_seriestype_supported`, and `markershape = :auto` or `linestyle = :auto` warn where no marker or style is
   supported, where they threw a `DivideError` (#4440)
+- A shape takes a value for each corner in `fill_z`, as `plot(Shape(x, y); fill_z = v)`, which PythonPlot shades
+  between the corners over triangles from the first one on linear axes and which is colored by their mean elsewhere,
+  where the first value colored the whole shape (#3044)
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
 - `contour` and `contourf` of data with no finite value draw an empty plot, where GR and PGFPlotsX threw
@@ -639,9 +644,6 @@
   (#5491)
 - A `missing` error bar, as `yerror = [0.5, missing, 0.5]`, leaves its point without a bar, where it threw, and a
   `missing` among strings is a gap, as a `missing` number is, where it became an empty category (#1706)
-- A shape takes a value for each corner in `fill_z`, as `plot(Shape(x, y); fill_z = v)`, which PythonPlot shades
-  between the corners over triangles from the first one on linear axes and which is colored by their mean elsewhere,
-  where the first value colored the whole shape (#3044)
 - `lens!` draws its connector between the magnified region and the inset on log and flipped axes, where it could
   stretch the limits of a log axis over many decades and missed an inset placed by `bbox` on a flipped axis
 - GraphRecipes: opposite curved edges between two nodes one above the other bow to different sides, and the limits
