@@ -466,6 +466,8 @@
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
   in its categories, matching the other backends, where both used the default gradient
+- GR backend: a `surface` takes a `fill_z` with a value for each face, as PythonPlot does, where it threw a
+  `MethodError`, or ignored it on a curvilinear grid
 - GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
   was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
