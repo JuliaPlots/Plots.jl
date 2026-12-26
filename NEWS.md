@@ -209,7 +209,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
+- An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
+  `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
@@ -224,6 +225,8 @@
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
+- Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left
+  them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
@@ -263,6 +266,8 @@
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
+- PythonPlot backend: an outer legend goes beyond the colorbar, its tick labels and title on the same side of the
+  plot area, as `legend = :outerright` with a colorbar, where it was drawn over them
 - StatsPlots: `violin` and `density` keep their shape with values far from the rest, where one outlier left a coarse
   or empty plot (#1389)
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
@@ -275,6 +280,8 @@
 - IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
   every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
+- GR backend: a polar plot stays within its radial limits, as with `ylims = (0.5, 1.5)`, where data above them was drawn
+  outside the circle and data below them was mirrored through the center. PlotsBase needs GR 0.73.8 or later
 - PythonPlot and PGFPlotsX run the dashes on through neighboring segments of the same look in a path split for its
   attributes, as with `line_z` and `ls = :dash`, where they started anew at each segment, so short ones looked solid
 - Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
@@ -293,6 +300,7 @@
   curvilinear grid, where it threw a `MethodError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
+- PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
@@ -315,6 +323,10 @@
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- GR draws the legend key of a series with a `Shape` marker, where it threw a `MethodError`
+- GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
+  `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
+  default size, now 432 by 288, and ps files tiny (#3788)
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
@@ -418,6 +430,8 @@
   `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
+- PythonPlot and PGFPlotsX backends: with limits on one axis only, `steppre`, `stepmid` and `steppost` series fit the
+  other axis to the steps inside them, as on GR, where it was fitted to all of the data
 - PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
   and pushed a colorbar under the next subplot (#2424)
 - Unitful and DynamicQuantities: `plot!` with `permute = (:x, :y)` converts the data to the units of the axes it goes
@@ -517,6 +531,8 @@
 - PythonPlot backend: `contourf` with `levels` fills the values beyond its outer levels with the end colors, as GR
   does, where they were left blank as `NaN` values are, and its colorbar ends in a point on each side with such values.
   Colorbar ticks beyond the bar are left out, where they widened it with blank space (#2266)
+- A category added by a later series is one apart from the last one, as for `bar!(["c"], [3])` after
+  `bar(["a", "b"], [1, 2])`, where the width of the bars widened the gap
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and

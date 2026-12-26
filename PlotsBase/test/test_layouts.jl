@@ -554,6 +554,37 @@ end
     @test 3 ≤ leader[:x][end] ≤ 5 && 1 ≤ leader[:y][end] ≤ 5
 end
 
+@testset "an inset in data coordinates takes dates and categories" begin
+    # the rectangle of the inset in the plot area of its parent
+    function rect(data, args...; kw...)
+        pl = plot(args...; kw...)
+        plot!(pl, 1:3; inset = (1, data), subplot = 2)
+        return PlotsBase.inset_rect(pl[2])
+    end
+    same(a, b) = all(f -> isapprox(f(a).value, f(b).value; atol = 1.0e-8), (PlotsBase.left, PlotsBase.top, PlotsBase.width, PlotsBase.height))
+    y = (6, 9)
+    for d in (Date(2020, 1, 1):Day(1):Date(2020, 1, 10), DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 9), Time(1):Hour(1):Time(10))
+        @test same(rect((x = (d[2], d[5]), y = y), d, 1:10), rect((x = Dates.value.((d[2], d[5])), y = y), d, 1:10))
+    end
+    cats = ["a", "b", "c", "d"]
+    @test same(rect((x = ("b", "d"), y = y), cats, 7:10), rect((x = (1.5, 3.5), y = y), cats, 7:10))
+
+    # a category the axis does not have is not added to it
+    pl = plot(cats, 7:10)
+    plot!(pl, 1:3; inset = (1, (x = ("a", "z"), y = y)), subplot = 2)
+    @test_throws "\"z\" is not a category of the x axis" PlotsBase.inset_rect(pl[2])
+    @test pl[1][:xaxis][:discrete_values] == cats
+
+    # a lens takes them too
+    d = Date(2020, 1, 1):Day(1):Date(2020, 1, 10)
+    pl = plot(d, 1:10)
+    lens!(pl, [d[2], d[4]], [2, 4]; inset = (1, (x = (d[5], d[9]), y = (2, 6))), subplot = 2)
+    @test same(PlotsBase.inset_rect(pl[2]), rect((x = (d[5], d[9]), y = (2, 6)), d, 1:10))
+    pl = plot(cats, 1:4)
+    lens!(pl, [1, 2], [1, 2]; inset = (1, (x = ("c", "d"), y = (1, 2))), subplot = 2)
+    @test same(PlotsBase.inset_rect(pl[2]), rect((x = (2.5, 3.5), y = (1, 2)), cats, 1:4))
+end
+
 @testset "a palette given to combined plots recolors the automatic colors (#3429)" begin
     keys = (:seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor)
     colors(pl) = [s[k] for s in pl.series_list for k in keys]
