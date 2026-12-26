@@ -228,6 +228,20 @@ end
     end
 end
 
+@testset "PythonPlot draws a filled 3D contour, and one without lines to extrude" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = 1:5
+        render(f; kw...) = (pl = plot(x, x, f; seriestype = :contour3d, kw...); sprint(show, MIME("image/png"), pl); pl)
+        # the lines and the bands between them
+        @test length(render(+; fill = true).series_list[1][:serieshandle]) == 2
+        @test length(render(+; fill = true, levels = [4, 6]).series_list[1][:serieshandle]) == 2
+        for fill in (false, true)
+            @test length(render((x, y) -> 1; fill).series_list[1][:serieshandle]) == 1 + fill
+        end
+        @test length(render(+; levels = [20, 30]).series_list[1][:serieshandle]) == 1
+    end
+end
+
 @testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         θ = 0:0.1:2π

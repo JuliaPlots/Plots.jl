@@ -924,8 +924,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         ) |> push_h
     elseif st ∈ (:contour, :contour3d)
         if st ≡ :contour3d
-            # matplotlib takes the depth of the extrusion from the distance between two levels
-            extrakw[:extend3d] = !(isvector(levels) && length(levels) == 1)
+            # matplotlib takes the depth of the extrusion from the distance between two levels, and fails without a line
+            zmin, zmax = ignorenan_extrema(z)
+            extrakw[:extend3d] = isvector(levels) ? length(levels) > 1 && any(l -> zmin < l < zmax, levels) : zmin < zmax
             if !ismatrix(x) || !ismatrix(y)
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
@@ -955,6 +956,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
         # contour fills
         if series[:fillrange] ≢ nothing
+            delete!(extrakw, :extend3d)  # `contourf` does not take it
             # `contourf` needs two levels, so the sides of a lone one are bands of their own, in the end colors
             if isvector(levels) && length(levels) == 1
                 # one outside both the data and the `clims` colors the same from their edge
@@ -1051,7 +1053,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # handleSmooth(plt, ax, series, series[:smooth])
 
     # handle area filling
-    if (fillrange = series[:fillrange]) ≢ nothing && st ≢ :contour
+    if (fillrange = series[:fillrange]) ≢ nothing && st ∉ (:contour, :contour3d)
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
