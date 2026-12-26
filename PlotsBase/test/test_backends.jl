@@ -1853,6 +1853,24 @@ end
     end
 end
 
+@testset "GR takes positive color limits on a log color scale" begin
+    with(:gr) do
+        x, y, z = 1:4, 1:3, [10.0i + j for j in 1:3, i in 1:4]
+        z[1, 1], z[1, 2] = 0, -1
+        ext = Base.get_extension(PlotsBase, :GRExt)
+        clims(; kw...) = ext.gr_clims(heatmap(x, y, z; kw...)[1])
+        @test clims(; colorbar_scale = :log10) == (12, 43)
+        @test clims(; colorbar_scale = :log10, clims = (0, 200)) == (12, 200)
+        @test clims(; clims = (0, 200)) == (0, 200)
+        @test ext.gr_clims(heatmap(fill(5.0, 3, 4); colorbar_scale = :log10)[1]) == (2.5, 10)
+        for f in (heatmap, contourf, surface)
+            @test_nowarn png(f(x, y, z; colorbar_scale = :log10), tempname())
+        end
+        pl = heatmap(x, y, z; colorbar_scale = :log10, clims = (0, 200), colorbar_ticks = 4)
+        @test all(≥(12), first(ext.gr_colorbar_ticks(pl[1])))
+    end
+end
+
 @testset "GR colors a surface by its `fill_z`" begin
     with(:gr) do
         fills(args...; kw...) = Set(

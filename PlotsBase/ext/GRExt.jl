@@ -1098,7 +1098,7 @@ function gr_cbar_labels_extent(sp)
     _has_ticks(sp[:colorbar_ticks]) || return 0.0
     GR.savestate()
     gr_set_font(colorbartickfont(sp), sp)
-    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
+    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(gr_colorbar_ticks(sp), 0))
     GR.restorestate()
     return 0.01 + l
 end
@@ -1245,7 +1245,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             end
             GR.restorestate()
         else
-            ticks_vals, ticks_labels = get_colorbar_ticks(sp)
+            ticks_vals, ticks_labels = gr_colorbar_ticks(sp)
             if !isempty(ticks_vals)
                 ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
                 # `GR.drawaxis` draws the dollars of math text and fails on its commands
@@ -1688,8 +1688,33 @@ gr_colorbar_scale(series) = series[:subplot][:colorbar_scale]
 
 get_z_normalized(z, clims...) = isnan(z) ? 256 / 255 : remap(clamp(z, clims...), clims...)
 
+# a log colorbar takes the smallest or largest positive value in place of a limit at or below zero
+function gr_log_clims(sp, (lo, hi), series...)
+    lo > 0 && hi > 0 && lo != hi && return lo, hi
+    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
+        filter(s -> s[:colorbar_entry], series_list(sp))
+    zmin, zmax = Inf, -Inf
+    for s in colored, attr in (:z, :line_z, :marker_z, :fill_z)
+        (vals = s[attr]) ≡ nothing && continue
+        attr ≡ :z && s[:seriestype] ∉ PlotsBase.Commons._z_colored_series && continue
+        for v in handle_surface(vals)
+            isfinite(v) && v > 0 && ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+        end
+    end
+    zmin ≤ zmax || return lo, hi  # nothing positive to take
+    lo > 0 || (lo = zmin)
+    hi > 0 || (hi = zmax)
+    return lo < hi ? (lo, hi) : (lo / 2, 2lo)
+end
+
+function gr_colorbar_ticks(sp)
+    clims = sp[:colorbar_scale] ∈ _log_scales ? gr_clims(sp) : get_clims(sp)
+    return get_colorbar_ticks(sp; clims)
+end
+
 function gr_clims(sp, args...)
     lo, hi = get_clims(sp, args...)
+    sp[:colorbar_scale] ∈ _log_scales && ((lo, hi) = gr_log_clims(sp, (lo, hi), args...))
     if lo == hi
         if lo == 0
             hi = one(hi)
