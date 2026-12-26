@@ -256,6 +256,32 @@ _py_color(grad::PlotUtils.ColorGradient, α) = _py_color(single_color(grad), α)
 # matplotlib draws no colorbar for a single value or none
 _py_clims((lo, hi)) = !(isfinite(lo) && isfinite(hi)) ? (0.0, 1.0) : lo == hi ? (lo - 0.5, hi + 0.5) : (lo, hi)
 
+# the color limits of a subplot, or of one of its series
+function _py_clims(sp::Subplot, series::Series...)
+    lo, hi = get_clims(sp, series...)
+    # a single value gets widened to both sides, below zero for a small one
+    usable = lo > 0 && hi > 0 && (lo != hi || lo > 0.5)
+    (sp[:colorbar_scale] ∈ _log_scales && !usable) || return _py_clims((lo, hi))
+    # a log scale takes the extrema of the positive values instead
+    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
+        filter(s -> s[:colorbar_entry], series_list(sp))
+    values = [
+        s[attr] for s in colored for attr in (:z, :line_z, :marker_z, :fill_z) if
+            s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series)
+    ]
+    isempty(values) && return _py_clims((lo, hi))  # nothing to color
+    zmin, zmax = Inf, -Inf
+    for vals in values, v in (vals isa Surface ? vals.surf : vals)
+        isfinite(v) && v > 0 && ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+    end
+    zmin ≤ zmax || throw(
+        DomainError((lo, hi), "Non-finite value in colorbar limits. Please provide explicit limits via `clims`."),
+    )
+    lo > 0 || (lo = zmin)
+    hi > 0 || (hi = zmax)
+    return lo < hi ? (lo, hi) : (lo / 2, 2lo)
+end
+
 function _py_colormap(cg::PlotUtils.ColorGradient)
     pyvals = collect(zip(cg.values, _py_color(PlotUtils.color_list(cg))))
     cm = mpl.colors.LinearSegmentedColormap.from_list("tmp", pyvals)
@@ -656,7 +682,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # handle zcolor and get c/cmap
     needs_colorbar = hascolorbar(sp)
-    vmin, vmax = clims = _py_clims(get_clims(sp, series))
+    vmin, vmax = clims = _py_clims(sp, series)
 
     # Dict to store extra kwargs
     extrakw = if st ≡ :wireframe || st ≡ :hexbin
@@ -865,6 +891,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         else
             x, y = xe, ye
         end
+        # matplotlib leaves out a whole cell which has a corner below the center of the circle
+        ispolar(sp) && (y = clamp.(y, axis_limits(sp, :y)...))
         ax.pcolormesh(
             x,
             y,
@@ -989,7 +1017,6 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 z,
                 levelargs...;
                 zorder = zorder + 0.5,
-                label,
                 alpha,
                 extrakw...,
             ) |> push_h
@@ -1316,7 +1343,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             elseif lone_level || any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
-                cmin, cmax = _py_clims(get_clims(sp))
+                cmin, cmax = _py_clims(sp)
                 norm = if cbar_scale ≡ :identity
                     mpl.colors.Normalize(vmin = cmin, vmax = cmax)
                 else
@@ -1368,8 +1395,10 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     sp[orientation == "vertical" ? :colorbar_width : :colorbar_height]
                 cbar_size = thickness ≡ :auto ? "5%" : "$(100thickness)%"
                 cax = divider.append_axes(string(pos); size = cbar_size, axes_class = mpl.axes.Axes, label, pad)
-                if ispolar(sp)
-                    # the divider would keep the aspect of angle against radius, the circle keeps its own
+                # matplotlib takes the aspect ratio of a log axis from its own transform, not from the limits
+                log_aspect = ratio ≢ :none && any(l -> parent[l][:scale] ≢ :identity, (:xaxis, :yaxis))
+                if ispolar(sp) || log_aspect
+                    # the divider would keep the aspect of the limits, the plot area or circle keeps its own
                     divider.set_aspect(false)
                     base.set_anchor((right = "E", left = "W", top = "N", bottom = "S")[pos])
                     _py_span_cbar!(cax, base, orientation == "horizontal")
@@ -1386,7 +1415,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             if lone_level
                 cs = cbar_series[:serieshandle][end]
                 level = PythonCall.pyconvert(Float64, cs.levels[0])
-                lo, hi = _py_clims(get_clims(sp))
+                lo, hi = _py_clims(sp)
                 if lo ≤ level ≤ hi
                     # not `add_lines`, which misplaces the line on a log scale
                     mark = sp[:colorbar] in (:top, :bottom) ? cbar.ax.axvline : cbar.ax.axhline
@@ -1409,6 +1438,10 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             cbar.update_ticks()
 
             ticks = _has_ticks(sp[:colorbar_ticks]) ? get_colorbar_ticks(sp) : :none
+            # the automatic ticks are of the limits as given, where matplotlib knows those of the bar
+            if cbar_scale ∈ _log_scales && sp[:colorbar_ticks] ≡ :auto && !all(>(0), get_clims(sp))
+                ticks = :auto
+            end
             axis, cbar_axis, ticks_letter = if sp[:colorbar] ∈ (:top, :bottom)
                 xaxis, cbar.ax.xaxis, :x  # colorbar inherits from x axis
             else
@@ -1693,7 +1726,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     ax.set_box_aspect(axis_spans(sp) .* (1, ratio, 1))
                 end
             else
-                ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio, anchor = "C")
+                ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio)  # anchored by a colorbar
             end
         end
 
