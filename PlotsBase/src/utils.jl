@@ -345,6 +345,15 @@ function _slice_series_attrs!(
 end
 # -----------------------------------------------------------------------------
 
+# transparency makes vector files slow to print, so blend it into an opaque background
+function grid_color(sp, color, α)
+    c, bg = plot_color(color, α), plot_color(sp[:background_color_inside])
+    (Colors.alpha(bg) < 1 || iszero(Colors.alpha(c))) && return c
+    # PGFPlotsX and polar GR draw the grid over these
+    any(s -> s[:seriestype] in (:heatmap, :image) || isfilledcontour(s), series_list(sp)) && return c
+    return Colors.weighted_color_mean(Colors.alpha(c), RGB{Float64}(c), RGB{Float64}(bg))
+end
+
 # the alpha of each cell, laid out as the input `z`, which GR gets transposed
 function heatmap_alpha(series, z; transposed = false)
     a = series[:fillalpha]
@@ -353,7 +362,23 @@ function heatmap_alpha(series, z; transposed = false)
     return transposed ? permutedims(a) : a
 end
 
-# a colorbar and the backends without per cell alpha draw with no alpha for a matrix
+# the backends take ascending coordinates, so descending ones are reversed along with their cells
+function ascending_heatmap!(plotattributes)
+    for (letter, dims) in ((:x, 2), (:y, 1))
+        v = plotattributes[letter]
+        (issorted(v) || !issorted(v; rev = true)) && continue
+        z = plotattributes[:z].surf
+        for k in (:fillalpha, :seriesalpha)
+            a = plotattributes[k]
+            a isa AbstractMatrix && size(a) == size(z) && (plotattributes[k] = reverse(a; dims))
+        end
+        plotattributes[letter] = reverse(v)
+        plotattributes[:z] = RecipesPipeline.Surface(reverse(z; dims))
+    end
+    return plotattributes[:x], plotattributes[:y], plotattributes[:z]
+end
+
+# a colorbar, a resampled heatmap and the backends without per cell alpha draw with no alpha for a matrix
 uniform_fillalpha(series) = series[:fillalpha] isa AbstractMatrix ? nothing : get_fillalpha(series)
 
 function __heatmap_edges(v::AVec, isedges::Bool, ispolar::Bool)

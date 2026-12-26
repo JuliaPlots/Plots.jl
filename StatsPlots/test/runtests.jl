@@ -724,6 +724,51 @@ end
         @test only(pl.subplots).series_list[1][:x] == M[:, 1]
     end
 
+    # densities, quantiles and other panels, github.com/JuliaPlots/Plots.jl/issues/5491 and 5442
+    with(:gr) do
+        types(sp) = [s[:seriestype] for s in sp.series_list]
+        N = M[:, 1:2]  # the panels are: top, top, scatter, scatter, right, scatter, scatter, right
+        pairs = [3, 4, 6, 7]
+        for (st, drawn) in (
+                :density => [:contour], :histogram2d => [:heatmap], :hist2d => [:heatmap],
+                (:histogram2d, :density) => [:heatmap, :contour],
+                (:scatter, :density) => [:scatter, :path, :contour],
+            )
+            pl = cornerplot(N; seriestype = st)
+            @test length(pl[1].series_list) == length(cornerplot(N)[1].series_list)
+            @test all(==(drawn), types.(pl.subplots[pairs]))
+            @test all(sp -> sp[:colorbar] ≡ :none, pl.subplots[pairs])
+            @test pl[3][:yaxis][:guide] == "x1" && pl[7][:xaxis][:guide] == "x2"
+        end
+        @test types(cornerplot(N; smooth = false)[3]) == [:scatter]
+        @test_throws ArgumentError cornerplot(N; seriestype = [:scatter, :density])
+
+        pl = cornerplot(N; density = true)
+        @test all(i -> types(pl[i]) == [:path], (1, 2, 5, 8))
+        @test all(i -> maximum(pl[i][1][:y]) == 1, (1, 2))
+        @test all(i -> maximum(pl[i][1][:x]) == 1, (5, 8))
+        @test all(i -> all((minimum(M[:, i]) .≤ pl[i][1][:x]) .& (pl[i][1][:x] .≤ maximum(M[:, i]))), (1, 2))  # trimmed
+
+        q = quantile(M[:, 2], [0.25, 0.75])
+        for density in (false, true)
+            pl = cornerplot(N; quantiles = [0.25, 0.75], density)
+            @test filter(isfinite, unique(pl[2][end][:x])) ≈ q  # vertical on top
+            @test filter(isfinite, unique(pl[8][end][:y])) ≈ q  # and horizontal on the right
+            @test collect(ylims(pl[3])) ≈ collect(ylims(pl[5]))  # the right panels keep the rows' limits
+        end
+
+        # the rows of each group, in its color
+        g = repeat([1, 2], 500)
+        pl = cornerplot(N; group = g, quantiles = true, density = true, seriestype = (:scatter, :density))
+        @test [first(s[:x]) for s in pl[1].series_list[2:2:end]] ≈ [median(M[g .== i, 1]) for i in 1:2]
+        colors = [s[:markercolor] for s in pl[3].series_list if s[:seriestype] ≡ :scatter]
+        @test [s[:linecolor] for s in pl[3].series_list if s[:seriestype] ≡ :contour] == colors
+        @test [s[:linecolor] for s in pl[1].series_list[1:2:end]] == colors
+        @test [s[:linecolor] for s in pl[1].series_list[2:2:end]] == colors
+        pl = cornerplot(N; group = g, color = :red, seriestype = (:scatter, :density))
+        @test all(s -> s[:markercolor] == PlotsBase.plot_color(:red), filter(s -> s[:seriestype] ≡ :scatter, pl[3].series_list))
+    end
+
     # `@df` names the panels of a vector of columns
     pl = @df (a = M[:, 1], b = M[:, 2]) corrplot([:a, :b])
     @test (pl[1][:yaxis][:guide], pl[4][:xaxis][:guide]) == ("a", "b")
@@ -1211,4 +1256,60 @@ end
     @test_throws "axes must be [x, repeat, group]" errorline(1:10, rand(4, 10, 2))
     sem = errorline(1:2, [1 2 3 NaN; 1 2 3 6]; errortype = :sem)[1][1][:ribbon]
     @test vec(sem) ≈ [std(1:3) / sqrt(3), std([1, 2, 3, 6]) / 2]
+end
+
+@testset "gantt" begin
+    # the bars of a series as `(row, from, to)`
+    bars(s) = [((s[:y][i] + s[:y][i + 2]) / 2, s[:x][i + 1], s[:x][i]) for i in 1:6:length(s[:x])]
+    shapes(pl) = [s for s in pl[1].series_list if s[:seriestype] ≡ :shape]
+    rows(pl) = PlotsBase.get_ticks(pl[1], pl[1][:yaxis])[2]
+    names = ["design", "build", "test"]
+    start, stop = Date.(2021, [1, 4, 9]), Date.(2021, [5, 10, 12])
+    days = Dates.value
+    with(:gr) do
+        pl = gantt(names, start, stop)
+        @test bars(only(shapes(pl))) == collect(zip([0.5, 1.5, 2.5], days.(start), days.(stop)))
+        @test rows(pl) == names
+        @test pl[1][:yaxis][:flip] && !pl[1][:xaxis][:flip]
+        @test pl[1][:legend_position] ≡ :none
+        @test PlotsBase.get_ticks(pl[1], pl[1][:xaxis])[2][1] == "2021-02-01"
+
+        # a duration instead of an end
+        pl = gantt(names, start, Month.([4, 6, 3]))
+        @test bars(only(shapes(pl))) == bars(only(shapes(gantt(names, start, stop))))
+
+        # dates and datetimes together
+        for (a, b) in ((start, DateTime.(stop)), (DateTime.(start), stop))
+            @test bars(only(shapes(gantt(names, a, b)))) ==
+                collect(zip([0.5, 1.5, 2.5], days.(DateTime.(start)), days.(DateTime.(stop))))
+        end
+
+        # numeric names are rows too, and a name given twice has one row
+        pl = gantt([3, 1, 3], [11, 14, 16], [13, 18, 19])
+        @test bars(only(shapes(pl))) == [(0.5, 11, 13), (1.5, 14, 18), (0.5, 16, 19)]
+        @test rows(pl) == ["3", "1"]
+
+        # the rows keep the order of `names`, each group its own starts
+        pl = gantt(names, start, stop; group = ["a", "b", "a"])
+        a, b = shapes(pl)
+        @test bars(a) == [(0.5, days(start[1]), days(stop[1])), (2.5, days(start[3]), days(stop[3]))]
+        @test bars(b) == [(1.5, days(start[2]), days(stop[2]))]
+        @test [a[:label], b[:label]] == ["a", "b"]
+        @test rows(pl) == names
+        @test pl[1][:legend_position] ≢ :none
+
+        pl = gantt(names, [1, 4, 6], [3, 8, 9])
+        gantt!(pl, ["design"], [5], [7])
+        @test bars(shapes(pl)[2]) == [(0.5, 5, 7)]
+        @test pl[1][:yaxis][:flip]
+
+        # `xflip` acts on the rows, since `bar` is permuted
+        pl = gantt(names, [1, 4, 6], [3, 8, 9]; xflip = false, color = :red, bar_width = 0.8)
+        @test !pl[1][:yaxis][:flip]
+        s = only(shapes(pl))
+        @test s[:fillcolor] == PlotsBase.plot_color(:red)
+        @test s[:y][3] - s[:y][1] ≈ 0.8
+    end
+    @test_throws "same length, got 3, 2 and 3" gantt(names, [1, 4], [3, 8, 9])
+    @test_throws "same length, got 3, 3 and 1" gantt(names, start, [Day(1)])
 end
