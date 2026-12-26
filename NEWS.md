@@ -516,6 +516,8 @@
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
   `with(:grid)` set them all to the value of `grid`
+- The labels of a `contour` scale with the `fonts` of `scaling` on PythonPlot, PGFPlotsX and Plotly, and with
+  `thickness_scaling` on the first two, where they kept one size
 - A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
   a scatter without a shape still gets circles (#994)
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
