@@ -240,12 +240,16 @@ function make_steps(x::AbstractArray, st, even)
 end
 make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
 
+step_points(st, x, y) =
+    st ≡ :steppre ? (make_steps(x, :post, false), make_steps(y, :pre, false)) :
+    st ≡ :stepmid ? (make_steps(x, :mid, true), make_steps(y, :post, true)) :
+    (make_steps(x, :pre, false), make_steps(y, :post, false))
+
 @nospecialize
 
 # create a path from steps
 @recipe function f(::Type{Val{:steppre}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :post, false)
-    plotattributes[:y] = make_steps(y, :pre, false)
+    plotattributes[:x], plotattributes[:y] = step_points(:steppre, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -276,8 +280,7 @@ end
 
 # create a path from steps
 @recipe function f(::Type{Val{:stepmid}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :mid, true)
-    plotattributes[:y] = make_steps(y, :post, true)
+    plotattributes[:x], plotattributes[:y] = step_points(:stepmid, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -308,8 +311,7 @@ end
 
 # create a path from steps
 @recipe function f(::Type{Val{:steppost}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :pre, false)
-    plotattributes[:y] = make_steps(y, :post, false)
+    plotattributes[:x], plotattributes[:y] = step_points(:steppost, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -1294,8 +1296,10 @@ export lens!
     yl1, yl2 = ylims(sp)
     # the center and size of the inset in scaled data coordinates
     if inset_bbox isa NamedTuple
-        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_bbox.x)...)
-        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_bbox.y)...)
+        inset_x = map(v -> data_value(sp[:xaxis], v), inset_bbox.x)
+        inset_y = map(v -> data_value(sp[:yaxis], v), inset_bbox.y)
+        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_x)...)
+        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_y)...)
         bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
     else
         xls1, xls2 = RecipesPipeline.scale_func(xscale).((xl1, xl2))
@@ -1304,8 +1308,10 @@ export lens!
         yls1, yls2 = RecipesPipeline.scale_func(yscale).((yl1, yl2))
         bby1 = yls1 + (1 - bottom(inset_bbox).value) * (yls2 - yls1)
         bby2 = bby1 + height(inset_bbox).value * (yls2 - yls1)
-        bbx = bbx1 + width(inset_bbox).value * (xls2 - xls1) / 2 * (sp[:xaxis][:flip] ? -1 : 1)
-        bby = bby1 + height(inset_bbox).value * (yls2 - yls1) / 2 * (sp[:yaxis][:flip] ? -1 : 1)
+        bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
+        # the box is placed on the canvas, which a flipped axis mirrors
+        sp[:xaxis][:flip] && (bbx = xls1 + xls2 - bbx)
+        sp[:yaxis][:flip] && (bby = yls1 + yls2 - bby)
     end
     lens_index = last(plt.subplots)[:subplot_index] + 1
     x1, x2 = plotattributes[:x]
@@ -1331,7 +1337,7 @@ export lens!
     xi_lens, yi_lens =
         intersection_point(bbx_mag, bby_mag, bbx, bby, abs(bby2 - bby1), abs(bbx2 - bbx1))
     xi_mag, yi_mag =
-        intersection_point(bbx, bby, bbx_mag, bby_mag, abs(y2 - y1), abs(x2 - x1))
+        intersection_point(bbx, bby, bbx_mag, bby_mag, abs(ys2 - ys1), abs(xs2 - xs1))
     xi_mag, xi_lens = RecipesPipeline.inverse_scale_func(xscale).((xi_mag, xi_lens))
     yi_mag, yi_lens = RecipesPipeline.inverse_scale_func(yscale).((yi_mag, yi_lens))
     # add lines
