@@ -606,17 +606,12 @@ end
 
 function gr_polar_angle_ticks(sp)
     xaxis = sp[:xaxis]
-    # degrees every 45°, unless the angle ticks are given or turned off
-    return if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
-        θ, labels = get_ticks(sp, xaxis, update = false)
-        # a full turn lands on the first tick again
-        keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
-        θ[keep], [_cycle(labels, i) for i in keep], gr_text
+    θ, labels = get_ticks(sp, xaxis, update = false)
+    # GR draws the degree sign as a superscript
+    return if xaxis[:ticks] isa Tuple || xaxis[:formatter] isa Function
+        θ, labels, gr_text
     else
-        degrees = 0:45:315
-        f = xaxis[:formatter]
-        labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
-        deg2rad.(degrees), labels, text
+        θ, replace.(labels, "°" => "^o"), GR.textext
     end
 end
 
@@ -2480,6 +2475,8 @@ function gr_label_ticks(sp, letter, ticks)
     else
         rot < -270 || -90 < rot < 90 || rot > 270 ? 1 : -1
     end
+    w, h = get_size(sp.plt)
+    right = min(1, w / h)  # the right edge of the figure
     for (cv, dv) in zip(ticks...)
         x, y = GR.wctondc(reverse_if((cv, ov), isy)...)
         sz_rot, sz = gr_text_size(dv, rot), gr_text_size(dv)
@@ -2495,7 +2492,16 @@ function gr_label_ticks(sp, letter, ticks)
             end
             y_off += -last(sz_rot) / 2
         end
-        gr_text(x + sgn * x_off, y + sgn * y_off, dv)
+        xt = x + sgn * x_off
+        # a long label next to the edge of the figure is pushed inwards rather than cut off
+        if !isy && rot == 0
+            half = first(sz) / 2
+            pushed = clamp(xt, half, right - half)
+            # unless it would run into another label there
+            hits((c, d)) = c != cv && abs(first(GR.wctondc(c, ov)) - pushed) < half + first(gr_text_size(d)) / 2
+            pushed == xt || any(hits, zip(ticks...)) || (xt = pushed)
+        end
+        gr_text(xt, y + sgn * y_off, dv)
     end
     return
 end
