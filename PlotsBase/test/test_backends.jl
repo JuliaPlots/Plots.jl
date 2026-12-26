@@ -3017,3 +3017,14 @@ end
         @test occursin("ps 2.0", last(confs(; scaling = (markers = 2,)))) && occursin("ps 1.0", curves)
     end
 end
+
+@testset "a `line_z` with too few values says so" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        drawn(pl) = sprint(show, MIME("image/png"), pl)
+        @test_throws "`line_z` has 2 values, too few to color segment 3" drawn(plot(1:6; marker = :o, line_z = [1, 2]))
+        # a value for each segment between the gaps, and for each shape
+        @test drawn(plot(1:6; line_z = 1:5)) isa String
+        @test drawn(plot([1, 2, 3, 4, 5, NaN]; line_z = 1:4)) isa String
+        @test drawn(plot(Shape([0, 1, 1], [0, 0, 1]); line_z = [1])) isa String
+    end
+end
