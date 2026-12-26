@@ -408,6 +408,11 @@ end
         @test_nowarn png(pl, tempname() * ".png")
     end
     @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
+    # so it does at the points of a grid given as matrices
+    X, Y = [xi for yi in x, xi in x], [yi for yi in x, xi in x]
+    for plt in (surface, contour)
+        @test plt(X, Y, f)[1][1][:z].surf == z
+    end
 end
 
 @testset "contour3d draws its lines at the height of their level" begin
