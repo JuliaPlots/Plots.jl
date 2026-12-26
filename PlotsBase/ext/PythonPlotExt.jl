@@ -240,7 +240,7 @@ const _pythonplot_scales = [:identity, :ln, :log2, :log10]
 # github.com/stevengj/PythonPlot.jl
 
 PlotsBase.is_marker_supported(::PythonPlotBackend, shape::Shape) = true  # COV_EXCL_LINE
-PlotsBase.is_extra_kwarg_supported(::PythonPlotBackend, k) = k in (:mincnt, :edgecolors)
+PlotsBase.is_extra_kwarg_supported(::PythonPlotBackend, k) = k in (:mincnt, :edgecolors, :rasterized)
 
 _py_handle_surface(v) = v
 _py_handle_surface(z::Surface) = z.surf
@@ -948,6 +948,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 extrakw...,
             )
         ) |> push_h
+        # `extend3d` puts another collection in place of the contour set
+        st ≡ :contour3d && haskey(series[:extra_kwargs], :rasterized) &&
+            ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])
         # labels at given positions wait for `_update_plot_object`
         DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
             _py_clabel(series, handle)
@@ -1080,6 +1083,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
         pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
         _py_add_annotations(sp, pos..., PlotText(str, fnt))
+    end
+
+    if haskey(series[:extra_kwargs], :rasterized)
+        # `setp` goes into the lists that `plot` returns
+        mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
     end
     return
 end

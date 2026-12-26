@@ -187,6 +187,21 @@ end
     end
 end
 
+@testset "PythonPlot draws a rasterized series as an image in vector files (#4667)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        z = [sin(i / 5) * cos(j / 5) for i in 1:50, j in 1:50]
+        for f in (surface, wireframe, heatmap, contourf, contour3d, scatter, plot)
+            @test !occursin("<image", svg(f(z[:, 1:3]; colorbar = false)))
+            @test occursin("<image", svg(f(z[:, 1:3]; colorbar = false, rasterized = true)))
+        end
+        full = svg(surface(z; xlabel = "label"))
+        small = svg(surface(z; xlabel = "label", extra_kwargs = :series, rasterized = true))
+        @test 3length(small) < length(full)
+        @test occursin("<!-- label -->", small)
+    end
+end
+
 @testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(3, 3); foreground_color = :red)

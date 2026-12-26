@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
+  while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
