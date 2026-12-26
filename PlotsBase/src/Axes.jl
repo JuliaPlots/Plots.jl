@@ -282,8 +282,10 @@ function widen_to_aspect_ratio(sp, letter, amin, amax)
 
     if factor > 1
         center = (amin + amax) / 2
-        amin = center + factor * (amin - center)
-        amax = center + factor * (amax - center)
+        lower = center + factor * (amin - center)
+        # a log axis cannot reach zero, so the backend narrows the box of the aspect ratio instead
+        lower > 0 || get_axis(sp, letter)[:scale] ≡ :identity || return amin, amax
+        amin, amax = lower, center + factor * (amax - center)
     end
     return amin, amax
 end
