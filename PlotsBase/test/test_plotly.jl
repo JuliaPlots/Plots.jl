@@ -737,6 +737,16 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
+    @testset "lighting = false (#4790)" begin
+        unlit = Dict(:ambient => 1, :diffuse => 0, :specular => 0, :fresnel => 0)
+        mesh(; kw...) = only(PlotsBase.plotly_series(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; kw...)))
+        surf(; kw...) = only(PlotsBase.plotly_series(surface(rand(3, 3); kw...)))
+        for trace in (surf, mesh)
+            @test !haskey(trace(), :lighting)
+            @test trace(lighting = false)[:lighting] == unlit
+        end
+    end
+
     @testset "Hover, json and local plotly.js" begin
         @test only(PlotsBase.plotly_series(plot(1:3; hover = :none)))[:hoverinfo] == "none"
         @test PlotsBase.plotly_layout(plot(1:3; hover = false))[:hovermode] == "none"

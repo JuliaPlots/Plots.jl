@@ -3131,7 +3131,11 @@ function gr_draw_surface(series, x, y, z, clims)
             gr_set_transparency(fillcolor, fillalpha)
             GR.surface(x, y, z, d_opt)
         else
-            GR.gr3.surface(x, y, z, d_opt)
+            if series[:lighting]
+                GR.gr3.surface(x, y, z, d_opt)
+            else
+                gr3_unlit_surface(x, y, z, d_opt)
+            end
         end
     elseif st ≡ :wireframe
         gr_needs_cells(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
@@ -3170,6 +3174,20 @@ function gr_draw_surface(series, x, y, z, clims)
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
         throw(ArgumentError("Not handled !"))  # COV_EXCL_LINE
+    end
+    return nothing
+end
+
+function gr3_unlit_surface(x, y, z, d_opt)
+    lights = GR.gr3.getlightparameters()
+    GR.gr3.setlightparameters(1, 0, 0, 1)
+    GR.gr3.surface(x, y, z, d_opt)
+    # the values gr3 starts with mean that it chooses its lights itself, which setting them would end
+    # (GR.jl has no wrapper for the call that lets it choose again)
+    if lights == (0.2f0, 0.8f0, 0.7f0, 128.0f0)
+        ccall(GR.Libdl.dlsym(GR.libGR3_handle[], :gr3_setdefaultlightparameters), Cvoid, ())
+    else
+        GR.gr3.setlightparameters(lights...)
     end
     return nothing
 end

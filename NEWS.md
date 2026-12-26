@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- `lighting = false` draws surfaces and meshes in their plain colors, as on the colorbar, where GR, Plotly and
+  PythonPlot's `fill_z` surfaces were always shaded. The default is unchanged (#4790)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the

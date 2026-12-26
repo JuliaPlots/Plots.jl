@@ -334,6 +334,7 @@ const _series_defaults = KW(
     :contour_labels => false,
     :contour_label_positions => nothing,  # points to place the contour labels at
     :interpolate => false,
+    :lighting => true,   # shade surfaces and meshes
     :subplot => :auto,     # which subplot(s) does this series belong to?
     :series_annotations => nothing,       # a list of annotations which apply to the coordinates of this series
     :primary => true,     # when true, this "counts" as a series for color selection, etc.  the main use is to allow
@@ -716,6 +717,7 @@ const _base_supported_attrs = [
     :show_empty_bins,
     :z_order,
     :permute,
+    :lighting,
     :unitformat,
 ]
 

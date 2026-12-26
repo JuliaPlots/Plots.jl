@@ -1034,8 +1034,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
-                    extrakw[:facecolors] =
-                        _py_shading(series[:fillcolor], _py_handle_surface(series[:fill_z]))
+                    fill_z = _py_handle_surface(series[:fill_z])
+                    if series[:lighting]
+                        extrakw[:facecolors] = _py_shading(series[:fillcolor], fill_z)
+                    else
+                        norm = get(() -> mpl.colors.Normalize(vmin, vmax), extrakw, :norm)
+                        extrakw[:facecolors] = _py_surfacecolormap(series)(norm(numpy.asarray(fill_z)))
+                    end
                     extrakw[:shade] = false
                 else
                     extrakw[:cmap] = _py_surfacecolormap(series)
