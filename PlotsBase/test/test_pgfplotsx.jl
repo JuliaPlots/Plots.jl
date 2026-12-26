@@ -165,6 +165,23 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "north"
     end
 
+    @testset "Outer right legend has room of its own" begin
+        function room(; kw...)
+            pl = plot(rand(10, 4); layout = 4, label = "a very long legend label here", kw...)
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.rightpad(pl[1])
+        end
+        for legend in (:outerright, :outertopright, :outerbottomright, (1.05, 0.5), (0, :outer))
+            @test room(; legend) > 40mm
+        end
+        for legend in (:topright, :outerleft, (180, :outer), (45, :inner))
+            @test room(; legend) == 0mm
+        end
+        @test room(; legend = :outerright, label = "") == 0mm
+        # the axis keeps a part of a small subplot
+        @test room(; legend = :outerright, size = (300, 200)) < 30mm
+    end
+
     @testset "Surface with NaN" begin
         opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
         @test opts["unbounded coords"] == "jump"

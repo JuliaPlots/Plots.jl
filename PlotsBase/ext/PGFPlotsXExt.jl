@@ -2034,13 +2034,27 @@ end
 # display calls this and then _display, its called 3 times for plot(1:5)
 # Set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
-PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) = sp.minpad =
-if (leg = sp[:legend_position]) in
-        (:outertopright, :outerright, :outerbottomright) ||
-        (leg isa Tuple && leg[1] ≥ 1)
-    (0mm, 0mm, 5mm, 0mm)
-else
-    (0mm, 0mm, 0mm, 0mm)
+PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) =
+    sp.minpad = (0mm, 0mm, pgfx_outer_right_legend_room(sp), 0mm)
+
+# LaTeX sets the real width of an outer legend on the right, so this is an estimate which errs on the wide side
+function pgfx_outer_right_legend_room(sp)
+    sp ∈ sp.plt.inset_subplots && !PlotsBase.istwin(sp) && return 0mm
+    pos = sp[:legend_position]
+    pos in (:outertopright, :outerright, :outerbottomright) ||
+        (pos isa Tuple{Real, Real} && pos[1] ≥ 1) ||
+        (pos isa Tuple{Real, Symbol} && pos[2] ≡ :outer && cosd(pos[1]) > 0.1) ||
+        return 0mm
+    labels = [string(s[:label]) for s in PlotsBase.series_list(sp) if pgfx_should_add_to_legend(s)]
+    filter!(!isempty, labels)
+    isempty(labels) && return 0mm
+    title = sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title])
+    chars = max(length(title), maximum(length, labels))
+    columns = (n = sp[:legend_column]) < 0 ? length(labels) : min(n, length(labels))
+    room = columns * (0.55 * chars * sp[:legend_font_size] * pgfx_scaling(sp, :fonts) * pt + 10mm)
+    # pgfplots fails on an axis which is too narrow
+    widest = sp.plt[:size][1] * px / size(sp.plt.layout.grid, 2) - 25mm
+    return clamp(room, 0mm, max(widest, 0mm))
 end
 
 PlotsBase._create_backend_figure(plt::Plot{PGFPlotsXBackend}) = plt.o = PGFPlotsXPlot()

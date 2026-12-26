@@ -211,6 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: an outer legend on the right has room of its own, where it covered or was cut off by the next
+  subplot of a layout
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
