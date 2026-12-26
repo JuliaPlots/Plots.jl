@@ -150,6 +150,8 @@
   `line = (linewidth = 2, linecolor = :red)`, and an axis attribute takes one value per axis,
   as in `lims = (x = (0, 1), y = :auto)`
 - GR backend: Add support for `colorbar_ticks` to customize tick positions and labels on colorbars (#3560)
+- the attribute pages of the docs link the gallery examples using an attribute, or show a one-line example, and
+  `plotattr` names them, where only the description was given (#5676)
 - New colorbar attributes `colorbar_border_color`, `colorbar_border_width`, `colorbar_tick_color`,
   `colorbar_tick_line_width`, `colorbar_width` and `colorbar_height`, supported by the `gr`,
   `plotly`/`plotlyjs`, `pgfplotsx` and `pythonplot` backends (#3174).
