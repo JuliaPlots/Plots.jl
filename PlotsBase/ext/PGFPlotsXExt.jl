@@ -465,6 +465,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             dx += lpad
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
+            # pgfplots fails on a narrow axis, which the room of a legend, here or in another subplot, can leave
+            any(s -> rightpad(s) > 0mm, plt.subplots) && (axis_w = max(axis_w, 30mm))
             PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
@@ -1886,7 +1888,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
 
     # scale
     scale = axis[:scale]
-    if (is_log_scale = scale in (:ln, :log2, :log10))
+    is_log_scale = scale in (:ln, :log2, :log10)
+    if is_log_scale && !(ispolar(sp) && letter ≡ :y)
         push!(opt, "$(letter)mode" => "log")
         scale ≡ :ln || push!(opt, "log basis $letter" => "$(scale ≡ :log2 ? 2 : 10)")
     end
@@ -1918,20 +1921,25 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
-    if flip_radius && !is_log_scale && (axis[:flip] || lims[1] != 0)
+    if flip_radius && (is_log_scale || axis[:flip] || lims[1] != 0)
         # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit,
         # or mirror them to end it at its upper one when flipped
+        lo, hi = is_log_scale ? log.(lims) : lims
         trafo, inverse = if axis[:flip]
             push!(opt, "ymin" => lims[2], "ymax" => lims[1])
-            "($(lims[2]))-(#1)", "($(lims[2]))-(#1)"
+            "($hi)-(#1)", "($hi)-(#1)"
         else
-            "#1-($(lims[1]))", "#1+($(lims[1]))"
+            "#1-($lo)", "#1+($lo)"
         end
-        push!(
-            opt,
-            "y coord trafo/.code" => "\\pgfmathparse{$trafo}",
-            "y coord inv trafo/.code" => "\\pgfmathparse{$inverse}",
-        )
+        trafo, inverse = "\\pgfmathparse{$trafo}", "\\pgfmathparse{$inverse}"
+        if is_log_scale
+            # a `polaraxis` has no log mode, and TeX's fixed point numbers are too small for the radii
+            trafo =
+                "\\pgfmathfloatparsenumber{#1}\\pgfmathfloatln{\\pgfmathresult}\\pgfmathfloattofixed{\\pgfmathresult}" *
+                replace(trafo, "#1" => "\\pgfmathresult")
+            inverse *= "\\pgfmathfloatparsenumber{\\pgfmathresult}\\pgfmathfloatexp{\\pgfmathresult}"
+        end
+        push!(opt, "y coord trafo/.code" => trafo, "y coord inv trafo/.code" => inverse)
     end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
@@ -2069,13 +2077,32 @@ end
 # display calls this and then _display, its called 3 times for plot(1:5)
 # Set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
-PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) = sp.minpad =
-if (leg = sp[:legend_position]) in
-        (:outertopright, :outerright, :outerbottomright) ||
-        (leg isa Tuple && leg[1] ≥ 1)
-    (0mm, 0mm, 5mm, 0mm)
-else
-    (0mm, 0mm, 0mm, 0mm)
+PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) =
+    sp.minpad = (0mm, 0mm, pgfx_outer_right_legend_room(sp), 0mm)
+
+# LaTeX sets the real width of an outer legend on the right, so this is an estimate which errs on the wide side
+function pgfx_outer_right_legend_room(sp)
+    sp ∈ sp.plt.inset_subplots && !PlotsBase.istwin(sp) && return 0mm
+    pos = sp[:legend_position]
+    pos in (:outertopright, :outerright, :outerbottomright) ||
+        (pos isa Tuple{Real, Real} && pos[1] ≥ 1) ||
+        (pos isa Tuple{Real, Symbol} && pos[2] ≡ :outer && cosd(pos[1]) > 0.1) ||
+        return 0mm
+    labels = [string(s[:label]) for s in PlotsBase.series_list(sp) if pgfx_should_add_to_legend(s)]
+    filter!(!isempty, labels)
+    isempty(labels) && return 0mm
+    title = sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title])
+    chars = max(length(title), maximum(length, labels))
+    columns = (n = sp[:legend_column]) < 0 ? length(labels) : min(n, length(labels))
+    # less 8mm, as pgfplots leaves more of an axis to its tick labels than they take
+    room = columns * (0.55 * chars * sp[:legend_font_size] * pgfx_scaling(sp, :fonts) * pt + 10mm) - 8mm
+    # about the width of the subplot, which is not laid out yet
+    width, layout = sp.plt[:size][1] * px, (PlotsBase.istwin(sp) ? sp.parent : sp).parent
+    while layout isa PlotsBase.GridLayout
+        width, layout = width / size(layout.grid, 2), layout.parent
+    end
+    # about half is left to the axis and its tick labels, even if a long legend then overlaps
+    return min(room, width / 3)
 end
 
 PlotsBase._create_backend_figure(plt::Plot{PGFPlotsXBackend}) = plt.o = PGFPlotsXPlot()
