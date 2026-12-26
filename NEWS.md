@@ -244,6 +244,8 @@
   no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
+- The `lens!` inset keeps the flipped axes of its parent, as the rows of a `gantt`, where it drew them the other way
+  round
 - An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
   convert MyFun to series data for plotting" (#1087)
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`

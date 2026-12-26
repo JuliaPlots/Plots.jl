@@ -332,6 +332,7 @@ end
         @test all(PlotsBase.ylims(pl[1]) .≈ limits[2])
         leader = pl[1].series_list[2]
         @test length(pl[1].series_list) == 3
+        @test all(pl[2][a][:flip] == pl[1][a][:flip] for a in (:xaxis, :yaxis))
         # where a point is in the plot area, from its left and from its top
         function place(v, letter)
             f = PlotsBase.RecipesPipeline.scale_func(pl[1][Symbol(letter, :axis)][:scale])
