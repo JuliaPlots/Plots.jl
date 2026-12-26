@@ -647,6 +647,10 @@
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
+- PythonPlot and Plotly backends: the colors of a `surface` with `fill_z` follow `clims`, where only the colorbar
+  did
+- PythonPlot backend: the colors of a `surface` with `fill_z` follow `colorbar_scale` and `fill_alpha`, a face is the
+  mean of its corners as on GR, and a `NaN` leaves out the faces which have it, where the whole surface disappeared
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)

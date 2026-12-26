@@ -1192,6 +1192,7 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:opacity] = series[:fillalpha]
             if series[:fill_z] ≢ nothing
                 plotattributes_out[:surfacecolor] = handle_surface(series[:fill_z])
+                all(isfinite, clims) && ((plotattributes_out[:cmin], plotattributes_out[:cmax]) = clims)
             end
             plotattributes_out[:showscale] = hascolorbar(sp)
         end
