@@ -357,6 +357,8 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- GraphRecipes: the boxes of the nodes and edge labels of a computed layout grow with the axis limits, so names stay
+  inside them with `axis_buffer = 1.0`, where the text spilled out (#5333)
 - GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
   circle with `ylims` and ignored the lower limit
 - PythonPlot backend: a contour with a single level, as `levels = [2]`, gets a colorbar over the color limits with a
