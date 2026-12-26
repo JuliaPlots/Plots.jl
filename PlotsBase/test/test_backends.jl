@@ -1113,6 +1113,14 @@ end
     end
 end
 
+@testset "GR takes a font family with the extension of its file (#5749)" begin
+    with(:gr) do
+        font = joinpath(GR.GRPreferences.grdir[], "fonts", "DejaVuSans.ttf")
+        show(devnull, MIME("image/png"), plot(1:2; title = "a", titlefontfamily = font))
+        @test Base.get_extension(PlotsBase, :GRExt).gr_font_family[lowercase(font)] > 0
+    end
+end
+
 @testset "GR keeps an evenly spaced heatmap in place on flipped axes" begin
     with(:gr) do
         fn = tempname() * ".png"
