@@ -465,6 +465,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             dx += lpad
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
+            # pgfplots fails on a narrow axis, which the room of a legend, here or in another subplot, can leave
+            any(s -> rightpad(s) > 0mm, plt.subplots) && (axis_w = max(axis_w, 30mm))
             PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
@@ -912,31 +914,69 @@ function pgfx_add_series!(::Val{:scatter3d}, axis, series_opt, args...)
     return pgfx_add_series!(Val(:path), axis, series_opt, args...)
 end
 
+# the mesh which the points of a surface of vectors form: the length of its lines and the order to write them in
+function pgfx_mesh_lines(x, y, st = :surface)
+    n = length(x)
+    n < 2 && return 1, Colon()
+    ny = length(unique(y))
+    grid = length(unique(x)) * ny == n && allunique(zip(x, y))
+    monotonic(v) = issorted(v) || issorted(v; rev = true)
+    # listed line by line, one coordinate starts over with each line, as it does on a grid, sheared or not
+    for (v, w) in ((y, x), (x, y)), k in 2:(n ÷ 2)
+        n % k == 0 || continue
+        line = view(v, firstindex(v):(firstindex(v) + k - 1))
+        !all(isequal(first(line)), line) && all(isequal.(v, repeat(line, n ÷ k))) || continue
+        # a grid whose lines jump back and forth would fold, so it gets sorted
+        grid && !(monotonic(line) && monotonic(w)) || return k, Colon()
+    end
+    grid && return ny, sortperm(collect(zip(x, y)))
+    others = st ≡ :surface ? ". GR and PythonPlot also take scattered points" :
+        st ≡ :contour ? ". GR also takes scattered points" : ""
+    throw(ArgumentError("PGFPlotsX draws a `$st` of vectors only when their points form a grid, listed line by line$others"))
+end
+
+# vectors of points which form a mesh become the matrices of that mesh, one line per column
+function pgfx_mesh_matrices(series, opt)
+    opt[:z] isa AVec || return opt
+    n, order = pgfx_mesh_lines(opt[:x], opt[:y], series[:seriestype])
+    opt = copy(opt)
+    opt[:x], opt[:y], opt[:z] = map(v -> Surface(reshape(v[order], n, :)), (opt[:x], opt[:y], opt[:z]))
+    return opt
+end
+
 function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func, opt)
+    x, y, z = pgfx_series_arguments(series, opt)
+    rows, cols = if opt[:z] isa AVec
+        cols, order = pgfx_mesh_lines(x, y)
+        x, y, z = x[order], y[order], z[order]
+        length(z) ÷ cols, cols
+    else
+        size(opt[:z], 2), size(opt[:z], 1)
+    end
     push!(
         series_opt,
         "surf" => nothing,
-        # unique if its all vectors
-        "mesh/rows" => opt[:z] isa AVec ? length(unique(opt[:x])) : size(opt[:z], 2),
-        "mesh/cols" => opt[:z] isa AVec ? length(unique(opt[:y])) : size(opt[:z], 1),
+        "mesh/rows" => rows,
+        "mesh/cols" => cols,
         "z buffer" => "sort",
         "opacity" => something(get_fillalpha(series), 1.0),
         "unbounded coords" => "jump",  # a NaN dropped from the mesh breaks it
     )
-    if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
+    table = if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
         # `surf` colors by the z coordinate, which has to be replaced by scaled meta data
-        x, y, z = pgfx_series_arguments(series, opt)
         push!(series_opt, "point meta" => "\\thisrow{meta}")
-        table = Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
-        push!(axis, series_func(series_opt, table))
-        return pgfx_add_legend!(axis, series, opt)
+        Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
+    else
+        # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
+        series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
+        Table(x, y, z)
     end
-    # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
-    series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
-    return pgfx_add_series!(axis, series_opt, series, series_func, opt)
+    push!(axis, series_func(series_opt, table))
+    return pgfx_add_legend!(axis, series, opt)
 end
 
 function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_func, opt)
+    opt = pgfx_mesh_matrices(series, opt)
     series_opt = merge(series_opt, pgfx_linestyle(opt))
     # pgfplots draws a mesh in the colormap, so it gets the line color as an explicit one
     c = series_opt["color"]
@@ -1049,6 +1089,7 @@ end
 
 function pgfx_add_series!(::Val{:contour}, axis, series_opt, series, series_func, opt)
     push!(axis.options, "view" => "{0}{90}")
+    opt = pgfx_mesh_matrices(series, opt)
     if isfilledcontour(series)
         pgfx_add_series!(Val(:filledcontour), axis, series_opt, series, series_func, opt)
         return nothing
@@ -1062,6 +1103,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
         "contour filled" => Options(), # labels not supported
         "patch type" => "bilinear",
         "shader" => "flat",
+        "unbounded coords" => "jump",  # as for `surface`, leaves a hole at a NaN
     )
     # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
     push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
@@ -1074,6 +1116,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
+    opt = pgfx_mesh_matrices(series, opt)
     contour_opt = Options("labels" => DataSeries.has_contour_labels(series))
     # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
     if (lc = opt[:linecolor]) isa Colorant
@@ -1082,8 +1125,16 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
         key = PlotsBase.contour_key_color(series, get_clims(series[:subplot], series))
         push!(series_opt, "legend image post style" => Options("draw" => key))
     end
+    # the nodes and not the label style as a whole, whose `scale` also spreads the labels further apart
+    (scale = pgfx_scaling(series, :fonts)) == 1 ||
+        push!(contour_opt, "contour label style" => Options("every node/.append style" => Options("scale" => scale)))
     push!(series_opt, "contour prepared" => contour_opt)
-    contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
+    x, y, z = pgfx_series_arguments(series, opt)
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = opt[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(z), n))
+    contours = Contour.contours(x, y, z, n)
+    # the lines have `NaN` vertices around `NaN` values, which pgfplots would otherwise draw across
+    push!(series_opt, "unbounded coords" => "jump")
     levels = Contour.level.(Contour.levels(contours))
     texts = DataSeries.contour_label_texts(series, levels)
     plot_opt = merge(series_opt, pgfx_linestyle(opt))
@@ -1784,18 +1835,12 @@ function wrap_power_labels(labels::AVec{<:AbstractString})
     return new_labels
 end
 
-# angles are given in radians and labelled in degrees, by default every 45° as on GR
+# the degree sign of the angle ticks, in math mode
 function pgfx_angle_ticks(sp, axis)
     formatter = axis[:formatter]
-    vals = if axis[:ticks] ≡ :auto && !(formatter isa Function)
-        range(0, step = π / 4, length = 8)
-    else
-        vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
-        (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
-        vals
-    end
-    labs = [formatter ≡ :none ? "" : @sprintf("\$%g^\\circ\$", rad2deg(v)) for v in vals]
-    return vals, labs
+    vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
+    (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
+    return vals, replace.(labs, r"^(.*)°$" => s"$\1^\\circ$")
 end
 
 # --------------------------------------------------------------------------------------
@@ -1854,11 +1899,13 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     letter ≡ :x && pgfx_legend_below_labels(sp) && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
 
     # flip/reverse?
-    axis[:flip] && push!(opt, "$letter dir" => "reverse")
+    flip_radius = ispolar(sp) && letter ≡ :y
+    axis[:flip] && !flip_radius && push!(opt, "$letter dir" => "reverse")
 
     # scale
     scale = axis[:scale]
-    if (is_log_scale = scale in (:ln, :log2, :log10))
+    is_log_scale = scale in (:ln, :log2, :log10)
+    if is_log_scale && !(ispolar(sp) && letter ≡ :y)
         push!(opt, "$(letter)mode" => "log")
         scale ≡ :ln || push!(opt, "log basis $letter" => "$(scale ≡ :log2 ? 2 : 10)")
     end
@@ -1890,13 +1937,25 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
-    if ispolar(sp) && letter ≡ :y && !is_log_scale && lims[1] != 0
-        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit
-        push!(
-            opt,
-            "y coord trafo/.code" => "\\pgfmathparse{#1-($(lims[1]))}",
-            "y coord inv trafo/.code" => "\\pgfmathparse{#1+($(lims[1]))}",
-        )
+    if flip_radius && (is_log_scale || axis[:flip] || lims[1] != 0)
+        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit,
+        # or mirror them to end it at its upper one when flipped
+        lo, hi = is_log_scale ? log.(lims) : lims
+        trafo, inverse = if axis[:flip]
+            push!(opt, "ymin" => lims[2], "ymax" => lims[1])
+            "($hi)-(#1)", "($hi)-(#1)"
+        else
+            "#1-($lo)", "#1+($lo)"
+        end
+        trafo, inverse = "\\pgfmathparse{$trafo}", "\\pgfmathparse{$inverse}"
+        if is_log_scale
+            # a `polaraxis` has no log mode, and TeX's fixed point numbers are too small for the radii
+            trafo =
+                "\\pgfmathfloatparsenumber{#1}\\pgfmathfloatln{\\pgfmathresult}\\pgfmathfloattofixed{\\pgfmathresult}" *
+                replace(trafo, "#1" => "\\pgfmathresult")
+            inverse *= "\\pgfmathfloatparsenumber{\\pgfmathresult}\\pgfmathfloatexp{\\pgfmathresult}"
+        end
+        push!(opt, "y coord trafo/.code" => trafo, "y coord inv trafo/.code" => inverse)
     end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
@@ -2034,13 +2093,32 @@ end
 # display calls this and then _display, its called 3 times for plot(1:5)
 # Set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
-PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) = sp.minpad =
-if (leg = sp[:legend_position]) in
-        (:outertopright, :outerright, :outerbottomright) ||
-        (leg isa Tuple && leg[1] ≥ 1)
-    (0mm, 0mm, 5mm, 0mm)
-else
-    (0mm, 0mm, 0mm, 0mm)
+PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) =
+    sp.minpad = (0mm, 0mm, pgfx_outer_right_legend_room(sp), 0mm)
+
+# LaTeX sets the real width of an outer legend on the right, so this is an estimate which errs on the wide side
+function pgfx_outer_right_legend_room(sp)
+    sp ∈ sp.plt.inset_subplots && !PlotsBase.istwin(sp) && return 0mm
+    pos = sp[:legend_position]
+    pos in (:outertopright, :outerright, :outerbottomright) ||
+        (pos isa Tuple{Real, Real} && pos[1] ≥ 1) ||
+        (pos isa Tuple{Real, Symbol} && pos[2] ≡ :outer && cosd(pos[1]) > 0.1) ||
+        return 0mm
+    labels = [string(s[:label]) for s in PlotsBase.series_list(sp) if pgfx_should_add_to_legend(s)]
+    filter!(!isempty, labels)
+    isempty(labels) && return 0mm
+    title = sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title])
+    chars = max(length(title), maximum(length, labels))
+    columns = (n = sp[:legend_column]) < 0 ? length(labels) : min(n, length(labels))
+    # less 8mm, as pgfplots leaves more of an axis to its tick labels than they take
+    room = columns * (0.55 * chars * sp[:legend_font_size] * pgfx_scaling(sp, :fonts) * pt + 10mm) - 8mm
+    # about the width of the subplot, which is not laid out yet
+    width, layout = sp.plt[:size][1] * px, (PlotsBase.istwin(sp) ? sp.parent : sp).parent
+    while layout isa PlotsBase.GridLayout
+        width, layout = width / size(layout.grid, 2), layout.parent
+    end
+    # about half is left to the axis and its tick labels, even if a long legend then overlaps
+    return min(room, width / 3)
 end
 
 PlotsBase._create_backend_figure(plt::Plot{PGFPlotsXBackend}) = plt.o = PGFPlotsXPlot()
