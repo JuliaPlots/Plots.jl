@@ -1364,7 +1364,9 @@ export lens!
             plotattributes = merge(backup, copy(series.plotattributes))
             subplot := lens_index
             primary := false
-            permute := :none  # the data of the series is permuted already
+            # the data of a permuted series is in place already, and its ribbon is a shape of its own
+            permute := :none
+            series[:permute] ≡ :none || (ribbon := nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
             ()

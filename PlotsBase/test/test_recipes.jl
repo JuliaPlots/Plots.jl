@@ -314,6 +314,11 @@ end
     bars = pl[1].series_list[1]
     drawn = pl[2].series_list[1]
     @test isequal(drawn[:x], bars[:x]) && isequal(drawn[:y], bars[:y])
+
+    pl = plot(1:10, (1:10) .^ 2; permute = (:x, :y), ribbon = 8)
+    lens!(pl, [20, 50], [2, 5.5]; inset = (1, bbox(0.5, 0.5, 0.4, 0.4)))
+    band, line = pl[2].series_list
+    @test band[:x] == pl[1].series_list[1][:x] && line[:fillrange] ≡ nothing
 end
 
 @testset "lens! on log and flipped axes" begin
