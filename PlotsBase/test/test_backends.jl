@@ -2241,7 +2241,7 @@ end
             i, j = side in (:right, :left) ? (2, 1) : (1, 2)
             @test all(isapprox.(bar[[i, i + 2]], plot_area[[i, i + 2]]; atol = 1.0e-6))
             gap = max(bar[j] - plot_area[j] - plot_area[j + 2], plot_area[j] - bar[j] - bar[j + 2])
-            @test 0 < gap < 0.2
+            @test 0 < gap < 0.1
         end
     end
 end
