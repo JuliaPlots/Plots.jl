@@ -600,8 +600,9 @@ function _py_clabel(series::Series, handle; kw...)
     levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
     texts = DataSeries.contour_label_texts(series, levels)
     fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
+    fontsize = _py_scale(series, :fonts, PythonCall.pyconvert(Float64, PythonPlot.matplotlib.rcParams["font.size"]))
     # not `handle.clabel`, 3d axes leave the labels out here, where it fails
-    return series[:subplot].o.clabel(handle, handle.levels; colors, fmt..., kw...)
+    return series[:subplot].o.clabel(handle, handle.levels; colors, fontsize, fmt..., kw...)
 end
 
 # matplotlib picks the nearest line on screen, so this needs the final scales, limits and plot areas
@@ -855,7 +856,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         xe, ye = PlotsBase.heatmap_edges(x, xaxis[:scale], y, yaxis[:scale], size(z))
         expand_extrema!(xaxis, xe)
         expand_extrema!(yaxis, ye)
+        cell_alpha = PlotsBase.heatmap_alpha(series, z)
         if series[:interpolate] && x isa AVec
+            cell_alpha isa AbstractMatrix &&
+                (cell_alpha = last(PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], cell_alpha)))
             x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
             extrakw[:shading] = "gouraud"
         else
@@ -868,7 +872,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
             cmap = _py_surfacecolormap(series),
             zorder,
-            alpha = PlotsBase.heatmap_alpha(series, z),
+            alpha = cell_alpha,
             label,
             extrakw...,
         ) |> push_h
@@ -949,6 +953,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 extrakw...,
             )
         ) |> push_h
+        # matplotlib's own levels start at the minimum, where a line only traces flat ground, as the rounding
+        # noise around a 2D density. GR draws none there
+        if st ≡ :contour && !isvector(levels) && PythonCall.pyconvert(Float64, handle.levels[0]) == ignorenan_minimum(z)
+            handle.get_paths()[0] = mpl.path.Path(numpy.empty((0, 2)))
+        end
         # `extend3d` puts another collection in place of the contour set
         st ≡ :contour3d && haskey(series[:extra_kwargs], :rasterized) &&
             ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])

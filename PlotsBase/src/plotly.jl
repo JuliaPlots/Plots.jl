@@ -1121,6 +1121,8 @@ function plotly_series(plt::Plot, series::Series)
             :coloring => filled ? "fill" : "lines",
             :showlabels => DataSeries.contour_value_labels(series, "Plotly"),
         )
+        # 12 is the font size of plotly.js
+        (fonts = get_category_scaling(series, :fonts)) == 1 || (plotattributes_out[:contours][:labelfont] = KW(:size => 12fonts))
         plotattributes_out[:line] = KW(:width => get_category_scaling(series, :lines) * series[:linewidth], :dash => string(get_linestyle(series)))
         # Plotly does not support arbitrary sets of contours
         # (https://github.com/plotly/plotly.js/issues/4503)

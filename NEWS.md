@@ -217,6 +217,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
+  `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
@@ -486,6 +488,7 @@
 - Plotly and PlotlyJS: the colorbar of a polar subplot colored by `marker_z`, `line_z` or `fill_z` adds no cartesian
   axes, where these hid other subplots and drew a stray line across a lone polar plot
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
+- GR backend: `yflip = true` puts the upper radial limit of a polar plot at its center, where it was ignored
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
 - PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
@@ -513,6 +516,8 @@
   the whole vector, shown as such in the legend (#996)
 - `with` restores the `xgrid`, `ygrid` and `zgrid` defaults it had before the block, where `with(:canvas)` and
   `with(:grid)` set them all to the value of `grid`
+- The labels of a `contour` scale with the `fonts` of `scaling` on PythonPlot, PGFPlotsX and Plotly, and with
+  `thickness_scaling` on the first two, where they kept one size
 - A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
   a scatter without a shape still gets circles (#994)
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
@@ -529,8 +534,6 @@
   the plot kept its size (#1074)
 - PythonPlot backend: `arrow = :tail` and `arrow = :both` draw the head at the start of the path, as GR and Plotly do,
   where only the head at its end was drawn
-- An `aspect_ratio` no longer widens a log axis to zero or below, where GR drew it as linear, PlotlyJS threw a
-  `DomainError`, PGFPlotsX wrote a `NaN` limit and PythonPlot drew a blank plot the second time
 - A range given to `xaxis`, `yaxis`, `zaxis` or `axis`, as `xaxis = 30:5:60`, sets the limits to its extrema as well as
   the ticks, where it only set the ticks (#2687)
 - A method made by `@recipe` reports the file and line of the recipe, in `methods`, `methodswith` and backtraces,
@@ -540,6 +543,8 @@
   different sizes, where it took one size only
 - PGFPlotsX backend: `contourf` with a number of `levels` spreads them over `clims`, as GR does, where pgfplots spread
   them over the data and failed in LaTeX on those beyond `clims`
+- An `aspect_ratio` no longer widens a log axis to zero or below, where GR drew it as linear, PlotlyJS threw a
+  `DomainError`, PGFPlotsX wrote a `NaN` limit and PythonPlot drew a blank plot the second time
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - StatsPlots: the components of a mixture distribution are scaled by their weights, so that they fit a normalized
@@ -594,6 +599,8 @@
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 - `legend_markersize = :series` keeps the marker size of each series in its legend key, on GR and PythonPlot, so series
   that differ only by their marker size can be told apart in the legend (#2655)
+- GR and PythonPlot backends: a matrix `alpha` applies to a `heatmap` with `interpolate = true`, shaded between the
+  centers of the cells like the colors, where it was ignored
 - Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
   as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
   step off the categories (#3548)

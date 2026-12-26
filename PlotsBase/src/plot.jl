@@ -402,14 +402,19 @@ end
 # GR draws the box of an aspect ratio from the limits, on a log axis too, `PythonPlot` from their logarithms
 _aspect_scale(::AbstractBackend, axis) = identity
 
+# the room a backend takes from the plot area for a legend beside it
+_legend_room(::Subplot) = (0mm, 0mm)
+
 # the plot area a layout needs, `avail` being what it would get at the given and default sizes
 function _needed_plotarea(sp::Subplot, perim, avail, free)
     is_plot_text(sp) && return (0mm, 0mm)
-    has_aspect(sp) || return _min_plotarea
+    room = _legend_room(sp)
+    has_aspect(sp) || return map(+, _min_plotarea, room)
     b = _box_ratio(sp)
-    isfinite(b) && b > 0 || return _min_plotarea
+    isfinite(b) && b > 0 || return map(+, _min_plotarea, room)
+    avail = map((a, r) -> max(a - r, 0mm), avail, room)
     w = !free[1] ? avail[1] : !free[2] ? b * avail[2] : min(avail[1], b * avail[2])
-    return (w, w / b)
+    return map(+, (w, w / b), room)
 end
 _needed_plotarea(::AbstractLayout, perim, avail, free) = (0mm, 0mm)
 
