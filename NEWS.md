@@ -219,7 +219,7 @@
 
 ### Fixed
 - A function as `z` with matrices `x` and `y`, as `surface(X, Y, f)`, is evaluated at each grid point, where it was
-  flattened to a vector and drawing threw an error
+  flattened to a vector, which drew wrong values or threw an error
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
