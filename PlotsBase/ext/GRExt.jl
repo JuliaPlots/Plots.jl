@@ -925,6 +925,8 @@ function gr_update_viewport_cbar!(vp, sp; right_axes = true)
     return vp
 end
 
+PlotsBase.Colorbars.colors_surface_by_fill_z(::GRBackend, zsize, wsize) = wsize == zsize
+
 function PlotsBase.Axes.aspect_ratio_area(sp::Subplot{GRBackend})
     pa = plotarea(sp)
     size = PlotsBase.width(pa), PlotsBase.height(pa)

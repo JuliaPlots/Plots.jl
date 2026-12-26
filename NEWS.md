@@ -243,6 +243,8 @@
   one size and could stop short of the axis limits
 - An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
   convert MyFun to series data for plotting" (#1087)
+- The colorbar of a `surface` with `fill_z` spans `fill_z` on GR, PythonPlot and Plotly, where it spanned `z` too, so
+  that GR drew nearly one color and the colorbar of PythonPlot did not match its colors
 - Plotly backends flip an axis with `ticks = :native`, where `flip = true` on it threw a `KeyError`
 - Calling a recipe without a plotting package loaded, as `graphplot(g)` after only `using GraphRecipes`, says to load
   one with `using Plots`, where it only reported that no method of `plot` exists (#4431)

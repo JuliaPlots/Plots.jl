@@ -18,6 +18,7 @@ end
 
 PlotsBase.@extension_static PlotlyJSBackend plotlyjs
 PlotsBase.is_extra_kwarg_supported(::PlotlyJSBackend, k) = true  # COV_EXCL_LINE
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PlotlyJSBackend, zsize, wsize) = true
 PlotsBase.labelfunc(scale::Symbol, ::PlotlyJSBackend) = PlotsBase.labelfunc(scale, PlotsBase.PlotlyBackend())
 PlotsBase._update_min_padding!(sp::PlotsBase.Subplot{PlotlyJSBackend}) = PlotsBase.Plotly.plotly_update_min_padding!(sp)
 
