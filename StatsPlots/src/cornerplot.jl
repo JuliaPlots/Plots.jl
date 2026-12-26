@@ -118,6 +118,9 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     right = [(i, indices[i + h - k, n], true) for i in (compact ? 2 : 1):N]
     top = [(j, indices[1, j], false) for j in 1:(N - k)]
     wts = get(plotattributes, :weights, nothing)
+    # a row holds a value per group, and a tuple is the `bandwidth` of the 2D density
+    keys = filter(k -> !(get(plotattributes, k, ()) isa Tuple), (:bandwidth, :kernel))
+    kde_kw = (; (k => _cycle(plotattributes[k], i_group) for k in keys)...)
     for (i, sp, flip) in (h == 0 ? () : vcat(right, top))
         v = view(mat, :, i)
         # densities and quantiles are computed here, from the rows of the group
@@ -130,7 +133,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             subplot := sp
             grid := false
             if density
-                d, at = violin_coords(sample; trim = true, wts = w)
+                d, at = violin_coords(sample; trim = true, wts = w, kde_kw...)
                 seriestype := :path
                 linecolor --> color
                 idxfilter := nothing

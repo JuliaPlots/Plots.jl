@@ -26,7 +26,8 @@
   The other backends keep the values, with a warning (#4531)
 - StatsPlots: `cornerplot` takes `density = true` for densities instead of the histograms, `quantiles` to mark them,
   and `seriestype` as `:density`, `:histogram2d` or a tuple such as `(:scatter, :density)` for the panels of a pair,
-  where these panels were always scatter plots and the edges histograms (#5491, #5442)
+  where these panels were always scatter plots and the edges histograms. The densities take `bandwidth` and
+  `kernel` (#5491, #5442)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
@@ -583,6 +584,8 @@
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)
+- StatsPlots: `marginalkde` with `bandwidth` or `kernel` fits the axes of the densities on its edges to them, where a
+  narrow `bandwidth` cut their peaks off
 - With `permute`, an axis attribute of a later series, as `xflip` or `ylabel`, leaves that of the other axis, where it
   reset it to its default
 - A `shape` in 3d given a vector, as `fill_z` or `fillcolor`, takes a value of it for each polygon, as in 2d, where its
