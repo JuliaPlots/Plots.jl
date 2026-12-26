@@ -217,8 +217,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PGFPlotsX draws `contour`, `contourf`, `contour3d` and `wireframe` of three vectors whose points form a sheared grid listed
-  line by line as it does their matrices, where these threw or drew lines and stripes (#2290)
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
@@ -443,6 +441,8 @@
 - Iterating a plot, as `for sp in plt`, yields its subplots, where it threw
 - `ticks = n` stays within limits which are not expanded to the ticks, as those of `xlims = (-3, 3)`, a colorbar or a
   polar radius, with fewer than `n` ticks if need be, where ticks outside them were returned and GR drew their labels
+- PythonPlot backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the
+  smallest or largest positive value instead, where it threw `Invalid vmin or vmax`
 - `ticks = n` takes round ticks within the limits when `n` of them fit there, as `[0, 5, 10]` for `xticks = 3` on
   `plot(sin, 0, 10)`, where the limits were widened to `(-20, 20)` (#4632)
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
@@ -513,6 +513,8 @@
   compatible and set nothing (#6171)
 - PGFPlotsX backend escapes the backslashes of a plain string, such as the path `C:\Users\me`, where the output failed
   to compile (#4697)
+- PGFPlotsX draws `contour`, `contourf`, `contour3d` and `wireframe` of three vectors whose points form a sheared grid listed
+  line by line as it does their matrices, where these threw or drew lines and stripes (#2290)
 - GR backend: a line whose alpha or color changes along it is drawn with flat ends on its segments, where their round
   caps overlapped and added up their alpha (#4673)
 - `xlims` and `ylims` of a plot with an `aspect_ratio` report the limits drawn, as they are after the plot is shown or
