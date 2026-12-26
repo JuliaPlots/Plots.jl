@@ -1092,6 +1092,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
         "contour filled" => Options(), # labels not supported
         "patch type" => "bilinear",
         "shader" => "flat",
+        "unbounded coords" => "jump",  # as for `surface`, leaves a hole at a NaN
     )
     # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
     push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
@@ -1116,7 +1117,12 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
     (scale = pgfx_scaling(series, :fonts)) == 1 ||
         push!(contour_opt, "contour label style" => Options("every node/.append style" => Options("scale" => scale)))
     push!(series_opt, "contour prepared" => contour_opt)
-    contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
+    x, y, z = pgfx_series_arguments(series, opt)
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = opt[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(z), n))
+    contours = Contour.contours(x, y, z, n)
+    # the lines have `NaN` vertices around `NaN` values, which pgfplots would otherwise draw across
+    push!(series_opt, "unbounded coords" => "jump")
     levels = Contour.level.(Contour.levels(contours))
     texts = DataSeries.contour_label_texts(series, levels)
     plot_opt = merge(series_opt, pgfx_linestyle(opt))
