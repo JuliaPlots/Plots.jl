@@ -441,6 +441,8 @@
   it threw a `BoundsError`
 - A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
   ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
+- A polar plot with a log radius, as `yscale = :log10`, has its radial axis start at the data, where it started at 0,
+  labeled `10^{-∞}`. PGFPlotsX draws it, where LaTeX failed with a PGF Math error
 - PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of
   a png or svg compiles less, where only html was precompiled (#6300)
 - PGFPlotsX backend: the tex output of a plot is part of the precompile workload, where the workload stopped before it

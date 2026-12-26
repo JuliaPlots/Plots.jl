@@ -1886,7 +1886,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
 
     # scale
     scale = axis[:scale]
-    if (is_log_scale = scale in (:ln, :log2, :log10))
+    is_log_scale = scale in (:ln, :log2, :log10)
+    if is_log_scale && !(ispolar(sp) && letter ≡ :y)
         push!(opt, "$(letter)mode" => "log")
         scale ≡ :ln || push!(opt, "log basis $letter" => "$(scale ≡ :log2 ? 2 : 10)")
     end
@@ -1918,20 +1919,25 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
-    if flip_radius && !is_log_scale && (axis[:flip] || lims[1] != 0)
+    if flip_radius && (is_log_scale || axis[:flip] || lims[1] != 0)
         # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit,
         # or mirror them to end it at its upper one when flipped
+        lo, hi = is_log_scale ? log.(lims) : lims
         trafo, inverse = if axis[:flip]
             push!(opt, "ymin" => lims[2], "ymax" => lims[1])
-            "($(lims[2]))-(#1)", "($(lims[2]))-(#1)"
+            "($hi)-(#1)", "($hi)-(#1)"
         else
-            "#1-($(lims[1]))", "#1+($(lims[1]))"
+            "#1-($lo)", "#1+($lo)"
         end
-        push!(
-            opt,
-            "y coord trafo/.code" => "\\pgfmathparse{$trafo}",
-            "y coord inv trafo/.code" => "\\pgfmathparse{$inverse}",
-        )
+        trafo, inverse = "\\pgfmathparse{$trafo}", "\\pgfmathparse{$inverse}"
+        if is_log_scale
+            # a `polaraxis` has no log mode, and TeX's fixed point numbers are too small for the radii
+            trafo =
+                "\\pgfmathfloatparsenumber{#1}\\pgfmathfloatln{\\pgfmathresult}\\pgfmathfloattofixed{\\pgfmathresult}" *
+                replace(trafo, "#1" => "\\pgfmathresult")
+            inverse *= "\\pgfmathfloatparsenumber{\\pgfmathresult}\\pgfmathfloatexp{\\pgfmathresult}"
+        end
+        push!(opt, "y coord trafo/.code" => trafo, "y coord inv trafo/.code" => inverse)
     end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
