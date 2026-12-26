@@ -694,6 +694,39 @@ end
     end
 end
 
+@testset "`bandwidth` and `kernel` of densities are not reported as unused" begin
+    m = randn(StableRNG(1337), 100, 2)
+    x, y = m[:, 1], m[:, 2]
+    function reported(f)
+        empty!(StatsPlots.PlotsBase._already_warned)
+        logger = Test.TestLogger(respect_maxlog = false)
+        Base.CoreLogging.with_logger(f, logger)
+        found = (match(r"^Keyword argument (\w+) is neither", l.message) for l in logger.logs)
+        return sort!(unique(Symbol(first(k)) for k in found if k ≢ nothing))
+    end
+    kw = (bandwidth = 0.3, kernel = StatsPlots.Uniform)
+    with(:gr) do
+        for f in (
+                () -> marginalkde(x, y; kw...),
+                () -> marginalhist(x, y; density = true, kw...),
+                () -> marginalscatter(x, y; density = true, kw...),
+                () -> cornerplot(m; density = true, quantiles = true, kw...),
+                () -> cornerplot(m; seriestype = (:scatter, :density), bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+            )
+            @test isempty(reported(f))
+        end
+        # where no series makes a density that takes them, they are still reported
+        for f in (
+                () -> marginalhist(x, y; kw...),
+                () -> marginalscatter(x, y; kw...),
+                () -> cornerplot(m; kw...),
+            )
+            @test reported(f) == [:bandwidth, :kernel]
+        end
+        @test reported(() -> cornerplot(m; seriestype = (:scatter, :density), kw...)) == [:bandwidth]
+    end
+end
+
 @testset "corrplot / cornerplot" begin
     M = randn(StableRNG(1337), 1_000, 4)
     @. M[:, 2] += 0.8sqrt(abs(M[:, 1])) - 0.5M[:, 3] + 5

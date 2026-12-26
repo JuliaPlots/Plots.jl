@@ -106,6 +106,13 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     types isa AbstractArray &&
         throw(ArgumentError("give `cornerplot` several series types as a tuple, as `seriestype = (:scatter, :density)`"))
     types isa Symbol && (types = (types,))
+    # the keywords of the densities go only to the series which make one, or they would warn as unused. Those
+    # which nothing here takes are left to warn
+    edges, panels = density && h == 1, :density in types
+    used = (
+        ((get(plotattributes, :bandwidth, nothing) isa Tuple ? panels : edges) ? (:bandwidth,) : ())...,
+        ((edges || panels) ? (:kernel,) : ())...,
+    )
     grad = cgrad(by_cor ? get(plotattributes, :markercolor, :RdYlBu) : :RdYlBu)
 
     # figure out good defaults for scatter plot dots:
@@ -132,6 +139,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             flip && (permute := (:x, :y))
             subplot := sp
             grid := false
+            foreach(k -> delete!(plotattributes, k), used)
             if density
                 d, at = violin_coords(sample; trim = true, wts = w, kde_kw...)
                 seriestype := :path
@@ -150,6 +158,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
         isempty(qs) && continue
         @series begin
             seriestype := flip ? :hline : :vline
+            foreach(k -> delete!(plotattributes, k), used)
             linecolor --> i_group
             linestyle := :dash
             subplot := sp
@@ -182,6 +191,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                         yguide := _cycle(labs, i)
                     end
                     seriestype := st
+                    st ≡ :density || foreach(k -> delete!(plotattributes, k), used)
                     subplot := indices[i + h - k, j]
                     if st ≡ :scatter
                         by_cor && (markercolor := grad[0.5 + 0.5C[i, j]])

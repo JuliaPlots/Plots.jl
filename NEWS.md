@@ -215,6 +215,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- StatsPlots: `marginalkde`, `marginalhist`, `marginalscatter` and `cornerplot` draw densities with `bandwidth` or
+  `kernel` without a warning, where it said that the keyword was ignored
 - StatsPlots: `marginalkde` with `bandwidth` or `kernel` fits the axes of the densities on its edges to them, where a
   narrow `bandwidth` cut their peaks off
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
