@@ -382,6 +382,27 @@ end
     @test lims(plot(xs, f), :y)[2] > 100
 end
 
+@testset "steps fit the data inside the limits of the other axis as drawn" begin
+    y = [3, 5, 2, 8, 6, 9, 4, 7, 1, 5]
+    backends = filter(in((:gr, :pythonplot, :pgfplotsx)), values(TEST_BACKENDS))
+    for backend in backends,
+            (seriestype, lims) in ((:steppre, (2, 5)), (:stepmid, (2, 5)), (:steppost, (3, 5)))
+
+        with(backend) do
+            widened = PlotsBase.Axes.scale_lims(lims..., PlotsBase.Axes.default_widen_factor[])
+            pl = plot(1:10, y; seriestype, xlims = (1.5, 2.5))
+            @test all(PlotsBase.ylims(pl) .≈ widened)
+        end
+    end
+    # fitting `x`, the steps still go along `x`
+    for backend in backends
+        with(backend) do
+            pl = plot(y, 1:10; seriestype = :steppre, ylims = (1.5, 2.5))
+            @test all(PlotsBase.xlims(pl) .≈ PlotsBase.Axes.scale_lims(3, 5, PlotsBase.Axes.default_widen_factor[]))
+        end
+    end
+end
+
 @testset "3D Axis" begin
     ql = quiver([1, 2], [2, 1], [3, 4], quiver = ([1, -1], [0, 0], [1, -0.5]), arrow = true)
     @test ql[1][:projection] == "3d"
@@ -927,6 +948,13 @@ end
     end
 end
 
+@testset "categories of a later series are evenly spaced" begin
+    pl = bar(["a", "b"], [1, 2])
+    bar!(pl, ["c"], [3])
+    bar!(pl, ["d", "a"], [1, 2])
+    @test pl[1][:xaxis][:continuous_values] == [0.5, 1.5, 2.5, 3.5]
+end
+
 @testset "discrete_values" begin
     pl = plot(["a", "b"], 1:2; xdiscrete_values = ["b", "a"])
     @test pl[1][:xaxis][:discrete_values] == ["b", "a"]
@@ -1018,5 +1046,22 @@ end
 @testset "polar plots of categories put the angles on the ticks" begin
     pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
     ticks = PlotsBase.get_ticks(pl[1], :x)
-    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315)
+    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315, "°")
+end
+
+@testset "the angle ticks of a polar plot are in degrees, once around the turn" begin
+    function angles(; kw...)
+        θ, labels = PlotsBase.get_ticks(plot(1:3; proj = :polar, kw...)[1], :x)
+        return round.(Int, rad2deg.(θ)), labels
+    end
+    degrees(v) = (collect(v), string.(v, "°"))
+    @test angles() == degrees(0:45:315)
+    @test angles(xticks = 6) == angles(xticks = (exact = 6,)) == angles(xticks = (ideal = 6,)) == degrees(0:60:300)
+    @test angles(xticks = (exact = 12,)) == degrees(0:30:330)
+    @test last(angles(xticks = (exact = 7,)))[2] == "51.43°"
+    @test angles(xticks = range(0, 2π, 7)) == degrees(0:60:300)
+    @test angles(xticks = ([0, π, 2π], ["a", "b", "c"])) == ([0, 180], ["a", "b"])
+    @test angles(xticks = [0, π], xformatter = x -> "$(round(x; digits = 1)) rad") == ([0, 180], ["0.0 rad", "3.1 rad"])
+    @test angles(xformatter = :none) == (collect(0:45:315), fill("", 8))
+    @test angles(xticks = :none) == ([], [])
 end
