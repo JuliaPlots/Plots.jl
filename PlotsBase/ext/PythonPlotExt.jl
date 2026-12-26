@@ -181,6 +181,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :legend_column,
         :legend_order,
         :legend_markersize,
+        :legend_linewidth,
         :scaling,
         :legend_font,
         :legend_title,
@@ -2033,7 +2034,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             patch = mpl.patches.Patch(
                 edgecolor = _py_color(single_color(lc), la),
                 facecolor = _py_color(single_color(fc), has_fs ? 0 : fa),
-                linewidth = _py_scale(plt, :lines, clamp(get_linewidth(series), 0, 5)),
+                linewidth = _py_scale(plt, :lines, PlotsBase.legend_linewidth(sp, series, clamp(get_linewidth(series), 0, 5))),
                 linestyle = _py_linestyle(series[:seriestype], ls),
                 capstyle = "butt",
             )
@@ -2081,7 +2082,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 ),
                 linewidth = _py_scale(
                     plt, :lines,
-                    has_line * sp[:legend_font_size] / 8,
+                    PlotsBase.legend_linewidth(sp, series, has_line * sp[:legend_font_size] / 8),
                 ),
                 linestyle = _py_linestyle(:path, get_linestyle(series)),
                 solid_capstyle = "butt",
