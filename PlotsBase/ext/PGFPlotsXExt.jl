@@ -916,15 +916,18 @@ end
 function pgfx_mesh_lines(x, y)
     n = length(x)
     n < 2 && return 1, Colon()
+    ny = length(unique(y))
+    grid = length(unique(x)) * ny == n && allunique(zip(x, y))
+    monotonic(v) = issorted(v) || issorted(v; rev = true)
     # listed line by line, one coordinate starts over with each line, as it does on a grid, sheared or not
-    for v in (y, x), k in 2:(n ÷ 2)
+    for (v, w) in ((y, x), (x, y)), k in 2:(n ÷ 2)
         n % k == 0 || continue
         line = view(v, firstindex(v):(firstindex(v) + k - 1))
-        !all(isequal(first(line)), line) && all(isequal.(v, repeat(line, n ÷ k))) && return k, Colon()
+        !all(isequal(first(line)), line) && all(isequal.(v, repeat(line, n ÷ k))) || continue
+        # a grid whose lines jump back and forth would fold, so it gets sorted
+        grid && !(monotonic(line) && monotonic(w)) || return k, Colon()
     end
-    # a grid in any other order gets sorted
-    nx, ny = length(unique(x)), length(unique(y))
-    nx * ny == n && allunique(zip(x, y)) && return ny, sortperm(collect(zip(x, y)))
+    grid && return ny, sortperm(collect(zip(x, y)))
     throw(
         ArgumentError(
             "PGFPlotsX draws a `surface` of vectors only when their points form a grid, listed line by line. GR and PythonPlot also take scattered points",
