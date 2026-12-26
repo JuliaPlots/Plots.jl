@@ -271,6 +271,21 @@ ea_histogram(a, bins = :scott, fillalpha = 0.4)
 
 ---
 
+## ECDF
+
+`ecdfplot` draws the empirical cumulative distribution function of a sample. Given a distribution as a second argument,
+it also draws its CDF and a pointwise 95% band for samples of this size: at each point, the ECDF of such a sample lies
+in the band with a probability of at least 95%, so the whole curve leaves it more often than that. `difference = true`
+plots the ECDF minus the CDF instead, and `band` sets the probability, or removes the band with `false`.
+
+```julia
+using Distributions
+ecdfplot(rand(Uniform(), 100), Uniform(), difference = true, label = "Uniform(0, 1)")
+ecdfplot!(rand(Beta(1, 1.3), 100), Uniform(), difference = true, band = false, label = "Beta(1, 1.3)")
+```
+
+---
+
 ## AndrewsPlot
 
 AndrewsPlots are a way to visualize structure in high-dimensional data by depicting each
