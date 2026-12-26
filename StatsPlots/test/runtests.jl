@@ -711,6 +711,13 @@ end
         @test types.(pl.subplots) == [:shape, :scatter, :shape, :scatter, :scatter, :shape]
         @test ylims(pl[4]) == ylims(pl[5]) != ylims(pl[6])
 
+        # the quantile lines keep the axis of the last diagonal panel
+        for compact in (false, true)
+            pl = cornerplot(M; diagonal = true, compact, quantiles = 3, label = ["a", "b", "c"])
+            axis = pl.subplots[end][:xaxis]
+            @test axis[:guide] == "c" && axis[:formatter] ≡ :auto
+        end
+
         # `upper` works with the histograms along the edges too
         pl = cornerplot(M[:, 1:2]; upper = :histogram2d)
         @test types(pl[4]) == :heatmap && types(pl[6]) == :scatter

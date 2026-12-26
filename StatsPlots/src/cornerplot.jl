@@ -181,6 +181,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             linestyle := :dash
             subplot := sp
             idxfilter := nothing
+            if diagonal && i == N
+                xticks := :auto
+                xformatter := :auto
+                xguide := _cycle(labs, i)
+            end
             # or the last series of the panel sets the limits back
             density && (flip ? (xlims := (0, 1.05)) : (ylims := (0, 1.05)))
             w ≡ nothing ? quantile(sample, qs) : quantile(sample, weights(w), qs)
