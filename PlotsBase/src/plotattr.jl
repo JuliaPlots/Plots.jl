@@ -14,6 +14,87 @@ function lookup_aliases(attrtype::Symbol, attribute::Symbol)
     error("There is no attribute named $attribute in $attrtype")
 end
 
+# `xlims` is documented as `lims`, the letter only picks the axis
+function _base_attribute(attribute::Symbol)
+    attribute = get(Commons._keyAliases, attribute, attribute)
+    attribute ∈ Commons._lettered_all_axis_attrs || return attribute
+    return Symbol(chop(string(attribute), head = 1, tail = 0))
+end
+
+_is_literal(x) = x isa Union{Number, AbstractString, QuoteNode} ||
+    (Meta.isexpr(x, (:tuple, :vect, :hcat)) && all(_is_literal, x.args))
+
+_literal(x) = x
+_literal(x::QuoteNode) = x.value
+function _literal(x::Expr)
+    values = map(_literal, x.args)
+    x.head ≡ :tuple && return Tuple(values)
+    return x.head ≡ :hcat ? permutedims(values) : values
+end
+
+# the attributes set by `key = value`, where a magic argument is expanded by the values written out
+function _set_attributes(key::Symbol, value)
+    attribute = _base_attribute(key)
+    haskey(Commons._magic_components, attribute) || return [attribute]
+    # `grid` and the legend fonts are attributes as well as magic arguments
+    stored = any(d -> haskey(d, attribute), values(_attribute_defaults)) ? [attribute] : Symbol[]
+    value = if Meta.isexpr(value, :tuple) && all(a -> Meta.isexpr(a, :(=)), value.args)
+        (; (a.args[1] => nothing for a in value.args)...)
+    elseif Meta.isexpr(value, :tuple)
+        Tuple(map(_literal, filter(_is_literal, value.args)))
+    elseif _is_literal(value)
+        _literal(value)
+    else
+        return stored
+    end
+    attrs = KW(key => value)
+    Commons.preprocess_attributes!(attrs)
+    return [stored; [k ≡ :markershape_to_add ? :markershape : _base_attribute(k) for k in keys(attrs)]]
+end
+
+# other calls have keywords of the same names, as `range(0, 1, length = 3)`
+function _is_plotting_call(f)
+    f isa Symbol || return false
+    f = Symbol(chopsuffix(string(f), "!"))
+    return f in (:plot, :default, :with, :yaxis, :lens, :areaplot) ||
+        haskey(Commons._typeAliases, f) || f in Commons._all_seriestypes || f in all_seriestypes()
+end
+
+function _used_attributes!(found::Set{Symbol}, ex)
+    ex isa Expr || return found
+    if Meta.isexpr(ex, :call) && _is_plotting_call(ex.args[1])
+        for arg in ex.args[2:end], kw in (Meta.isexpr(arg, :parameters) ? arg.args : (arg,))
+            Meta.isexpr(kw, :kw) && union!(found, _set_attributes(kw.args...))
+        end
+    end
+    foreach(a -> _used_attributes!(found, a), ex.args)
+    return found
+end
+
+# attribute => numbers of the GR gallery pages of the examples setting it
+function _gallery_examples()
+    used = Dict{Symbol, Vector{Int}}()
+    page = 0
+    for (i, example) in enumerate(_examples)
+        # an example without a header continues the page before it
+        isempty(example.header) || (page = i)
+        i ∈ _backend_skips[:gr] && continue
+        for attribute in _used_attributes!(Set{Symbol}(), example.exprs)
+            pages = get!(used, attribute, Int[])
+            page ∈ pages || push!(pages, page)
+        end
+    end
+    return used
+end
+
+function _example_note(attribute::Symbol)
+    haskey(_arg_examples, attribute) && return "\n\nExample: `$(_arg_examples[attribute])`"
+    pages = get(_gallery_examples(), attribute, Int[])
+    isempty(pages) && return ""
+    titles = join(("\"$(_examples[i].header)\"" for i in first(pages, 3)), ", ")
+    return "\n\nGallery examples: $titles."
+end
+
 _matches(pattern::Regex, str) = occursin(pattern, str)
 _matches(pattern::AbstractString, str) = occursin(lowercase(pattern), lowercase(str))
 
@@ -106,7 +187,7 @@ function plotattr(; search = nothing)
 
     - $attrtype attribute
     - Default: `$(d isa Symbol ? string(':', d) : d)`.
-    - $(_argument_description(attr))
+    - $(_argument_description(attr))$(_example_note(attr))
     """ |> print
 end
 # COV_EXCL_STOP
@@ -118,10 +199,7 @@ end
 
 function plotattr(attribute::AbstractString)
     attribute = Symbol(attribute)
-    attribute = get(Commons._keyAliases, attribute, attribute)
-    # `xlims` is documented as `lims`, the letter only picks the axis
-    attribute ∈ Commons._lettered_all_axis_attrs &&
-        (attribute = Symbol(chop(string(attribute), head = 1, tail = 0)))
+    attribute = _base_attribute(attribute)
     for (k, v) in _attribute_defaults
         attribute ∈ keys(v) && return plotattr(k, attribute)
     end
@@ -152,6 +230,7 @@ function plotattr(attrtype::Symbol, attribute::Symbol)
         "Type: $type.\n\n",
         "`$attrtype` attribute",
         isempty(def) ? "" : ", defaults to `$def`.",
+        _example_note(attribute),
     )
 end
 
