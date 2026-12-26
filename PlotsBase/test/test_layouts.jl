@@ -29,6 +29,62 @@ end
     end
 end
 
+@testset "layout order (#2047)" begin
+    column(f) = with(f, PlotsBase.LAYOUT_ORDER => :column)
+    # the number of the subplot in each cell, 0 for a cell without one
+    function cells(l, pl)
+        l = PlotsBase.unwrap_cell(l)
+        l isa PlotsBase.GridLayout && return map(c -> cells(c, pl), l.grid)
+        return something(findfirst(sp -> sp ≡ l, pl.subplots), 0)
+    end
+    cells(pl) = cells(pl.layout, pl)
+
+    for (layout, n, row, col) in (
+            (4, 4, [1 2; 3 4], [1 3; 2 4]),
+            ((2, 2), 4, [1 2; 3 4], [1 3; 2 4]),
+            (5, 5, [1 2 3; 4 5 0], [1 3 5; 2 4 0]),
+            ((2, :), 6, [1 2 3; 4 5 6], [1 3 5; 2 4 6]),
+            (grid(2, 2), 4, [1 2; 3 4], [1 3; 2 4]),
+            ((@layout [a _; b c]), 3, [1 0; 2 3], [1 0; 2 3]),
+            ((@layout [_ a; b c]), 3, [0 1; 2 3], [0 2; 1 3]),
+        )
+        @test cells(plot(rand(3, n); layout)) == row
+        pl = column(() -> plot(rand(3, n); layout))
+        @test cells(pl) == col
+        @test all(i -> pl[i][1][:series_plotindex] == i, 1:n)
+    end
+
+    # nested grids are numbered column by column at every level
+    pl = column(() -> plot(rand(3, 8); layout = @layout [grid(2, 2) a; b c d]))
+    @test cells(pl) == reshape(Any[permutedims(Any[[1 3; 2 4], 5]), [6 7 8]], 2, 1)
+
+    # a row and a column mean the same cell in both orders
+    pl = column(() -> plot(rand(3, 4); layout = (2, 2)))
+    @test pl[1, 2] ≡ pl[3]
+    plot!(pl, 1:3; subplot = (1, 2))
+    @test length(pl[1, 2].series_list) == 2
+
+    ps = [plot(1:2; size = (w, h)) for (w, h) in ((100, 200), (300, 400), (500, 600), (700, 800))]
+    @test plot(ps...; layout = (2, 2))[:size] == (500 + 700, 400 + 800)
+    pl = column(() -> plot(ps...; layout = (2, 2)))
+    @test pl[:size] == (300 + 700, 600 + 800) && cells(pl) == [1 3; 2 4]
+    pl = column(() -> plot(ps[1:3]...; layout = (2, 2)))
+    @test pl[:size] == (300 + 500, 600 + 400) && cells(pl) == [1 3; 2 0]
+
+    # the order of a grid preempts that of `LAYOUT_ORDER`
+    @test cells(column(() -> plot(rand(3, 4); layout = grid(2, 2; order = :row)))) == [1 2; 3 4]
+    @test cells(column(() -> showtheme(:dark)))[1, 2] == 2
+
+    @test_throws "`row` or `column`" with(() -> plot(1:2; layout = 2), PlotsBase.LAYOUT_ORDER => :col)
+
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = column(() -> plot(rand(3, 3); layout = (2, 2), title = ["one" "two" "three"]))
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        top, bottom = findfirst(contains("one"), lines), findfirst(contains("two"), lines)
+        @test contains(lines[top], "three") && bottom > top
+    end
+end
+
 @testset "Plot title" begin
     pl = plot(
         rand(4, 8),
@@ -498,6 +554,37 @@ end
     @test 3 ≤ leader[:x][end] ≤ 5 && 1 ≤ leader[:y][end] ≤ 5
 end
 
+@testset "an inset in data coordinates takes dates and categories" begin
+    # the rectangle of the inset in the plot area of its parent
+    function rect(data, args...; kw...)
+        pl = plot(args...; kw...)
+        plot!(pl, 1:3; inset = (1, data), subplot = 2)
+        return PlotsBase.inset_rect(pl[2])
+    end
+    same(a, b) = all(f -> isapprox(f(a).value, f(b).value; atol = 1.0e-8), (PlotsBase.left, PlotsBase.top, PlotsBase.width, PlotsBase.height))
+    y = (6, 9)
+    for d in (Date(2020, 1, 1):Day(1):Date(2020, 1, 10), DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 9), Time(1):Hour(1):Time(10))
+        @test same(rect((x = (d[2], d[5]), y = y), d, 1:10), rect((x = Dates.value.((d[2], d[5])), y = y), d, 1:10))
+    end
+    cats = ["a", "b", "c", "d"]
+    @test same(rect((x = ("b", "d"), y = y), cats, 7:10), rect((x = (1.5, 3.5), y = y), cats, 7:10))
+
+    # a category the axis does not have is not added to it
+    pl = plot(cats, 7:10)
+    plot!(pl, 1:3; inset = (1, (x = ("a", "z"), y = y)), subplot = 2)
+    @test_throws "\"z\" is not a category of the x axis" PlotsBase.inset_rect(pl[2])
+    @test pl[1][:xaxis][:discrete_values] == cats
+
+    # a lens takes them too
+    d = Date(2020, 1, 1):Day(1):Date(2020, 1, 10)
+    pl = plot(d, 1:10)
+    lens!(pl, [d[2], d[4]], [2, 4]; inset = (1, (x = (d[5], d[9]), y = (2, 6))), subplot = 2)
+    @test same(PlotsBase.inset_rect(pl[2]), rect((x = (d[5], d[9]), y = (2, 6)), d, 1:10))
+    pl = plot(cats, 1:4)
+    lens!(pl, [1, 2], [1, 2]; inset = (1, (x = ("c", "d"), y = (1, 2))), subplot = 2)
+    @test same(PlotsBase.inset_rect(pl[2]), rect((x = (2.5, 3.5), y = (1, 2)), cats, 1:4))
+end
+
 @testset "a palette given to combined plots recolors the automatic colors (#3429)" begin
     keys = (:seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor)
     colors(pl) = [s[k] for s in pl.series_list for k in keys]
@@ -611,6 +698,95 @@ end
     @test tree(layoutof(l2)) == tree(layoutof(@layout [b{0.25w}; [grid(2, 3) a{0.25h}]]))
     @test tree(layoutof(@layout [grid(1, 2) $l1])) == tree(layoutof(@layout [grid(1, 2) [grid(2, 3) a{0.25h}]]))
     @test tree(layoutof(@layout [b c; $l1])) == tree(layoutof(@layout [b c; identity(l1)]))
+end
+
+@testset "`size = :auto` (#4046, #1238)" begin
+    with(:gr) do
+        fit(pl) = (PlotsBase.prepare_output(pl); pl[:size])
+        subplots(pl) = filter(!PlotsBase.is_plot_text, pl.subplots)
+        areas(pl) = [PlotsBase.plotarea(sp) for sp in subplots(pl)]
+        roomy(pl) = all(a -> PlotsBase.width(a).value > 39.9 && PlotsBase.height(a).value > 29.9, areas(pl))
+        ratios(pl) = [PlotsBase.width(a).value / PlotsBase.height(a).value for a in areas(pl)]
+        panels(n) = [plot(1:3; xlabel = "x", legend = false) for _ in 1:n]
+        grid24(; kw...) = plot(panels(24)...; layout = (8, 3), size = :auto, kw...)
+        png_bytes(pl) = sprint(show, MIME("image/png"), pl)
+
+        @test png_bytes(plot(1:3; size = :auto)) == png_bytes(plot(1:3))
+        for kw in (
+                (;), (; plot_title = "title"), (; plot_title = "a\nb\nc\nd\ne"),
+                (; plot_xlabel = "x\ny\nz", plot_ylabel = "v"),
+            )
+            pl = grid24(; kw...)
+            sz = fit(pl)
+            @test sz[2] > 400 && roomy(pl)
+            @test fit(pl) == sz
+        end
+
+        pl = grid24()
+        sz = fit(pl)
+        plot!(pl[1]; title = "a\nb\nc\nd")
+        @test fit(pl)[2] > sz[2]
+        plot!(pl; size = (500, 300))
+        @test fit(pl) == (500, 300)
+        plot!(pl; size = (700, :auto))
+        @test fit(pl)[1] == 700 && pl[:size][2] > 400
+
+        @test fit(plot(1:3; size = (7PlotsBase.cm, :auto))) == (276, 400)
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 1), ylims = (0, 2), size = (800, :auto))
+        @test fit(pl)[1] == 800
+        @test only(ratios(pl)) ≈ 0.5 atol = 0.01
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 4), ylims = (0, 1), size = (:auto, 400))
+        @test fit(pl)[2] == 400
+        @test only(ratios(pl)) ≈ 4 atol = 0.02
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 2), ylims = (0, 1), size = :auto)
+        @test all(fit(pl) .≤ (600, 400))
+        @test only(ratios(pl)) ≈ 2 atol = 0.02
+        @test fit(plot(1:(10^6), rand(10^6); aspect_ratio = 1, size = (:auto, 400))) == (10_000, 400)
+        @test fit(plot(1:3; yscale = :log10, ylims = (-1, 1), aspect_ratio = 1, size = (800, :auto)))[1] == 800
+
+        # a twin doesn't stop the figure from shrinking to the box, and a polar plot has no box
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 1), ylims = (0, 2), size = (:auto, 400))
+        plot!(twinx(pl), 3:-1:1)
+        @test fit(pl)[1] < 600
+        @test fit(plot(1:3; proj = :polar, aspect_ratio = 1, size = (800, :auto))) == (800, 400)
+
+        # a copy of one plot stays auto, unless given a size
+        for size in (:auto, (800, :auto))
+            pl = grid24(; size)
+            sz = fit(pl)
+            @test fit(plot(pl)) == sz
+            @test fit(plot(pl; title = "t"))[2] > 400
+            @test fit(plot(pl; size = (700, 300))) == (700, 300)
+        end
+
+        # a combined plot does not depend on whether its parts were drawn
+        column() = plot(panels(4)...; layout = (4, 1), size = :auto)
+        p1, p2 = column(), column()
+        sz = fit(plot(p1, p2))
+        foreach(fit, (p1, p2))
+        @test fit(plot(p1, p2)) == sz == (600, 400)
+        @test fit(plot(p1, p2; size = :auto))[2] > 400
+        @test fit(plot(p1, p2; size = (700, 300))) == (700, 300)
+
+        try
+            default(size = :auto)
+            p1, p2 = column(), column()
+            sz = fit(plot(p1, p2))
+            foreach(fit, (p1, p2))
+            pl = plot(p1, p2)
+            @test fit(pl) == sz && sz[2] > 400
+            plot!(pl; title = "t")
+            @test fit(pl)[2] > 400 && roomy(pl)
+            @test fit(plot(p1, p2; size = (700, 300))) == (700, 300)
+            fixed = plot(1:3; size = (300, 200))
+            @test fit(fixed) == (300, 200)
+            @test fit(plot(fixed, fixed)) == (600, 200)
+            default(size = (900, :auto))
+            @test fit(plot(1:3)) == (900, 400)
+        finally
+            default(size = (600, 400))
+        end
+    end
 end
 
 @testset "`padding` fixes the axis positions (#4804)" begin

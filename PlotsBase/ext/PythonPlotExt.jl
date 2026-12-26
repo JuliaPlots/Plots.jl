@@ -207,6 +207,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :tick_direction,
         :camera,
         :contour_labels,
+        :contour_label_positions,
         :interpolate,
         :connections,
     ]
@@ -593,6 +594,39 @@ const _py_marker_series =
     :path, :scatter, :path3d, :scatter3d, :steppre, :stepmid, :steppost, :bar
 const _py_legend_series = :path, :straightline, :scatter, :steppre, :stepmid, :steppost, :contour
 
+function _py_clabel(series::Series, handle; kw...)
+    # the labels take the colors of the lines, which would hide them on the bands of a fill
+    colors = series[:fillrange] ≡ nothing ? nothing : [_py_color(series[:subplot][:foreground_color_subplot])]
+    levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
+    texts = DataSeries.contour_label_texts(series, levels)
+    fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
+    # not `handle.clabel`, 3d axes leave the labels out here, where it fails
+    return series[:subplot].o.clabel(handle, handle.levels; colors, fmt..., kw...)
+end
+
+# matplotlib picks the nearest line on screen, so this needs the final scales, limits and plot areas
+function _py_clabel_positions(plt::Plot{PythonPlotBackend})
+    contours = filter(plt.series_list) do series
+        series[:seriestype] ≡ :contour && series[:contour_label_positions] ≢ nothing
+    end
+    isempty(contours) && return
+    plt.o.canvas.draw()
+    for series in contours
+        sp = series[:subplot]
+        handle = first(series[:serieshandle])
+        # matplotlib fails without a line to label, or with a point which is nowhere on screen
+        any(path -> length(path.vertices) > 0, handle.get_paths()) || continue
+        points = map(series[:contour_label_positions]) do (x, y)
+            DataSeries.coordinate_value(sp[:xaxis], x), DataSeries.coordinate_value(sp[:yaxis], y)
+        end
+        filter!(points) do point
+            all(isfinite, PythonCall.pyconvert(Vector{Float64}, handle.axes.transData.transform(point)))
+        end
+        _py_clabel(series, handle; manual = points)
+    end
+    return
+end
+
 function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # plotattributes = series.plotattributes
     st = series[:seriestype]
@@ -914,14 +948,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 extrakw...,
             )
         ) |> push_h
-        # the labels take the colors of the lines, which would hide them on the bands of a fill
-        labelcolors = series[:fillrange] ≡ nothing ? nothing : [_py_color(sp[:foreground_color_subplot])]
-        if DataSeries.has_contour_labels(series)
-            levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
-            texts = DataSeries.contour_label_texts(series, levels)
-            fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
-            ax.clabel(handle, handle.levels; colors = labelcolors, fmt...)
-        end
+        # labels at given positions wait for `_update_plot_object`
+        DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
+            _py_clabel(series, handle)
 
         # contour fills
         if series[:fillrange] ≢ nothing
@@ -1153,7 +1182,7 @@ function _py_set_axis_colors(sp, ax, a::Axis)
     return if hasproperty(ax, axis_sym)
         tickcolor =
             sp[:framestyle] ∈ (:zerolines, :grid) ?
-            _py_color(plot_color(a[:foreground_color_grid], a[:gridalpha])) :
+            _py_color(PlotsBase.grid_color(sp, a[:foreground_color_grid], a[:gridalpha])) :
             _py_color(a[:foreground_color_axis])
         ax.tick_params(
             axis = string(a[:letter]),
@@ -1168,6 +1197,8 @@ end
 # --------------------------------------------------------------------------
 _py_hide_spines(ax) =
     foreach(spine -> getproperty(ax.spines, string(spine)).set_visible(false), ax.spines)
+
+PlotsBase._aspect_scale(::PythonPlotBackend, axis) = RecipesPipeline.scale_func(axis[:scale])
 
 function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
     # update the fig
@@ -1242,6 +1273,9 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             slist = series_list(sp)
             cbar_series = slist[findfirst(hascolorbar, slist)]
             kw = KW()
+            # matplotlib fails on the colorbar of a single contour level, so that one spans the `clims`
+            lone_level = cbar_series[:seriestype] ≡ :contour &&
+                length(cbar_series[:serieshandle][end].levels) == 1
             handle =
             if !isempty(sp[:zaxis][:discrete_values]) &&
                     cbar_series[:seriestype] ≡ :heatmap
@@ -1251,7 +1285,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 kw[:values] = sp[:zaxis][:continuous_values]
                 kw[:boundaries] = vcat(0, kw[:values] .+ 0.5)
                 cbar_series[:serieshandle][end]
-            elseif any(
+            elseif lone_level || any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
                 cmin, cmax = _py_clims(get_clims(sp))
@@ -1260,9 +1294,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 else
                     mpl.colors.LogNorm(vmin = cmin, vmax = cmax)
                 end
-                cmap = nothing
+                # blank behind the line of a level, as matplotlib draws it for more levels
+                cmap = lone_level ? mpl.colors.ListedColormap(PythonPlot.pylist(["none"])) : nothing
                 for func in (_py_linecolormap, _py_fillcolormap, _py_markercolormap)
-                    (cmap = func(cbar_series)) ≡ nothing || break
+                    cmap ≡ nothing || break
+                    cmap = func(cbar_series)
                 end
                 c_map = mpl.cm.ScalarMappable(; cmap, norm)
                 c_map.set_array(PythonPlot.pylist([]))
@@ -1310,6 +1346,16 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
                 # the tick labels face away from the plot area
                 fig.colorbar(handle; orientation, cax, ticklocation = string(pos), kw...)
+            end
+            if lone_level
+                cs = cbar_series[:serieshandle][end]
+                level = PythonCall.pyconvert(Float64, cs.levels[0])
+                lo, hi = _py_clims(get_clims(sp))
+                if lo ≤ level ≤ hi
+                    # not `add_lines`, which misplaces the line on a log scale
+                    mark = sp[:colorbar] in (:top, :bottom) ? cbar.ax.axvline : cbar.ax.axhline
+                    mark(level; color = cs.to_rgba(cs.cvalues, cs.alpha)[0], linewidth = cs.get_linewidths()[0])
+                end
             end
 
             cbar.set_label(
@@ -1533,12 +1579,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end |> pyaxis.label.set_rotation
 
             if axis[:grid] && has_major_ticks
+                c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
                 pyaxis.grid(
                     true,
-                    color = _py_color(axis[:foreground_color_grid]),
+                    color = _py_color(c),
                     linestyle = _py_linestyle(:line, axis[:gridstyle]),
                     linewidth = _py_scale(plt, :lines, axis[:gridlinewidth]),
-                    alpha = axis[:gridalpha],
+                    alpha = alpha(c),
                 )
                 ax.set_axisbelow(true)
             else
@@ -1567,13 +1614,14 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",
-                color = _py_color(axis[:foreground_color_grid]),
+                color = _py_color(c),
                 linestyle = _py_linestyle(:line, axis[:minorgridstyle]),
                 linewidth = _py_scale(plt, :lines, axis[:minorgridlinewidth]),
-                alpha = axis[:minorgridalpha],
+                alpha = alpha(c),
             )
 
             _py_set_axis_colors(sp, ax, axis)
@@ -1665,6 +1713,8 @@ if ispos(width(bb)) && ispos(height(bb))
     padding[4] = max(padding[4], bottom(bb) - bottom(plotbb))
 end
 
+_py_cbar_side(sp) = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
+
 # set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
 function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
@@ -1696,7 +1746,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
         margins[i] += 2mm
     end
     if haskey(sp.attr, :cbar_pad)
-        side = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
+        side = _py_cbar_side(sp)
         past(bb, d) = ispos(width(bb)) && ispos(height(bb)) ? max(0mm, d) : 0mm
         sp.attr[:cbar_pad].fixed_size = maximum(PlotsBase.twins(sp)) do s
             axbb, xbb, ybb = _py_bbox(s.o), _py_bbox_axis(s.o, :x), _py_bbox_axis(s.o, :y)
@@ -1723,6 +1773,20 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
                 _py_bbox_title(cbar_ax),
             )
             expand_padding!(padding, bb, plotbb)
+        end
+    end
+
+    # an outer legend also goes beyond the tick labels and title of a colorbar on its side
+    if (legend_side = _py_outer_legend_side(sp)) ≢ nothing && ispos(width(legbb)) && !RecipesPipeline.is3d(sp)
+        i = (left = 1, top = 2, right = 3, bottom = 4)[legend_side]
+        for s in PlotsBase.twins(sp)
+            haskey(s.attr, :cbar_ax) && _py_cbar_side(s) ≡ legend_side || continue
+            cax = s.attr[:cbar_handle].ax
+            barbb, beyond = _py_bbox(cax), [0mm, 0mm, 0mm, 0mm]
+            for bb in (_py_bbox_axis(cax, :x), _py_bbox_axis(cax, :y), _py_bbox_title(cax))
+                expand_padding!(beyond, bb, barbb)
+            end
+            padding[i] = max(padding[i], beyond[i] + (legend_side in (:left, :right) ? width(legbb) : height(legbb)))
         end
     end
 
@@ -2015,6 +2079,7 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
                 sp.attr[:cbar_ax].set_position
         end
     end
+    _py_clabel_positions(plt)
     return PythonPlot.draw()
 end
 

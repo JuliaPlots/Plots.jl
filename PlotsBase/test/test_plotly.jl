@@ -89,6 +89,51 @@ Sys.isunix() && with(:plotly) do
         @test top - bottom > 0.4
     end
 
+    @testset "Guides, colorbars and outer legends keep clear of each other" begin
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        # a y guide stays by its tick labels, away from the plot y label
+        pl = plot(1:5; ylabel = "left", plot_ylabel = "shared")
+        @test layout(pl)[:yaxis1][:title][:standoff] == 2
+        @test layout(plot(1:5; ylabel = "left"))[:yaxis][:title] == "left"
+
+        function colorbar(pl)
+            t = first(t for t in PlotsBase.plotly_series(pl) if haskey(get(t, :marker, Dict()), :colorbar))
+            return t[:marker][:colorbar]
+        end
+        # the colorbar goes beyond the right axis of a twin
+        pl = scatter(1:5; marker_z = 1:5)
+        plot!(twinx(pl), 10:10:50; ylabel = "right")
+        l = layout(pl)
+        @test colorbar(pl)[:x] > l[:xaxis1][:domain][2] + 30 / 600
+        @test l[:yaxis2][:title][:standoff] == 2
+        # also with the axis of the subplot itself
+        pl = scatter(1:5; marker_z = 1:5, ymirror = true)
+        l = layout(pl)
+        @test colorbar(pl)[:x] > l[:xaxis][:domain][2] + 5 / 600
+        # and the plot area leaves room for the colorbar of a twin
+        pl = plot(1:5)
+        scatter!(twinx(pl), 10:10:50; marker_z = 1:5)
+        l = layout(pl)
+        @test l[:xaxis1][:domain] == l[:xaxis2][:domain]
+        @test l[:xaxis1][:domain][2] < 0.8
+
+        # an outer legend on the right goes beyond the colorbar
+        for pos in (:outerright, :outertopright, :outerbottomright)
+            pl = heatmap(rand(3, 3); colorbar_title = "cb", legend = pos)
+            plot!(pl, 1:2; label = "line")
+            x = layout(pl)[:legend][:x]
+            @test x > PlotsBase.plotly_series(pl)[1][:colorbar][:x] + 80 / 600
+        end
+        # and beyond a right axis, here with wide tick labels
+        pl = plot(10_000:10_000:50_000; label = "a", legend = :outerright, ymirror = true, ylabel = "right")
+        l = layout(pl)
+        @test l[:legend][:x] > l[:xaxis][:domain][2] + 55 / 600
+        @test l[:yaxis][:title][:standoff] == 2
+        pl = plot(1:5; label = "a", legend = :outerright)
+        plot!(twinx(pl), 10:10:50; label = "b", ylabel = "right")
+        @test layout(pl)[:yaxis2][:title][:standoff] == 2
+    end
+
     @testset "Annotations on a log axis (#2604)" begin
         pl = plot([1, 10, 100], [1, 10, 1000]; xscale = :log10, yscale = :log10, series_annotations = ["a", "b", "c"])
         annotate!(pl, 10, 100, "d")
@@ -525,6 +570,9 @@ Sys.isunix() && with(:plotly) do
         polar = polar_layout(plot(1:5; proj = :polar))
         @test !haskey(polar[:angularaxis], :tickvals)
         @test polar[:angularaxis][:showgrid] && polar[:radialaxis][:showgrid]
+
+        polar = polar_layout(plot(1:5; proj = :polar, ticks = (max = 0,)))
+        @test isempty(polar[:angularaxis][:tickvals])
 
         polar = polar_layout(plot(1:5; proj = :polar, xticks = [0, π / 2], yflip = true, showaxis = false))
         @test polar[:angularaxis][:ticktext] == ["0°", "90°"]

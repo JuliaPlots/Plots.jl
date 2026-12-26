@@ -586,6 +586,24 @@ gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, seri
 # the angle at which a polar subplot draws `θ`, counterclockwise from the right
 gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
 
+# GR applies a clip region only when clipping is switched on
+function gr_set_clip_region(region)
+    GR.setclip(0)
+    GR.setclipregion(region)
+    return GR.setclip(1)
+end
+
+# as on PythonPlot, a negative radius turns the point around, and one below the lower limit becomes `below`, so that
+# it is left out, or lies at the center with `below` set to that limit
+function gr_convert_to_polar(θ, r, lims, below = NaN)
+    rmin = first(lims)
+    if rmin ≥ 0
+        θ = @. ifelse(r < 0, θ + π, θ)
+        r = abs.(r)
+    end
+    return PlotsBase.convert_to_polar(θ, ifelse.(r .< rmin, below, r), lims)
+end
+
 function gr_polar_angle_ticks(sp)
     xaxis = sp[:xaxis]
     # degrees every 45°, unless the angle ticks are given or turned off
@@ -635,15 +653,13 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
 
+    color(axis) = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
+
     # draw angular grid
     if xaxis[:grid]
-        gr_set_line(
-            xaxis[:gridlinewidth],
-            xaxis[:gridstyle],
-            xaxis[:foreground_color_grid],
-            sp,
-        )
-        gr_set_transparency(xaxis[:foreground_color_grid], xaxis[:gridalpha])
+        c = color(xaxis)
+        gr_set_line(xaxis[:gridlinewidth], xaxis[:gridstyle], c, sp)
+        gr_set_transparency(c)
         for i in eachindex(θ)
             GR.polyline([sinf[i], 0], [cosf[i], 0])
         end
@@ -651,13 +667,9 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
 
     # draw radial grid
     if yaxis[:grid]
-        gr_set_line(
-            yaxis[:gridlinewidth],
-            yaxis[:gridstyle],
-            yaxis[:foreground_color_grid],
-            sp,
-        )
-        gr_set_transparency(yaxis[:foreground_color_grid], yaxis[:gridalpha])
+        c = color(yaxis)
+        gr_set_line(yaxis[:gridlinewidth], yaxis[:gridstyle], c, sp)
+        gr_set_transparency(c)
         for i in eachindex(rtick_values)
             r = (rtick_values[i] - rmin) / (rmax - rmin)
             (r ≤ 1 && r ≥ 0) && GR.drawarc(-r, r, -r, r, 0, 359)
@@ -1782,6 +1794,10 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
             gr_w3tondc(gr_point3d(sp, x, y, z)...)
         else
             x, y, val = locate_annotation(sp, ann...)
+            # a position given relative to the limits is left as it is
+            if ispolar(sp) && length(ann) == 3
+                x, y = PlotsBase.convert_to_polar(gr_polar_theta(sp, x), y, gr_y_axislims(sp))
+            end
             GR.wctondc(x, y)
         end
         gr_set_font(val.font, sp)
@@ -1904,7 +1920,8 @@ function gr_add_legend(sp, leg, viewport_area)
 
             if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
                 msz = max(first(series[:markersize]), 0)
-                msh = gr_get_markershape.(msh)
+                msh = _cycle(msh, 1)
+                msh isa Shape || (msh = gr_get_markershape(msh))
                 msw = max(first(series[:markerstrokewidth]), 0)
                 if sp[:legend_markersize] ≡ :auto
                     mfac = PlotsBase.legend_markersize(sp, series) / (msz + 0.5 * msw + 1.0e-20)
@@ -1915,7 +1932,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 # a key sized from the legend font follows the fonts
                 msz *= get_category_scaling(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
                 msw *= get_category_scaling(sp, :lines)
-                gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, _cycle(msh, 1))
+                gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, msh)
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))
@@ -2373,25 +2390,17 @@ end
 
 gr_draw_grid(sp, axis, segments, func = gr_polyline) =
 if axis[:grid]
-    gr_set_line(
-        axis[:gridlinewidth],
-        axis[:gridstyle],
-        axis[:foreground_color_grid],
-        sp,
-    )
-    gr_set_transparency(axis[:foreground_color_grid], axis[:gridalpha])
+    c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
+    gr_set_line(axis[:gridlinewidth], axis[:gridstyle], c, sp)
+    gr_set_transparency(c)
     func(coords(segments)...)
 end
 
 gr_draw_minorgrid(sp, axis, segments, func = gr_polyline) =
 if axis[:minorgrid]
-    gr_set_line(
-        axis[:minorgridlinewidth],
-        axis[:minorgridstyle],
-        axis[:foreground_color_minor_grid],
-        sp,
-    )
-    gr_set_transparency(axis[:foreground_color_minor_grid], axis[:minorgridalpha])
+    c = PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha])
+    gr_set_line(axis[:minorgridlinewidth], axis[:minorgridstyle], c, sp)
+    gr_set_transparency(c)
     func(coords(segments)...)
 end
 
@@ -2420,11 +2429,10 @@ gr_draw_ticks(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
     w = gr_axis_line_width(axis, :tick_line_width)
     if sp[:framestyle] in (:zerolines, :grid)
-        gr_set_line(w, :solid, axis[:foreground_color_grid], sp)
-        gr_set_transparency(
-            axis[:foreground_color_grid],
-            axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0,
-        )
+        α = axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0
+        c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], α)
+        gr_set_line(w, :solid, c, sp)
+        gr_set_transparency(c)
     else
         gr_set_line(w, :solid, axis[:foreground_color_axis], sp)
     end
@@ -2689,15 +2697,15 @@ function gr_add_series(sp, series)
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
         x = gr_polar_theta(sp, x)
-        if is_2tuple(frng)
-            (fx1, fy1), (fx2, fy2) = map(f -> PlotsBase.convert_to_polar(x, f, extrema_r), frng)
+        if frng ≢ nothing
+            fills = is_2tuple(frng) ? frng : (y, frng)
+            (fx1, fy1), (fx2, fy2) = map(f -> gr_convert_to_polar(x, f, extrema_r, first(extrema_r)), fills)
             frng, fillx = (fy1, fy2), (fx1, fx2)
-        elseif frng ≢ nothing
-            fx, frng = PlotsBase.convert_to_polar(x, frng, extrema_r)
-            fillx = (PlotsBase.convert_to_polar(x, y, extrema_r)[1], fx)
         end
-        x, y = PlotsBase.convert_to_polar(x, y, extrema_r)
+        x, y = gr_convert_to_polar(x, y, extrema_r)
     end
+    # cut off at the outer circle
+    ispolar(sp) && z ≡ nothing && gr_set_clip_region(GR.REGION_ELLIPSE)
 
     # add custom frame shapes to markershape?
     series_annotations_shapes!(series)
@@ -2754,6 +2762,8 @@ function gr_add_series(sp, series)
     elseif st ≡ :image
         gr_draw_image(series, x, y, z, clims)
     end
+
+    ispolar(sp) && z ≡ nothing && gr_set_clip_region(GR.REGION_RECTANGLE)
 
     # this is all we need to add the series_annotations text
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
@@ -2912,10 +2922,10 @@ end
 # span, where the edges added are out of sight. On a log axis it is cut in log space, where a value the axis can't
 # show lies below the limits, as GR drops such a point and the polygon loses its corner
 function gr_clip_polygon(x, y, sp)
-    scales = sp[:xaxis][:scale], sp[:yaxis][:scale]
-    ispolar(sp) && any(in(_log_scales), scales) && return x, y  # already turned into cartesian coordinates
+    # a polar shape is already turned into cartesian coordinates on the unit disk
+    scales = ispolar(sp) ? (:identity, :identity) : (sp[:xaxis][:scale], sp[:yaxis][:scale])
     (xlo, xhi), (ylo, yhi) = map((:x, :y), scales) do l, s
-        a = RecipesPipeline.scale_func(s).(axis_limits(sp, l))
+        a = ispolar(sp) ? (-1.0, 1.0) : RecipesPipeline.scale_func(s).(axis_limits(sp, l))
         a .+ (-1, 1) .* (a[2] - a[1])
     end
     scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
@@ -2943,7 +2953,8 @@ end
 function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
-        x, y = PlotsBase.convert_to_polar(gr_polar_theta(series[:subplot], x), y, gr_y_axislims(series[:subplot]))
+        lims = gr_y_axislims(series[:subplot])
+        x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims))
     end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
@@ -3275,13 +3286,12 @@ end
 function gr_draw_image(series, x, y, z, clims)
     x_min, x_max = ignorenan_extrema(x)
     y_min, y_max = ignorenan_extrema(y)
-    # GR.drawimage ignores the flip of an axis, so the image is placed and mirrored by hand
+    # GR.drawimage mirrors the pixels on a flipped x axis, but does not move the image, so it is placed by hand
     sp = series[:subplot]
     xlo, xhi, ylo, yhi = gr_xy_axislims(sp)
     x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - x_max, xlo + xhi - x_min) : (x_min, x_max)
     y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - y_min, ylo + yhi - y_max) : (y_max, y_min)
     colors = gr_color.(z)
-    sp[:xaxis][:flip] && (colors = reverse(colors; dims = 2))
     GR.drawimage(x1, x2, y1, y2, size(z)..., colors)
     return nothing
 end
@@ -3328,10 +3338,11 @@ for (mime, fmt) in (
         gr_print(io, $fmt, (plt,), gr_dpi_factor($fmt, plt))
 end
 
-# eps has 600 pixels per inch in GKS, at 72 the plot is as large as in the pdf
-gr_dpi_factor(fmt, plt) = fmt == "png" ? plt[:dpi] / DPI : fmt == "eps" ? 600 / 72 : 1
+# a pixel of `size` is 1/DPI inch, GKS has 72 of them per inch in a pdf and 600 in a ps or eps
+gr_dpi_factor(fmt, plt) =
+    fmt == "png" ? plt[:dpi] / DPI : fmt == "pdf" ? 72 / DPI : fmt in ("ps", "eps") ? 600 / DPI : 1
 
-PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts)
+PlotsBase._show_pages(io::IO, ::GRBackend, plts) = gr_print(io, "pdf", plts, gr_dpi_factor("pdf", first(plts)))
 
 function PlotsBase._display(plt::Plot{GRBackend})
     return if plt[:display_type] ≡ :inline
