@@ -765,6 +765,8 @@ end
         @test [s[:linecolor] for s in pl[3].series_list if s[:seriestype] ≡ :contour] == colors
         @test [s[:linecolor] for s in pl[1].series_list[1:2:end]] == colors
         @test [s[:linecolor] for s in pl[1].series_list[2:2:end]] == colors
+        pl = cornerplot(N; group = g, color = :red, seriestype = (:scatter, :density))
+        @test all(s -> s[:markercolor] == PlotsBase.plot_color(:red), filter(s -> s[:seriestype] ≡ :scatter, pl[3].series_list))
     end
 
     # `@df` names the panels of a vector of columns

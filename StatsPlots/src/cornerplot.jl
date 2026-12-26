@@ -130,9 +130,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             subplot := sp
             grid := false
             if density
-                bandwidth = get(plotattributes, :bandwidth, KernelDensity.default_bandwidth(sample))
-                kernel = get(plotattributes, :kernel, Normal)
-                d, at = violin_coords(sample; trim = true, wts = w, bandwidth, kernel)
+                d, at = violin_coords(sample; trim = true, wts = w)
                 seriestype := :path
                 linecolor --> color
                 idxfilter := nothing
@@ -185,7 +183,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                     if st ≡ :scatter
                         by_cor && (markercolor := grad[0.5 + 0.5C[i, j]])
                         # or the other series types of earlier groups would move a group on in the palette
-                        by_cor || group ≡ nothing || (markercolor --> i_group)
+                        length(types) > 1 && group ≢ nothing && (seriescolor --> i_group)
                         fillcolor --> fg
                         linecolor --> fg
                         smooth --> true
