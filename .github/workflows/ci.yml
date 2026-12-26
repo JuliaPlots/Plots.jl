@@ -55,6 +55,24 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # a pull request is checked out merged into `v2`, its first parent
+
+      - name: select the packages to test
+        id: select
+        run: |
+          packages="RecipesBase RecipesPipeline PlotThemes PlotsBase GraphRecipes StatsPlots Plots"
+          coverage=full
+          if [ "$GITHUB_EVENT_NAME" == "pull_request" ]; then
+            # no other package depends on these, so a pull request which changes nothing else only needs their tests
+            changed=$(git diff --name-only HEAD^1 -- ':!NEWS.md' | cut -d/ -f1 | sort -u | xargs)
+            if [[ "$changed" =~ ^((GraphRecipes|StatsPlots|Plots)( |$))+$ ]]; then
+              packages=$changed
+              coverage=partial
+            fi
+          fi
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
+          echo "coverage=$coverage" >> "$GITHUB_OUTPUT"
 
       - name: setup ubuntu dependencies
         if: startsWith(matrix.os, 'ubuntu')
@@ -109,15 +127,7 @@ jobs:
           echo ${cmd[@]}
           # count the lines of every package of the repo that a test runs, not only those of the package tested
           ${cmd[@]} -e 'using Pkg
-          Pkg.test([
-            "RecipesBase",
-            "RecipesPipeline",
-            "PlotThemes",
-            "PlotsBase",
-            "GraphRecipes",
-            "StatsPlots",
-            "Plots",
-          ]; coverage = "@" * pwd())'
+          Pkg.test(split("${{ steps.select.outputs.packages }}"); coverage = "@" * pwd())'
 
       - uses: julia-actions/julia-processcoverage@latest
         with:
@@ -126,4 +136,5 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+          flags: ${{ steps.select.outputs.coverage }}
           files: lcov.info

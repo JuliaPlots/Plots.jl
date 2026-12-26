@@ -640,6 +640,8 @@ more details.
     else
         2
     end
+    # two points would leave nothing of a self edge
+    nloop = curves || method in (:tree, :buchheim, :arcdiagram, :chorddiagram) ? nsegments : 50
 
     for (edge_num, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         edge_has_been_seen[(si, di)] += 1
@@ -863,7 +865,7 @@ more details.
                 t = range(0, stop = 1, length = 5)
                 A = hcat(xpts, ypts)
                 itp = scale(interpolate(A, BSpline(Cubic(Natural(OnGrid())))), t, 1:2)
-                tfine = range(0, stop = 1, length = nsegments)
+                tfine = range(0, stop = 1, length = nloop)
                 xpts, ypts = [itp(t, 1) for t in tfine], [itp(t, 2) for t in tfine]
             else
                 _, _, start_point1, start_point2 = nearest_intersection(
@@ -905,7 +907,7 @@ more details.
                 t = range(0, stop = 1, length = 5)
                 A = hcat(xpts, ypts)
                 itp = scale(interpolate(A, BSpline(Cubic(Natural(OnGrid())))), t, 1:2)
-                tfine = range(0, stop = 1, length = nsegments)
+                tfine = range(0, stop = 1, length = nloop)
                 xpts, ypts = [itp(t, 1) for t in tfine], [itp(t, 2) for t in tfine]
             end
             append!(xseg, xpts)
@@ -941,8 +943,8 @@ more details.
         append!(edges_list[4], l_wg[.!isnan.(l_wg)])
     end
 
-    # several edges between two nodes can bow out further than the limits set from the nodes
-    if curves && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram) &&
+    # several edges between two nodes, and self edges, can reach further than the limits set from the nodes
+    if (curves || any(source .== destiny)) && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram) &&
             !all(axis_buffer .< 0)
         for (key, v, user) in zip((:xlims, :ylims), edges_list, user_lims)
             (user || isempty(v)) && continue
