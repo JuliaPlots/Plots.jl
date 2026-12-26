@@ -226,6 +226,23 @@ end
     end
 end
 
+@testset "PythonPlot draws a filled or 3D contour with a single level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = 1:5
+        render(pl) = (sprint(show, MIME("image/png"), pl); pl)
+        # inside the data, and outside of it on either side
+        for (level, bounds) in ((5, [2, 5, 10]), (50, [2, 10, 10]), (-1, [2, 2, 10]))
+            pl = render(contourf(x, x, +; levels = [level]))
+            fill = pl.series_list[1][:serieshandle][end]
+            @test PythonPlot.pyconvert(Vector{Float64}, fill.levels) ≈ bounds
+            colors = [PythonPlot.pyconvert(Tuple, fill.to_rgba(v)) for v in (3, 9)]
+            @test (colors[1] == colors[2]) == (level != 5)
+        end
+        pl = render(plot(x, x, +; seriestype = :contour3d, levels = [5]))
+        @test PythonPlot.pyconvert(Tuple, pl[1].attr[:cbar_handle].ax.get_ylim()) == (2, 10)
+    end
+end
+
 @testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         θ = 0:0.1:2π
@@ -441,6 +458,25 @@ end
     end
 end
 
+@testset "PythonPlot draws no contour line where the data is flat at its minimum" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # the number of points of the line of each level
+        function points(z; kw...)
+            pl = contour(z; kw...)
+            PlotsBase.prepare_output(pl)
+            return [length(p.vertices) for p in pl[1].o.collections[0].get_paths()]
+        end
+        z = [max(i - 5, 0) for i in 1:10, j in 1:10]
+        for kw in ((;), (; levels = 4), (; fill = true))
+            n = points(z; kw...)
+            @test n[1] == 0 && any(>(0), n)
+        end
+        # given levels are drawn as they are
+        @test points(z; levels = [0, 2])[1] > 0
+        @test all(>(0), points([i - 5 for i in 1:10, j in 1:10]; levels = 3)[2:(end - 1)])
+    end
+end
+
 @testset "GR draws contour lines with their linealpha (#2228)" begin
     with(:gr) do
         x = range(-3, 3, length = 30)
@@ -543,6 +579,9 @@ end
         given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
         @test given != polar()
         @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a count divides the turn, and angles given in radians are labelled in degrees
+        @test polar(; xticks = (exact = 8,)) == polar() == polar(; xticks = range(0, 2π, 9))
+        @test polar(; xticks = (exact = 12,)) != polar()
         # a full turn lands on the first tick, which keeps its label
         @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
         @test polar(; xformatter = x -> "a") != polar()
@@ -553,6 +592,29 @@ end
         # no ticks, no spokes either
         @test polar(; xticks = :none) == polar(; xticks = :none, xgrid = false)
         @test polar(; xticks = :none) == polar(; xticks = :none, xformatter = :none)
+    end
+end
+
+@testset "GR flips the radius of a polar plot with `yflip`" begin
+    with(:gr) do
+        # without radial labels, a flipped plot looks like one of mirrored data
+        png(f, args...; kw...) = sprint(show, MIME("image/png"), f(args...; proj = :polar, yformatter = :none, kw...))
+        θ = 0:0.1:2π
+        r = θ ./ 7
+        lims = (; ylims = (1, 2), legend = false)
+        @test png(plot, θ, 1 .+ r; yflip = true, lims...) == png(plot, θ, 2 .- r; lims...)
+        @test png(plot, θ, 1 .+ r; fillrange = 1.5, yflip = true, lims...) == png(plot, θ, 2 .- r; fillrange = 1.5, lims...)
+        shape(r) = Shape([0, 1, 2], r)
+        @test png(plot, shape([1.2, 1.9, 1.4]); yflip = true, lims...) == png(plot, shape([1.8, 1.1, 1.6]); lims...)
+        φ, ρ = range(0, 2π, 9), 0:0.25:1
+        z = repeat(1:4, 1, 8)
+        cells = (; ylims = (0, 1), clims = (1, 4))
+        @test png(heatmap, φ, ρ, z; yflip = true, cells...) == png(heatmap, φ, ρ, reverse(z; dims = 1); cells...)
+        lines = (; ylims = (0, 1), clims = (0, 1), levels = [0.2, 0.8], colorbar = false)
+        @test png(contour, φ, ρ, (a, b) -> b; yflip = true, lines...) == png(contour, φ, ρ, (a, b) -> 1 - b; lines...)
+        # the radial labels are flipped too
+        labelled(; kw...) = sprint(show, MIME("image/png"), plot(θ, fill(0.5, length(θ)); proj = :polar, ylims = (0, 1), kw...))
+        @test labelled(; yflip = true) != labelled()
     end
 end
 
@@ -832,6 +894,43 @@ end
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)
         @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (5, 7)
+    end
+end
+
+@testset "An interpolated heatmap takes a matrix alpha" begin
+    z, a = [1.0 2 3; 4 5 6], [1.0 0.8 0.6; 0.4 0.3 0.2]
+    with(:gr) do
+        png(; kw...) = sprint(show, MIME("image/png"), heatmap(z; interpolate = true, kw...))
+        @test png(; fillalpha = a) != png()
+        # a matrix of one value looks as that value does, apart from the colorbar
+        @test png(; fillalpha = fill(0.4, 2, 3), colorbar = false) == png(; fillalpha = 0.4, colorbar = false)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(z; interpolate = true, fillalpha = a)
+        show(IOBuffer(), MIME("image/png"), pl)
+        alpha = PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_alpha())
+        @test size(alpha) == (5, 7)
+        @test alpha[2, 2] == 1 && alpha[4, 6] == 0.2
+    end
+end
+
+@testset "A heatmap with descending coordinates has each value at its own" begin
+    z, a = [1.0 2 3; 4 5 6], [0.1 0.2 0.3; 0.4 0.5 0.6]
+    with(:gr) do
+        pl = heatmap([4, 2, 1], 2:-1:1, z; fillalpha = a)
+        series = pl[1][1]
+        @test series[:x] == [1, 2, 4] && series[:y] == 1:2
+        @test series[:z].surf == [6 5 4; 3 2 1]
+        @test series[:fillalpha] == [0.6 0.5 0.4; 0.3 0.2 0.1]
+        @test xlims(pl) == (0.5, 5) && ylims(pl) == (0.5, 2.5)
+        png_data(x, y, z; kw...) = sprint(show, MIME("image/png"), heatmap(x, y, z; kw...))
+        for interpolate in (false, true)
+            @test png_data(3:-1:1, 2:-1:1, z; interpolate) == png_data(1:3, 1:2, [6 5 4; 3 2 1]; interpolate)
+        end
+        # as edges of the cells, and as dates
+        @test png_data(4:-1:1, 3:-1:1, z) == png_data(1:4, 1:3, [6 5 4; 3 2 1])
+        days = Date(2020, 1, 1):Day(1):Date(2020, 1, 3)
+        @test png_data(reverse(days), 1:2, z) == png_data(days, 1:2, [3 2 1; 6 5 4])
     end
 end
 
@@ -1300,6 +1399,17 @@ end
     end
 end
 
+@testset "UnicodePlots draws plot_xlabel and plot_ylabel next to a layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = plot(plot(1:2), plot(1:2); plot_title = "TTT", plot_xlabel = "XXX", plot_ylabel = "YYY")
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        @test contains(first(lines), "YYY") && contains(first(lines), "TTT")
+        @test contains(last(lines), "XXX")
+        @test count("┌", join(lines)) == 2  # no frame around the labels
+        @test allequal(length, lines)
+    end
+end
+
 @testset "UnicodePlots refuses a nested layout" begin
     haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
         @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
@@ -1648,6 +1758,20 @@ end
         # the right and top ends hold the labels `10`
         @test wide[3] > narrow[3]
         @test wide[2] > narrow[2]
+    end
+end
+
+@testset "GR draws a long tick label next to the edge of the figure whole" begin
+    with(:gr) do
+        png(ticks...; labels = ["a rather long tick label"]) = sprint(
+            show, MIME("image/png"),
+            plot(1:100; xlims = (0, 103), xticks = (collect(ticks), labels), tick_direction = :none, grid = false)
+        )
+        # a label cut off by the edge is pushed inwards, so both of these end up in the same place
+        @test png(99) == png(100)
+        # unless that would run into its neighbor
+        labels = fill("a rather long tick label", 2)
+        @test png(75, 99; labels) != png(75, 100; labels)
     end
 end
 @testset "GR draws several scripts and symbols in a text (#3936)" begin
@@ -2317,6 +2441,48 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "contour labels scale with the fonts" begin
+    z = [x + y for x in 1:10, y in 1:10]
+    labelled(; kw...) = contour(1:10, 1:10, z; contour_labels = true, kw...)
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        tex(; kw...) = (pl = labelled(; kw...); PlotsBase.prepare_output(pl); sprint(PGFPlotsX.print_tex, pl.o.the_plot))
+        @test !occursin("contour label style", tex())
+        for kw in ((scaling = (fonts = 2,),), (thickness_scaling = 2,))
+            @test occursin(r"contour label style=\{\s*every node/\.append style=\{\s*scale=\{2", tex(; kw...))
+        end
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        contours(; kw...) = only(PlotsBase.plotly_series(labelled(; kw...)))[:contours]
+        @test !haskey(contours(), :labelfont)
+        @test contours(scaling = (fonts = 2,))[:labelfont][:size] == 24
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function fontsize(; kw...)
+            pl = labelled(; kw...)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Float64, pl[1].o.texts[0].get_fontsize())
+        end
+        @test fontsize(scaling = (fonts = 2,)) == fontsize(thickness_scaling = 2) == 2fontsize()
+    end
+end
+
+@testset "PythonPlot colorbar spans a plot with a numeric aspect ratio" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        bounds(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+        for side in (:right, :left, :top, :bottom), ratio in (0.5, 2)
+            pl = heatmap(reshape(1:16, 4, 4); aspect_ratio = ratio, colorbar = side)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            plot_area, bar = bounds(pl[1].o), bounds(pl[1].attr[:cbar_ax])
+            # position and length along the bar, then the gap to the plot
+            i, j = side in (:right, :left) ? (2, 1) : (1, 2)
+            @test all(isapprox.(bar[[i, i + 2]], plot_area[[i, i + 2]]; atol = 1.0e-6))
+            gap = max(bar[j] - plot_area[j] - plot_area[j + 2], plot_area[j] - bar[j] - bar[j + 2])
+            @test 0 < gap < 0.1
+        end
     end
 end
 
