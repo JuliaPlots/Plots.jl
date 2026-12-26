@@ -733,6 +733,36 @@ end
     end
 end
 
+@testset "`cornerplot` with `diagonal` and `upper`" begin
+    M = randn(StableRNG(1), 200, 3)
+    types(sp) = first(sp.series_list)[:seriestype]
+    with(:gr) do
+        pl = cornerplot(M; diagonal = true, seriestype = :density, upper = :scatter, label = ["a", "b", "c"])
+        @test length(pl.subplots) == 9
+        @test types.(pl.subplots[[1, 2, 4, 5]]) == [:shape, :scatter, :contour, :shape]
+        @test pl[2][1][:x] == M[:, 2] && pl[2][1][:y] == M[:, 1]
+        # the histograms keep their own counts, the pairs of a row share the values
+        @test ylims(pl[4]) == ylims(pl[6]) != ylims(pl[5])
+        @test xlims(pl[2]) == xlims(pl[5]) == xlims(pl[8])
+        @test [sp[:xaxis][:guide] for sp in pl.subplots[7:9]] == ["a", "b", "c"]
+
+        pl = cornerplot(M; diagonal = true, compact = true, upper = :histogram2d)
+        @test types.(pl.subplots) == [:shape, :scatter, :shape, :scatter, :scatter, :shape]
+        @test ylims(pl[4]) == ylims(pl[5]) != ylims(pl[6])
+
+        # the quantile lines keep the axis of the last diagonal panel
+        for compact in (false, true)
+            pl = cornerplot(M; diagonal = true, compact, quantiles = 3, label = ["a", "b", "c"])
+            axis = pl.subplots[end][:xaxis]
+            @test axis[:guide] == "c" && axis[:formatter] ≡ :auto
+        end
+
+        # `upper` works with the histograms along the edges too
+        pl = cornerplot(M[:, 1:2]; upper = :histogram2d)
+        @test types(pl[4]) == :heatmap && types(pl[6]) == :scatter
+    end
+end
+
 @testset "corrplot / cornerplot" begin
     M = randn(StableRNG(1337), 1_000, 4)
     @. M[:, 2] += 0.8sqrt(abs(M[:, 1])) - 0.5M[:, 3] + 5

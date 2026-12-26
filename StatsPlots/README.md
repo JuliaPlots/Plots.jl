@@ -212,6 +212,13 @@ leaves out the regression line.
 cornerplot(M, seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84], smooth = false)
 ```
 
+`diagonal = true` puts the histograms or densities on the diagonal instead, and `upper` sets what the panels above
+it show:
+
+```julia
+cornerplot(M, diagonal = true, density = true, seriestype = :density, upper = :scatter, markercolor = :black)
+```
+
 ---
 
 ## boxplot, dotplot, and violin
