@@ -428,6 +428,19 @@ end
         @test ylims(side[3]) == ylims(side[2])
     end
 
+    # the limits of the edge densities follow their `bandwidth` and `kernel`
+    with(:gr) do
+        g = repeat(["a", "b"], 512)
+        for kw in ((bandwidth = 0.05,), (kernel = StatsPlots.Uniform,), (group = g, bandwidth = [0.05 0.5]))
+            edges = marginalkde(x, y; kw...)
+            for (sp, key) in ((1, :y), (3, :x))
+                peak = maximum(maximum(filter(isfinite, s[key])) for s in edges[sp].series_list)
+                limit = (key ≡ :y ? ylims : xlims)(edges[sp])[2]
+                @test limit ≈ 1.1 * peak rtol = 0.02
+            end
+        end
+    end
+
     # github.com/JuliaPlots/Plots.jl/issues/5310
     with(:gr) do
         g = repeat(["b", "a"], 512)
