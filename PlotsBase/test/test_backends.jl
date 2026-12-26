@@ -852,6 +852,26 @@ end
     end
 end
 
+@testset "A heatmap with descending coordinates has each value at its own" begin
+    z, a = [1.0 2 3; 4 5 6], [0.1 0.2 0.3; 0.4 0.5 0.6]
+    with(:gr) do
+        pl = heatmap([4, 2, 1], 2:-1:1, z; fillalpha = a)
+        series = pl[1][1]
+        @test series[:x] == [1, 2, 4] && series[:y] == 1:2
+        @test series[:z].surf == [6 5 4; 3 2 1]
+        @test series[:fillalpha] == [0.6 0.5 0.4; 0.3 0.2 0.1]
+        @test xlims(pl) == (0.5, 5) && ylims(pl) == (0.5, 2.5)
+        png_data(x, y, z; kw...) = sprint(show, MIME("image/png"), heatmap(x, y, z; kw...))
+        for interpolate in (false, true)
+            @test png_data(3:-1:1, 2:-1:1, z; interpolate) == png_data(1:3, 1:2, [6 5 4; 3 2 1]; interpolate)
+        end
+        # as edges of the cells, and as dates
+        @test png_data(4:-1:1, 3:-1:1, z) == png_data(1:4, 1:3, [6 5 4; 3 2 1])
+        days = Date(2020, 1, 1):Day(1):Date(2020, 1, 3)
+        @test png_data(reverse(days), 1:2, z) == png_data(days, 1:2, [3 2 1; 6 5 4])
+    end
+end
+
 @testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))

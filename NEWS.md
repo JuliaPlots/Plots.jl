@@ -343,6 +343,8 @@
 - GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
   `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
   default size, now 432 by 288, and ps files tiny (#3788)
+- A `heatmap` with descending `x` or `y`, as `4:-1:1`, draws each value at its own coordinate, where it was blank or
+  drawn in the wrong cells
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
