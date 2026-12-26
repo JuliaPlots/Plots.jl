@@ -1807,7 +1807,10 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     if RecipesPipeline.is3d(sp)
         expand_padding!(padding, _py_bbox_axis(ax, :z), plotbb)
         if haskey(sp.attr, :cbar_ax)
-            sp.attr[:cbar_bbox] = _py_bbox(sp.attr[:cbar_handle].ax)
+            bb = sp.attr[:cbar_bbox] = _py_bbox(sp.attr[:cbar_handle].ax)
+            # the colorbar stands between the plot area and an outer legend on the right
+            beside = _py_cbar_beside(sp, legbb)
+            ispos(beside) && (padding[3] = max(padding[3], 2width(bb) + 4mm + beside))
         end
     end
 
@@ -1887,6 +1890,15 @@ function _py_outer_legend_anchor(sp, side)
     else
         left(pa) + 0.5width(pa), bottom(bb) - sp[:bottom_margin], "lower center"
     end
+end
+
+# how far an outer legend on the right moves a 3D colorbar towards the plot area
+function _py_cbar_beside(sp, legbb)
+    _py_outer_legend_side(sp) ≡ :right && ispos(width(legbb)) || return 0mm
+    cax = sp.attr[:cbar_handle].ax
+    bar = _py_bbox(cax)
+    # the tick labels have the width of the bar, a title reaches further
+    return width(legbb) + max(0mm, right(_py_bbox_axis(cax, :y)) - right(bar) - width(bar))
 end
 
 function _py_add_legend(plt::Plot, sp::Subplot, ax)
@@ -2083,8 +2095,9 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
             else
                 h * height(sp.bbox)
             end
+            beside = pyisnone(leg) ? 0mm : _py_cbar_beside(sp, _py_bbox(leg))
             cb_bbox = BoundingBox(
-                right(sp.bbox) - 2width(bb) - 2pad,  # x0
+                right(sp.bbox) - 2width(bb) - 2pad - beside,  # x0
                 top(sp.bbox) + 0.5(height(sp.bbox) - cb_height),  # y0, vertically centered
                 cb_width,  # width
                 cb_height,  # height
