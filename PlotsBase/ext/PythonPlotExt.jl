@@ -988,8 +988,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             handle.get_paths()[0] = mpl.path.Path(numpy.empty((0, 2)))
         end
         # `extend3d` puts another collection in place of the contour set
-        st ≡ :contour3d && haskey(series[:extra_kwargs], :rasterized) &&
+        if st ≡ :contour3d && extrakw[:extend3d] && haskey(series[:extra_kwargs], :rasterized)
             ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])
+        end
         # labels at given positions wait for `_update_plot_object`
         DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
             _py_clabel(series, handle)
@@ -1135,8 +1136,13 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     if haskey(series[:extra_kwargs], :rasterized)
-        # `setp` goes into the lists that `plot` returns
-        mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
+        # matplotlib warns that it ignores the flag of a contour set, and rasterizes the set all the same
+        warnings = PythonCall.pyimport("warnings")
+        PythonCall.pywith(warnings.catch_warnings()) do _
+            warnings.filterwarnings("ignore"; message = "Rasterization of .*ContourSet")
+            # `setp` goes into the lists that `plot` returns
+            mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
+        end
     end
     return
 end

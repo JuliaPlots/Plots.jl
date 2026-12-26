@@ -345,6 +345,8 @@
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- PythonPlot backend: `contour` and `contour3d` with `rasterized = true` are rasterized without a warning, where
+  matplotlib warned that it ignores the rasterization
 - Plotly backend: a y guide stays by its tick labels beside `plot_ylabel` or a colorbar, and a colorbar and an outer
   legend on the right go beyond a right y axis, such as that of `twinx`, and the legend beyond the colorbar, where
   they were drawn over one another. A colorbar of a `twinx` subplot alone has its room next to the plot area

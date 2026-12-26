@@ -227,6 +227,26 @@ end
     end
 end
 
+@testset "PythonPlot rasterizes contours without a warning" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        warnings = PythonPlot.pyimport("warnings")
+        recorder = warnings.catch_warnings(record = true)
+        caught = recorder.__enter__()
+        try
+            warnings.simplefilter("always")
+            z = [i^2 + j^2 for i in -4:4, j in -4:4]
+            svg(f; kw...) = sprint(show, MIME("image/svg+xml"), f(z; colorbar = false, kw...))
+            for f in (contour, contour3d), kw in ((;), (fill = true,), (levels = [10],), (fill = true, levels = [10]))
+                @test occursin("<image", svg(f; rasterized = true, kw...))
+                @test !occursin("<image", svg(f; rasterized = false, kw...))
+            end
+            @test !any(w -> occursin("Rasterization", string(w.message)), caught)
+        finally
+            recorder.__exit__(nothing, nothing, nothing)
+        end
+    end
+end
+
 @testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(3, 3); foreground_color = :red)
