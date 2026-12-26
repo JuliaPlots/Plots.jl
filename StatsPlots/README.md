@@ -438,7 +438,7 @@ R = kmeans(X, 3)
 D = pairwise(Euclidean(), X, dims = 2)
 s, a = silhouettes(R, D), assignments(R)
 o = sortperm(collect(zip(a, -s)))  # by cluster, the largest silhouette first
-bar(s[o]; group = a[o], permute = (:x, :y), linewidth = 0, xflip = true, legend = :bottomright)
+bar(s[o]; group = a[o], bar_width = 1, linewidth = 0, permute = (:x, :y), xflip = true, legend = :bottomright)
 ```
 
 ## Dendrograms
