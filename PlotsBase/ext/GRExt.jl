@@ -653,15 +653,13 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
 
+    color(axis) = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
+
     # draw angular grid
     if xaxis[:grid]
-        gr_set_line(
-            xaxis[:gridlinewidth],
-            xaxis[:gridstyle],
-            xaxis[:foreground_color_grid],
-            sp,
-        )
-        gr_set_transparency(xaxis[:foreground_color_grid], xaxis[:gridalpha])
+        c = color(xaxis)
+        gr_set_line(xaxis[:gridlinewidth], xaxis[:gridstyle], c, sp)
+        gr_set_transparency(c)
         for i in eachindex(θ)
             GR.polyline([sinf[i], 0], [cosf[i], 0])
         end
@@ -669,13 +667,9 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
 
     # draw radial grid
     if yaxis[:grid]
-        gr_set_line(
-            yaxis[:gridlinewidth],
-            yaxis[:gridstyle],
-            yaxis[:foreground_color_grid],
-            sp,
-        )
-        gr_set_transparency(yaxis[:foreground_color_grid], yaxis[:gridalpha])
+        c = color(yaxis)
+        gr_set_line(yaxis[:gridlinewidth], yaxis[:gridstyle], c, sp)
+        gr_set_transparency(c)
         for i in eachindex(rtick_values)
             r = (rtick_values[i] - rmin) / (rmax - rmin)
             (r ≤ 1 && r ≥ 0) && GR.drawarc(-r, r, -r, r, 0, 359)
@@ -1101,11 +1095,29 @@ function gr_colorbar_info(sp::Subplot)
     return maximum(first.(gr_text_size.(clims))), clims
 end
 
+# from the far side of a colorbar to the far end of its tick labels
+function gr_cbar_labels_extent(sp)
+    _has_ticks(sp[:colorbar_ticks]) || return 0.0
+    GR.savestate()
+    gr_set_font(colorbartickfont(sp), sp)
+    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
+    GR.restorestate()
+    return 0.01 + l
+end
+
+# `colorbar_title_distance = :auto` keeps the title at this distance unless the tick labels reach it
+gr_cbar_default_title_offset() = 0.1 - gr_cbar_width[]
+
+function gr_cbar_title_offset(sp, title)
+    distance = isempty(title.str) ? :auto : gr_extra_distance(sp, :colorbar_title_distance)
+    distance ≡ :auto || return gr_cbar_offset(sp) + distance / gr_unit(sp)
+    return max(gr_cbar_default_title_offset(), gr_cbar_offset(sp) + gr_cbar_labels_extent(sp) + 0.005)
+end
+
 # from the plot area to the colorbar title, shifted by the extra thickness requested
 # through `colorbar_width` or `colorbar_height`
 function gr_cbar_title_dist(sp, vp, title)
-    distance = isempty(title.str) ? :auto : gr_extra_distance(sp, :colorbar_title_distance)
-    offset = distance ≡ :auto ? 0.1 - gr_cbar_width[] : gr_cbar_offset(sp) + distance / gr_unit(sp)
+    offset = gr_cbar_title_offset(sp, title)
     thickness = gr_cbar_thickness(sp, gr_cbar_horizontal(sp) ? height(vp) : width(vp))
     return offset + thickness + gr_side_axes_width(sp, gr_cbar_side(sp))
 end
@@ -1136,9 +1148,7 @@ function gr_cbar_extent(sp, vp)
     extent = gr_cbar_reserved_width(sp, across)
     GR.savestate()
     if _has_ticks(sp[:colorbar_ticks])
-        gr_set_font(colorbartickfont(sp), sp)
-        l = (horizontal ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
-        extent = max(extent, gr_cbar_offset(sp) + gr_cbar_thickness(sp, across) + 0.01 + l)
+        extent = max(extent, gr_cbar_offset(sp) + gr_cbar_thickness(sp, across) + gr_cbar_labels_extent(sp))
     end
     title = gr_colorbar_title(sp)
     if !isempty(title.str)
@@ -1658,16 +1668,17 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
     if !isempty(title.str)
         if distance ≡ :auto
             cbar_padding[] += 4mm
+            if hascolorbar(sp) && gr_cbar_title_offset(sp, title) > gr_cbar_default_title_offset()
+                gr_set_font(title.font, sp)
+                h = last(gr_text_size(title.str, title.font.rotation))
+                colorbar_space = gr_cbar_labels_extent(sp) + 0.005 + h - 4mm / unit
+            end
         elseif hascolorbar(sp)
             gr_set_font(title.font, sp)
             colorbar_space = distance / unit + last(gr_text_size(title.str, title.font.rotation))
         end
     end
-    if hascolorbar(sp) && _has_ticks(sp[:colorbar_ticks])
-        gr_set_font(colorbartickfont(sp), sp)
-        l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
-        colorbar_space = max(colorbar_space, 0.01 + l)
-    end
+    hascolorbar(sp) && (colorbar_space = max(colorbar_space, gr_cbar_labels_extent(sp)))
     cbar_padding[] += max(0, colorbar_space - gr_cbar_label_space[]) * unit
 
     return sp.minpad = (padding.left[], padding.top[], padding.right[], padding.bottom[])
@@ -2396,25 +2407,17 @@ end
 
 gr_draw_grid(sp, axis, segments, func = gr_polyline) =
 if axis[:grid]
-    gr_set_line(
-        axis[:gridlinewidth],
-        axis[:gridstyle],
-        axis[:foreground_color_grid],
-        sp,
-    )
-    gr_set_transparency(axis[:foreground_color_grid], axis[:gridalpha])
+    c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
+    gr_set_line(axis[:gridlinewidth], axis[:gridstyle], c, sp)
+    gr_set_transparency(c)
     func(coords(segments)...)
 end
 
 gr_draw_minorgrid(sp, axis, segments, func = gr_polyline) =
 if axis[:minorgrid]
-    gr_set_line(
-        axis[:minorgridlinewidth],
-        axis[:minorgridstyle],
-        axis[:foreground_color_minor_grid],
-        sp,
-    )
-    gr_set_transparency(axis[:foreground_color_minor_grid], axis[:minorgridalpha])
+    c = PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha])
+    gr_set_line(axis[:minorgridlinewidth], axis[:minorgridstyle], c, sp)
+    gr_set_transparency(c)
     func(coords(segments)...)
 end
 
@@ -2443,11 +2446,10 @@ gr_draw_ticks(sp, axis, segments, func = gr_polyline) =
 if axis[:showaxis]
     w = gr_axis_line_width(axis, :tick_line_width)
     if sp[:framestyle] in (:zerolines, :grid)
-        gr_set_line(w, :solid, axis[:foreground_color_grid], sp)
-        gr_set_transparency(
-            axis[:foreground_color_grid],
-            axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0,
-        )
+        α = axis[:tick_direction] ≡ :out ? axis[:gridalpha] : 0
+        c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], α)
+        gr_set_line(w, :solid, c, sp)
+        gr_set_transparency(c)
     else
         gr_set_line(w, :solid, axis[:foreground_color_axis], sp)
     end
@@ -3232,9 +3234,9 @@ function gr_draw_heatmap(series, x, y, z, clims)
         PlotsBase.is_uniformly_spaced(x) &&
         PlotsBase.is_uniformly_spaced(y)
     cell_alpha = uniform ? PlotsBase.heatmap_alpha(series, z; transposed = true) : nothing
-    if !ispolar(series) && x isa AbstractVector
+    if x isa AbstractVector
         # only the cells within the axis limits are drawn, so nothing relies on clipping
-        xr = gr_visible_cells(x, gr_x_axislims(sp)...)
+        xr = ispolar(series) ? (1:(length(x) - 1)) : gr_visible_cells(x, gr_x_axislims(sp)...)
         yr = gr_visible_cells(y, gr_y_axislims(sp)...)
         (isempty(xr) || isempty(yr)) && return nothing
         x, y = x[first(xr):(last(xr) + 1)], y[first(yr):(last(yr) + 1)]
@@ -3273,11 +3275,10 @@ function gr_draw_heatmap(series, x, y, z, clims)
             isnan(_z[i]) && (rgba[i] = bg_rgba)
         end
         if ispolar(series)
-            y[1] < 0 && @maxlog_warn "'y[1] < 0' (rmin) is not yet supported."
-            rad_max = gr_y_axislims(sp)[2]
-            GR.setwindow(-rad_max, rad_max, -rad_max, rad_max)  # square ar
+            rmin, rmax = gr_y_axislims(sp)
+            GR.setwindow(rmin - rmax, rmax - rmin, rmin - rmax, rmax - rmin)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
-            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), y, w, h, rgba)
+            GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), clamp.(y, rmin, rmax) .- rmin, w, h, rgba)
         elseif x isa AbstractMatrix  # a curvilinear grid, with the corners of each cell
             GR.setfillintstyle(GR.INTSTYLE_SOLID)
             GR.setlinetype(GR.LINETYPE_SOLID)
