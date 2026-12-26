@@ -1111,6 +1111,19 @@ end
     end
 end
 
+@testset "PGFPlotsX leaves a hole in contours at NaNs" begin
+    with(:pgfplotsx) do
+        z = [NaN 2 3; 2 3 4; 3 4 5]
+        for f in (contour, contourf, contour3d)
+            pl = f(z; levels = 1)
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test opts["unbounded coords"] == "jump"
+            # the level halfway between the finite extrema
+            f ≡ contourf || @test occursin(r"\s3\.5\s", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+end
+
 @testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
     with(:pgfplotsx) do
         x = range(-2, 2, 10)
