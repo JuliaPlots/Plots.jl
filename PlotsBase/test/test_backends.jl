@@ -187,12 +187,42 @@ end
     end
 end
 
+@testset "PythonPlot draws a rasterized series as an image in vector files (#4667)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        z = [sin(i / 5) * cos(j / 5) for i in 1:50, j in 1:50]
+        for f in (surface, wireframe, heatmap, contourf, contour3d, scatter, plot)
+            @test !occursin("<image", svg(f(z[:, 1:3]; colorbar = false)))
+            @test occursin("<image", svg(f(z[:, 1:3]; colorbar = false, rasterized = true)))
+        end
+        full = svg(surface(z; xlabel = "label"))
+        small = svg(surface(z; xlabel = "label", extra_kwargs = :series, rasterized = true))
+        @test 3length(small) < length(full)
+        @test occursin("<!-- label -->", small)
+    end
+end
+
 @testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(3, 3); foreground_color = :red)
         PlotsBase.prepare_output(pl)
         outline = pl[1].attr[:cbar_handle].outline.get_edgecolor()
         @test PythonPlot.pyconvert(Vector{Float64}, outline) == [1, 0, 0, 1]
+    end
+end
+
+@testset "PythonPlot draws a colorbar of a single contour level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = -2:0.5:2
+        # inside the data, on a log scale, and outside of the data on either side
+        for (level, scale) in ((2, :identity), (2, :log10), (100, :identity), (-1, :identity))
+            pl = contour(x, x, (x, y) -> x^2 + y^2 + 1; levels = [level], colorbar_scale = scale)
+            sprint(show, MIME("image/png"), pl)
+            cbar = pl[1].attr[:cbar_handle]
+            @test PythonPlot.pyconvert(Tuple, cbar.ax.get_ylim()) == (1, 9)
+            marks = [PythonPlot.pyconvert(Float64, l.get_ydata()[0]) for l in cbar.ax.lines]
+            @test marks == (level == 2 ? [2] : [])
+        end
     end
 end
 
@@ -246,6 +276,30 @@ end
         colors = PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
         @test size(colors, 1) == 16 && !allequal(eachrow(colors))
         @test show(IOBuffer(), MIME("image/png"), heatmap(["a" "b"; "b" "c"])) ≡ nothing
+    end
+end
+
+@testset "PythonPlot colors fills and legend keys on a log colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        gray = cgrad([:black, :white])
+        kw = (colorbar_scale = :log10, clims = (1, 100), fillcolor = gray, label = "a")
+        red(c) = PythonPlot.pyconvert(Float64, c[0])
+        key(pl) = only(pl[1].o.get_legend().legend_handles)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+
+        pl = drawn(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 10, kw...))
+        @test red(only(pl[1].o.patches).get_facecolor()) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2, [1, 1]; fillrange = 0, fill_z = [10, 10], linecolor = :red, kw...))
+        @test red(only(pl[1][1][:serieshandle][end].get_facecolor())) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = [(1, 2, 3)], fill_z = [10], kw...))
+        @test red(only(only(pl[1][1][:serieshandle]).get_facecolor())) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2; line_z = [10, 10], linecolor = gray, kw...))
+        @test red(key(pl).get_color()) ≈ 0.5 atol = 0.01
     end
 end
 
@@ -1777,6 +1831,33 @@ end
         alphas = [alpha[m[1]] for m in eachmatch(r"/(GS\d+) gs", String(take!(content)))]
         # 6 vertical and 6 horizontal grid lines
         @test count(a -> isapprox(a, 0.25; atol = 0.01), alphas) ≥ 12
+    end
+end
+
+@testset "the grid is opaque over an opaque background (#4940)" begin
+    opacities(s) = sort!(unique(m[1] for m in eachmatch(r"stroke-opacity:([\d.]+)", s)))
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        @test opacities(svg(plot(1:3; minorgrid = true))) == ["1"]
+        @test "0.1" in opacities(svg(plot(1:3; background_color = :transparent)))
+        @test "0.1" in opacities(svg(heatmap(rand(3, 3))))
+        @test opacities(svg(plot(0:0.1:2π, sin; proj = :polar, minorgrid = true))) == ["1"]
+    end
+    with(:pythonplot) do
+        pl = plot(1:3)
+        png(pl, tempname())
+        line = pl[1].o.xaxis.get_gridlines()[0]
+        @test PythonPlot.pyconvert(Float64, line.get_alpha()) == 1
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_color())[1:3] ≈ fill(0.9, 3)
+    end
+    with(:pgfplotsx) do
+        tex = String(repr("application/x-tex", plot(1:3; minorgrid = true)))
+        grids = [m[1] for m in eachmatch(r"grid style=\{color=\{[^}]*\}, draw opacity=\{([\d.]+)\}", tex)]
+        @test length(grids) == 4 && all(==("1.0"), grids)
+    end
+    Sys.isunix() && with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(1:3))
+        @test layout[:xaxis][:gridcolor] == "rgba(230, 230, 230, 1.000)"
     end
 end
 

@@ -240,7 +240,7 @@ const _pythonplot_scales = [:identity, :ln, :log2, :log10]
 # github.com/stevengj/PythonPlot.jl
 
 PlotsBase.is_marker_supported(::PythonPlotBackend, shape::Shape) = true  # COV_EXCL_LINE
-PlotsBase.is_extra_kwarg_supported(::PythonPlotBackend, k) = k in (:mincnt, :edgecolors)
+PlotsBase.is_extra_kwarg_supported(::PythonPlotBackend, k) = k in (:mincnt, :edgecolors, :rasterized)
 
 _py_handle_surface(v) = v
 _py_handle_surface(z::Surface) = z.surf
@@ -781,7 +781,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             i, rng = segment.attr_index, segment.range
             if length(rng) > 1
                 lc = get_linecolor(series, clims, i, cbar_scale)
-                fc = get_fillcolor(series, clims, i)
+                fc = get_fillcolor(series, clims, i, cbar_scale)
                 la = get_linealpha(series, i)
                 fa = get_fillalpha(series, i)
                 ls = get_linestyle(series, i)
@@ -900,7 +900,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             polygons;
             linewidths,
             edgecolors,
-            facecolors = _py_color(map(i -> single_color(get_fillcolor(flat, clims, i)), eachindex(polygons))),
+            facecolors = _py_color(map(i -> single_color(get_fillcolor(flat, clims, i, cbar_scale)), eachindex(polygons))),
             zorder,
             alpha,
         ) |>
@@ -953,6 +953,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         if st ≡ :contour && !isvector(levels) && PythonCall.pyconvert(Float64, handle.levels[0]) == ignorenan_minimum(z)
             handle.get_paths()[0] = mpl.path.Path(numpy.empty((0, 2)))
         end
+        # `extend3d` puts another collection in place of the contour set
+        st ≡ :contour3d && haskey(series[:extra_kwargs], :rasterized) &&
+            ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])
         # labels at given positions wait for `_update_plot_object`
         DataSeries.has_contour_labels(series) && series[:contour_label_positions] ≡ nothing &&
             _py_clabel(series, handle)
@@ -1060,7 +1063,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             end
 
             la = get_linealpha(series, i)
-            fc = get_fillcolor(series, clims, i)
+            fc = get_fillcolor(series, clims, i, cbar_scale)
             fa = get_fillalpha(series, i)
             fs = get_fillstyle(series, i)
             has_fs = !isnothing(fs)
@@ -1085,6 +1088,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
         pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
         _py_add_annotations(sp, pos..., PlotText(str, fnt))
+    end
+
+    if haskey(series[:extra_kwargs], :rasterized)
+        # `setp` goes into the lists that `plot` returns
+        mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
     end
     return
 end
@@ -1187,7 +1195,7 @@ function _py_set_axis_colors(sp, ax, a::Axis)
     return if hasproperty(ax, axis_sym)
         tickcolor =
             sp[:framestyle] ∈ (:zerolines, :grid) ?
-            _py_color(plot_color(a[:foreground_color_grid], a[:gridalpha])) :
+            _py_color(PlotsBase.grid_color(sp, a[:foreground_color_grid], a[:gridalpha])) :
             _py_color(a[:foreground_color_axis])
         ax.tick_params(
             axis = string(a[:letter]),
@@ -1278,6 +1286,9 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             slist = series_list(sp)
             cbar_series = slist[findfirst(hascolorbar, slist)]
             kw = KW()
+            # matplotlib fails on the colorbar of a single contour level, so that one spans the `clims`
+            lone_level = cbar_series[:seriestype] ≡ :contour &&
+                length(cbar_series[:serieshandle][end].levels) == 1
             handle =
             if !isempty(sp[:zaxis][:discrete_values]) &&
                     cbar_series[:seriestype] ≡ :heatmap
@@ -1287,7 +1298,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 kw[:values] = sp[:zaxis][:continuous_values]
                 kw[:boundaries] = vcat(0, kw[:values] .+ 0.5)
                 cbar_series[:serieshandle][end]
-            elseif any(
+            elseif lone_level || any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
                 cmin, cmax = _py_clims(get_clims(sp))
@@ -1296,9 +1307,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 else
                     mpl.colors.LogNorm(vmin = cmin, vmax = cmax)
                 end
-                cmap = nothing
+                # blank behind the line of a level, as matplotlib draws it for more levels
+                cmap = lone_level ? mpl.colors.ListedColormap(PythonPlot.pylist(["none"])) : nothing
                 for func in (_py_linecolormap, _py_fillcolormap, _py_markercolormap)
-                    (cmap = func(cbar_series)) ≡ nothing || break
+                    cmap ≡ nothing || break
+                    cmap = func(cbar_series)
                 end
                 c_map = mpl.cm.ScalarMappable(; cmap, norm)
                 c_map.set_array(PythonPlot.pylist([]))
@@ -1346,6 +1359,16 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
                 # the tick labels face away from the plot area
                 fig.colorbar(handle; orientation, cax, ticklocation = string(pos), kw...)
+            end
+            if lone_level
+                cs = cbar_series[:serieshandle][end]
+                level = PythonCall.pyconvert(Float64, cs.levels[0])
+                lo, hi = _py_clims(get_clims(sp))
+                if lo ≤ level ≤ hi
+                    # not `add_lines`, which misplaces the line on a log scale
+                    mark = sp[:colorbar] in (:top, :bottom) ? cbar.ax.axvline : cbar.ax.axhline
+                    mark(level; color = cs.to_rgba(cs.cvalues, cs.alpha)[0], linewidth = cs.get_linewidths()[0])
+                end
             end
 
             cbar.set_label(
@@ -1569,12 +1592,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end |> pyaxis.label.set_rotation
 
             if axis[:grid] && has_major_ticks
+                c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
                 pyaxis.grid(
                     true,
-                    color = _py_color(axis[:foreground_color_grid]),
+                    color = _py_color(c),
                     linestyle = _py_linestyle(:line, axis[:gridstyle]),
                     linewidth = _py_scale(plt, :lines, axis[:gridlinewidth]),
-                    alpha = axis[:gridalpha],
+                    alpha = alpha(c),
                 )
                 ax.set_axisbelow(true)
             else
@@ -1603,13 +1627,14 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",
-                color = _py_color(axis[:foreground_color_grid]),
+                color = _py_color(c),
                 linestyle = _py_linestyle(:line, axis[:minorgridstyle]),
                 linewidth = _py_scale(plt, :lines, axis[:minorgridlinewidth]),
-                alpha = axis[:minorgridalpha],
+                alpha = alpha(c),
             )
 
             _py_set_axis_colors(sp, ax, axis)
@@ -1874,11 +1899,12 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     nseries = 0
     for series in PlotsBase.legend_series_list(sp)
         clims = get_clims(series[:subplot], series)
+        cbar_scale = series[:subplot][:colorbar_scale]
         nseries += 1
         # add a line/marker and a label
         if series[:seriestype] ≡ :shape || series[:fillrange] ≢ nothing
-            lc = get_linecolor(series, clims)
-            fc = get_fillcolor(series, clims)
+            lc = get_linecolor(series, clims, 1, cbar_scale)
+            fc = get_fillcolor(series, clims, 1, cbar_scale)
             la = get_linealpha(series)
             fa = get_fillalpha(series)
             ls = get_linestyle(series)
@@ -1920,7 +1946,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             # a path whose markers are a series of their own, as steps or `markevery`, keeps them in its key
             marker = _py_marker(_cycle(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
             mc = _py_color(
-                single_color(get_markercolor(series, clims, 1, series[:subplot][:colorbar_scale])),
+                single_color(get_markercolor(series, clims, 1, cbar_scale)),
                 get_markeralpha(series),
             )
             # `scatter` draws a marker without fill, as `:x` or `:vline`, in the marker color, `Line2D` in its edge color
@@ -1931,7 +1957,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 color = _py_color(
                     single_color(
                         series[:seriestype] ≡ :contour ? PlotsBase.contour_key_color(series, clims) :
-                            get_linecolor(series, clims)
+                            get_linecolor(series, clims, 1, cbar_scale)
                     ),
                     get_linealpha(series),
                 ),
