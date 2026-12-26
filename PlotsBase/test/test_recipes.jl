@@ -422,6 +422,11 @@ end
         s = contour3d([1 2 3; 2 3 4; 3 4 NaN]; levels = 1)[1][1]
         @test unique(filter(!isnan, s[:z])) == [2.5]
         @test any(isnan, s[:x])
+        # on a grid of matrices `x` and `y` each point of a line has the value of its level
+        X = [a + b / 2 for b in 0:2, a in 0:3]
+        Y = [b for b in 0:2, a in 0:3]
+        s = contour3d(X, Y, X + 10Y; levels = [5])[1][1]
+        @test !isempty(s[:x]) && s[:x] + 10s[:y] ≈ s[:z]
     end
 end
 
