@@ -211,6 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a `surface` takes a `fill_z` with a value for each face, as PythonPlot does, where it threw a
+  `MethodError`, or ignored it on a curvilinear grid
 - The colorbar of a `surface` with `fill_z` spans `fill_z` on GR, PythonPlot and Plotly, where it spanned `z` too, so
   that GR drew nearly one color and the colorbar of PythonPlot did not match its colors
 - GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`
