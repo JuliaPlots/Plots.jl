@@ -431,6 +431,25 @@ cd(joinpath(@__DIR__, "..", "..", "assets", "GraphRecipes")) do
     end
 end
 
+@testset "curved edges between the same nodes" begin
+    with(:gr) do
+        paths(pl) = filter(s -> s[:seriestype] ≡ :path, pl.series_list)
+
+        pl = graphplot([1, 2], [2, 1]; x = [0.0, 0.0], y = [0.0, 1.0])
+        left, right = sort(paths(pl); by = s -> sum(s[:x]))
+        @test maximum(left[:x]) < 0.01 && minimum(left[:x]) < -0.04
+        @test minimum(right[:x]) > -0.01 && maximum(right[:x]) > 0.04
+
+        kw = (x = [0.0, 1.0], y = [0.0, 0.0], curvature_scalar = 0.08)
+        pl = graphplot(fill(1, 5), fill(2, 5); kw...)
+        lowest = minimum(s -> minimum(s[:y]), paths(pl))
+        @test PlotsBase.ylims(pl[1])[1] < lowest
+
+        pl = graphplot(fill(1, 5), fill(2, 5); ylims = (-0.1, 0.1), kw...)
+        @test PlotsBase.ylims(pl[1]) == (-0.1, 0.1)
+    end
+end
+
 @testset "graph inputs and self edges on circles" begin
     @test GraphRecipes.get_source_destiny_weight([0 1; 2 0]) == ([1, 2], [2, 1], [1, 2])
     @test GraphRecipes.get_adjacency_list([0 1; 1 0]) == [[2], Int[]]  # one edge, undirected
