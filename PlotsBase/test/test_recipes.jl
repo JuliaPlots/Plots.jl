@@ -332,6 +332,7 @@ end
         @test all(PlotsBase.ylims(pl[1]) .≈ limits[2])
         leader = pl[1].series_list[2]
         @test length(pl[1].series_list) == 3
+        @test all(pl[2][a][:flip] == pl[1][a][:flip] for a in (:xaxis, :yaxis))
         # where a point is in the plot area, from its left and from its top
         function place(v, letter)
             f = PlotsBase.RecipesPipeline.scale_func(pl[1][Symbol(letter, :axis)][:scale])
@@ -408,6 +409,11 @@ end
         @test_nowarn png(pl, tempname() * ".png")
     end
     @test surface(x, x, f)[1][1][:seriestype] ≡ :surface
+    # so it does at the points of a grid given as matrices
+    X, Y = [xi for yi in x, xi in x], [yi for yi in x, xi in x]
+    for plt in (surface, contour)
+        @test plt(X, Y, f)[1][1][:z].surf == z
+    end
 end
 
 @testset "contour3d draws its lines at the height of their level" begin
@@ -422,6 +428,11 @@ end
         s = contour3d([1 2 3; 2 3 4; 3 4 NaN]; levels = 1)[1][1]
         @test unique(filter(!isnan, s[:z])) == [2.5]
         @test any(isnan, s[:x])
+        # on a grid of matrices `x` and `y` each point of a line has the value of its level
+        X = [a + b / 2 for b in 0:2, a in 0:3]
+        Y = [b for b in 0:2, a in 0:3]
+        s = contour3d(X, Y, X + 10Y; levels = [5])[1][1]
+        @test !isempty(s[:x]) && s[:x] + 10s[:y] ≈ s[:z]
     end
 end
 

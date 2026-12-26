@@ -204,6 +204,8 @@ function contour_levels(series::Series, clims)
     zmin, zmax = clims
     levels = series[:levels]
     if levels isa Integer
+        # data with no finite value has no range to spread them over
+        isfinite(zmin) && isfinite(zmax) || ((zmin, zmax) = (0.0, 1.0))
         levels = range(zmin, stop = zmax, length = levels + 2)
         isfilledcontour(series) || (levels = levels[2:(end - 1)])
     end

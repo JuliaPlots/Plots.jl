@@ -9,6 +9,19 @@ Sys.isunix() && with(:plotly) do
         @test !haskey(PlotsBase.plotly_series(pl)[1], :zmax)
     end
 
+    @testset "an aspect ratio narrows linked axes too (#1407)" begin
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        side(axis, size) = size * (last(axis[:domain]) - first(axis[:domain]))
+        # square limits, so without a colorbar `spy` is as wide as it is high, at the default size of 600x400
+        l = layout(plot(spy(rand(10, 10); colorbar = false), plot(2:6); link = :x, layout = (2, 1)))
+        @test side(l[:xaxis1], 600) ≈ side(l[:yaxis1], 400)
+        @test l[:yaxis1][:scaleanchor] == "x"
+        l = layout(plot(plot(2:6), spy(rand(10, 10); colorbar = false); link = :y, layout = (1, 2)))
+        @test side(l[:xaxis2], 600) ≈ side(l[:yaxis1], 400)
+        # the y axis is written by the line, it keeps the ratio of `spy`
+        @test l[:yaxis1][:scaleanchor] == "x2"
+    end
+
     @testset "Shape outlines (#4603)" begin
         for width in (0, 2)
             pl = histogram(
@@ -734,6 +747,17 @@ Sys.isunix() && with(:plotly) do
         for kw in ((; fill_z = 1:3, fillrange = 0), (; line_z = 1:3))
             marker = last(PlotsBase.plotly_series(plot(1:3; kw...)))[:marker]
             @test marker[:showscale] && (marker[:cmin], marker[:cmax]) == (1, 3)
+        end
+    end
+
+    @testset "lighting = false (#4790)" begin
+        unlit = Dict(:ambient => 1, :diffuse => 0, :specular => 0, :fresnel => 0)
+        mesh(; kw...) = only(PlotsBase.plotly_series(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; kw...)))
+        surf(; kw...) = only(PlotsBase.plotly_series(surface(rand(3, 3); kw...)))
+        for trace in (surf, mesh)
+            @test !haskey(trace(), :lighting)
+            @test trace(lighting = false)[:lighting] == unlit
+            @test trace(lighting = Dict(:ambient => 0.5))[:lighting] == Dict(:ambient => 0.5)
         end
     end
 
