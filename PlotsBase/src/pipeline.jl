@@ -227,7 +227,7 @@ function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
 end
 
 # merged, so that a later series or call keeps what an earlier one gave
-_merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], extra)
+_merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], Dict(pairs(extra)))
 
 # with no series to go through, as in `plot!(pl; kw...)`
 function _extra_kwargs_without_series!(plt::Plot, plotattributes::AKW, given::Bool)
