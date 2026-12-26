@@ -636,7 +636,8 @@ more details.
     else
         2
     end
-    nloop = curves ? nsegments : 50  # two points would leave nothing of a self edge
+    # two points would leave nothing of a self edge
+    nloop = curves || method in (:tree, :buchheim, :arcdiagram, :chorddiagram) ? nsegments : 50
 
     for (edge_num, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         edge_has_been_seen[(si, di)] += 1
