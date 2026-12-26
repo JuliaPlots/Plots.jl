@@ -191,6 +191,18 @@ end
         @test length(p[1][:annotations]) == 2
     end
 
+    @testset "straight self edges are loops" begin
+        for nodeshape in (:circle, :rect)
+            pl = graphplot([1 1; 0 0]; curves = false, nodeshape, self_edge_size = 0.5)
+            loop = first(s for s in pl[1].series_list if s[:x][1] != s[:x][end])
+            x, y = loop[:x], loop[:y]
+            reach = maximum(hypot.(x .- x[1], y .- y[1]))
+            @test reach > 2hypot(x[end] - x[1], y[end] - y[1])
+            @test all(PlotsBase.xlims(pl)[1] .< x .< PlotsBase.xlims(pl)[2])
+            @test all(PlotsBase.ylims(pl)[1] .< y .< PlotsBase.ylims(pl)[2])
+        end
+    end
+
     @testset "5354" begin
         g = SimpleGraph(3)
         add_edge!(g, 1, 2)
