@@ -21,6 +21,30 @@ PlotsBase._plots_theme_defaults()
     default()
 end
 
+@userplot RecipeDefaultPlot
+@recipe function f(::RecipeDefaultPlot; factor::Real = 1)
+    linewidth --> 7
+    factor .* [1, 2, 3]
+end
+
+@testset "a default of a recipe keyword" begin
+    y(pl) = pl[1][1][:y]
+    @test_throws ErrorException default(factor = 2)
+    default(; check = false, factor = 2, linewidth = 3)
+    @test default(:linewidth) == 3  # an attribute is set as without `check`
+    @test y(recipedefaultplot()) == [2, 4, 6]
+    @test y(recipedefaultplot(factor = 5)) == [5, 10, 15]
+    pl = @test_nowarn plot(1:3)  # other plots do not get it
+    @test !haskey(pl[1][1][:extra_kwargs], :factor)
+    default(; check = false, factor = "a")
+    @test_throws TypeError recipedefaultplot()
+    default()
+    @test y(recipedefaultplot()) == [1, 2, 3]
+    default(; check = false, factor = 2)
+    theme(:default)
+    @test y(recipedefaultplot()) == [1, 2, 3]
+end
+
 @testset "a row given to default" begin
     # one value per series or subplot, as when given to the plot, github.com/JuliaPlots/Plots.jl/issues/3496
     default(label = ["a" "b"], markersize = [2 6], title = ["A" "B"], xlims = [(0, 1) (0, 2)])

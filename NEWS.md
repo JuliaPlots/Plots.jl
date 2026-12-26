@@ -12,6 +12,8 @@
 - `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
   `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
   (#5525)
+- `default(; check = false, key = value)` stores the value of a keyword which only recipes know, for every recipe
+  which declares it, where `default` could not set it (#3380)
 - `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
   `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
   there was no search and these were unknown attributes (#676)

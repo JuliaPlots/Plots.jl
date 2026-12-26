@@ -210,6 +210,16 @@ end
 plot(LineFit(1:10, (1:10) .+ randn(10)))
 ```
 
+#### Defaults for recipe keywords
+
+`default` errors on a keyword which is not an attribute, to catch typos. With `check = false` it stores it as the
+value of that keyword for every recipe which declares it, until `default()` or a call to `theme`.
+A keyword given to `plot` still wins.
+
+```julia
+default(; check = false, markersize_factor = 2)  # a keyword of a recipe, as in `f(x; markersize_factor = 1)`
+```
+
 ---
 
 ### Type Recipes
