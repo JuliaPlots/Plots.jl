@@ -407,6 +407,7 @@
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
   gradient.
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- GR backend: a polar plot with a log radius places it by its log, where it drew the radius linearly under log labels
 - `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)

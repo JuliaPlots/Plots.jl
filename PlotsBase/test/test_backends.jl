@@ -1079,6 +1079,34 @@ end
     end
 end
 
+@testset "GR places the radii of a polar plot by their log on a log axis" begin
+    with(:gr) do
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        θ = range(0, 1.5π, 4)
+        # a plot of whole decades looks like the linear plot of their exponents
+        function same(f, r, exponents; kw...)
+            pl(r, lims, ticks; kw...) =
+                f(r; proj = :polar, ylims = lims, yticks = (ticks, ["a", "b", "c"]), colorbar = false, kw...)
+            return png(pl(r, (1, 100), [1, 10, 100]; yscale = :log10, kw...)) == png(pl(exponents, (0, 2), [0, 1, 2]; kw...))
+        end
+        for st in (:path, :scatter, :shape)
+            @test same((r; kw...) -> plot(θ, r; seriestype = st, kw...), [1, 10, 100, 10], [0, 1, 2, 1])
+        end
+        # radii below the lower limit, and 0, are left out
+        @test same((r; kw...) -> scatter(θ, r; kw...), [0.5, 10, 0, 100], [NaN, 1, NaN, 2])
+        line(r; kw...) = plot(θ, r; kw...)
+        @test same(line, [10, 100, 10, 100], [1, 2, 1, 2]; fillrange = 0)
+        note(r; kw...) = plot(θ, r; annotations = (1.0, last(r), "note"), kw...)
+        @test same(note, [1, 10, 100, 10], [0, 1, 2, 1])
+        z = [i + j for i in 1:3, j in 1:4]
+        for yflip in (false, true)
+            @test same((r; kw...) -> heatmap(θ, r, z; kw...), [1, 10, 100], [0, 1, 2]; yflip)
+            @test same((r; kw...) -> contour(θ, r, z; kw...), [1, 10, 100], [0, 1, 2]; yflip)
+            @test same(line, [1, 10, 100, 10], [0, 1, 2, 1]; yflip)
+        end
+    end
+end
+
 @testset "GR shows step markers in the legend (#4928)" begin
     with(:gr) do
         for st in (:steppre, :stepmid, :steppost)
