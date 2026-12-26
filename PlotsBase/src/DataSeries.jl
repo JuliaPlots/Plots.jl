@@ -139,11 +139,11 @@ for comp in (:line, :fill, :marker)
                 isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_cycle(c, i))
             else
                 grad = Commons.get_gradient(c)
-                z isa AbstractArray && !checkbounds(Bool, z, i) && throw(
+                if z isa AbstractArray && !checkbounds(Bool, z, i)
                     ArgumentError(
-                        "`$($(QuoteNode(comp_z)))` has $(length(z)) values, too few to color segment $i",
-                    ),
-                )
+                        "`$($(QuoteNode(comp_z)))` has $(length(z)) values, too few to color segment $i"
+                    ) |> throw
+                end
                 if s ≡ :identity
                     get(grad, z[i], (cmin, cmax))
                 else
