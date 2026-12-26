@@ -22,7 +22,8 @@
   grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
 - `@df` names the axes of a new plot after the columns, as `@df t scatter(:a, :b)` or `@df t violin(:g, :v)`, where
   they had no labels. It does so for a plot with one subplot, of a call whose two or three arguments are all single
-  columns, and not for `plot!`. Labels given, as with `xlabel`, win (#5284)
+  columns, and not for `plot!` or series types whose axes show something else, as `histogram`. Labels given, as with
+  `xlabel`, win (#5284)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)

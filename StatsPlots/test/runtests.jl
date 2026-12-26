@@ -1345,6 +1345,16 @@ end
             @test guides(pl) == ("", "")
         end
 
+        # series types whose axes show something else than the two columns
+        for pl in (
+                (@df t histogram(:a, :b)), (@df t plot(:a, :b; st = :hist)), (@df t stephist(:a, :b)),
+                (@df t vline(:a, :b)), (@df t cdensity(:a, :b)), (@df t ecdfplot(:a, :b)),
+                (@df t gantt(:g, :a, :b)),
+            )
+            @test guides(pl) == ("", "")
+        end
+        @test guides(@df t plot(:a, :b; seriestype = :scatter)) == ("a", "b")
+
         # `plot!` leaves the axes as they are, as do calls with several subplots
         @test guides((plot(t.a, t.b); @df t plot!(:a, :c))) == ("", "")
         pl = @df t scatter(:a, :b)

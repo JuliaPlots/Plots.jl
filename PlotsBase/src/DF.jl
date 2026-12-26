@@ -20,7 +20,8 @@ for strings and symbols respectively.
 `x` can be either a plot command or a block of plot commands.
 
 A new plot with one subplot, of a call whose two or three arguments are all single columns, has
-its axes named after them, unless the axes already have labels, as with `xlabel`.
+its axes named after them, unless the axes already have labels, as with `xlabel`, or show
+something else, as those of a `histogram`.
 """
 macro df(d, x)
     return esc(Expr(:call, df_helper(x), d))
@@ -190,6 +191,20 @@ compute_name(names, i) = reshape([compute_name(names, ii) for ii in i], 1, :)
 # the column names, arguments and keywords of the running `@df` call, for its plot to name its axes before it is shown
 const AXIS_NAMES = ScopedValue{Any}(((), (), (;)))
 
+# series types and recipes whose axes do not show their first two arguments as `x` and `y`
+const OTHER_AXES = (
+    :histogram, :barhist, :stephist, :scatterhist, :ea_histogram, :groupedhist, :ecdf, :ecdfplot, :cdensity,
+    :hline, :vline, :hspan, :vspan, :gantt,
+)
+
+function shows_arguments(f, kwargs)
+    st = f isa Function ? Symbol(rstrip(string(nameof(f)), '!')) : :path
+    for (k, v) in pairs(kwargs)
+        get(Commons._keyAliases, k, k) ≡ :seriestype && (st = v)
+    end
+    return get(Commons._typeAliases, st, st) ∉ OTHER_AXES
+end
+
 """
     add_label(axisnames, argnames, f, args...; kwargs...)
 
@@ -206,6 +221,7 @@ function add_label(axisnames, argnames, f, args...; kwargs...)
     grouped = any(k -> get(Commons._keyAliases, k, k) ≡ :group, keys(kwargs))
     argnames = map(n -> n isa Tuple ? (grouped ? "" : only(n)) : n, argnames)
     i = findlast(t -> isa(t, Expr) || isa(t, AbstractArray), argnames)
+    shows_arguments(f, kwargs) || (axisnames = ())
     return with(AXIS_NAMES => (axisnames, args, kwargs)) do
         try
             if i ≡ nothing
