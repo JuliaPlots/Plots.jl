@@ -7,7 +7,7 @@
 
 # this should catch unhandled "series recipes" and error with a nice message
 @recipe f(::Type{V}, x, y, z) where {V <: Val} = error(
-    "The backend must not support the series type $V, and there isn't a series recipe defined.",
+    "The series type $V is not natively supported by the backend (`is_seriestype_supported` is false for it), and no series recipe is defined for it.",
 )
 
 """

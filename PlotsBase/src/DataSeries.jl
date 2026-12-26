@@ -28,6 +28,7 @@ import ..PlotUtils
 using ..PlotsBase: DefaultsDict, RecipesPipeline, KW
 using ..RecipesBase: @recipe
 using ..Commons
+using ..Dates
 
 mutable struct Series
     plotattributes::DefaultsDict
@@ -138,6 +139,11 @@ for comp in (:line, :fill, :marker)
                 isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_cycle(c, i))
             else
                 grad = Commons.get_gradient(c)
+                if z isa AbstractArray && !checkbounds(Bool, z, i)
+                    ArgumentError(
+                        "`$($(QuoteNode(comp_z)))` has $(length(z)) values, too few to color segment $i"
+                    ) |> throw
+                end
                 if s ≡ :identity
                     get(grad, z[i], (cmin, cmax))
                 else
@@ -196,13 +202,22 @@ function contour_levels(series::Series, clims)
     zmin, zmax = clims
     levels = series[:levels]
     if levels isa Integer
+        # data with no finite value has no range to spread them over
+        isfinite(zmin) && isfinite(zmax) || ((zmin, zmax) = (0.0, 1.0))
         levels = range(zmin, stop = zmax, length = levels + 2)
         isfilledcontour(series) || (levels = levels[2:(end - 1)])
     end
     return levels
 end
 
-has_contour_labels(series::Series) = (l = series[:contour_labels]) isa Union{Function, AbstractVector} || l == true
+function has_contour_labels(series::Series)
+    labels = series[:contour_labels]
+    return labels isa Union{Function, AbstractVector} || labels == true || series[:contour_label_positions] ≢ nothing
+end
+
+# a position given like the data, as the number its axis has it at
+coordinate_value(axis, x) = x
+coordinate_value(axis, x::Union{Dates.TimeType, Dates.Period}) = Dates.value(x)
 
 # the texts `contour_labels` gives for `levels`, or `nothing` to label them with their values
 function contour_label_texts(series::Series, levels)
@@ -224,6 +239,12 @@ end
 Commons.get_size(series::Series) = Commons.get_size(series.plotattributes[:subplot])
 Commons.get_thickness_scaling(series::Series) =
     Commons.get_thickness_scaling(series.plotattributes[:subplot])
+# shapes sized to hold their annotations follow the fonts
+function Commons.get_category_scaling(series::Series, category::Symbol)
+    anns = series.plotattributes[:series_annotations]
+    category ≡ :markers && anns ≢ nothing && anns.baseshape ≢ nothing && (category = :fonts)
+    return Commons.get_category_scaling(series.plotattributes[:subplot], category)
+end
 
 # -------------------------------------------------------
 struct SeriesSegment

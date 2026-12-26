@@ -22,6 +22,7 @@ This package is a drop-in replacement for Plots.jl that contains many statistica
     - [boxplot](https://en.wikipedia.org/wiki/Box_plot)
     - [dotplot](https://en.wikipedia.org/wiki/Dot_plot_(statistics))
     - [violin](https://en.wikipedia.org/wiki/Violin_plot)
+    - [gantt](https://en.wikipedia.org/wiki/Gantt_chart)
     - marginalhist
     - corrplot/cornerplot
     - [andrewsplot](https://en.wikipedia.org/wiki/Andrews_plot)
@@ -163,7 +164,7 @@ marginalkde(x, x+y)
 
 
 ## corrplot and cornerplot
-This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
+This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`, or a single color, as `markercolor = :black`, to color all points alike. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
 
 ```julia
 gr(size = (600, 500))
@@ -204,6 +205,22 @@ cornerplot(M, compact=true)
 
 ![](https://user-images.githubusercontent.com/8429802/51600140-9bc02500-1f01-11e9-87e3-746ae4daccbb.png)
 
+
+`density = true` draws densities instead of the histograms and `quantiles` marks quantiles on them. The panels of
+a pair show `seriestype`: `:scatter` (default), `:density`, `:histogram2d` or a tuple of them, and `smooth = false`
+leaves out the regression line.
+
+```julia
+cornerplot(M, seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84], smooth = false)
+```
+
+`diagonal = true` puts the histograms or densities on the diagonal instead, and `upper` sets what the panels above
+it show:
+
+```julia
+cornerplot(M, diagonal = true, density = true, seriestype = :density, upper = :scatter, markercolor = :black)
+```
+
 ---
 
 ## boxplot, dotplot, and violin
@@ -236,6 +253,14 @@ each time the plot is recreated. `mode = :none` keeps the dots along the center.
 
 ![violin2](https://user-images.githubusercontent.com/16589944/98538618-52ce9180-228b-11eb-83d2-6d7b7c89fd52.png)
 
+A raincloud plot is a half violin, a narrow box plot and a dot plot on the other side, here turned on their side with `permute`:
+
+```julia
+@df singers violin(string.(:VoicePart), :Height, side=:right, linewidth=0, permute=(:x, :y), legend=false)
+@df singers boxplot!(string.(:VoicePart), :Height, bar_width=0.15, fillalpha=0.75, outliers=false, permute=(:x, :y))
+@df singers dotplot!(string.(:VoicePart), :Height, side=:left, mode=:uniform, bar_width=0.6, marker=(2, 0.6, stroke(0)), permute=(:x, :y))
+```
+
 ---
 
 ## Equal-area histograms
@@ -255,6 +280,21 @@ ea_histogram(a, bins = :scott, fillalpha = 0.4)
 
 ---
 
+## ECDF
+
+`ecdfplot` draws the empirical cumulative distribution function of a sample. Given a distribution as a second argument,
+it also draws its CDF and a pointwise 95% band for samples of this size: at each point, the ECDF of such a sample lies
+in the band with a probability of at least 95%, so the whole curve leaves it more often than that. `difference = true`
+plots the ECDF minus the CDF instead, and `band` sets the probability, or removes the band with `false`.
+
+```julia
+using Distributions
+ecdfplot(rand(Uniform(), 100), Uniform(), difference = true, label = "Uniform(0, 1)")
+ecdfplot!(rand(Beta(1, 1.3), 100), Uniform(), difference = true, band = false, label = "Beta(1, 1.3)")
+```
+
+---
+
 ## AndrewsPlot
 
 AndrewsPlots are a way to visualize structure in high-dimensional data by depicting each
@@ -270,6 +310,19 @@ iris = dataset("datasets", "iris")
 ![iris_andrews_curve](https://user-images.githubusercontent.com/1159782/46241166-c392e800-c368-11e8-93de-125c6eb38b52.png)
 
 ---
+
+## gantt
+
+One horizontal bar from `start` to `stop` for each task, the first one at the top. `start` and `stop` are dates,
+datetimes or numbers, and `stop` can also be the duration of each task. A repeated name adds a bar to its row, and
+`group` colors the bars. `x` keywords, such as `xlabel`, act on the axis of the names, `y` keywords on that of the dates.
+
+```julia
+using StatsPlots, Dates
+tasks = ["design", "build", "test"]
+gantt(tasks, Date.(2021, [1, 4, 9]), Date.(2021, [5, 10, 12]))
+gantt(tasks, Date.(2021, [1, 4, 9]), Month.([4, 6, 3]), group = ["ann", "bob", "ann"])
+```
 
 ## ErrorLine
 The ErrorLine function shows error distributions for lines plots in a variety of styles.
@@ -306,6 +359,15 @@ bar!(dist, func=cdf, alpha=0.3)
 ```
 
 ![](https://cloud.githubusercontent.com/assets/933338/16718720/729b6fea-46f0-11e6-9bff-fdf2541ce305.png)
+
+A mixture is drawn as its components, each scaled by its weight, or as a whole with `components=false`:
+
+```julia
+mix = MixtureModel([Normal(0, 1), Normal(4, 2)], [0.2, 0.8])
+histogram(rand(mix, 10_000), normalize=true, linewidth=0, label="data")
+plot!(mix, linewidth=2)
+plot!(mix, components=false, linewidth=2, label="mixture")
+```
 
 ### Quantile-Quantile plots
 

@@ -16,6 +16,9 @@ concurrency:
 jobs:
   build:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'documentation') }}
+    concurrency:  # every merge into `v2` runs, but one after the other
+      group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+      queue: max
     permissions:
       actions: write
       contents: write

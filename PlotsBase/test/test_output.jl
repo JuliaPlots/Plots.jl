@@ -52,6 +52,27 @@ with(:gr) do
     end
 end
 
+@testset "GR writes pdf, eps and ps at the true size (#3788)" begin
+    with(:gr) do
+        # 100 pixels, 72 points per inch
+        pl = plot(1:3; size = (600, 400))
+        for save in (PlotsBase.eps, PlotsBase.ps)
+            io = IOBuffer()
+            save(pl, io)
+            s = String(take!(io))
+            @test startswith(s, "%!PS")
+            box = parse.(Int, split(match(r"%%BoundingBox: (.*)", s)[1]))
+            @test box[3:4] - box[1:2] == [432, 288]
+        end
+        page(s) = match(r"/MediaBox \[ *0 +0 +(\d+) +(\d+)", s).captures
+        fn = tempname() * ".pdf"
+        savefig(pl, fn)
+        @test page(read(fn, String)) == ["432", "288"]
+        savefig([pl, pl], fn)
+        @test page(read(fn, String)) == ["432", "288"]
+    end
+end
+
 with(:unicodeplots) do
     @test_save :txt
     UnicodePlots = PlotsBase.get_backend_module(:UnicodePlots)[1].UnicodePlots
@@ -152,6 +173,22 @@ end
     end
 end
 
+@testset "PlotlyJS plot fills its window" begin
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        ext = PlotsBase.get_backend_module(:PlotlyJS)[1]
+        pl = plot(1:2; size = (300, 200))
+        PlotsBase.prepare_output(pl)
+        layout_size(; kw...) = get.(Ref(ext.plotlyjs_syncplot(pl; kw...).plot.layout.fields), (:width, :height), nothing)
+        @test layout_size(responsive = true) == (nothing, nothing)
+        @test layout_size() == (300, 200)
+        @test ext.shows_in_window()
+        # a display above the one of PlotlyJS takes the plot instead, as in VS Code
+        pushdisplay(TextDisplay(devnull))
+        @test !ext.shows_in_window()
+        popdisplay()
+    end
+end
+
 @testset "plotly autoscale with lines and spans" begin
     with(:plotly) do
         layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.Plotly.plotly_layout(pl))
@@ -239,4 +276,22 @@ end
 @testset "a backend without `_display` warns" begin
     pl = with(() -> plot(1:3), :gr)
     @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
+end
+
+struct ShownPlots <: AbstractDisplay
+    plots::Vector{Any}
+end
+Base.display(d::ShownPlots, plt::PlotsBase.Plot) = push!(d.plots, plt)
+
+@testset "`show = :inline` displays the plot without IJulia (#4494)" begin
+    d = ShownPlots([])
+    pushdisplay(d)
+    try
+        for show in (:inline, :ijulia)
+            pl = plot(1:3; show)
+            @test pop!(d.plots) === pl
+        end
+    finally
+        popdisplay(d)
+    end
 end

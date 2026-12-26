@@ -87,6 +87,70 @@ end
     @test PlotsBase.get_ticks(p3[1], p3[1][:xaxis])[2] == string.('A':'Z')
 end
 
+@testset "Number of ticks as a named tuple" begin
+    xticks_(x, ticks; kw...) = PlotsBase.get_ticks(plot(x, eachindex(x); xticks = ticks, kw...)[1], :x)
+    line(a, b; kw...) = plot([a, b], [1, 2]; xlims = (a, b), kw...)
+    positions(a, b, ticks; kw...) = first(PlotsBase.get_ticks(line(a, b; xticks = ticks, kw...)[1], :x))
+
+    for n in 0:12
+        ticks = positions(-0.3, 10.3, (exact = n,))
+        @test length(ticks) == n && all(-0.3 .≤ ticks .≤ 10.3)
+        n > 2 && @test all(≈(ticks[2] - ticks[1]), diff(ticks))
+    end
+    @test positions(0, 10, (exact = 3,)) == [0, 5, 10]
+    @test positions(0, 10, (exact = 7,)) ≈ range(0, 10, 7)
+    @test last(PlotsBase.get_ticks(line(0, 10; xticks = (exact = 7,))[1], :x))[2] == "1.67"
+
+    @test 6 ≤ length(positions(0, 10, (min = 6, max = 12))) ≤ 12
+    @test length(positions(0, 10, (min = 10,))) ≥ 10
+    @test length(positions(0, 10, (max = 3,))) ≤ 3
+    @test length(positions(0, 10, (min = 7, max = 7))) == 7
+    @test length(positions(0, 10, (ideal = 11,))) == 11
+    @test isempty(positions(0, 10, (max = 0,)))
+    for ticks in ((max = 0,), (exact = 0,), (ideal = 0,))
+        @test !PlotsBase.has_ticks(plot(1:10; xticks = ticks)[1][:xaxis])
+    end
+
+    # evenly spaced on the axis scale, with minor ticks
+    pl = line(2.3, 777; xscale = :log10, xticks = (exact = 4,), minorticks = true)
+    ticks = PlotsBase.get_ticks(pl[1], :x)
+    @test first(ticks) ≈ exp10.(range(log10(2.3), log10(777), 4))
+    @test all(2.3 .≤ first(ticks) .≤ 777)
+    @test !isempty(PlotsBase.get_minor_ticks(pl[1], pl[1][:xaxis], ticks))
+
+    # a log axis with a limit at 0
+    for ticks in ((exact = 5,), (min = 7,), (max = 3,), (max = 0,))
+        pl = plot(1:10; xscale = :log10, xlims = (0, 10), xticks = ticks)
+        @test all(0 .≤ first(PlotsBase.get_ticks(pl[1], :x)) .≤ 10)
+    end
+
+    # dates get calendar ticks where enough of them fit
+    days = Date(2020, 1, 1):Day(1):Date(2020, 12, 31)
+    @test all(endswith("-01"), last(xticks_(days, (max = 4,))))
+    for n in (3, 5, 12)
+        @test length(first(xticks_(days, (exact = n,)))) == n
+    end
+    @test all(!contains('T'), last(xticks_(days, (exact = 12,))))
+
+    @test last(xticks_('a':'z', (exact = 4,))) == ["a", "i", "r", "z"]
+    @test length(first(xticks_('a':'z', (max = 5,)))) == 5
+
+    pl = heatmap(rand(3, 3); clims = (0, 1), colorbar_ticks = (exact = 3,))
+    @test first(PlotsBase.get_colorbar_ticks(pl[1])) == [0, 0.5, 1]
+    pl = plot(1:10)
+    PlotsBase.yticks!(pl, (exact = 4,))
+    @test length(first(PlotsBase.get_ticks(pl[1], :y))) == 4
+
+    for ticks in ((min = 5, max = 4), (min = 3, ideal = 2), (exact = 3, min = 2), (foo = 1,), (min = -1,), (min = 2.5,))
+        err = try
+            xticks_(1:10, ticks)
+        catch e
+            e
+        end
+        @test err isa ArgumentError && startswith(err.msg, "`ticks = ")
+    end
+end
+
 @testset "Integer number of ticks" begin
     # github.com/JuliaPlots/Plots.jl/issues/5738: `ticks = n` requests `n` ticks, which
     # `optimize_ticks` honors with a span wider than the data - the limits must be expanded
@@ -110,6 +174,28 @@ end
         @test length(ticks) == n
         @test all(amin .≤ ticks .≤ amax)
     end
+
+    # round ticks within the limits are preferred to wider limits (#4632)
+    for n in 2:6
+        pl = plot(sin, 0, 10; xticks = n)
+        @test PlotsBase.xlims(pl) == PlotsBase.xlims(plot(sin, 0, 10))
+        @test length(first(PlotsBase.get_ticks(pl[1], :x))) == n
+    end
+    # asking whether such ticks exist does not warn
+    @test_logs foreach(n -> PlotsBase.Ticks.optimize_int_ticks(-3.33, 3.33, n), 2:10)
+
+    # limits which are not expanded keep the ticks within them, fewer if `n` do not fit
+    inside(t, (lo, hi)) = !isempty(t) && all(lo .≤ t .≤ hi)
+    for n in 2:8, lims in ((-3, 3), (0.1, 0.9), (0, :auto))
+        pl = plot(sin, -π, π; xticks = n, xlims = lims)
+        ticks, labels = PlotsBase.get_ticks(pl[1], :x)
+        @test inside(ticks, PlotsBase.xlims(pl)) && length(labels) == length(ticks) ≤ n
+    end
+    @test first(PlotsBase.get_ticks(plot(sin, 0, 10; xticks = 4, xlims = (0, 10))[1], :x)) == [0, 3, 6, 9]
+    pl = heatmap(reshape(range(-3, 3, 9), 3, 3); colorbar_ticks = 5)
+    @test inside(first(PlotsBase.get_colorbar_ticks(pl[1])), PlotsBase.get_clims(pl[1]))
+    pl = plot(range(0, 2π, 50), range(-3, 3, 50); proj = :polar, yticks = 5)
+    @test inside(first(PlotsBase.get_ticks(pl[1], :y)), PlotsBase.ylims(pl))
 
     # user limits win over the tick count, `limits_modifiers = :none` does not
     pl = plot(sin, -π, π; xticks = 5, xlims = (-3, 3))
@@ -296,6 +382,27 @@ end
     @test lims(plot(xs, f), :y)[2] > 100
 end
 
+@testset "steps fit the data inside the limits of the other axis as drawn" begin
+    y = [3, 5, 2, 8, 6, 9, 4, 7, 1, 5]
+    backends = filter(in((:gr, :pythonplot, :pgfplotsx)), values(TEST_BACKENDS))
+    for backend in backends,
+            (seriestype, lims) in ((:steppre, (2, 5)), (:stepmid, (2, 5)), (:steppost, (3, 5)))
+
+        with(backend) do
+            widened = PlotsBase.Axes.scale_lims(lims..., PlotsBase.Axes.default_widen_factor[])
+            pl = plot(1:10, y; seriestype, xlims = (1.5, 2.5))
+            @test all(PlotsBase.ylims(pl) .≈ widened)
+        end
+    end
+    # fitting `x`, the steps still go along `x`
+    for backend in backends
+        with(backend) do
+            pl = plot(y, 1:10; seriestype = :steppre, ylims = (1.5, 2.5))
+            @test all(PlotsBase.xlims(pl) .≈ PlotsBase.Axes.scale_lims(3, 5, PlotsBase.Axes.default_widen_factor[]))
+        end
+    end
+end
+
 @testset "3D Axis" begin
     ql = quiver([1, 2], [2, 1], [3, 4], quiver = ([1, -1], [0, 0], [1, -0.5]), arrow = true)
     @test ql[1][:projection] == "3d"
@@ -431,6 +538,50 @@ end
             # without an aspect ratio nothing is laid out
             @test xlims(scatter([-1, 1], [-1, 1]; aspect_ratio = :none)) == (-1.06, 1.06)
         end
+    end
+end
+
+@testset "an aspect ratio does not widen a log axis to zero or below" begin
+    with(:gr) do
+        x = [1, 10, 100]
+        for scales in ((xscale = :log10,), (yscale = :log10,), (xscale = :log10, yscale = :log10)),
+                ratio in (:equal, 2), size in ((600, 400), (400, 600))
+            pl = plot(x, x; aspect_ratio = ratio, size, scales...)
+            for _ in 1:2
+                show(devnull, MIME("image/png"), pl)
+                haskey(scales, :xscale) && @test xlims(pl)[1] > 0
+                haskey(scales, :yscale) && @test ylims(pl)[1] > 0
+            end
+        end
+        # a narrow range leaves room to widen
+        pl = plot(10:20, 10:20; aspect_ratio = :equal, xscale = :log10)
+        @test 0 < xlims(pl)[1] < 9
+    end
+    with(:plotly) do
+        pl = plot([1, 10, 100], [1, 10, 100]; aspect_ratio = :equal, xscale = :log10)
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.plotly_layout(pl) isa AbstractDict
+    end
+end
+
+@testset "an aspect ratio keeps linked axes together (#1407)" begin
+    # `spy` gives its limits and an aspect ratio, the line lies inside them
+    spyline(; kw...) = plot(spy(rand(10, 10)), plot(2:6); kw...)
+    with(:gr) do
+        pl = spyline(; link = :x, layout = (2, 1))
+        @test xlims(pl, 1) == xlims(pl, 2)
+        pl = spyline(; link = :y, layout = (1, 2))
+        @test ylims(pl, 1) == ylims(pl, 2)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function boxes(pl)
+            PlotsBase.prepare_output(pl)
+            return [PythonPlot.pyconvert(Vector{Float64}, sp.o.get_position(original = false).bounds) for sp in pl.subplots]
+        end
+        a, b = boxes(spyline(; link = :x, layout = (2, 1)))
+        @test a[[1, 3]] ≈ b[[1, 3]]
+        a, b = boxes(plot(plot(2:6), spy(rand(10, 10)); link = :y, layout = (1, 2)))
+        @test a[[2, 4]] ≈ b[[2, 4]]
     end
 end
 
@@ -743,7 +894,7 @@ end
 
     @test yguide(plot(1:3, ylabel = "hello")) == "hello"
     @test yguide(plot(1:3, ylabel = L"hello")) == L"hello"
-    @test yguide(plot(1:3, ylabel = :hello)) == :hello
+    @test yguide(plot(1:3, ylabel = :hello)) == "hello"
 
     @test yguide(plot(1:3, yunit = 1)) == "1"
     @test yguide(plot(1:3, yunit = 1, ylabel = :hello)) == "hello (1)"
@@ -841,6 +992,13 @@ end
     end
 end
 
+@testset "categories of a later series are evenly spaced" begin
+    pl = bar(["a", "b"], [1, 2])
+    bar!(pl, ["c"], [3])
+    bar!(pl, ["d", "a"], [1, 2])
+    @test pl[1][:xaxis][:continuous_values] == [0.5, 1.5, 2.5, 3.5]
+end
+
 @testset "discrete_values" begin
     pl = plot(["a", "b"], 1:2; xdiscrete_values = ["b", "a"])
     @test pl[1][:xaxis][:discrete_values] == ["b", "a"]
@@ -929,8 +1087,36 @@ end
     @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
 end
 
+@testset "a polar log radius starts at the data" begin
+    pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10)
+    lo, hi = PlotsBase.axis_limits(pl[1], :y)
+    @test lo ≈ 1
+    @test hi ≈ 109.9
+    for lims in ((-1, 100), (0, 100))
+        pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10, ylims = lims)
+        @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (1, 100))
+    end
+end
+
 @testset "polar plots of categories put the angles on the ticks" begin
     pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
     ticks = PlotsBase.get_ticks(pl[1], :x)
-    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315)
+    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315, "°")
+end
+
+@testset "the angle ticks of a polar plot are in degrees, once around the turn" begin
+    function angles(; kw...)
+        θ, labels = PlotsBase.get_ticks(plot(1:3; proj = :polar, kw...)[1], :x)
+        return round.(Int, rad2deg.(θ)), labels
+    end
+    degrees(v) = (collect(v), string.(v, "°"))
+    @test angles() == degrees(0:45:315)
+    @test angles(xticks = 6) == angles(xticks = (exact = 6,)) == angles(xticks = (ideal = 6,)) == degrees(0:60:300)
+    @test angles(xticks = (exact = 12,)) == degrees(0:30:330)
+    @test last(angles(xticks = (exact = 7,)))[2] == "51.43°"
+    @test angles(xticks = range(0, 2π, 7)) == degrees(0:60:300)
+    @test angles(xticks = ([0, π, 2π], ["a", "b", "c"])) == ([0, 180], ["a", "b"])
+    @test angles(xticks = [0, π], xformatter = x -> "$(round(x; digits = 1)) rad") == ([0, 180], ["0.0 rad", "3.1 rad"])
+    @test angles(xformatter = :none) == (collect(0:45:315), fill("", 8))
+    @test angles(xticks = :none) == ([], [])
 end

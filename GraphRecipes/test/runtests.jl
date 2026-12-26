@@ -14,6 +14,8 @@ using Plots
 using Test
 using Gtk  # for popup
 
+println('='^20 * " GraphRecipes " * '='^20)
+
 const PlotsBase = Plots.PlotsBase
 
 isci() = get(ENV, "CI", "false") == "true"
@@ -189,6 +191,18 @@ end
         @test length(p[1][:annotations]) == 2
     end
 
+    @testset "straight self edges are loops" begin
+        for nodeshape in (:circle, :rect)
+            pl = graphplot([1 1; 0 0]; curves = false, nodeshape, self_edge_size = 0.5)
+            loop = first(s for s in pl[1].series_list if s[:x][1] != s[:x][end])
+            x, y = loop[:x], loop[:y]
+            reach = maximum(hypot.(x .- x[1], y .- y[1]))
+            @test reach > 2hypot(x[end] - x[1], y[end] - y[1])
+            @test all(PlotsBase.xlims(pl)[1] .< x .< PlotsBase.xlims(pl)[2])
+            @test all(PlotsBase.ylims(pl)[1] .< y .< PlotsBase.ylims(pl)[2])
+        end
+    end
+
     @testset "5354" begin
         g = SimpleGraph(3)
         add_edge!(g, 1, 2)
@@ -256,6 +270,65 @@ end
         @test extent("abcdefghij\nab\nabc")[2] ≈ 3extent("abcdefghij")[2]
         # round nodes only take the width
         @test extent("a\nb\nc")[1][2] ≈ 1.3extent("a\nb\nc")[2][2]
+    end
+
+    @testset "`size = :auto`" begin
+        g = [0 1 1; 1 0 1; 1 1 0]
+        for size in (:auto, (800, :auto), (:auto, 400))
+            p = graphplot(g; names = ["a", "b", "c"], edgelabel = Dict((1, 2) => "x"), size)
+            @test p isa PlotsBase.Plot
+        end
+        @test GraphRecipes.annotation_extent(Dict(:size => (1200, :auto)), (0, 0, "a", 10)) ==
+            GraphRecipes.annotation_extent(Dict(:size => (1200, 400)), (0, 0, "a", 10))
+    end
+
+    @testset "width of a label" begin
+        width(str, p = Dict()) = GraphRecipes.annotation_extent(p, (0, 0, str, 1))[1][2]
+        @test width("mmmmmm") > width("aaaaaa")
+        @test width("AAAAAA") > width("aaaaaa")
+        @test width("字字字字") > width("aaaa")
+        @test width("iiiiii") == width("aaaaaa") == width("123456")
+        wide = Dict(:size => (1200, 400), :aspect_ratio => 1)
+        @test width("abc", wide) ≈ width("abc")
+        @test width("abc", Dict(:size => (1200, 400), :aspect_ratio => :none)) ≈ width("abc") / 2
+        height(p) = GraphRecipes.annotation_extent(p, (0, 0, "abc", 1))[2][2]
+        @test height(Dict(:size => (400, 1200))) ≈ height(Dict())
+    end
+
+    @testset "limits take in the named nodes" begin
+        name = "a name too long for the margin"
+        kw = (names = [name, "b"], x = [0.0, 1.0], y = [0.0, 1.0], nodeshape = :rect, curves = false)
+        p = graphplot(path_graph(2); kw...)
+        left = minimum(minimum(filter(isfinite, s[:x])) for s in p[1].series_list if s[:seriestype] ≡ :shape)
+        @test PlotsBase.xlims(p[1])[1] < left
+        # limits given are kept, and those around nodes that fit are not changed
+        @test PlotsBase.xlims(graphplot(path_graph(2); kw..., xlims = (-0.1, 1.1))[1]) == (-0.1, 1.1)
+        @test all(PlotsBase.xlims(graphplot(path_graph(2); kw..., names = ["a", "b"])[1]) .≈ (-0.2, 1.2))
+    end
+
+    @testset "node boxes follow the limits" begin
+        # widths of the boxes, and the span of the y axis which sets the scale of this plot
+        function boxes(; kw...)
+            p = graphplot(
+                [0 1 1; 1 0 1; 1 1 0]; names = ["AAAAAAAAAAA", "iiiiiiiiiiiii", "c"],
+                nodeshape = :rect, rng = StableRNG(1), kw...,
+            )
+            lo, hi = PlotsBase.ylims(p[1])
+            return [-(reverse(extrema(filter(isfinite, s[:x])))...) for s in p[1].series_list if s[:seriestype] ≡ :shape], hi - lo
+        end
+        relative(; kw...) = ((w, span) = boxes(; kw...); w ./ span)
+        @test length(relative()) == 3
+        @test relative(axis_buffer = 1.0) ≈ relative()
+        @test relative(ylims = (-1, 2)) ≈ relative()
+        # they only grow, and `nodesize` stays relative to positions which were given
+        @test boxes(axis_buffer = 0.0)[1] ≈ boxes()[1]
+        given = (x = [0.0, 10.0, 5.0], y = [0.0, 0.0, 10.0])
+        @test boxes(; given..., axis_buffer = 1.0)[1] ≈ boxes(; given...)[1]
+        # limits left to the backend keep the size
+        for lims in (:auto, (:auto, 2), (-2, Inf))
+            @test GraphRecipes.annotation_extent(Dict(:xlims => lims), (0, 0, "a", 1)) ==
+                GraphRecipes.annotation_extent(Dict(), (0, 0, "a", 1))
+        end
     end
 
     @testset "5287" begin
@@ -392,6 +465,25 @@ cd(joinpath(@__DIR__, "..", "..", "assets", "GraphRecipes")) do
 
     @testset "README" begin
         @plottest julia_logo_pun() "readme_julia_logo_pun.png" popup = !isci() tol = itol()
+    end
+end
+
+@testset "curved edges between the same nodes" begin
+    with(:gr) do
+        paths(pl) = filter(s -> s[:seriestype] ≡ :path, pl.series_list)
+
+        pl = graphplot([1, 2], [2, 1]; x = [0.0, 0.0], y = [0.0, 1.0])
+        left, right = sort(paths(pl); by = s -> sum(s[:x]))
+        @test maximum(left[:x]) < 0.01 && minimum(left[:x]) < -0.04
+        @test minimum(right[:x]) > -0.01 && maximum(right[:x]) > 0.04
+
+        kw = (x = [0.0, 1.0], y = [0.0, 0.0], curvature_scalar = 0.08)
+        pl = graphplot(fill(1, 5), fill(2, 5); kw...)
+        lowest = minimum(s -> minimum(s[:y]), paths(pl))
+        @test PlotsBase.ylims(pl[1])[1] < lowest
+
+        pl = graphplot(fill(1, 5), fill(2, 5); ylims = (-0.1, 0.1), kw...)
+        @test PlotsBase.ylims(pl[1]) == (-0.1, 0.1)
     end
 end
 

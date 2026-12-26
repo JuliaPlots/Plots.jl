@@ -145,6 +145,7 @@ if length(HDF5PLOT_MAP_TELEM2STR) < 1
         "RGBA" => Colorant,  # Write out any Colorant to an #RRGGBBAA string
         "TUPLE" => Tuple,
         "CTUPLE" => CplxTuple,
+        "NAMEDTUPLE" => NamedTuple,
         "EXTREMA" => Extrema,
         "LENGTH" => Length,
         "ARRAY" => Array,  # Array{Any} (because Array{T<:Union{Number, String}} natively supported by HDF5)
@@ -326,6 +327,10 @@ function _write_typed(grp::Group, name::String, v::Tuple, ::Type) # CplxTuple
     return _write_datatype_attrs(grp[name], CplxTuple)
 end
 _write_typed(grp::Group, name::String, v::Tuple) = _write_typed(grp, name, v, eltype(v))
+function _write_typed(grp::Group, name::String, v::NamedTuple)
+    _write(grp, name, pairs(v))
+    return _write_datatype_attrs(grp[name], NamedTuple)
+end
 
 _write_typed(grp::Group, name::String, v::Dict) = nothing
 _write_typed(grp::Group, name::String, v::RecipesPipeline.Formatted) = nothing  # COV_EXCL_LINE
@@ -461,6 +466,7 @@ function _read(::Type{Array}, grp::Group) # Array{Any}
 end
 
 _read(::Type{CplxTuple}, grp::Group) = tuple(_read(Array, grp)...)
+_read(::Type{NamedTuple}, grp::Group) = NamedTuple(_read(KW, grp))
 
 function _read(::Type{GridLayout}, grp::Group)
     # parent = _read_typed(grp, "parent")  # Can't use generic reader

@@ -73,7 +73,6 @@
     @test zlims() isa Tuple
 
     @test_throws MethodError PlotsBase.inline()
-    @test_throws MethodError PlotsBase._do_plot_show(plot(), :inline)
 
     @test plot(-1:10, xscale = :log10) isa PlotsBase.Plot
 
@@ -292,6 +291,10 @@ end
     pl = plot(1:10, y1)
     pl = plot!(1:3, y2, xlims = (0, 10), ylims = (0, 1))
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
+
+    # test matrices of x and y
+    X, Y = [x for y in 0:4, x in 0:4], [y for y in 0:4, x in 0:4]
+    @test PlotsBase._guess_best_legend_position(:best, heatmap(X, Y, X)) ≡ :topright
 
     # test empty plot
     pl = plot([])

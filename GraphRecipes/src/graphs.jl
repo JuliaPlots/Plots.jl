@@ -454,9 +454,13 @@ more details.
     # Since we do nodehapes manually, they only work with aspect_ratio=1.
     # TODO: rescale the nodeshapes based on the ranges of x,y,z.
     aspect_ratio --> 1
+    user_lims = haskey.(Ref(plotattributes), (:xlims, :ylims))
     if length(axis_buffer) == 1
         axis_buffer = fill(axis_buffer, dim)
     end
+
+    user_lims = haskey(plotattributes, :xlims), haskey(plotattributes, :ylims)
+    computed_layout = false
 
     # center and rescale to the widest of all dimensions
     if method ≡ :arcdiagram
@@ -466,7 +470,8 @@ more details.
         aspect_ratio --> :equal
     elseif !all(axis_buffer .< 0)  # negative buffers leave the limits alone
         xlims = ignorenan_extrema(x)
-        if method != :chorddiagram && numnothing > 0
+        computed_layout = method != :chorddiagram && numnothing > 0
+        if computed_layout
             x .-= mean(x)
             x /= _width(xlims)
             y .-= mean(y)
@@ -484,6 +489,8 @@ more details.
             zlims --> extrema_plus_buffer(z, axis_buffer[3])
         end
     end
+    # boxes follow the limits of a computed layout only, `nodesize` is relative to positions which were given
+    box_attributes = computed_layout ? plotattributes : filter(!in((:xlims, :ylims)) ∘ first, plotattributes)
     xyz = is3d ? (x, y, z) : (x, y)
     # Get the coordinates for the edges of the nodes.
     node_vec_vec_xy = []
@@ -506,7 +513,7 @@ more details.
                 ]
             else
                 annotation_extent(
-                    plotattributes,
+                    box_attributes,
                     (
                         x[i],
                         y[i],
@@ -633,6 +640,8 @@ more details.
     else
         2
     end
+    # two points would leave nothing of a self edge
+    nloop = curves || method in (:tree, :buchheim, :arcdiagram, :chorddiagram) ? nsegments : 50
 
     for (edge_num, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         edge_has_been_seen[(si, di)] += 1
@@ -693,7 +702,7 @@ more details.
                     push!(
                         edge_label_box_vertices_array,
                         annotation_extent(
-                            plotattributes,
+                            box_attributes,
                             (q..., edgelabel[key], 0.05fontsize),
                         ),
                     )
@@ -758,7 +767,7 @@ more details.
                         )
                         edge_label_box_vertices = (
                             annotation_extent(
-                                plotattributes,
+                                box_attributes,
                                 (
                                     q[1],
                                     q[2],
@@ -801,7 +810,7 @@ more details.
                     )
                     edge_label_box_vertices = (
                         annotation_extent(
-                            plotattributes,
+                            box_attributes,
                             (
                                 q[1],
                                 q[2],
@@ -856,7 +865,7 @@ more details.
                 t = range(0, stop = 1, length = 5)
                 A = hcat(xpts, ypts)
                 itp = scale(interpolate(A, BSpline(Cubic(Natural(OnGrid())))), t, 1:2)
-                tfine = range(0, stop = 1, length = nsegments)
+                tfine = range(0, stop = 1, length = nloop)
                 xpts, ypts = [itp(t, 1) for t in tfine], [itp(t, 2) for t in tfine]
             else
                 _, _, start_point1, start_point2 = nearest_intersection(
@@ -898,7 +907,7 @@ more details.
                 t = range(0, stop = 1, length = 5)
                 A = hcat(xpts, ypts)
                 itp = scale(interpolate(A, BSpline(Cubic(Natural(OnGrid())))), t, 1:2)
-                tfine = range(0, stop = 1, length = nsegments)
+                tfine = range(0, stop = 1, length = nloop)
                 xpts, ypts = [itp(t, 1) for t in tfine], [itp(t, 2) for t in tfine]
             end
             append!(xseg, xpts)
@@ -919,7 +928,7 @@ more details.
                     ),
                 )
                 edge_label_box_vertices = annotation_extent(
-                    plotattributes,
+                    box_attributes,
                     (q..., edgelabel[(si, di, edge_has_been_seen[(si, di)])], 0.05fontsize),
                 )
                 if !any(isnan.(q))
@@ -934,6 +943,18 @@ more details.
         append!(edges_list[4], l_wg[.!isnan.(l_wg)])
     end
 
+    # several edges between two nodes, and self edges, can reach further than the limits set from the nodes
+    if (curves || any(source .== destiny)) && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram) &&
+            !all(axis_buffer .< 0)
+        for (key, v, user) in zip((:xlims, :ylims), edges_list, user_lims)
+            (user || isempty(v)) && continue
+            lo, hi = plotattributes[key]
+            vmin, vmax = ignorenan_extrema(v)
+            pad = 0.05 * (hi - lo)
+            plotattributes[key] = (vmin < lo ? vmin - pad : lo, vmax > hi ? vmax + pad : hi)
+        end
+    end
+
     if is3d
         npts = curves ? 3 : 2
         edges_list = (
@@ -945,6 +966,16 @@ more details.
         # an edge has the points of its curve, which are more for one looping back in a tree
         stops = cumsum(edge_npoints)
         edges_list = map(v -> [v[(stop - len + 1):stop] for (stop, len) in zip(stops, edge_npoints)], edges_list[1:2])
+    end
+
+    # widen the limits set above where they would cut a named node, a chord diagram draws none
+    for (d, key) in enumerate((:xlims, :ylims))
+        (user_lims[d] || !haskey(plotattributes, key)) && continue
+        (isempty(names) || isempty(node_vec_vec_xy) || method ≡ :chorddiagram) && continue
+        lo, hi = plotattributes[key]
+        a, b = ignorenan_extrema([point[d] for node in node_vec_vec_xy for point in node])
+        pad = 0.01 * (hi - lo)
+        plotattributes[key] = (a < lo ? a - pad : lo, b > hi ? b + pad : hi)
     end
 
     @series begin

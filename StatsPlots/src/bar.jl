@@ -27,6 +27,18 @@ PlotsBase.group_as_matrix(g::GroupedBar) = true  # COV_EXCL_LINE
 grouped_xy(x::AbstractVector, y::AbstractArray) = x, y
 grouped_xy(y::AbstractArray) = 1:size(y, 1), y
 
+# the subplot of each of the `n` series of a call, as they are assigned once the recipe is done
+function series_subplots(plotattributes, n)
+    sps = get(plotattributes, :subplot, :auto)
+    if sps ≡ :auto
+        plt = plotattributes[:plot_object]
+        layout = get(plotattributes, :layout, plt[:layout])
+        # a `:` in the layout makes a subplot for each series
+        sps = 1:(plt.init ? length(plt) : layout isa Tuple && any(==(:), layout) ? n : PlotsBase.layout_attrs(layout)[2])
+    end
+    return [sps isa AbstractArray ? _cycle(vec(sps), i) : sps for i in 1:n]
+end
+
 @recipe function f(g::GroupedBar; spacing = 0)
     x, y = grouped_xy(g.args...)
 
@@ -52,20 +64,16 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
     @assert length(xnums) == nr
 
     # compute the x centers.  for dodge, make a matrix for each column
+    sps = series_subplots(plotattributes, nc)
     x = if isstack
         xnums
     else
-        bws = plotattributes[:bar_width] / nc
-        bar_width := bws * clamp(1 - spacing, 0, 1)
-        xmat = zeros(nr, nc)
-        for r in 1:nr
-            bw = _cycle(bws, r)
-            farleft = xnums[r] - 0.5 * (bw * nc)
-            for c in 1:nc
-                xmat[r, c] = farleft + 0.5bw + (c - 1) * bw
-            end
-        end
-        xmat
+        # each subplot shares the width among its own columns
+        nslots = [count(==(sps[c]), sps) for c in 1:nc]
+        slot = [count(==(sps[c]), sps[1:c]) for c in 1:nc]
+        bws = [_cycle(plotattributes[:bar_width], r) / nslots[c] for r in 1:nr, c in 1:nc]
+        bar_width := bws .* clamp(1 - spacing, 0, 1)
+        xnums .+ bws .* (slot' .- 0.5 .- nslots' ./ 2)
     end
 
     fill_bottom = if isylog
@@ -79,7 +87,7 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
     end
     # compute fillrange
     y, fr =
-        isstack ? groupedbar_fillrange(y) :
+        isstack ? groupedbar_fillrange(y, sps) :
         (y, get(plotattributes, :fillrange, [fill_bottom]))
     if isylog
         replace!(fr, 0 => fill_bottom)
@@ -88,6 +96,16 @@ grouped_xy(y::AbstractArray) = 1:size(y, 1), y
 
     seriestype := :bar
     x, y
+end
+
+# stacks the columns of each subplot apart from those of the others
+function groupedbar_fillrange(y, sps)
+    top, fr = zeros(size(y, 1), size(y, 2)), zeros(size(y, 1), size(y, 2))
+    for sp in unique(sps)
+        cols = findall(==(sp), sps)
+        top[:, cols], fr[:, cols] = groupedbar_fillrange(y[:, cols])
+    end
+    return top, fr
 end
 
 function groupedbar_fillrange(y)

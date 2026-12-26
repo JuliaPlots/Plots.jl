@@ -79,6 +79,12 @@ end
 groupedvec2mat(x_ind, x, y::Tuple, groupby) =
     Tuple(groupedvec2mat(x_ind, x, v, groupby) for v in y)
 
+# values shaped as a matrix `y`, as error bars, are in the same long order as `y`
+as_long(val, y, len) = val
+as_long(val::AbstractMatrix, y::AbstractMatrix, len) =
+    size(val) == size(y) && length(val) == len ? vec(val) : val
+as_long(val::Tuple, y, len) = map(v -> as_long(v, y, len), val)
+
 group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
 
 # split the group into 1 series per group, and set the label and idxfilter for each
@@ -112,6 +118,7 @@ group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
         x_u = unique(sort(x))
         x_ind = Dict(zip(x_u, eachindex(x_u)))
         for (key, val) in plotattributes
+            val = as_long(val, last(last_attrs), group_length)
             if splittable_attribute(plt, key, val, group_length)
                 :($key) := groupedvec2mat(x_ind, x, val, groupby)
             end

@@ -345,12 +345,37 @@ function _slice_series_attrs!(
 end
 # -----------------------------------------------------------------------------
 
+# transparency makes vector files slow to print, so blend it into an opaque background
+function grid_color(sp, color, α)
+    c, bg = plot_color(color, α), plot_color(sp[:background_color_inside])
+    (Colors.alpha(bg) < 1 || iszero(Colors.alpha(c))) && return c
+    # PGFPlotsX and polar GR draw the grid over these
+    any(s -> s[:seriestype] in (:heatmap, :image) || isfilledcontour(s), series_list(sp)) && return c
+    return Colors.weighted_color_mean(Colors.alpha(c), RGB{Float64}(c), RGB{Float64}(bg))
+end
+
 # the alpha of each cell, laid out as the input `z`, which GR gets transposed
 function heatmap_alpha(series, z; transposed = false)
     a = series[:fillalpha]
     a isa AbstractMatrix && size(a) == (transposed ? reverse(size(z)) : size(z)) ||
         return uniform_fillalpha(series)
     return transposed ? permutedims(a) : a
+end
+
+# the backends take ascending coordinates, so descending ones are reversed along with their cells
+function ascending_heatmap!(plotattributes)
+    for (letter, dims) in ((:x, 2), (:y, 1))
+        v = plotattributes[letter]
+        (issorted(v) || !issorted(v; rev = true)) && continue
+        z = plotattributes[:z].surf
+        for k in (:fillalpha, :seriesalpha)
+            a = plotattributes[k]
+            a isa AbstractMatrix && size(a) == size(z) && (plotattributes[k] = reverse(a; dims))
+        end
+        plotattributes[letter] = reverse(v)
+        plotattributes[:z] = RecipesPipeline.Surface(reverse(z; dims))
+    end
+    return plotattributes[:x], plotattributes[:y], plotattributes[:z]
 end
 
 # a colorbar, a resampled heatmap and the backends without per cell alpha draw with no alpha for a matrix
@@ -589,22 +614,28 @@ const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legen
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
 
-# a `Char` title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
+# a `Char`, `Symbol` or `CategoricalValue`, unlike a number, which is drawn as it is
+_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText})
+
+# such a title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
 # defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute
 function _split_plottext!(plotattributes::AKW)
     dflt = font()
     for k in _plottext_attrs
         v = get(plotattributes, k, nothing)
-        if v isa Char
+        if _is_text_value(v)
             plotattributes[k] = string(v)
+        elseif v ≡ nothing && haskey(plotattributes, k) && k ∈ (:title, :plot_title, :plot_xlabel, :plot_ylabel)
+            plotattributes[k] = ""
         elseif v isa PlotText
             plotattributes[k] = v.str
             for p in _font_fields
                 getfield(v.font, p) == getfield(dflt, p) && continue
                 get!(plotattributes, _font_attr(k, p), getfield(v.font, p))
             end
-        elseif v isa AbstractArray && any(x -> x isa Union{Char, PlotText}, v)
-            plotattributes[k] = map(x -> x isa PlotText ? x.str : x isa Char ? string(x) : x, v)
+        elseif v isa AbstractArray && any(x -> x isa PlotText || _is_text_value(x), v)
+            # not `map`, which keeps a `CategoricalArray` categorical
+            plotattributes[k] = [x isa PlotText ? x.str : _is_text_value(x) ? string(x) : x for x in v]
             for p in _font_fields
                 sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
                 any(sets, v) || continue
@@ -1101,6 +1132,20 @@ function mesh3d_triangles(x, y, z, cns::Tuple{Array, Array, Array})
     return X, Y, Z
 end
 
+# without `connections` the order of the faces is unknown, so a value can only belong to a vertex
+mesh3d_by_vertex(series, nfaces) =
+    (z = series[:fill_z]) ≢ nothing && length(z) == length(series[:x]) &&
+    (series[:connections] ≡ nothing || length(z) != nfaces)
+
+# for the backends which fill a face with a single color: it takes the mean of its vertices
+function mesh3d_flat_series(series, cns)
+    faces = cns isa Tuple ? [c .+ 1 for c in zip(cns...)] : cns  # the tuple is 0-based
+    mesh3d_by_vertex(series, length(faces)) || return series
+    z, attrs = series[:fill_z], copy(series.plotattributes)
+    attrs[:fill_z] = [sum(n -> z[n], f) / length(f) for f in faces]
+    return Series(attrs)
+end
+
 # other polygons are split into triangles fanning out from their first corner
 mesh3d_triangles(x, y, z, cns::AbstractVector{<:NTuple{N, Integer}}) where {N} =
     mesh3d_triangles(x, y, z, [Int.((c[1], c[n], c[n + 1])) for c in cns for n in 2:(N - 1)])
@@ -1185,8 +1230,7 @@ function _legend_corner_scores(xl, yl, plt, weight = 100)
         ((0.75, 1.0), (0.75, 1.0)),   # topright
     )
     for series in plt.series_list
-        x = series[:x]
-        y = series[:y]
+        x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
         yoffset = firstindex(y) - firstindex(x)
         for (i, lim) in enumerate(Iterators.product(xl, yl))
             lim = lim ./ scale

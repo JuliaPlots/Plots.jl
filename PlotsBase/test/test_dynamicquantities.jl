@@ -34,4 +34,11 @@ import DynamicQuantities as DQ
     with(:pgfplotsx) do
         @test guide(plot([1, 2] .* DQ.u"m^(1/2)/s^2"; ylabel = "a")) == raw"a ($\mathrm{m^{1/2}\,s^{-2}}$)"
     end
+
+    q, r = [1, 2] .* DQ.u"m", [3, 4] .* DQ.u"s"
+    pl = plot(q, r; permute = (:x, :y))
+    plot!(pl, q, r; permute = (:x, :y))
+    @test pl[1][2][:x] == [3, 4] && pl[1][2][:y] == [1, 2]
+    pl = plot!(plot(r, q), [1000] .* DQ.u"m", [5] .* DQ.u"s"; permute = (:x, :y))
+    @test pl[1][2][:x] ≈ [5] && pl[1][2][:y] ≈ [1000]
 end

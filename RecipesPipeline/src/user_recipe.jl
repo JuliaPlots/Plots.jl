@@ -224,21 +224,44 @@ end
     seriestype --> :line
     collect(keys(d)), collect(values(d))
 end
+
+# the series types drawing a function of two variables
+const _GRID_SERIESTYPES = (:contour, :contourf, :heatmap, :surface, :wireframe)
+
+# the range of a function of two variables given without one, as the current range of the axis
+function _grid_range(plt, plotattributes, letter)
+    lims = get(plotattributes, Symbol(letter, :lims), :auto)
+    lmin, lmax = if lims isa Union{Tuple, AbstractVector}
+        lims
+    else
+        try
+            get_axis_limits(plt, letter)
+        catch
+            (-5, 5)
+        end
+    end
+    return range(lmin, lmax, length = 50)
+end
+
 # function without range... use the current range of the x-axis
 @recipe function f(f::FuncOrFuncs{F}) where {F <: Function}  # COV_EXCL_LINE
     plt = plotattributes[:plot_object]
-    xmin, xmax = if haskey(plotattributes, :xlims)
-        plotattributes[:xlims]
+    if f isa Function && get(plotattributes, :seriestype, :path) in _GRID_SERIESTYPES
+        _grid_range(plt, plotattributes, :x), _grid_range(plt, plotattributes, :y), f
     else
-        try
-            get_axis_limits(plt, :x)
-        catch
-            xinv = inverse_scale_func(get(plotattributes, :xscale, :identity))
-            xm = PlotUtils.tryrange(f, xinv.([-5, -1, 0, 0.01]))
-            xm, PlotUtils.tryrange(f, filter(x -> x > xm, xinv.([5, 1, 0.99, 0, -0.01])))
+        xmin, xmax = if haskey(plotattributes, :xlims)
+            plotattributes[:xlims]
+        else
+            try
+                get_axis_limits(plt, :x)
+            catch
+                xinv = inverse_scale_func(get(plotattributes, :xscale, :identity))
+                xm = PlotUtils.tryrange(f, xinv.([-5, -1, 0, 0.01]))
+                xm, PlotUtils.tryrange(f, filter(x -> x > xm, xinv.([5, 1, 0.99, 0, -0.01])))
+            end
         end
+        f, xmin, xmax
     end
-    f, xmin, xmax
 end
 
 # --------------------------------
@@ -263,6 +286,12 @@ end
     x, y, eltype(z.surf) <: Number ? z.surf : z
 end
 
+# a function of two variables over ranges of x and y
+@recipe function f(f::Function, xmin::Number, xmax::Number, ymin::Number, ymax::Number)  # COV_EXCL_LINE
+    seriestype --> :surface
+    range(xmin, xmax, length = 50), range(ymin, ymax, length = 50), f
+end
+
 # surface-like... matrix grid
 @recipe function f(x::AVec, y::AVec, z::AMat)  # COV_EXCL_LINE
     if !is_surface(plotattributes)
@@ -275,11 +304,12 @@ end
 # special handling... xmin/xmax with parametric function(s)
 @recipe function f(f::Function, xmin::Number, xmax::Number)  # COV_EXCL_LINE
     xscale, yscale = map(sym -> get(plotattributes, sym, :identity), (:xscale, :yscale))
-    _scaled_adapted_grid(f, xscale, yscale, xmin, xmax)
+    _scaled_adapted_grid(f, xscale, yscale, xmin, xmax, get(plotattributes, :ylims, nothing))
 end
 @recipe function f(fs::AbstractArray{F}, xmin::Number, xmax::Number) where {F <: Function}  # COV_EXCL_LINE
     xscale, yscale = map(sym -> get(plotattributes, sym, :identity), (:xscale, :yscale))
-    unzip(_scaled_adapted_grid.(vec(fs), xscale, yscale, xmin, xmax))
+    ylims = get(plotattributes, :ylims, nothing)
+    unzip(_scaled_adapted_grid.(vec(fs), xscale, yscale, xmin, xmax, Ref(ylims)))
 end
 @recipe f(fx::FuncOrFuncs{F}, fy::FuncOrFuncs{G}, u::AVec) where {F <: Function, G <: Function} =
     _map_funcs(fx, u), _map_funcs(fy, u)
@@ -330,9 +360,19 @@ end
 
 @specialize
 
-function _scaled_adapted_grid(f, xscale, yscale, xmin, xmax)
+function _scaled_adapted_grid(f, xscale, yscale, xmin, xmax, ylims = nothing)
     (xf, xinv), (yf, yinv) =
         map(s -> (scale_func(s), inverse_scale_func(s)), (xscale, yscale))
-    xs, ys = PlotUtils.adapted_grid(yf ∘ _nan_missing ∘ f ∘ xinv, xf.((xmin, xmax)))
+    g = yf ∘ _nan_missing ∘ f ∘ xinv
+    lo, hi = ylims isa Tuple{Real, Real} ? extrema(yf.(ylims)) : (-Inf, Inf)
+    xs, ys = if isfinite(hi - lo)
+        # curvature is relative to the range of the values, which a pole far beyond `ylims` blows up
+        values = Dict{Float64, Float64}()
+        clamped(x) = (v = values[x] = g(x); clamp(v, 2lo - hi, 2hi - lo))
+        xs, _ = PlotUtils.adapted_grid(clamped, xf.((xmin, xmax)))
+        xs, [get(values, x, NaN) for x in xs]  # `NaN` where `g` threw a `DomainError`
+    else
+        PlotUtils.adapted_grid(g, xf.((xmin, xmax)))
+    end
     return xinv.(xs), yinv.(ys)
 end

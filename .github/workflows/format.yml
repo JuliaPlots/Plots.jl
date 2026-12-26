@@ -13,10 +13,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  runic:
+  runic-codespell:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
     - uses: julia-actions/setup-julia@latest
     - uses: julia-actions/cache@v3
     - uses: fredrikekre/runic-action@v1
+    - uses: codespell-project/actions-codespell@v2
+      if: ${{ !cancelled() && github.event_name == 'pull_request' }}  # also when `runic` fails
+      with:
+        ignore_words_list: nd,nax,namin,namax,linez,ist
+        only_warn: 0

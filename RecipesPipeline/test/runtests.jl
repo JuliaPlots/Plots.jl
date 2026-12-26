@@ -8,6 +8,8 @@ import RecipesPipeline: _prepare_series_data, _apply_type_recipe
 import RecipesBase
 import RecipesBase: @recipe
 
+println('='^20 * " RecipesPipeline " * '='^20)
+
 @testset "DefaultsDict" begin
     dd = DefaultsDict(Dict(:foo => 1, :bar => missing), Dict(:foo => nothing, :baz => 'x'))
 
@@ -81,6 +83,7 @@ end
     @test copy(volume) isa Volume
     @test Volume(ones(Int, 2, 2, 2), 1:3, 1:3, 0:0.5:1).z_extents === (0.0, 1.0)
     @test Array(volume) |> size == (1, 2, 3)
+    @test Array(Volume(reshape(1:24, 2, 3, 4))) == reshape(1:24, 2, 3, 4)
     @test eltype(volume) == Float32
 
     @test RecipesPipeline._compute_x(nothing, nothing, zeros(2, 3, 4)) == 1:2

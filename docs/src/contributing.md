@@ -151,7 +151,40 @@ Generally speaking, similar functionality is kept within the same file.  Within 
 These files should probably be reorganized, but until then...
 
 ### Creating new backends
-Model new backends on `Plots/src/backends/template.jl`. Implement the callbacks that are appropriate, especially `_display` and `_show` for GUI and image output respectively.
+A backend is a package extension, `PlotsBase/ext/<Package>Ext.jl`; `UnicodePlotsExt.jl` is a small one to model it on. To register it, add its name to `_backend_packages` in `PlotsBase/src/backends.jl` and its package to `[weakdeps]`, `[extensions]` and `[compat]` in `PlotsBase/Project.toml`. An html page shows svg for a new name, so a backend without svg output also names its format in `_best_html_output_type` in `PlotsBase/src/output.jl`.
+
+The extension needs these (`be` is the backend instance, `plt` a `Plot{MyBackend}`, and the methods are those of `PlotsBase`):
+
+| Required | Without it |
+| --- | --- |
+| `struct MyBackend <: PlotsBase.AbstractBackend end` and `PlotsBase.@extension_static MyBackend mybackend`, which define `backend_name`, `backend_package_name` and the `is_*_supported` and `supported_*s` methods | the backend cannot be activated |
+| the lists `_mybackend_attrs`, `_mybackend_seriestypes`, `_mybackend_markers`, `_mybackend_styles` and `_mybackend_scales`, read by those methods | `UndefVarError` naming the list, when plotting (for the scales, once a scale is given) |
+| in `_mybackend_seriestypes`, the types it draws, at least `:path` | plotting throws, unless a series recipe turns the type into a listed one |
+| at least one `_show(io, mime, plt)` or `_display(plt)` | there is no output |
+
+The rest is optional:
+
+| Method | Called | Without it |
+| --- | --- | --- |
+| `_show(io, ::MIME"image/png", plt)` | by `png` and `savefig` without an extension | they throw an `ArgumentError` |
+| `_show(io, mime, plt)` for other MIME types | to write that format | that format throws an `ArgumentError`, except `text/html`, which embeds the svg or png one, and `text/plain`, which prints the plot object |
+| `_display(plt)` | by `gui` and `display` | a warning |
+| `_show_pages(io, be, plts)` | to save several plots in one pdf | an `ArgumentError` |
+| `_create_backend_figure(plt)` | for a new plot, the result is stored in `plt.o` | `plt.o` is `nothing` |
+| `_initialize_subplot(plt, sp)` | before the first series of a subplot | nothing is done |
+| `_series_added(plt, series)` | for a new series, and again when `plot!(plt; kw...)` changes it | nothing is done |
+| `_series_updated(plt, series)` | after `attr!(series; kw...)` | nothing is done |
+| `_before_layout_calcs(plt)` | first thing before output | nothing is done |
+| `_update_min_padding!(sp)` | to set `sp.minpad`, the room around a subplot | estimated from the ticks, guides, title and margins |
+| `_update_plot_object(plt)` | after the layout is computed | nothing is done |
+| `closeall(be)` | by `closeall` | nothing is done |
+| `default_output_format(plt)` | by `savefig` without an extension | `"png"` |
+| `labelfunc(scale, be)` | to format tick labels | generic labels |
+| `is_marker_supported(be, ::Shape)` | for a `Shape` as marker | a warning that it is unsupported |
+| `is_extra_kwarg_supported(be, k)` | for a keyword which is not an attribute | a warning that `k` is ignored |
+| `should_warn_on_unsupported(be)` | for the default of `warn_on_unsupported` | the attribute's default, `true` |
+| `extension_init(be)` | when the extension is loaded, not during precompilation | nothing is done |
+| `html_head(plt)`, `html_body(plt)` | by `standalone_html` and `embeddable_html` only | those two throw a `MethodError` |
 
 ### Style/Design Guidelines
 - Make every effort to minimize external dependencies and exports.  Requiring new dependencies is the most likely way to make your PR "unmergeable".

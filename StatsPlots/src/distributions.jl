@@ -39,9 +39,13 @@ end
         seriestype --> :sticks
     end
     if components
-        for k in 1:Distributions.ncomponents(m)
+        func = get(plotattributes, :func, pdf)
+        for (k, p) in enumerate(Distributions.probs(m))
             c = Distributions.component(m, k)
             @series begin
+                if func in (pdf, cdf)
+                    func := (d, x) -> p * func(d, x)
+                end
                 (c, yz_args(c)...)
             end
         end

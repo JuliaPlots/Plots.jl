@@ -47,6 +47,8 @@ using FileIO
 using Dates
 using Test
 
+println('='^20 * " PlotsBase " * '='^20)
+
 const broken_examples = Int[]  # NOTE: unexpected pass is a failure
 
 const skipped_examples = Int[]  # NOTE: won't error, regardless of the test output

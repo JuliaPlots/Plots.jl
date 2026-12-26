@@ -69,6 +69,19 @@ foo = Foo(x, sin.(x))
     p = plot(rand(10, 2); layout = 2, title = ['a' 'b'], xlabel = 'x', plot_title = 'p')
     @test [sp[:title] for sp in p.subplots[1:2]] == ["a", "b"] && p[:plot_title] == "p"
     @test p[1][:xaxis][:guide] ≡ "x"
+    p = plot(rand(10, 2); layout = 2, title = [:a :b], xlabel = :x, plot_title = :p)
+    @test [sp[:title] for sp in p.subplots[1:2]] == ["a", "b"] && p[:plot_title] == "p"
+    @test p[1][:xaxis][:guide] ≡ "x"
+    # values that do not iterate, as a `CategoricalValue`
+    lv = VersionNumber.(1:2)
+    p = plot(rand(10, 2); layout = 2, title = reshape(lv, 1, :), xlabel = lv[1], plot_title = lv[2])
+    @test [sp[:title] for sp in p.subplots[1:2]] == ["1.0.0", "2.0.0"] && p[:plot_title] == "2.0.0"
+    @test p[1][:xaxis][:guide] ≡ "1.0.0"
+    p = plot(1:3; title = nothing, plot_title = nothing, xlabel = nothing)
+    @test p[1][:title] == "" && p[:plot_title] == "" && p[1][:xaxis][:guide] ≡ nothing
+    @test plot(1:3; title = 7)[1][:title] ≡ 7
+    p = plot(1:3; guide = (x = "a", y = "b"))
+    @test (p[1][:xaxis][:guide], p[1][:yaxis][:guide]) == ("a", "b")
     @test_logs (:warn, "Skipped minorgrid arg foo.") plot(1:3; minorgrid = :foo)
 end
 
@@ -157,6 +170,42 @@ end
     @test swapped((; kw...) -> histogram([1, 2, 2, 3, 3, 3]; kw...))
     @test swapped((; kw...) -> bar([1, 2, 3], [1, 10, 100]; yscale = :log10, kw...))
     @test swapped((; kw...) -> histogram(10 .^ range(0, 3, length = 100); xscale = :log10, kw...))
+end
+
+@testset "the formatter of a type recipe follows its data under permute" begin
+    dates = [Date(2022, 1, 1), Date(2023, 1, 1), Date(2022, 3, 1)]
+    labels(pl, letter) = PlotsBase.get_ticks(pl[1], pl[1][Symbol(letter, :axis)])[2]
+    isdate(l) = occursin(r"^\d{4}-\d\d-\d\d", l) && !startswith(l, "0")
+    for data in (dates, DateTime.(dates))
+        pl = plot(1:3, data; permute = (:x, :y))
+        @test all(isdate, labels(pl, :x)) && labels(pl, :y) == labels(plot(1:3, data), :x)
+        pl = plot(data, 1:3; permute = (:x, :y))
+        @test all(isdate, labels(pl, :y)) && labels(pl, :x) == labels(plot(data, 1:3), :y)
+    end
+    # a type on each axis
+    times = [Time(1), Time(2), Time(3)]
+    pl, ref = plot(dates, times; permute = (:x, :y)), plot(dates, times)
+    @test labels(pl, :x) == labels(ref, :y) && labels(pl, :y) == labels(ref, :x)
+
+    names = ["design", "build", "test"]
+    pl = bar(1:3, dates; fillrange = dates .- Day(100), permute = (:x, :y), xticks = (1:3, names))
+    @test all(isdate, labels(pl, :x)) && labels(pl, :y) == names
+    pl = plot(1:3, dates; permute = (:x, :y))
+    plot!(pl, 1:3, dates .- Day(100); permute = (:x, :y))
+    @test all(isdate, labels(pl, :x)) && !any(isdate, labels(pl, :y))
+
+    # a formatter of the user is permuted as before, and is called with the dates
+    pl = plot(1:3, dates; yformatter = d -> "f $d", permute = (:x, :y))
+    @test all(startswith("f 20"), labels(pl, :x)) && !any(startswith("f"), labels(pl, :y))
+end
+
+@testset "a later permuted series keeps the axis attributes of the other letter" begin
+    pl = bar(1:3; permute = (:x, :y), yflip = true, xlabel = "a")
+    @test (pl[1][:xaxis][:guide], pl[1][:yaxis][:guide]) == ("", "a")
+    bar!(pl, 1:3; permute = (:x, :y), xflip = true, ylabel = "b")
+    xa, ya = pl[1][:xaxis], pl[1][:yaxis]
+    @test xa[:flip] && ya[:flip]
+    @test (xa[:guide], ya[:guide]) == ("b", "a")
 end
 
 @testset "Permuted fill" begin
@@ -296,6 +345,40 @@ end
     attrs = union((keys(getproperty(PlotsBase.Commons, d)) for d in defaults)...)
     @test isempty(setdiff(attrs, keys(PlotsBase._arg_desc)))
     @test startswith(printed("plot_title_font_size"), ":plot_title_font_size\n")
+
+    # magic arguments list what they set (#676)
+    for (attr, canonical) in (
+            "marker" => "marker",
+            "m" => "marker",
+            "l" => "line",
+            "xaxis" => "axis",
+            "ytickfont" => "tick_font",
+        )
+        @test startswith(printed(attr), ":$canonical\n\nMagic argument")
+    end
+    @test occursin("`markershape::", printed("marker"))
+    @test occursin("`Series` attribute.", printed("marker"))
+    @test occursin("`Subplot` attribute.", printed("titlefont"))
+    @test occursin("`Plot` attribute.", printed("plot_titlefont"))
+    @test occursin("single axis", printed("xaxis"))
+
+    # series types print the docstring of their shorthand
+    @test occursin("Make a scatter plot", printed("scatter"))
+    @test startswith(printed("hist"), ":histogram series type")
+    @test startswith(printed("path"), ":path series type")
+
+    searched(pattern) = mktemp() do path, io
+        redirect_stdout(() -> plotattr(search = pattern), io)
+        close(io)
+        read(path, String)
+    end
+    # by name, description and regular expression
+    @test occursin("`linewidth::", searched("linewidth"))
+    @test occursin("`lims::", searched("force AXIS limits"))
+    @test occursin("`lims::", searched(r"^Force .* limits"))
+    @test !occursin("`lims::", searched(r"force axis limits"))
+    @test occursin("plotattr(\"marker\")", searched("marker"))
+    @test searched("nothere") == "No attribute matches \"nothere\".\n"
 end
 
 @testset "userplot! on a subplot" begin
@@ -417,6 +500,39 @@ end
     @test plot(1:3; marker = :vline, permute = (:x, :z))[1][1][:markershape] ≡ :vline
 end
 
+@testset "a matrix z is transposed when x and y are permuted" begin
+    P = (:x, :y)
+    # square, where the cells were silently left in place
+    q, a = [1 2; 3 4], [0.2 0.4; 0.6 0.8]
+    s = heatmap(q; alpha = a, permute = P)[1][1]
+    @test s[:z].surf == q' && s[:fillalpha] == a'
+    x, y, z = 1:3, 1:2, [1 2 3; 4 5 6]
+    for f in (heatmap, contour, contourf, surface, wireframe), data in (z, Surface(z))
+        s = f(x, y, data; permute = P)[1][1]
+        @test s[:x] == y && s[:y] == x && s[:z].surf == z'
+    end
+    @test z == [1 2 3; 4 5 6]
+    @test heatmap(z; permute = (:y, :x))[1][1][:z].surf == z'
+    s = heatmap([0, 1, 3, 7], [0, 2, 3], z; permute = P)[1][1]
+    @test s[:x] == [0, 2, 3] && s[:y] == [0, 1, 3, 7] && s[:z].surf == z'
+    s = heatmap(["a", "b", "c"], ["p", "q"], z; permute = P)[1][1]
+    @test s[:z].surf == z'
+    a = [0.2 0.5 1.0; 1.0 0.5 0.2]
+    @test heatmap(x, y, z; alpha = a, permute = P)[1][1][:fillalpha] == a'
+    @test surface(x, y, z; fill_z = 10z, permute = P)[1][1][:fill_z].surf == 10z'
+    # counts in 3 bins of x and 2 of y
+    h(; kw...) = histogram2d([1, 1, 2, 5], [1, 2, 2, 1]; bins = (0:2:6, 0:2:4), kw...)[1][1][:z].surf
+    @test isequal(h(permute = P), permutedims(h()))
+    img = [RGB(1, 0, 0) RGB(0, 1, 0) RGB(0, 0, 1); RGB(0, 0, 0) RGB(1, 1, 1) RGB(1, 1, 0)]
+    @test plot(img; permute = P)[1][1][:z].surf == permutedims(img)
+    # matrices of a grid and a point per value of z keep their order
+    X, Y = [1.0 2 3; 1 2 3], [1.0 1 1; 2 2 2]
+    s = surface(X, Y, X .+ 10Y; permute = P)[1][1]
+    @test s[:x].surf == Y && s[:y].surf == X && s[:z].surf == X .+ 10Y
+    s = surface(vec(X), vec(Y), Surface(z); permute = P)[1][1]
+    @test s[:z].surf == z
+end
+
 @testset "a surface of numbers typed as Any is converted to floats" begin
     z = surface(1:2, 1:2, RecipesPipeline.Surface(Any[1 2; 3 4]))[1][1][:z]
     @test z.surf isa Matrix{Float64}
@@ -431,4 +547,28 @@ end
         pl = bar([1, 2, 4]; permute = (:x, :y))
         @test PlotsBase.xlims(pl)[2] ≥ 4 && PlotsBase.ylims(pl)[2] ≥ 3
     end
+end
+
+@testset "`scaling` takes a positive factor per category (#2811)" begin
+    for s in ((font = 2,), (fonts = 0,), (lines = -1,), (markers = "2",), (fonts = true,), (lines = Inf,), 2)
+        @test_throws "`scaling` takes positive numbers" plot(1:3; scaling = s)
+    end
+    pl = plot(1:3; scaling = (lines = 2,))
+    plot!(pl; scaling = (fonts = 2,))
+    @test pl[:scaling] == (fonts = 2,)
+    # combined plots take the value of the first one, as for `thickness_scaling`
+    @test plot(pl, plot(1:3; scaling = (lines = 3,)))[:scaling] == (fonts = 2,)
+
+    sp = plot(1:3; title = "t", xguide = "x", scaling = (fonts = 2, lines = 3, markers = 4))[1]
+    plain = plot(1:3; title = "t", xguide = "x")[1]
+    @test PlotsBase.title_padding(sp) > PlotsBase.title_padding(plain)
+    @test PlotsBase.guide_padding(sp[:xaxis]) == 2PlotsBase.guide_padding(plain[:xaxis])
+    @test PlotsBase.tick_padding(sp, sp[:xaxis]).value ≈ 2PlotsBase.tick_padding(plain, plain[:xaxis]).value
+
+    # saving a plot twice gives the same picture
+    pl = scatter(1:3; title = "t", scaling = (fonts = 1.5, lines = 2, markers = 1.5))
+    a, b = tempname() * ".png", tempname() * ".png"
+    png(pl, a)
+    png(pl, b)
+    @test read(a) == read(b)
 end

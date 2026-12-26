@@ -1,4 +1,4 @@
-# NOTE: backend should implement `html_body` and `html_head`
+# NOTE: a backend which calls these implements `html_body` and `html_head`
 
 # CREDIT: parts of this implementation were inspired by @joshday's PlotlyLocal.jl
 

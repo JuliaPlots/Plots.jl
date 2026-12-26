@@ -7,6 +7,7 @@ using RecipesPipeline
 import PlotsBase.Commons: _cycle, mm
 
 using LinearAlgebra: eigen, diagm
+using Dates: DateTime, Period
 using Distributions
 using StatsBase
 
@@ -65,6 +66,7 @@ include("andrews.jl")
 include("ordinations.jl")
 include("covellipse.jl")
 include("errorline.jl")
+include("gantt.jl")
 
 function dataviewer end  # InteractExt
 

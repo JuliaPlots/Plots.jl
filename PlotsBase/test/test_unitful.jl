@@ -318,6 +318,11 @@ end
         @test ctitle(pl) == ""
     end
 
+    @testset "colorbar ticks" begin
+        pl = heatmap([1 2; 3 4]m; colorbar_ticks = ([150cm, 3m], ["lo", "hi"]))
+        @test PlotsBase.get_colorbar_ticks(pl[1]) == ([1.5, 3.0], ["lo", "hi"])
+    end
+
     @testset "twinx (#4750)" begin
         y = rand(10) * u"m"
         pl = plot(y; xlabel = "check", ylabel = "hello")
@@ -535,4 +540,49 @@ end
     pl = plot([1, 2]u"m", [1, 2]u"s", [1, 2]u"kg"; seriestype = :path3d, annotations = (1.5u"m", 1.5u"s", 1500u"g", "a"))
     x, y, z, label = PlotsBase.locate_annotation(pl[1], only(pl[1][:annotations])...)
     @test (x, y, z, label.str) == (1.5, 1.5, 1.5, "a")
+end
+
+@testset "an inset in data coordinates at quantities" begin
+    function rect(x, y)
+        pl = plot((1:10)m, (1:10)s)
+        plot!(pl, 1:3; inset = (1, (; x, y)), subplot = 2)
+        r = PlotsBase.inset_rect(pl[2])
+        return [f(r).value for f in (PlotsBase.left, PlotsBase.top, PlotsBase.width, PlotsBase.height)]
+    end
+    @test rect((200cm, 4m), (6s, 9s)) ≈ rect((2, 4), (6, 9))
+    @test_throws DimensionError rect((2s, 4s), (6s, 9s))
+    pl = plot((1:10)m, (1:10)s)
+    lens!(pl, [2m, 4m], [2s, 4s]; inset = (1, (x = (500cm, 9m), y = (2s, 6s))), subplot = 2)
+    @test PlotsBase.width(PlotsBase.inset_rect(pl[2])).value ≈ 4 / -(reverse(PlotsBase.xlims(pl[1]))...)
+end
+
+@testset "the inset of `lens!` has no unit guides" begin
+    pl = plot((0:10)s, (0:10)m)
+    lens!(pl, [1s, 2s], [1m, 2m]; inset = (1, bbox(0.1, 0.1, 0.4, 0.4)))
+    @test (xguide(pl, 1), yguide(pl, 1)) == ("s", "m")
+    @test (xguide(pl, 2), yguide(pl, 2)) == ("", "")
+    # it still takes quantities in the units of its parent
+    plot!(pl, [1500u"ms", 2s], [1m, 2m]; subplot = 2)
+    @test xseries(pl) == [1.5, 2]
+end
+
+@testset "plot! reads the unit of the axis the data is permuted to" begin
+    P = (:x, :y)
+    units(pl) = (pl[1][:xaxis][:unit], pl[1][:yaxis][:unit])
+    u, v = [1.0, 2.0]m, [3.0, 4.0]s
+    u2, v2 = [100.0, 200.0]cm, [1.0, 2.0]u"minute"
+    for first_plot in (() -> plot(u, v; permute = P), () -> plot(v, u))
+        pl = plot!(first_plot(), u2, v2; permute = P)
+        @test units(pl) == (s, m) && pl[1][2][:x] ≈ [60, 120] && pl[1][2][:y] ≈ [1, 2]
+    end
+    # the same dimension on both axes, where the numbers were converted to the unit of the other axis
+    pl = plot(u, [1.0, 2.0]u"km"; permute = P)
+    plot!(pl, u, [1.0, 2.0]u"km"; permute = P)
+    @test units(pl) == (u"km", m) && pl[1][2][:x] ≈ [1, 2] && pl[1][2][:y] ≈ [1, 2]
+    pl = plot(u, v; permute = P, xunit = u"km", yunit = u"ms", xguide = "d", yguide = "t")
+    plot!(pl, u2, v2; permute = P, yerror = [1.0, 1.0]s, fillrange = 0s)
+    @test units(pl) == (u"ms", u"km") && PlotsBase.get_guide(pl[1][:xaxis]) == "t (ms)"
+    line = last(filter(series -> series[:primary], pl[1].series_list))
+    @test line[:x] ≈ [60_000, 120_000] && line[:y] ≈ [0.001, 0.002]
+    @test_throws DimensionError plot!(pl, v, u; permute = P)
 end

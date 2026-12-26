@@ -34,6 +34,22 @@ const ASSETS = "assets"
 
 const ATTRIBUTE_SEARCH = Dict{String, Any}()  # search terms of each attribute table
 
+# keep only the newest release of each major version in `gh-pages`
+struct NewestReleases end
+
+Documenter.determine_deploy_subfolder(decision, ::NewestReleases) = decision.subfolder
+
+function Documenter.postprocess_before_push(::NewestReleases; dirname, devurl, kw...)
+    releases = filter(d -> occursin(r"^v\d+\.\d+\.\d+$", d) && !islink(joinpath(dirname, d)), readdir(dirname))
+    sort!(releases; by = VersionNumber, rev = true)
+    outdated = setdiff(releases, unique(d -> VersionNumber(d).major, releases))
+    foreach(d -> rm(joinpath(dirname, d); recursive = true), outdated)
+    versions = ["stable" => "v^", "v#.#", devurl => devurl]
+    Documenter.postprocess_before_push(versions; dirname, devurl, kw...)
+    # links to the removed releases, such as `v1.40`
+    return foreach(rm, filter(f -> islink(f) && !ispath(f), readdir(dirname; join = true)))
+end
+
 # monkey patch `Documenter` - note that this could break on minor `Documenter` releases
 @eval Documenter.Writers.HTMLWriter domify(dctx::DCtx) = begin
     ctx, navnode = dctx.ctx, dctx.navnode
@@ -321,6 +337,21 @@ function generate_supported_markdown(; default_backends)
     end
 end
 
+# the page of a GR gallery example, seen from an attribute page
+function gallery_url(i)
+    page = "gallery/gr/generated$(get(ENV, "PLOTDOCS_SUFFIX", ""))/gr-$(PlotsBase.ref_name(i))"
+    return Base.get_bool_env("CI", false) ? "../../$page/" : "../$page.html"
+end
+
+function example_markdown(attribute, gallery)
+    code = get(PlotsBase._arg_examples, attribute, nothing)
+    code ≡ nothing || return " Example: `$code`"
+    pages = get(gallery, attribute, Int[])
+    isempty(pages) && return ""
+    links = ("[$(PlotsBase._examples[i].header)]($(gallery_url(i)))" for i in first(pages, 3))
+    return " Examples: $(join(links, ", "))"
+end
+
 function make_attr_df(ktype::Symbol, defs::KW)
     n = length(defs)
     df = DataFrames.DataFrame(
@@ -330,6 +361,7 @@ function make_attr_df(ktype::Symbol, defs::KW)
         Type = fill("", n),
         Description = fill("", n),
     )
+    gallery = PlotsBase._gallery_examples()
     for (i, (k, def)) in enumerate(defs)
         type, desc = get(PlotsBase._arg_desc, k, (Any, ""))
 
@@ -338,7 +370,7 @@ function make_attr_df(ktype::Symbol, defs::KW)
         df.Aliases[i] = join(aliases, ", ")
         df.Default[i] = show_default(def)
         df.Type[i] = string(type)
-        df.Description[i] = string(desc)
+        df.Description[i] = string(desc, example_markdown(k, gallery))
     end
     sort!(df, [:Attribute])
     return df
@@ -998,6 +1030,7 @@ function main(args)
                 repo_previews = "github.com/JuliaPlots/PlotDocs.jl",
                 push_preview = Base.get_bool_env("PLOTDOCS_PUSH_PREVIEW", false),
                 devbranch = BRANCH,
+                versions = NewestReleases(),
                 forcepush = true,
                 tag_prefix = "Plots-",
                 repo,

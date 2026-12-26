@@ -240,12 +240,16 @@ function make_steps(x::AbstractArray, st, even)
 end
 make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)
 
+step_points(st, x, y) =
+    st ≡ :steppre ? (make_steps(x, :post, false), make_steps(y, :pre, false)) :
+    st ≡ :stepmid ? (make_steps(x, :mid, true), make_steps(y, :post, true)) :
+    (make_steps(x, :pre, false), make_steps(y, :post, false))
+
 @nospecialize
 
 # create a path from steps
 @recipe function f(::Type{Val{:steppre}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :post, false)
-    plotattributes[:y] = make_steps(y, :pre, false)
+    plotattributes[:x], plotattributes[:y] = step_points(:steppre, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -276,8 +280,7 @@ end
 
 # create a path from steps
 @recipe function f(::Type{Val{:stepmid}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :mid, true)
-    plotattributes[:y] = make_steps(y, :post, true)
+    plotattributes[:x], plotattributes[:y] = step_points(:stepmid, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -308,8 +311,7 @@ end
 
 # create a path from steps
 @recipe function f(::Type{Val{:steppost}}, x, y, z)  # COV_EXCL_LINE
-    plotattributes[:x] = make_steps(x, :pre, false)
-    plotattributes[:y] = make_steps(y, :post, false)
+    plotattributes[:x], plotattributes[:y] = step_points(:steppost, x, y)
     given = _spread_per_point!(plotattributes, length(y), [(j + 1) ÷ 2 for j in eachindex(plotattributes[:y])])
     seriestype := :path
 
@@ -344,7 +346,11 @@ end
 # the contour lines at the height of their level, for a backend without 3d contours
 @recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
     xs, ys, zs = Float64[], Float64[], Float64[]
-    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+    # matrix `x` and `y` come wrapped like `z`, so all three are transposed alike
+    x, y, zm = map(handle_surface, (x, y, z))
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = plotattributes[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(zm), n))
+    for cl in Contour.levels(Contour.contours(x, y, zm, n))
         for line in Contour.lines(cl)
             lx, ly = Contour.coordinates(line)
             isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
@@ -489,6 +495,9 @@ end
     newx, newy = zeros(0), zeros(0)
     newfr = (fr = plotattributes[:fillrange]) ≢ nothing ? zeros(0) : nothing
     newz = z ≢ nothing ? zeros(0) : nothing
+    # a `line_z` with one value per control point is interpolated as the coordinates are
+    lz = get(plotattributes, :line_z, nothing)
+    newlz = lz isa AVec && length(lz) == length(x) ? zeros(0) : nothing
 
     # for each line segment (point series with no NaNs), convert it into a bezier curve
     # where the points are the control points of the curve
@@ -503,6 +512,9 @@ end
         if fr ≢ nothing
             nanappend!(newfr, map(t -> bezier_value(_cycle(fr, rng), t), ts))
         end
+        if newlz ≢ nothing
+            nanappend!(newlz, map(t -> bezier_value(_cycle(lz, rng), t), ts))
+        end
     end
 
     x := newx
@@ -515,6 +527,9 @@ end
     end
     if fr ≢ nothing
         fillrange := newfr
+    end
+    if newlz ≢ nothing
+        line_z := newlz
     end
     ()
 end
@@ -1294,8 +1309,10 @@ export lens!
     yl1, yl2 = ylims(sp)
     # the center and size of the inset in scaled data coordinates
     if inset_bbox isa NamedTuple
-        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_bbox.x)...)
-        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_bbox.y)...)
+        inset_x = map(v -> data_value(sp[:xaxis], v), inset_bbox.x)
+        inset_y = map(v -> data_value(sp[:yaxis], v), inset_bbox.y)
+        bbx1, bbx2 = minmax(RecipesPipeline.scale_func(xscale).(inset_x)...)
+        bby1, bby2 = minmax(RecipesPipeline.scale_func(yscale).(inset_y)...)
         bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
     else
         xls1, xls2 = RecipesPipeline.scale_func(xscale).((xl1, xl2))
@@ -1304,12 +1321,14 @@ export lens!
         yls1, yls2 = RecipesPipeline.scale_func(yscale).((yl1, yl2))
         bby1 = yls1 + (1 - bottom(inset_bbox).value) * (yls2 - yls1)
         bby2 = bby1 + height(inset_bbox).value * (yls2 - yls1)
-        bbx = bbx1 + width(inset_bbox).value * (xls2 - xls1) / 2 * (sp[:xaxis][:flip] ? -1 : 1)
-        bby = bby1 + height(inset_bbox).value * (yls2 - yls1) / 2 * (sp[:yaxis][:flip] ? -1 : 1)
+        bbx, bby = (bbx1 + bbx2) / 2, (bby1 + bby2) / 2
+        # the box is placed on the canvas, which a flipped axis mirrors
+        sp[:xaxis][:flip] && (bbx = xls1 + xls2 - bbx)
+        sp[:yaxis][:flip] && (bby = yls1 + yls2 - bby)
     end
     lens_index = last(plt.subplots)[:subplot_index] + 1
-    x1, x2 = plotattributes[:x]
-    y1, y2 = plotattributes[:y]
+    x1, x2 = map(v -> data_value(sp[:xaxis], v), plotattributes[:x])
+    y1, y2 = map(v -> data_value(sp[:yaxis], v), plotattributes[:y])
     xs1, xs2 = RecipesPipeline.scale_func(xscale).((x1, x2))
     ys1, ys2 = RecipesPipeline.scale_func(yscale).((y1, y2))
 
@@ -1331,7 +1350,7 @@ export lens!
     xi_lens, yi_lens =
         intersection_point(bbx_mag, bby_mag, bbx, bby, abs(bby2 - bby1), abs(bbx2 - bbx1))
     xi_mag, yi_mag =
-        intersection_point(bbx, bby, bbx_mag, bby_mag, abs(y2 - y1), abs(x2 - x1))
+        intersection_point(bbx, bby, bbx_mag, bby_mag, abs(ys2 - ys1), abs(xs2 - xs1))
     xi_mag, xi_lens = RecipesPipeline.inverse_scale_func(xscale).((xi_mag, xi_lens))
     yi_mag, yi_lens = RecipesPipeline.inverse_scale_func(yscale).((yi_mag, yi_lens))
     # add lines
@@ -1358,8 +1377,24 @@ export lens!
             plotattributes = merge(backup, copy(series.plotattributes))
             subplot := lens_index
             primary := false
+            # the data of a permuted series is in place already, and its ribbon is a shape of its own
+            permute := :none
+            series[:permute] ≡ :none || (ribbon := nothing)
+            # else an axis with a unit is labelled by it, over the parent
+            isnothing(sp[:xaxis][:unit]) || (xguide --> nothing)
+            isnothing(sp[:yaxis][:unit]) || (yguide --> nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
+            xflip --> sp[:xaxis][:flip]
+            yflip --> sp[:yaxis][:flip]
+            # the inset has no categories of its own, it takes the labels of those it shows
+            for (letter, v1, v2) in ((:x, x1, x2), (:y, y1, y2))
+                axis = sp[get_attr_symbol(letter, :axis)]
+                isempty(axis[:discrete_values]) && continue
+                shown = findall(v -> min(v1, v2) ≤ v ≤ max(v1, v2), axis[:continuous_values])
+                plotattributes[get_attr_symbol(letter, :ticks)] =
+                    (axis[:continuous_values][shown], discrete_labels(axis[:discrete_values][shown], axis[:formatter]))
+            end
             ()
         end
     end
@@ -1525,18 +1560,26 @@ end
 end
 @deps zerror path
 
-# the line of `smooth`, a linear fit on the scales of the axes, so it is drawn straight
+# the line of `smooth`, a linear fit on the scales of the axes, so it is drawn straight, or the curve of its function
 @recipe function f(::Type{Val{:smooth}}, x, y, z)  # COV_EXCL_LINE
     z ≡ nothing || throw(ArgumentError("`smooth` fits a line to 2d data only"))
     sp = plotattributes[:subplot]
     (fx, ix), (fy, iy) = map(l -> scale_inverse_scale_func(sp[get_attr_symbol(l, :axis)][:scale])[1:2], (:x, :y))
     sx, sy = fx.(x), fy.(y)
     ok = isfinite.(sx) .& isfinite.(sy)
-    β, α = [sx[ok] ones(count(ok))] \ sy[ok]
-    ends = collect(extrema(sx[ok]))
     seriestype := :path
-    x := ix.(ends)
-    y := iy.(β .* ends .+ α)
+    if (smoother = plotattributes[:smooth]) isa Function
+        f = smoother(float.(x[ok]), float.(y[ok]))
+        # the way through the scale and back can leave the range of the data, where `f` may not be defined
+        xs = clamp.(ix.(range(extrema(sx[ok])...; length = 200)), extrema(x[ok])...)
+        x := xs
+        y := map(f, xs)
+    else
+        β, α = [sx[ok] ones(count(ok))] \ sy[ok]
+        ends = collect(extrema(sx[ok]))
+        x := ix.(ends)
+        y := iy.(β .* ends .+ α)
+    end
     ()
 end
 @deps smooth path

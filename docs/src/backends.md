@@ -117,7 +117,7 @@ For example, this puts the axis titles at the top and right and sets their dista
 
 ```julia
 using Plots
-using Plots.PlotsBase: mm
+using Plots.PlotMeasures: mm
 
 scatter(1:5; marker_z=1:5, mirror=true, xlabel="Time", ylabel="Signal",
         colorbar=true, colorbar_title="Intensity", extra_kwargs=Dict(:subplot => Dict(
@@ -175,6 +175,14 @@ It has the following options:
 
 These can also be passed using the `extra_plot_kwargs` keyword.
 
+The header only applies to html. To typeset `LaTeX` strings in the png, svg and pdf files of `plotlyjs`, restart its
+exporter once per session, which then loads `MathJax` from the internet:
+
+```julia
+import PlotlyJS
+PlotlyJS.PlotlyKaleido.restart(mathjax = true)
+```
+
 ```@example backends
 using LaTeXStrings
 plotlyjs()
@@ -205,6 +213,8 @@ cell it is in, keeping the height, and follows the window when that is resized:
 ```julia
 plot(1:10; extra_plot_kwargs = KW(:responsive => true))
 ```
+
+The window of the `PlotlyJS` backend needs no option: it opens at `size` and the plot follows it in width and height.
 
 ### Fine tuning
 It is possible to add additional arguments to the plotly series and layout dictionaries via the [`extra_kwargs`](@ref extra_kwargs) mechanism.
@@ -263,6 +273,19 @@ surface(x, y, fn, c=:viridis, extra_kwargs=Dict(:subplot=>Dict("3d_colorbar_axis
 | Keyword          | Description                                                                      |
 | :--------------- | :------------------------------------------------------------------------------- |
 | 3d_colorbar_axis | Specifying the colorbar location `[ left, bottom, width, height ]` for a 3D plot |
+
+#### Supported `:series` `:extra_kwargs`
+| Series Type | Keyword    | Description                                                                           |
+| :---------- | :--------- | :------------------------------------------------------------------------------------ |
+| any         | rasterized | Draw the series as an image in pdf, svg, eps and ps files, at the resolution of `dpi` |
+| `:hexbin`   | mincnt     | Only draw the cells with at least this number of points                               |
+| `:hexbin`   | edgecolors | Color of the cell borders                                                             |
+
+For example, this keeps the file of a large surface small, while the axes and labels stay vector graphics.
+
+```@example backends
+surface(x, y, fn, c=:viridis, rasterized=true, dpi=200)
+```
 
 
 ## [PGFPlotsX](https://github.com/KristofferC/PGFPlotsX.jl)

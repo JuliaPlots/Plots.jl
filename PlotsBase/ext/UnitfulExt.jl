@@ -49,7 +49,9 @@ function resolve_unit!(attr, axisletter, datau)
     sp = get(attr, :subplot, 1)
     plt = attr[:plot_object]
     if sp ≤ length(plt) && (plt.n > 0 || !haskey(attr, axisunit))
-        spu = getaxisunit(plt[sp][Symbol(axisletter, :axis)])
+        # the axis the data lands on, as `permute` swaps x and y after this recipe
+        letter = PlotsBase._permuted(axisletter, get(attr, :permute, :none))
+        spu = getaxisunit(plt[sp][Symbol(letter, :axis)])
         isnothing(spu) || return attr[axisunit] = spu
     end
     return get!(attr, axisunit, datau)
@@ -287,6 +289,8 @@ Surround unit string with specified delimiters
 
 getaxisunit(::Nothing) = nothing
 getaxisunit(u) = u
+# the colorbar title carries the unit of the colorbar
+getaxisunit(label::UnitfulString) = label.unit
 getaxisunit(a::Axis) = getaxisunit(a[:unit])
 
 #==============
@@ -333,6 +337,8 @@ PlotsBase.Axes.process_limits(lims::AbstractArray{T}, axis) where {T <: Quantity
     _ustrip.(getaxisunit(axis), lims)
 PlotsBase.Axes.process_limits(lims::Tuple{S, T}, axis) where {S <: Quantity, T <: Quantity} =
     _ustrip.(getaxisunit(axis), lims)
+
+PlotsBase.DataSeries.coordinate_value(axis::Axis, x::Quantity) = _ustrip(getaxisunit(axis), x)
 
 function _ustrip(u, x)
     u isa MixedUnits && return ustrip(uconvert(u, x))

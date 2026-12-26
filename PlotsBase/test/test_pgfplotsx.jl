@@ -165,6 +165,32 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "north"
     end
 
+    @testset "Outer right legend has room of its own" begin
+        function room(; kw...)
+            pl = plot(rand(10, 4); layout = 4, label = "a very long legend label here", kw...)
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.rightpad(pl[1]) / PlotsBase.px
+        end
+        for legend in (:outerright, :outertopright, :outerbottomright, (1.05, 0.5), (0, :outer))
+            # a long label gets a third of the subplot, the rest is left to the axis
+            @test room(; legend) ≈ 100
+        end
+        for legend in (:topright, :outerleft, (180, :outer), (45, :inner))
+            @test room(; legend) == 0
+        end
+        @test 20 < room(; legend = :outerright, label = "data") < 50
+        @test room(; legend = :outerright, label = "") == 0
+        # the axis keeps a part of a small subplot
+        @test room(; legend = :outerright, size = (300, 200)) ≈ 50
+        # also in columns of other widths, where pgfplots would fail on a negative one
+        for layout in (@layout([a; b c d]), @layout([a{0.2w} b]), @layout([[a b c] d; e f]))
+            pl = plot(rand(10, 6); layout, legend = :outerright, label = "a very long legend label here")
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            widths = [parse(Float64, m[1]) for m in eachmatch(r" width=\{(-?[\d.]+)mm\}", tex)]
+            @test length(widths) == length(pl.subplots) && all(≥(30), widths)
+        end
+    end
+
     @testset "Surface with NaN" begin
         opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
         @test opts["unbounded coords"] == "jump"
@@ -239,6 +265,17 @@ with(:pgfplotsx) do
         opt = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
         @test split(opt["patch table with point meta"], r"\\\\\s*"; keepempty = false) ==
             ["i j k c", "0 1 2 rgb=1.0,0.0,0.0", "0 2 3 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
+    end
+
+    @testset "mesh3d with a value for each vertex (#3480)" begin
+        mesh(connections, fill_z) = mesh3d([0, 1, 1, 0, 2], [0, 0, 1, 1, 0], zeros(5); connections, fill_z, fillcolor = cgrad([:red, :blue]))
+        rows(pl) = split(only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options["patch table with point meta"], r"\\\\\s*"; keepempty = false)[2:end]
+        # each face takes the color of the mean of its polygon, here 2.5 and 10 / 3 of 1 to 5
+        @test rows(mesh([(1, 2, 3, 4), (2, 5, 3)], 1:5)) ==
+            ["0 1 2 rgb=0.625,0.0,0.375", "0 2 3 rgb=0.625,0.0,0.375", "1 4 2 rgb=0.4166666666666665,0.0,0.5833333333333335"]
+        # as many values as faces color the faces
+        ijk = ([0, 0, 0, 1, 1], [1, 2, 3, 2, 4], [2, 3, 1, 3, 2])
+        @test rows(mesh(ijk, 1:5))[[1, end]] == ["0 1 2 rgb=1.0,0.0,0.0", "1 4 2 rgb=0.0,0.0,1.0"]
     end
 
     @testset "Surface of matrix x and y" begin
@@ -407,6 +444,19 @@ with(:pgfplotsx) do
         Θ = range(0, stop = 1.5π, length = 100)
         r = abs.(0.1 * randn(100) + sin.(3Θ))
         @test plot(Θ, r, proj = :polar, m = 2) isa PlotsBase.Plot
+
+        # a `polaraxis` has no log mode, the radii are transformed instead
+        pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10)
+        tex = sprint(show, MIME("application/x-tex"), pl)
+        @test occursin("y coord trafo", tex)
+        @test !occursin("ymode", tex)
+        tex = sprint(show, MIME("application/x-tex"), plot(pl; ylims = (1, 100), yflip = true))
+        @test occursin("ymin={100", tex) && occursin("($(log(100)))-(\\pgfmathresult)", tex)
+        for lims in ((-1, 100), (0, 100))
+            pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10, ylims = lims)
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            @test !occursin("Inf", tex) && !occursin("NaN", tex)
+        end
     end
 
     @testset "Drawing shapes" begin
@@ -467,6 +517,12 @@ with(:pgfplotsx) do
 
         @test wireframe(xs, ys, z, aspect_ratio = 1) isa PlotsBase.Plot
         # TODO: clims are wrong
+
+        # the colormap comes with the axis, so that figures can share one preamble (#2741)
+        pl = plot(heatmap(rand(3, 3); color = :reds), heatmap(rand(3, 3); color = :blues))
+        maps = [axis["colormap"] for axis in get_pgf_axes(pl)]
+        @test startswith(maps[1], "{plots1}{rgb(") && startswith(maps[2], "{plots2}{rgb(")
+        @test !occursin("colormap={plots", PlotsBase.pgfx_preamble(pl))
 
         # the axis shrinks to the aspect ratio, as with the other backends, github.com/JuliaPlots/Plots.jl/issues/4766
         axis = first(get_pgf_axes(heatmap(1:4, 1:4, rand(4, 4); aspect_ratio = :equal, xlims = (0.5, 4.5))))
@@ -856,6 +912,37 @@ with(:pgfplotsx) do
             raw"\node at (0,0.5) {\huge hi};"
     end
 
+    @testset "Extra kwargs on an existing plot (#2741)" begin
+        pl = plot(1:3; add = "a", extra_kwargs = :subplot)
+        plot!(pl, 1:3)
+        @test pl[1][:extra_kwargs] == Dict(:add => "a")
+
+        pl = plot(1:3)
+        plot!(pl; colormap_name = "viridis", extra_kwargs = :subplot)
+        @test pl[1][:extra_kwargs] == Dict(:colormap_name => "viridis")
+        plot!(pl; title = "t")
+        @test pl[1][:extra_kwargs] == Dict(:colormap_name => "viridis")
+
+        pl = plot(1:3, layout = 2)
+        plot!(pl; test = "me", subplot = 2, extra_kwargs = :subplot)
+        @test isempty(pl[1][:extra_kwargs])
+        @test pl[2][:extra_kwargs] == Dict(:test => "me")
+
+        pl = plot(1:3; test = "me", extra_kwargs = :plot)
+        plot!(pl; more = 1)
+        @test pl[:extra_plot_kwargs] == Dict(:test => "me", :more => 1)
+
+        pl = plot(1:3)
+        plot!(pl; extra_kwargs = Dict(:subplot => Dict("axis line shift" => "10pt"), :plot => Dict(:test => "me")))
+        @test haskey(only(get_pgf_axes(pl)).options.dict, "axis line shift")
+        @test pl[:extra_plot_kwargs] == Dict(:test => "me")
+
+        pl = plot(1:3, layout = 2)
+        plot!(pl, 1:3; subplot = 2, extra_kwargs = Dict(:subplot => Dict("a" => 1)))
+        title!(pl, "t")
+        @test isempty(pl[1][:extra_kwargs])
+    end
+
     @testset "Titlefonts" begin
         pl = plot(1:5, title = "Test me", title_font = (2, :left))
         @test pl[1][:title] == "Test me"
@@ -919,6 +1006,11 @@ with(:pgfplotsx) do
             # PlotsBase.jl/issues/4308
             fn = tempname() * ".pdf"
             pl = plot((1:10) .^ 2, (1:10) .^ 2, xscale = :log10)
+            PlotsBase.pdf(pl, fn)
+            @test isfile(fn)
+
+            fn = tempname() * ".pdf"
+            pl = plot(0:6, exp10.(-8:2:4), proj = :polar, yscale = :log10)
             PlotsBase.pdf(pl, fn)
             @test isfile(fn)
         end
@@ -1063,6 +1155,19 @@ end
     end
 end
 
+@testset "PGFPlotsX leaves a hole in contours at NaNs" begin
+    with(:pgfplotsx) do
+        z = [NaN 2 3; 2 3 4; 3 4 5]
+        for f in (contour, contourf, contour3d)
+            pl = f(z; levels = 1)
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test opts["unbounded coords"] == "jump"
+            # the level halfway between the finite extrema
+            f ≡ contourf || @test occursin(r"\s3\.5\s", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+end
+
 @testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
     with(:pgfplotsx) do
         x = range(-2, 2, 10)
@@ -1093,6 +1198,7 @@ end
     with(:pgfplotsx) do
         axis_options(args...; kw...) = only(get_pgf_axes(plot(args...; kw...))).options
         r = 1:3
+        @test axis_options(r)["legend style"]["at"] == "(0.02, 0.98)"  # `:best`, away from the data
         @test axis_options(r; legend_position = (0.2, 0.3))["legend style"]["at"] == "{(0.2, 0.3)}"
         @test axis_options(r; legend_position = (30, :inner))["legend style"]["anchor"] == "north east"
         title = axis_options(r; title = "a", titlelocation = (at = (0.2, 0.9), anchor = :north))["title style"]
@@ -1133,6 +1239,11 @@ end
         @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
         @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
         @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
+        # a flipped one has the upper limit at the center, and leaves the angles alone
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5), yflip = true)
+        @test !haskey(opts, "y dir")
+        @test (opts["ymin"], opts["ymax"]) == (5, 2)
+        @test opts["y coord trafo/.code"] == opts["y coord inv trafo/.code"] == "\\pgfmathparse{(5)-(#1)}"
         # a circle in the middle of the plot area, which takes a layout to have a size
         polar(size) = only(get_pgf_axes(first(create_plot(r, r; proj = :polar, size)))).options
         wide, tall, square = polar((600, 300)), polar((300, 600)), polar((300, 300))
@@ -1149,5 +1260,60 @@ end
         @test findfirst(==("every axis x label/.style"), keys_in_order) < findfirst(==("xlabel style"), keys_in_order)
         opts = axis_options(r, r; proj = :polar, xguide_position = :top, yguide_position = :right)
         @test (opts["xlabel style"]["at"], opts["ylabel style"]["at"]) == ("{(0.5, 1)}", "{(1, 0.5)}")
+
+        # no ticks of pgfplots' own
+        for ticks in (0, [], (max = 0,))
+            opts = axis_options(1:10; ticks)
+            @test opts["xtick"] == opts["ytick"] == "\\empty"
+        end
+    end
+end
+
+with(:pgfplotsx) do
+    @testset "`scaling` by category (#2811)" begin
+        function tex(; kw...)
+            pl = plot(1:3; lw = 2, title = "t", label = "l", kw...)
+            scatter!(pl, 1:3; ms = 8, msw = 1)
+            return String(repr("application/x-tex", pl))
+        end
+        base = tex()
+        title_font, fonts2 = "\\fontsize{14 pt}", tex(; scaling = (fonts = 2,))
+        @test occursin(title_font, base) && occursin("\\fontsize{28 pt}", fonts2)
+        lines = tex(; scaling = (lines = 3,))
+        @test occursin("line width={6}", lines) && occursin(title_font, lines)
+        # the ticks, which pgfplots draws at a width of its own
+        width = "line width={$(0.2 * 3)}"
+        @test occursin(width, lines) && !occursin(width, base)
+        markers = tex(; scaling = (markers = 2,))
+        @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
+    end
+
+    @testset "surfaces of vectors of points (#2290)" begin
+        function mesh(pl)
+            s = sprint(show, MIME("application/x-tex"), pl)
+            return [parse(Int, match(Regex("mesh/$k=\\{(\\d+)\\}"), s)[1]) for k in ("rows", "cols")]
+        end
+        pts = [(a, b) for a in 0:0.25:1 for b in 0:2]  # `y` runs fastest
+        surf(p) = surface(first.(p), last.(p), first.(p) .^ 2 .+ last.(p))
+        @test mesh(surf(pts)) == [5, 3]
+        @test mesh(surf(sort(pts; by = reverse))) == [3, 5]  # `x` runs fastest
+        # in no order, or with lines which jump back and forth, the points of a grid are sorted
+        table(pl) = replace(sprint(show, MIME("application/x-tex"), pl), r"name path=\{\d+\}" => "")
+        for order in ([4; 1:3; 5:15], [1:3; 13:15; 4:12], [2; 1; 3; 5; 4; 6; 8; 7; 9; 11; 10; 12; 14; 13; 15])
+            @test table(surf(pts[order])) == table(surf(pts))
+        end
+        @test mesh(surf([(a - 2b, b) for a in 0:0.25:1 for b in 0:2])) == [5, 3]  # sheared
+        @test_throws ArgumentError mesh(surf([(sin(i), cos(2i)) for i in 1:15]))
+    end
+
+    @testset "contours and wireframes of vectors of points (#2290)" begin
+        tex(f, args...) = replace(sprint(show, MIME("application/x-tex"), f(args...)), r"name path=\{\d+\}" => "")
+        x = [a - 2b for b in 0:4, a in 0:3]  # sheared
+        y = [b for b in 0:4, a in 0:3]
+        z = x .^ 2 .+ y
+        for f in (contour, contourf, contour3d, wireframe)
+            @test tex(f, vec(x), vec(y), vec(z)) == tex(f, x, y, z)
+            @test_throws ArgumentError tex(f, [sin(i) for i in 1:15], [cos(2i) for i in 1:15], 1:15)
+        end
     end
 end

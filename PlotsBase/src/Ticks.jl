@@ -3,18 +3,57 @@ module Ticks
 export _has_ticks, _transform_ticks, get_minor_ticks, optimize_int_ticks
 export no_minor_intervals, num_minor_intervals, ticks_type
 
+using Base.CoreLogging: NullLogger, with_logger
 using PlotUtils: optimize_ticks
 using ..Commons
 using ..Dates
 
 const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
 
-# `(ticks, viewmin, viewmax)`: `n` ticks only fit the wider span `viewmin, viewmax`, which
-# `axis_limits` expands the limits to, else the outermost ticks are clipped
-function optimize_int_ticks(smin, smax, n::Int; scale = :identity)
-    n > 1 && return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+# `(ticks, viewmin, viewmax)`: round ticks within `smin, smax` if `n` of them fit there. Else, with `widen`, they only fit
+# the wider span `viewmin, viewmax`, which `axis_limits` expands the limits to, and without it fewer are kept within
+function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
+    if n > 1
+        # `k_min = n` would warn when there are no `n` such ticks, so the weight puts their number before anything else
+        ticks, = optimize_ticks(smin, smax; k_min = 2, k_max = max(n, 3), k_ideal = n, granularity_weight = 1.0e6, scale)
+        hit = length(ticks) == n && (scale ∉ _log_scales || all(isinteger, ticks))
+        # `k_max = 3` gives three for `n = 2` when there are no two
+        (hit || !widen) && return length(ticks) > n ? ticks[[1, end]] : ticks, smin, smax
+        return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+    end
     ticks, = optimize_ticks(smin, smax; scale)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
+end
+
+# the `(min, ideal, max)` numbers of ticks of `ticks = (min = ..., max = ..., ideal = ...)` or `ticks = (exact = ...,)`
+function tick_counts(ticks::NamedTuple, scale)
+    fail(why) = throw(ArgumentError("`ticks = $ticks`: $why"))
+    !isempty(ticks) && keys(ticks) ⊆ (:min, :max, :ideal, :exact) && all(v -> v isa Integer && v ≥ 0, ticks) ||
+        fail("give `min`, `max`, `ideal` or `exact` as nonnegative integers")
+    if haskey(ticks, :exact)
+        length(ticks) == 1 || fail("`exact` cannot be combined with `min`, `max` or `ideal`")
+        n = Int(ticks.exact)
+        return n, n, n
+    end
+    lo, ideal, hi = map(k -> haskey(ticks, k) ? Int(ticks[k]) : nothing, (:min, :ideal, :max))
+    issorted(filter(!isnothing, [lo, ideal, hi])) || fail("`min ≤ ideal ≤ max` is required")
+    lo = something(lo, min(scale ∈ _log_scales ? 2 : 4, cld(something(hi, 8), 2), something(ideal, 8)))
+    hi = something(hi, max(8, 2lo, something(ideal, 0) + 3))
+    return lo, something(ideal, clamp(5, lo, hi)), hi
+end
+
+# round ticks within `smin, smax` if a number of them in `lo:hi` fits, else `ideal` evenly spaced ones
+function optimize_counted_ticks(smin, smax, lo, ideal, hi; scale = :identity)
+    # a log axis with a limit at 0 has no span to place ticks in
+    isfinite(smin) && isfinite(smax) || return ideal == 0 ? Float64[] : [smin, smax]
+    ideal < 2 && return first(optimize_int_ticks(smin, smax, ideal; scale))
+    lo = max(lo, 2)
+    # without such ticks, `optimize_ticks` warns and returns others
+    ticks, = with_logger(NullLogger()) do
+        optimize_ticks(smin, smax; k_min = lo, k_max = hi, k_ideal = ideal, scale)
+    end
+    fits = lo ≤ length(ticks) ≤ hi && all(t -> smin ≤ t ≤ smax, ticks)
+    return fits ? ticks : collect(range(smin, smax, ideal))
 end
 
 ticks_type(ticks::AVec{<:Real}) = :ticks  # COV_EXCL_LINE
@@ -36,6 +75,7 @@ _has_ticks(v::AVec) = !isempty(v)
 _has_ticks(t::Tuple{AVec, AVec}) = !isempty(t[1])
 _has_ticks(s::Symbol) = s ≢ :none
 _has_ticks(b::Bool) = b
+_has_ticks(t::NamedTuple) = !any(k -> get(t, k, 1) == 0, (:max, :ideal, :exact))
 _has_ticks(::Nothing) = false  # COV_EXCL_LINE
 _has_ticks(::Any) = true  # COV_EXCL_LINE
 

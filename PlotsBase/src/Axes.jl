@@ -130,6 +130,11 @@ function expand_limits_to_ticks(amin, amax, n::Int, scale::Symbol)
     )
 end
 
+# whether `axis_limits` expands the limits to the ticks of `ticks = n`
+widens_to_ticks(axis) =
+    !(process_limits(axis[:lims], axis) isa Tuple) && !ispolar(axis.sps[1]) &&
+    (n = axis[:ticks]) isa Int && n > 0 && isempty(axis[:discrete_values])
+
 function Commons.axis_limits(
         sp,
         letter,
@@ -156,6 +161,10 @@ function Commons.axis_limits(
             lmax ≡ :auto || @maxlog_warn "Invalid max $(letter)limit" lmax
         end
     end
+    # a log radius can't reach 0, so from limits down there it starts at the data, as with `:auto` ones
+    if letter ≡ :y && ispolar(axis.sps[1]) && axis[:scale] in _log_scales && amin ≤ 0 < amax
+        amin = 0 < ex.emin < amax ? ex.emin : amax / 10
+    end
     if amax ≤ amin && isfinite(amin)
         amax = amin + 1.0
     end
@@ -168,8 +177,8 @@ function Commons.axis_limits(
         if axis[:letter] ≡ :x
             amin, amax = 0, 2π
         elseif lims ≡ :auto
-            # widen max radius so ticks dont overlap with theta axis
-            amin, amax = 0, amax + 0.1abs(amax - amin)
+            # widen max radius so ticks dont overlap with theta axis, a log radius starts at the data
+            amin, amax = axis[:scale] in _log_scales ? amin : 0, amax + 0.1abs(amax - amin)
         end
     else
         for m in pairs(chain)  # applied left to right
@@ -177,19 +186,17 @@ function Commons.axis_limits(
         end
     end
 
-    if expand_int_ticks &&
-            !has_user_lims &&
-            !ispolar(axis.sps[1]) &&
-            (n = axis[:ticks]) isa Int &&
-            n > 0 &&
-            isempty(axis[:discrete_values])
-        amin, amax = expand_limits_to_ticks(amin, amax, n, axis[:scale])
+    if expand_int_ticks && widens_to_ticks(axis)
+        amin, amax = expand_limits_to_ticks(amin, amax, axis[:ticks], axis[:scale])
     end
 
     if !has_user_lims && consider_aspect && letter in (:x, :y)
         # a linked axis takes the aspect ratio of each subplot it is shared by, a twin's that of its parent
         for s in axis.sps
             PlotsBase.istwin(s) && s.parent in axis.sps && continue
+            # one with limits of its own keeps them, and narrows its plot area to the ratio instead. Not for
+            # its twins, which share the plot area
+            has_own_limits(s, letter) && !(PlotsBase.istwin(sp) && sp.parent ≡ s) && continue
             amin, amax = widen_to_aspect_ratio(s, letter, amin, amax)
         end
     end
@@ -229,7 +236,7 @@ function _clip_to_window(g, a, lo, hi, path)
     return gv, av
 end
 
-# the extrema of the points of paths and scatters inside the window of the other axis (and of the segments
+# the extrema of the points of paths, steps and scatters inside the window of the other axis (and of the segments
 # crossing it), the other series counting as a whole
 function fit_visible_extrema(sp, axis, letter)
     win = _visible_window(sp, axis, letter)
@@ -241,9 +248,13 @@ function fit_visible_extrema(sp, axis, letter)
         for series in series_list(sp)
             pa = series.plotattributes
             st = pa[:seriestype]
-            g, a = pa[oletter], pa[letter]
-            if st in (:path, :scatter) && g isa AVec{<:Number} && a isa AVec{<:Number} && length(g) == length(a)
-                gv, av = _clip_to_window(g, a, lo, hi, st ≡ :path)
+            x, y = pa[:x], pa[:y]
+            if st in (:path, :scatter, :steppre, :stepmid, :steppost) &&
+                    x isa AVec{<:Number} && y isa AVec{<:Number} && length(x) == length(y)
+                # a backend with native steps still has the given points
+                st in (:path, :scatter) || ((x, y) = PlotsBase.step_points(st, x, y))
+                g, a = letter ≡ :x ? (y, x) : (x, y)
+                gv, av = _clip_to_window(g, a, lo, hi, st ≢ :scatter)
                 pa = copy(pa)
                 pa[oletter], pa[letter] = gv, av
             end
@@ -255,12 +266,32 @@ function fit_visible_extrema(sp, axis, letter)
     end
 end
 
+function has_own_limits(sp, letter)
+    axis = get_axis(sp, letter)
+    return process_limits(axis[:lims], axis) isa Tuple
+end
+
+# the subplots in the same column (on x) or row (on y) as `sp`, linked to it, which narrow their plot area to the
+# aspect ratio of their own limits, so that `sp`, with none of its own, has to narrow its own to match
+function narrowed_links(sp, letter)
+    (PlotsBase.istwin(sp) || PlotsBase.has_aspect(sp)) && return []
+    f, g = letter ≡ :x ? (PlotsBase.left, PlotsBase.right) : (PlotsBase.top, PlotsBase.bottom)
+    pa = PlotsBase.plotarea(sp)
+    return filter(get_axis(sp, letter).sps) do s
+        s ≢ sp && !PlotsBase.istwin(s) && PlotsBase.has_aspect(s) && has_own_limits(s, letter) &&
+            f(PlotsBase.plotarea(s)) == f(pa) && g(PlotsBase.plotarea(s)) == g(pa)
+    end
+end
+
+# the size an aspect ratio is fitted in, smaller than the plot area if a backend draws in less
+aspect_ratio_area(sp) = (a = PlotsBase.plotarea(sp); (PlotsBase.width(a), PlotsBase.height(a)))
+
 function widen_to_aspect_ratio(sp, letter, amin, amax)
     aspect_ratio = get_aspect_ratio(sp)
     (aspect_ratio ≡ :none || RecipesPipeline.is3d(sp)) && return amin, amax
     aspect_ratio = aspect_ratio isa Number ? aspect_ratio : 1
-    area = PlotsBase.plotarea(sp)
-    plot_ratio = PlotsBase.height(area) / PlotsBase.width(area)
+    w, h = aspect_ratio_area(sp)
+    plot_ratio = h / w
     dist = amax - amin
 
     factor = if letter ≡ :x
@@ -275,8 +306,10 @@ function widen_to_aspect_ratio(sp, letter, amin, amax)
 
     if factor > 1
         center = (amin + amax) / 2
-        amin = center + factor * (amin - center)
-        amax = center + factor * (amax - center)
+        lower = center + factor * (amin - center)
+        # a log axis cannot reach zero, so the backend narrows the box of the aspect ratio instead
+        lower > 0 || get_axis(sp, letter)[:scale] ≡ :identity || return amin, amax
+        amin, amax = lower, center + factor * (amax - center)
     end
     return amin, amax
 end
@@ -685,21 +718,16 @@ function Commons.get_ticks(
         dvals = axis[:discrete_values]
         ticks = _transform_ticks(axis[:ticks], axis)
         axis.plotattributes[:optimized_ticks] =
-        if (
-                axis[:letter] ≡ :x &&
-                    ticks isa Symbol &&
-                    ticks ≢ :none &&
-                    !isempty(dvals) &&
-                    ispolar(sp)
-            )
-            collect(0:(π / 4):(7π / 4)), string.(0:45:315)
+        if axis[:letter] ≡ :x && ispolar(sp) && _has_ticks(ticks)
+            PlotsBase.polar_angle_ticks(ticks, formatter)
         else
             cvals = axis[:continuous_values]
             # NOTE: unexpanded, see `expand_limits_to_ticks`
             alims = axis_limits(sp, axis[:letter]; expand_int_ticks = false)
             formatter = PlotsBase.typed_formatter(formatter, axis[:formatted])
+            widen = ticks isa Int ? (widens_to_ticks(axis),) : ()
             Base.ScopedValues.@with PlotsBase.TICK_LABEL_BACKEND => sp.plt.backend Commons.get_ticks(
-                ticks, cvals, dvals, alims, axis[:scale], formatter,
+                ticks, cvals, dvals, alims, axis[:scale], formatter, widen...,
             )
         end
     end

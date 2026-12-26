@@ -79,10 +79,15 @@ function _preprocess_userrecipe(kw::AKW)
         for k in Commons._axis_attrs
             k1 = Commons._attrsymbolcache[l1][k]
             k2 = Commons._attrsymbolcache[l2][k]
-            kwk = keys(kw)
-            if k1 in kwk || k2 in kwk
-                kw[k1], kw[k2] = get(kw, k2, default(k2)), get(kw, k1, default(k1))
-            end
+            # only what is given, so that the other letter keeps what an earlier series set
+            v1, v2 = pop!(kw, k1, missing), pop!(kw, k2, missing)
+            v1 ≡ missing || (kw[k2] = v1)
+            v2 ≡ missing || (kw[k1] = v2)
+        end
+        # the formatter and inverse of a type recipe follow its data too
+        k1, k2 = get_attr_symbol(l1, :(_formatted)), get_attr_symbol(l2, :(_formatted))
+        if haskey(kw, k1) || haskey(kw, k2)
+            kw[k1], kw[k2] = get(kw, k2, nothing), get(kw, k1, nothing)
         end
     end
     # map marker_z if it's a Function
@@ -100,6 +105,45 @@ function _preprocess_userrecipe(kw::AKW)
             map(kw[:line_z], kw[:x], kw[:y], kw[:z])
     end
 
+    _grid_long_data!(kw)
+    return nothing
+end
+
+# long data, a value of `z` per row, as the columns of a table, becomes a matrix over the values of `x` and `y`.
+# Contours and wireframes of points filling only part of a grid are left to the backend
+function _grid_long_data!(kw::AKW)
+    st = get(kw, :seriestype, :path)
+    st in (:heatmap, :contour, :contourf, :contour3d, :wireframe) || return nothing
+    x, y, z = map(k -> get(kw, k, nothing), (:x, :y, :z))
+    x isa AVec && y isa AVec && z isa AVec{<:Real} && length(x) == length(y) == length(z) || return nothing
+    isgap(v) = v isa AbstractFloat && isnan(v)
+    rows = findall(map((a, b) -> !(isgap(a) || isgap(b)), x, y))
+    x, y, z = x[rows], y[rows], z[rows]
+    # numbers in ascending order, strings as they first appear
+    values(v) = eltype(v) <: Real ? sort!(unique(v)) : unique(v)
+    xs, ys = values(x), values(y)
+    nx, ny = length(xs), length(ys)
+    cells = CartesianIndex.(indexin(y, ys), indexin(x, xs))
+    if st ≡ :heatmap
+        nx * ny <= max(10^7, 10length(z)) || throw(
+            ArgumentError("`x` and `y` give a grid of $ny × $nx cells for only $(length(z)) values of `z`"),
+        )
+        seen = Set{eltype(cells)}()
+        for (i, cell) in pairs(cells)
+            if cell in seen
+                # a date or a category as it was given, not as the number it became
+                value(k, v) = haskey(kw, k) ? kw[k].formatter(v) : v
+                at = "x = $(value(:x_formatted, x[i])), y = $(value(:y_formatted, y[i]))"
+                throw(ArgumentError("`z` has more than one value at $at, aggregate them first"))
+            end
+            push!(seen, cell)
+        end
+    else
+        nx > 1 && ny > 1 && length(cells) == nx * ny && allunique(cells) || return nothing
+    end
+    zs = fill(float(eltype(z))(NaN), ny, nx)
+    zs[cells] = z
+    kw[:x], kw[:y], kw[:z] = xs, ys, Surface(zs)
     return nothing
 end
 
@@ -147,7 +191,8 @@ end
 
 function _add_smooth_kw(kw_list::Vector{KW}, kw::AKW)
     # handle smoothing by adding a new series, fitted by its recipe once its axes are known
-    return if slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    smooth = slice_arg(get(kw, :smooth, false), series_idx(kw_list, kw))
+    return if smooth isa Function || smooth
         push!(
             kw_list,
             merge(
@@ -174,8 +219,33 @@ RecipesPipeline.type_alias(::Plot, st) = get(Commons._typeAliases, st, st)
 ## Plot setup
 
 function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
+    given = haskey(plotattributes, :extra_kwargs)  # popped by `_plot_setup`, the plot keeps it
     _plot_setup(plt, plotattributes, kw_list)
     _subplot_setup(plt, plotattributes, kw_list)
+    isempty(kw_list) && _extra_kwargs_without_series!(plt, plotattributes, given)
+    return nothing
+end
+
+# merged, so that a later series or call keeps what an earlier one gave
+_merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], extra)
+
+# with no series to go through, as in `plot!(pl; kw...)`
+function _extra_kwargs_without_series!(plt::Plot, plotattributes::AKW, given::Bool)
+    kw = plt[:extra_kwargs]
+    plot_extra, sp_extra = if kw isa AbstractDict
+        given || return nothing  # a `Dict` from an earlier call is not for every subplot
+        get(kw, :plot, KW()), get(kw, :subplot, KW())
+    else
+        unknown = filter(
+            ((k, _),) -> k ∉ Commons._suppress_warnings && ismissing(default(k)), plotattributes,
+        )
+        kw ≡ :plot ? (unknown, KW()) : kw ≡ :subplot ? (KW(), unknown) : (KW(), KW())
+    end
+    _merge_extra_kwargs!(plt.attr, :extra_plot_kwargs, plot_extra)
+    for (idx, sp) in enumerate(plt.subplots)
+        is_plot_text(sp) || get(plotattributes, :subplot, idx) != idx ||
+            _merge_extra_kwargs!(sp.attr, :extra_kwargs, sp_extra)
+    end
     return nothing
 end
 
@@ -252,8 +322,119 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         elseif fr ≢ nothing && fr isa Function
             kw[:fillrange] = map(fr, kw[:x])
         end
+        _decimate!(kw)
     end
     return nothing
+end
+
+_per_point(v) = v isa Union{AbstractArray, AbstractSurface, SeriesAnnotations}
+_per_point(v::Tuple) = any(_per_point, v)
+
+# thins a long line to the first, last and extreme points of `n` chunks of it, unless it has values point by point
+function _decimate!(kw)
+    (dec = get(kw, :decimate, default(:decimate))) ≡ nothing && return
+    n, _ = _decimate_args(dec)
+    st = get(kw, :seriestype, :path)
+    st = get(Commons._typeAliases, st, st)
+    x, y = get(kw, :x, nothing), get(kw, :y, nothing)
+    st in (:path, :line) && x isa AbstractVector{<:Real} && y isa AbstractVector{<:Real} || return
+    # a chunk without gaps keeps at most 6 points, so thinned data is left as it is
+    length(y) > 6n && get(kw, :z, nothing) ≡ nothing && get(kw, :markershape, :none) ≡ :none || return
+    any(((k, v),) -> k ∉ (:x, :y, :group, :label) && _per_point(v), kw) && return
+    letters = get(kw, :permute, default(:permute)) ≡ :none ? (:x, :y) : (:y, :x)
+    xshown, yshown = map(l -> _shown(kw[:subplot][get_attr_symbol(l, :axis)]), letters)
+    inds = st ≡ :line ? sortperm(x) : eachindex(x)
+    edges = _chunk_edges(view(x, inds), n, kw[:subplot][get_attr_symbol(letters[1], :axis)][:scale])
+    keep = _decimate_indices(x, y, inds, edges, v -> isfinite(v) && xshown(v), v -> isfinite(v) && yshown(v))
+    kw[:x], kw[:y] = x[keep], y[keep]
+    return
+end
+
+# where `n` chunks of `v` end, of equal length, or of equal width on a log axis for sorted values
+function _chunk_edges(v, n, scale)
+    if scale in _log_scales && issorted(v) && (i = findfirst(>(0), v)) ≢ nothing
+        f, invf = RecipesPipeline.scale_func(scale), RecipesPipeline.inverse_scale_func(scale)
+        lo, hi = f(v[i]), f(v[findlast(isfinite, v)])
+        return [0; [searchsortedlast(v, invf(lo + c * (hi - lo) / n)) for c in 1:(n - 1)]; length(v)]
+    end
+    return [div(c * length(v), n) for c in 0:n]
+end
+
+# `inds` is cut at `edges`, and those chunks where a gap starts or ends, which keeps every gap
+function _decimate_indices(x, y, inds, edges, xok, yok)
+    isgap(i) = !(xok(x[i]) && yok(y[i]))
+    keep = Int[]
+    for c in 1:(length(edges) - 1)
+        chunk = view(inds, (edges[c] + 1):edges[c + 1])
+        a = firstindex(chunk)
+        while a ≤ lastindex(chunk)
+            gap = isgap(chunk[a])
+            b = something(findnext(i -> isgap(i) != gap, chunk, a), lastindex(chunk) + 1) - 1
+            picks = [a, b]
+            for (v, ok) in ((x, xok), (y, yok))
+                valid = filter(k -> ok(v[chunk[k]]), a:b)
+                isempty(valid) && continue
+                push!(picks, argmin(k -> v[chunk[k]], valid), argmax(k -> v[chunk[k]], valid))
+            end
+            append!(keep, view(chunk, unique!(sort!(picks))))
+            a = b + 1
+        end
+    end
+    return keep
+end
+
+# `decimate` is `n`, or `(n, f)` to reduce the blocks of a heatmap by `f`
+function _decimate_args(dec)
+    n, f = dec isa Tuple{Any, Any} ? dec : (dec, nothing)
+    n isa Integer && !(n isa Bool) && n > 0 ||
+        throw(ArgumentError("`decimate` takes a positive number `n`, or `(n, f)`, got `$dec`"))
+    return n, f
+end
+
+# a heatmap of more than `n` cells per side is drawn as blocks of cells, each in the value `f` gives for it
+function _decimate_heatmap!(plotattributes::AKW, sp::Subplot)
+    (dec = plotattributes[:decimate]) ≡ nothing && return
+    n, f = _decimate_args(dec)
+    x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
+    x isa AVec && y isa AVec && z isa Surface && z.surf isa AbstractMatrix{<:Real} && !ispolar(sp) || return
+    ny, nx = size(z.surf)
+    max(nx, ny) > n || return
+    # a value of its own per cell, or a color of its own, as the image recipes give, cannot be shared
+    any(k -> plotattributes[k] isa AMat && size(plotattributes[k]) == (ny, nx), (:fillalpha, :seriesalpha)) && return
+    (c = plotattributes[:fillcolor]) isa ColorPalette && length(c) == nx * ny && return
+    xe, ye = heatmap_edges(x, sp[:xaxis][:scale], y, sp[:yaxis][:scale], (ny, nx))
+    logz = sp[:colorbar_scale] in Commons._log_scales
+    shown(v) = !isnan(v) && (!logz || v > 0)
+    f ≡ nothing && (f = _farthest_from_median(filter(shown, vec(z.surf))))
+    kx, ky = cld(nx, n), cld(ny, n)
+    zs = _reduce_blocks(f, shown, z.surf, ky, kx)
+    plotattributes[:x], plotattributes[:y] = [xe[1:kx:nx]; xe[end]], [ye[1:ky:ny]; ye[end]]
+    plotattributes[:z] = Surface(zs)
+    return
+end
+
+# the value farthest from the median of all `vals`, their extremes first, which keeps the color limits
+function _farthest_from_median(vals)
+    isempty(vals) && return first
+    lo, hi = extrema(vals)
+    mid = Statistics.median!(vals)
+    return v -> argmax(w -> (w == lo || w == hi, abs(w - mid)), v)
+end
+
+# `f` of the `shown` values of each block of `ky` × `kx` cells, `NaN` for a block without any
+function _reduce_blocks(f, shown, z::AbstractMatrix, ky, kx)
+    ny, nx = size(z)
+    zs = fill(float(eltype(z))(NaN), cld(ny, ky), cld(nx, kx))
+    vals = eltype(z)[]
+    for J in axes(zs, 2), I in axes(zs, 1)
+        empty!(vals)
+        for j in ((J - 1) * kx + 1):min(J * kx, nx), i in ((I - 1) * ky + 1):min(I * ky, ny)
+            v = z[begin + i - 1, begin + j - 1]
+            shown(v) && push!(vals, v)
+        end
+        isempty(vals) || (zs[I, J] = f(vals))
+    end
+    return zs
 end
 
 # TODO: Should some of this logic be moved to RecipesPipeline ?
@@ -358,6 +539,13 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
             lk = get_attr_symbol(letter, k)
             haskey(attr, lk) && (kw[lk] = attr[lk])
         end
+        # the call names the axes as before `permute`, so only what `kw` swapped applies to them
+        if (perm = get(kw, :permute, :none)) ≢ :none
+            for letter in perm, k in Commons._axis_attrs
+                lk = get_attr_symbol(letter, k)
+                haskey(plotattributes, lk) && get!(attr, lk, missing)
+            end
+        end
         sp_attrs[sp] = attr
     end
 
@@ -372,6 +560,7 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
         else
             get(sp_attrs, sp, KW())
         end
+        filter!(a -> a.second ≢ missing, attr)
         Plots._update_subplot_attrs(plt, sp, attr, idx, false)
     end
 
@@ -516,13 +705,32 @@ function RecipesPipeline.add_series!(plt::Plot, plotattributes)
                 sp[get_attr_symbol(letter2, :axis)][:lims],
                 sp[get_attr_symbol(letter1, :axis)][:lims]
         end
-        (perm == (:x, :y) || perm == (:y, :x)) && _add_permuted_fill(plt, sp, plotattributes)
+        if perm == (:x, :y) || perm == (:y, :x)
+            _transpose_grid!(plotattributes)
+            _add_permuted_fill(plt, sp, plotattributes)
+        end
         plotattributes[letter1], plotattributes[letter2] =
             plotattributes[letter2], plotattributes[letter1]
     end
     _expand_subplot_extrema(sp, plotattributes, plotattributes[:seriestype])
+    plotattributes[:seriestype] ≡ :heatmap && _decimate_heatmap!(plotattributes, sp)
     _update_series_attributes!(plotattributes, plt, sp)
     return _add_the_series(plt, sp, plotattributes)
+end
+
+# the columns of a matrix `z` run along x and its rows along y, so permuting x and y transposes it
+function _transpose_grid!(plotattributes::AKW)
+    x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
+    (x isa AVec && y isa AVec && z isa Surface) || return nothing
+    # but not for a point per value, as in `surface(vec(X), vec(Y), Z)`
+    length(x) == length(y) == length(z.surf) && return nothing
+    for key in (:z, :fill_z, :seriesalpha, :fillalpha)
+        v = plotattributes[key]
+        a = v isa Surface ? v.surf : v
+        a isa AbstractMatrix && size(a) == size(z.surf) || continue
+        plotattributes[key] = v isa Surface ? Surface(permutedims(a)) : permutedims(a)
+    end
+    return nothing
 end
 
 # the fill of a path is drawn between its y and its fillrange, so once x and y are permuted it is a shape of its own
@@ -594,13 +802,13 @@ end
 function _add_the_series(plt, sp, plotattributes)
     extra_kwargs = warn_on_unsupported_attrs(plt, plotattributes)
     if (kw = plt[:extra_kwargs]) isa AbstractDict
-        plt[:extra_plot_kwargs] = get(kw, :plot, KW())
-        sp[:extra_kwargs] = get(kw, :subplot, KW())
+        _merge_extra_kwargs!(plt.attr, :extra_plot_kwargs, get(kw, :plot, KW()))
+        _merge_extra_kwargs!(sp.attr, :extra_kwargs, get(kw, :subplot, KW()))
         plotattributes[:extra_kwargs] = get(kw, :series, KW())
     elseif kw ≡ :plot
-        plt[:extra_plot_kwargs] = extra_kwargs
+        _merge_extra_kwargs!(plt.attr, :extra_plot_kwargs, extra_kwargs)
     elseif kw ≡ :subplot
-        sp[:extra_kwargs] = extra_kwargs
+        _merge_extra_kwargs!(sp.attr, :extra_kwargs, extra_kwargs)
     elseif kw ≡ :series
         plotattributes[:extra_kwargs] = extra_kwargs
     else

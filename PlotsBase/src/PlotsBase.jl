@@ -150,6 +150,7 @@ using .Subplots
 import .Subplots: is_plot_text
 include("Axes.jl")
 using .Axes
+import .Axes: _shown
 include("Surfaces.jl")
 using .Surfaces
 include("Colorbars.jl")
