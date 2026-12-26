@@ -1182,7 +1182,7 @@ function _py_set_axis_colors(sp, ax, a::Axis)
     return if hasproperty(ax, axis_sym)
         tickcolor =
             sp[:framestyle] ∈ (:zerolines, :grid) ?
-            _py_color(plot_color(a[:foreground_color_grid], a[:gridalpha])) :
+            _py_color(PlotsBase.grid_color(sp, a[:foreground_color_grid], a[:gridalpha])) :
             _py_color(a[:foreground_color_axis])
         ax.tick_params(
             axis = string(a[:letter]),
@@ -1564,12 +1564,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end |> pyaxis.label.set_rotation
 
             if axis[:grid] && has_major_ticks
+                c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
                 pyaxis.grid(
                     true,
-                    color = _py_color(axis[:foreground_color_grid]),
+                    color = _py_color(c),
                     linestyle = _py_linestyle(:line, axis[:gridstyle]),
                     linewidth = _py_scale(plt, :lines, axis[:gridlinewidth]),
-                    alpha = axis[:gridalpha],
+                    alpha = alpha(c),
                 )
                 ax.set_axisbelow(true)
             else
@@ -1598,13 +1599,14 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",
-                color = _py_color(axis[:foreground_color_grid]),
+                color = _py_color(c),
                 linestyle = _py_linestyle(:line, axis[:minorgridstyle]),
                 linewidth = _py_scale(plt, :lines, axis[:minorgridlinewidth]),
-                alpha = axis[:minorgridalpha],
+                alpha = alpha(c),
             )
 
             _py_set_axis_colors(sp, ax, axis)
