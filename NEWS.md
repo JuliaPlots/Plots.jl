@@ -211,8 +211,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PythonPlot backend: the colorbar spans a plot with a numeric `aspect_ratio`, where it was as long as with
-  `aspect_ratio = :equal`, taller than a wide plot and far from a narrow one
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
@@ -345,6 +343,8 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
+  circle with `ylims` and ignored the lower limit
 - PythonPlot backend: a contour with a single level, as `levels = [2]`, gets a colorbar over the color limits with a
   line at the level, where it failed with an `IndexError`
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
@@ -363,6 +363,9 @@
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
   densities at the edges took them too
+- PythonPlot backend: the colorbar of a 3D plot stands clear of an outer legend on the right, as with
+  `legend = :outerright`, where the two were drawn over each other
+- GR backend: the colorbar title moves beyond large or long colorbar tick labels, where it was drawn over them
 - GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
   their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
   filled contour stay transparent (#4940)
@@ -380,6 +383,8 @@
   of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
   `:scientific` set how they are written, where they were always written by matplotlib (#1595)
+- PythonPlot backend: the colorbar spans a plot with a numeric `aspect_ratio`, where it was as long as with
+  `aspect_ratio = :equal`, taller than a wide plot and far from a narrow one
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
   colored by log z while the colorbar was linear
 - GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
