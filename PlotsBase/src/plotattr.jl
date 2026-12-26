@@ -14,6 +14,51 @@ function lookup_aliases(attrtype::Symbol, attribute::Symbol)
     error("There is no attribute named $attribute in $attrtype")
 end
 
+# `xlims` is documented as `lims`, the letter only picks the axis
+function _base_attribute(attribute::Symbol)
+    attribute = get(Commons._keyAliases, attribute, attribute)
+    attribute ∈ Commons._lettered_all_axis_attrs || return attribute
+    return Symbol(chop(string(attribute), head = 1, tail = 0))
+end
+
+# not every call with keywords is a plot, as `range(0, 1, length = 3)`
+_is_plotting_call(f) = f isa Symbol && (
+    f in (:plot, :plot!, :default) || Symbol(chopsuffix(string(f), "!")) in all_seriestypes()
+)
+
+function _used_attributes!(found::Set{Symbol}, ex)
+    ex isa Expr || return found
+    if Meta.isexpr(ex, :call) && _is_plotting_call(ex.args[1])
+        for arg in ex.args[2:end], kw in (Meta.isexpr(arg, :parameters) ? arg.args : (arg,))
+            Meta.isexpr(kw, :kw) && push!(found, _base_attribute(kw.args[1]))
+        end
+    end
+    foreach(a -> _used_attributes!(found, a), ex.args)
+    return found
+end
+
+# attribute => numbers of the GR gallery pages of the examples setting it
+function _gallery_examples()
+    used = Dict{Symbol, Vector{Int}}()
+    page = 0
+    for (i, example) in enumerate(_examples)
+        isempty(example.header) || (page = i)  # else it continues the page before it
+        i ∈ _backend_skips[:gr] && continue
+        for attribute in _used_attributes!(Set{Symbol}(), example.exprs)
+            union!(get!(used, attribute, Int[]), page)
+        end
+    end
+    return used
+end
+
+function _example_note(attribute::Symbol)
+    haskey(_arg_examples, attribute) && return "\n\nExample: `$(_arg_examples[attribute])`"
+    pages = get(_gallery_examples(), attribute, Int[])
+    isempty(pages) && return ""
+    titles = join(("\"$(_examples[i].header)\"" for i in first(pages, 3)), ", ")
+    return "\n\nGallery examples: $titles."
+end
+
 _matches(pattern::Regex, str) = occursin(pattern, str)
 _matches(pattern::AbstractString, str) = occursin(lowercase(pattern), lowercase(str))
 
@@ -106,7 +151,7 @@ function plotattr(; search = nothing)
 
     - $attrtype attribute
     - Default: `$(d isa Symbol ? string(':', d) : d)`.
-    - $(_argument_description(attr))
+    - $(_argument_description(attr))$(_example_note(attr))
     """ |> print
 end
 # COV_EXCL_STOP
@@ -118,10 +163,7 @@ end
 
 function plotattr(attribute::AbstractString)
     attribute = Symbol(attribute)
-    attribute = get(Commons._keyAliases, attribute, attribute)
-    # `xlims` is documented as `lims`, the letter only picks the axis
-    attribute ∈ Commons._lettered_all_axis_attrs &&
-        (attribute = Symbol(chop(string(attribute), head = 1, tail = 0)))
+    attribute = _base_attribute(attribute)
     for (k, v) in _attribute_defaults
         attribute ∈ keys(v) && return plotattr(k, attribute)
     end
@@ -152,6 +194,7 @@ function plotattr(attrtype::Symbol, attribute::Symbol)
         "Type: $type.\n\n",
         "`$attrtype` attribute",
         isempty(def) ? "" : ", defaults to `$def`.",
+        _example_note(attribute),
     )
 end
 

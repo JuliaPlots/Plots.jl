@@ -9,6 +9,19 @@ Sys.isunix() && with(:plotly) do
         @test !haskey(PlotsBase.plotly_series(pl)[1], :zmax)
     end
 
+    @testset "an aspect ratio narrows linked axes too (#1407)" begin
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        side(axis, size) = size * (last(axis[:domain]) - first(axis[:domain]))
+        # square limits, so without a colorbar `spy` is as wide as it is high, at the default size of 600x400
+        l = layout(plot(spy(rand(10, 10); colorbar = false), plot(2:6); link = :x, layout = (2, 1)))
+        @test side(l[:xaxis1], 600) ≈ side(l[:yaxis1], 400)
+        @test l[:yaxis1][:scaleanchor] == "x"
+        l = layout(plot(plot(2:6), spy(rand(10, 10); colorbar = false); link = :y, layout = (1, 2)))
+        @test side(l[:xaxis2], 600) ≈ side(l[:yaxis1], 400)
+        # the y axis is written by the line, it keeps the ratio of `spy`
+        @test l[:yaxis1][:scaleanchor] == "x2"
+    end
+
     @testset "Shape outlines (#4603)" begin
         for width in (0, 2)
             pl = histogram(

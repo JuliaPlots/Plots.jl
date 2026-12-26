@@ -4,8 +4,6 @@
 ## Unreleased
 
 ### Features
-- StatsPlots: `cornerplot` takes `diagonal = true` to put the histograms or densities on the diagonal, and `upper` for
-  what the panels above it show, where they stood along the edges and both triangles showed the same (#5442)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
@@ -154,6 +152,8 @@
   `line = (linewidth = 2, linecolor = :red)`, and an axis attribute takes one value per axis,
   as in `lims = (x = (0, 1), y = :auto)`
 - GR backend: Add support for `colorbar_ticks` to customize tick positions and labels on colorbars (#3560)
+- the attribute pages of the docs link the gallery examples using an attribute, or show a one-line example, and
+  `plotattr` names them, where only the description was given (#5676)
 - New colorbar attributes `colorbar_border_color`, `colorbar_border_width`, `colorbar_tick_color`,
   `colorbar_tick_line_width`, `colorbar_width` and `colorbar_height`, supported by the `gr`,
   `plotly`/`plotlyjs`, `pgfplotsx` and `pythonplot` backends (#3174).
@@ -202,6 +202,8 @@
   by the arguments already typed, where only the methods of `plot` were listed (#4433)
 - `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
   the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
+- StatsPlots: `cornerplot` takes `diagonal = true` to put the histograms or densities on the diagonal, and `upper` for
+  what the panels above it show, where they stood along the edges and both triangles showed the same (#5442)
 - PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
   as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
   their own places, with a warning (#4531)
@@ -418,6 +420,8 @@
 - GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
+- A function as `z` with matrices `x` and `y`, as `surface(X, Y, f)`, is evaluated at each grid point, where it was
+  flattened to a vector, which drew wrong values or threw an error
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
@@ -449,6 +453,9 @@
 - GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
   was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
+- A subplot with limits of its own keeps them when linked and narrows the plot areas linked to it to match, where a
+  line linked to a `spy` got wider limits than the matrix, and where Plotly ignored the aspect ratio of the first of
+  several subplots (#1407)
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
 - UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where
@@ -548,6 +555,8 @@
   stayed linear (#6171)
 - `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
   `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
+- GR backend: a large `heatmap` draws faster and allocates a quarter of the memory objects, or next to none on an uneven
+  grid, where it allocated 4 to 8 times per cell (#357)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)

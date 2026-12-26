@@ -129,12 +129,14 @@ jobs:
           ${cmd[@]} -e 'using Pkg
           Pkg.test(split("${{ steps.select.outputs.packages }}"); coverage = "@" * pwd())'
 
+      # the coverage of some packages alone would look like a drop
       - uses: julia-actions/julia-processcoverage@latest
+        if: steps.select.outputs.coverage == 'full'
         with:
           directories: RecipesBase/src,RecipesPipeline/src,PlotsBase/src,PlotsBase/ext,Plots/src,PlotThemes/src,GraphRecipes/src,StatsPlots/src
       - uses: codecov/codecov-action@v7
+        if: steps.select.outputs.coverage == 'full'
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
-          flags: ${{ steps.select.outputs.coverage }}
           files: lcov.info
