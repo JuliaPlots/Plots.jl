@@ -88,7 +88,7 @@ function update_clims(series::Series, op = Commons.ignorenan_extrema)::Tuple{Flo
 end
 
 # whether `backend` colors a surface over a grid of size `zsize` by a `fill_z` of size `wsize`, instead of by `z`
-colors_surface_by_fill_z(backend, zsize, wsize) = false
+colors_surface_by_fill_z(backend, zsize, wsize) = false  # COV_EXCL_LINE
 
 function _colored_by_fill_z(series::Series)
     series[:seriestype] ≡ :surface && (w = series[:fill_z]) ≢ nothing || return false
