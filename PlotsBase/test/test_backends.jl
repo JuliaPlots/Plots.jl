@@ -187,12 +187,42 @@ end
     end
 end
 
+@testset "PythonPlot draws a rasterized series as an image in vector files (#4667)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        z = [sin(i / 5) * cos(j / 5) for i in 1:50, j in 1:50]
+        for f in (surface, wireframe, heatmap, contourf, contour3d, scatter, plot)
+            @test !occursin("<image", svg(f(z[:, 1:3]; colorbar = false)))
+            @test occursin("<image", svg(f(z[:, 1:3]; colorbar = false, rasterized = true)))
+        end
+        full = svg(surface(z; xlabel = "label"))
+        small = svg(surface(z; xlabel = "label", extra_kwargs = :series, rasterized = true))
+        @test 3length(small) < length(full)
+        @test occursin("<!-- label -->", small)
+    end
+end
+
 @testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(3, 3); foreground_color = :red)
         PlotsBase.prepare_output(pl)
         outline = pl[1].attr[:cbar_handle].outline.get_edgecolor()
         @test PythonPlot.pyconvert(Vector{Float64}, outline) == [1, 0, 0, 1]
+    end
+end
+
+@testset "PythonPlot draws a colorbar of a single contour level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = -2:0.5:2
+        # inside the data, on a log scale, and outside of the data on either side
+        for (level, scale) in ((2, :identity), (2, :log10), (100, :identity), (-1, :identity))
+            pl = contour(x, x, (x, y) -> x^2 + y^2 + 1; levels = [level], colorbar_scale = scale)
+            sprint(show, MIME("image/png"), pl)
+            cbar = pl[1].attr[:cbar_handle]
+            @test PythonPlot.pyconvert(Tuple, cbar.ax.get_ylim()) == (1, 9)
+            marks = [PythonPlot.pyconvert(Float64, l.get_ydata()[0]) for l in cbar.ax.lines]
+            @test marks == (level == 2 ? [2] : [])
+        end
     end
 end
 
@@ -246,6 +276,30 @@ end
         colors = PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
         @test size(colors, 1) == 16 && !allequal(eachrow(colors))
         @test show(IOBuffer(), MIME("image/png"), heatmap(["a" "b"; "b" "c"])) ≡ nothing
+    end
+end
+
+@testset "PythonPlot colors fills and legend keys on a log colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        gray = cgrad([:black, :white])
+        kw = (colorbar_scale = :log10, clims = (1, 100), fillcolor = gray, label = "a")
+        red(c) = PythonPlot.pyconvert(Float64, c[0])
+        key(pl) = only(pl[1].o.get_legend().legend_handles)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+
+        pl = drawn(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 10, kw...))
+        @test red(only(pl[1].o.patches).get_facecolor()) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2, [1, 1]; fillrange = 0, fill_z = [10, 10], linecolor = :red, kw...))
+        @test red(only(pl[1][1][:serieshandle][end].get_facecolor())) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = [(1, 2, 3)], fill_z = [10], kw...))
+        @test red(only(only(pl[1][1][:serieshandle]).get_facecolor())) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2; line_z = [10, 10], linecolor = gray, kw...))
+        @test red(key(pl).get_color()) ≈ 0.5 atol = 0.01
     end
 end
 
@@ -307,6 +361,31 @@ end
         pl = plot(1:3; inset = PlotsBase.bbox(0.5, 0.1, 0.4, 0.4))
         surface!(pl, rand(3, 3); subplot = 2)
         @test sprint(show, MIME("image/png"), pl) isa String
+    end
+end
+
+@testset "PythonPlot puts an outer legend beyond the colorbar on the same side" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        function legend_and_colorbar(pl, leg_sp = pl[1])
+            sprint(show, MIME("image/png"), pl)
+            return extents(leg_sp.o.get_legend().get_window_extent()), extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+        end
+        for side in (:right, :left, :top, :bottom)
+            pl = heatmap(reshape(1:9, 3, 3); legend = Symbol(:outer, side), colorbar = side, colorbar_title = "z")
+            plot!(pl, 1:2; label = "a")
+            leg, cb = legend_and_colorbar(pl)
+            side ≡ :right && @test leg[1] ≥ cb[3]
+            side ≡ :left && @test leg[3] ≤ cb[1]
+            side ≡ :top && @test leg[2] ≥ cb[4]
+            side ≡ :bottom && @test leg[4] ≤ cb[2]
+        end
+        # the legend of a twin also goes beyond the colorbar of its subplot
+        pl = scatter(1:5; marker_z = 1:5, colorbar_title = "z", legend = false)
+        plot!(twinx(pl), 10:10:50; label = "a", legend = :outerright)
+        leg, cb = legend_and_colorbar(pl, pl.inset_subplots[1])
+        @test leg[1] ≥ cb[3]
     end
 end
 
@@ -774,6 +853,33 @@ end
     end
 end
 
+@testset "annotations of a polar plot are placed by angle and radius" begin
+    polar(anns...) = plot([0, π], [1, 3]; proj = :polar, ylims = (1, 3), annotations = collect(anns), legend = false)
+    with(:gr) do
+        png(anns...) = sprint(show, MIME("image/png"), polar(anns...))
+        # any angle at the lower radial limit is the center, and a full turn comes back to the same point
+        @test png((0, 1, "text")) == png((π, 1, "text"))
+        @test png((π / 2, 2, "text")) == png((5π / 2, 2, "text"))
+        @test png((π / 2, 2, "text")) != png()
+    end
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        pl = polar((π / 2, 2, "text"), ((0.1, 0.9), "relative"))
+        plot!(pl, [π], [2]; series_annotations = ["series"])
+        tex = sprint(show, MIME("application/x-tex"), pl)
+        @test occursin("(axis cs:90.0,2", tex)
+        @test occursin("(axis cs:180.0,2", tex)
+        @test occursin("(axis cs:$(0.2π),2.8", tex)
+    end
+    with(:plotly) do
+        pl = polar((π / 2, 2, text("text", :left, :top)), ((0.1, 0.9), "relative"))
+        plot!(pl, [π], [2]; series_annotations = ["series"])
+        traces = filter(t -> get(t, :mode, nothing) ≡ :text, PlotsBase.plotly_series(pl))
+        @test [(only(t[:theta]), only(t[:r]), only(t[:text])) for t in traces] == [(90, 2, "text"), (180, 2, "series")]
+        @test first(traces)[:textposition] == "bottom right"
+        @test [a[:text] for a in PlotsBase.plotly_layout(pl)[:annotations]] == ["relative"]
+    end
+end
+
 @testset "GR keeps the color of the outer circle of a polar plot" begin
     with(:gr) do
         # the many colors of the markers once took the color index of the circle
@@ -787,6 +893,20 @@ end
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@testset "GR keeps a polar heatmap within its radial limits" begin
+    with(:gr) do
+        θ, z = range(0, 2π, 9), [i + j for i in 1:6, j in 1:9]
+        png(r, rows; kw...) = sprint(
+            show, MIME("image/png"),
+            heatmap(θ, r, z[rows, :]; proj = :polar, clims = (0, 15), colorbar = false, yticks = false, kw...)
+        )
+        # the cells outside the limits are left out
+        @test png(1:6, 1:6; ylims = (2.5, 4.5)) == png(3:4, 3:4; ylims = (2.5, 4.5))
+        # and the lower limit is at the center
+        @test png(3:4, 3:4; ylims = (2.5, 4.5)) == png(1:2, 3:4; ylims = (0.5, 2.5))
     end
 end
 
@@ -892,6 +1012,29 @@ end
     end
 end
 
+@testset "GR keeps a polar plot inside its radial limits" begin
+    with(:gr) do
+        png(args...; kw...) = sprint(show, MIME("image/png"), plot(args...; proj = :polar, legend = false, kw...))
+        θ = 0:0.1:2π
+        r = 1 .+ sin.(θ)
+        above = ifelse.(r .< 0.5, NaN, r)
+        lims = (; ylims = (0.5, 1.5))
+        # below the lower limit a line has a gap, where it was mirrored through the center
+        @test png(θ, r; lims...) == png(θ, above; lims...)
+        @test png(θ, r; seriestype = :scatter, lims...) == png(θ, above; seriestype = :scatter, lims...)
+        @test png(θ, -r; lims...) == png(θ .+ π, r; lims...)
+        # a fill and a shape reach the center
+        @test png(θ, r; fillrange = 0, lims...) == png(θ, r; fillrange = 0.5, lims...)
+        @test png(Shape([0, 1, 2], [0, 1.4, 1]); lims...) == png(Shape([0, 1, 2], [0.5, 1.4, 1]); lims...)
+        # nothing is drawn outside the outer circle
+        @test png(θ, fill(1.2, length(θ)); ylims = (0, 1)) == png(θ, fill(3, length(θ)); ylims = (0, 1))
+        # a shape isn't cut at the limits of the angle and radius, as it is drawn in other coordinates
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        x, y = [0.0, 0, -1], [0.0, -1, -1]
+        @test GRExt.gr_clip_polygon(x, y, plot(1:3; proj = :polar, ylims = (2, 3))[1]) == (x, y)
+    end
+end
+
 @testset "GR turns a polar plot by `theta_offset` (#4223), clockwise with `xflip` (#3396)" begin
     with(:gr) do
         for flip in (false, true)
@@ -954,6 +1097,15 @@ end
             cx, cy = parse.(Float64, match(r"<circle[^>]* cx=\"([\d.]+)\" cy=\"([\d.]+)\"", svg).captures)
             @test isapprox([x, y], [cx, cy]; atol = 2)
         end
+    end
+end
+
+@testset "GR mirrors the columns of an image with `xflip`" begin
+    with(:gr) do
+        img = [RGB(1, 0, 0) RGB(0, 1, 0) RGB(0, 0, 1); RGB(0, 0, 0) RGB(1, 1, 1) RGB(1, 1, 0)]
+        png(pl) = sprint(show, MIME("image/png"), pl)
+        kw = (framestyle = :none, legend = false)
+        @test png(plot(img; xflip = true, kw...)) == png(plot(img[:, end:-1:1]; kw...))
     end
 end
 
@@ -1692,6 +1844,33 @@ end
         alphas = [alpha[m[1]] for m in eachmatch(r"/(GS\d+) gs", String(take!(content)))]
         # 6 vertical and 6 horizontal grid lines
         @test count(a -> isapprox(a, 0.25; atol = 0.01), alphas) ≥ 12
+    end
+end
+
+@testset "the grid is opaque over an opaque background (#4940)" begin
+    opacities(s) = sort!(unique(m[1] for m in eachmatch(r"stroke-opacity:([\d.]+)", s)))
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        @test opacities(svg(plot(1:3; minorgrid = true))) == ["1"]
+        @test "0.1" in opacities(svg(plot(1:3; background_color = :transparent)))
+        @test "0.1" in opacities(svg(heatmap(rand(3, 3))))
+        @test opacities(svg(plot(0:0.1:2π, sin; proj = :polar, minorgrid = true))) == ["1"]
+    end
+    with(:pythonplot) do
+        pl = plot(1:3)
+        png(pl, tempname())
+        line = pl[1].o.xaxis.get_gridlines()[0]
+        @test PythonPlot.pyconvert(Float64, line.get_alpha()) == 1
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_color())[1:3] ≈ fill(0.9, 3)
+    end
+    with(:pgfplotsx) do
+        tex = String(repr("application/x-tex", plot(1:3; minorgrid = true)))
+        grids = [m[1] for m in eachmatch(r"grid style=\{color=\{[^}]*\}, draw opacity=\{([\d.]+)\}", tex)]
+        @test length(grids) == 4 && all(==("1.0"), grids)
+    end
+    Sys.isunix() && with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(1:3))
+        @test layout[:xaxis][:gridcolor] == "rgba(230, 230, 230, 1.000)"
     end
 end
 
@@ -2735,6 +2914,20 @@ end
         # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
         kw = (; kw..., xflip = true)
         @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+    end
+end
+
+@testset "GR legend key of a `Shape` marker" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        function reds(; kw...)
+            fn = tempname() * ".png"
+            png(scatter(1:3; mc = :red, msw = 0, ms = 8, kw...), fn)
+            return count(c -> c.r > 0.9 && c.g < 0.1 && c.b < 0.1, load(fn))
+        end
+        shape = Shape([(-1, -1), (0, 1), (1, -1)])
+        for m in (shape, [shape, :circle, :circle])
+            @test reds(; m, label = "s") > reds(; m, label = "")
+        end
     end
 end
 

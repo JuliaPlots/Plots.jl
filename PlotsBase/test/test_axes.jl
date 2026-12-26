@@ -382,6 +382,27 @@ end
     @test lims(plot(xs, f), :y)[2] > 100
 end
 
+@testset "steps fit the data inside the limits of the other axis as drawn" begin
+    y = [3, 5, 2, 8, 6, 9, 4, 7, 1, 5]
+    backends = filter(in((:gr, :pythonplot, :pgfplotsx)), values(TEST_BACKENDS))
+    for backend in backends,
+            (seriestype, lims) in ((:steppre, (2, 5)), (:stepmid, (2, 5)), (:steppost, (3, 5)))
+
+        with(backend) do
+            widened = PlotsBase.Axes.scale_lims(lims..., PlotsBase.Axes.default_widen_factor[])
+            pl = plot(1:10, y; seriestype, xlims = (1.5, 2.5))
+            @test all(PlotsBase.ylims(pl) .≈ widened)
+        end
+    end
+    # fitting `x`, the steps still go along `x`
+    for backend in backends
+        with(backend) do
+            pl = plot(y, 1:10; seriestype = :steppre, ylims = (1.5, 2.5))
+            @test all(PlotsBase.xlims(pl) .≈ PlotsBase.Axes.scale_lims(3, 5, PlotsBase.Axes.default_widen_factor[]))
+        end
+    end
+end
+
 @testset "3D Axis" begin
     ql = quiver([1, 2], [2, 1], [3, 4], quiver = ([1, -1], [0, 0], [1, -0.5]), arrow = true)
     @test ql[1][:projection] == "3d"
@@ -925,6 +946,13 @@ end
         @test all(==(90), angles(pl[1].o.get_xticklabels()))
         @test all(==(45), angles(pl[1].o.get_yticklabels()))
     end
+end
+
+@testset "categories of a later series are evenly spaced" begin
+    pl = bar(["a", "b"], [1, 2])
+    bar!(pl, ["c"], [3])
+    bar!(pl, ["d", "a"], [1, 2])
+    @test pl[1][:xaxis][:continuous_values] == [0.5, 1.5, 2.5, 3.5]
 end
 
 @testset "discrete_values" begin
