@@ -418,6 +418,10 @@ end
         @test s[:seriestype] ≡ :path3d
         @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
         @test isequal(s[:line_z], s[:z])
+        # a number of levels is spread between the finite extrema, leaving a gap at `NaN`
+        s = contour3d([1 2 3; 2 3 4; 3 4 NaN]; levels = 1)[1][1]
+        @test unique(filter(!isnan, s[:z])) == [2.5]
+        @test any(isnan, s[:x])
     end
 end
 
