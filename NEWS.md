@@ -451,6 +451,9 @@
 - GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
   was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
+- A subplot with limits of its own keeps them when linked and narrows the plot areas linked to it to match, where a
+  line linked to a `spy` got wider limits than the matrix, and where Plotly ignored the aspect ratio of the first of
+  several subplots (#1407)
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
 - UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where

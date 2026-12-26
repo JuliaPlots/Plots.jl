@@ -324,7 +324,8 @@ end
 function plotly_aspect_ratio!(xax, yax, sp, x_idx)
     (ar = get_aspect_ratio(sp)) ≡ :none && return
     sp[:xaxis][:scale] ≡ sp[:yaxis][:scale] ≡ :identity || return
-    yax[:scaleanchor], yax[:scaleratio] = "x$x_idx", ar ≡ :equal ? 1 : ar
+    # the first axis is `x` to plotly, it ignores an anchor to `x1`
+    yax[:scaleanchor], yax[:scaleratio] = "x$(x_idx == 1 ? "" : x_idx)", ar ≡ :equal ? 1 : ar
     xax[:constrain] = yax[:constrain] = "domain"
     return
 end
@@ -339,6 +340,16 @@ function plotly_domain(sp::Subplot)
         y = [y1 - v.value * (y1 - y0) for v in (bottom(r), top(r))]
         return x, y
     end
+    x_domain, y_domain = plotly_own_domain(sp)
+    for (letter, domain, i) in ((:x, x_domain, 1), (:y, y_domain, 2)), s in PlotsBase.Axes.narrowed_links(sp, letter)
+        other = plotly_own_domain(s)[i]
+        domain .= max(domain[1], other[1]), min(domain[2], other[2])
+    end
+    return x_domain, y_domain
+end
+
+# the domain of the plot area, narrowed by the aspect ratio and the colorbar
+function plotly_own_domain(sp::Subplot)
     figw, figh = sp.plt[:size]
     pcts = PlotsBase.bbox_to_pcts(sp.plotarea, figw * px, figh * px)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)
@@ -627,6 +638,9 @@ function plotly_layout(plt::Plot)
                     yax = plotly_axis(sp[:yaxis], sp, string("x", x_idx), y_domain)
                     plotly_aspect_ratio!(xax, yax, sp, x_idx)
                     plotattributes_out[Symbol("yaxis$(y_idx)")] = yax
+                elseif PlotsBase.Axes.has_own_limits(sp, :y)
+                    # a y axis written by a linked subplot keeps the ratio of this one
+                    plotly_aspect_ratio!(xax, plotattributes_out[Symbol("yaxis$(y_idx)")], sp, x_idx)
                 end
                 # a twin overlays its subplot, else it gets a background of its own over the series there
                 if PlotsBase.istwin(sp)
