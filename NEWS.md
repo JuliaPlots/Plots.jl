@@ -211,6 +211,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
