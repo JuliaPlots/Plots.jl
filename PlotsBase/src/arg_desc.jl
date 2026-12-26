@@ -62,6 +62,7 @@ const _arg_desc = KW(
     :contour_label_positions => (AVec{<:Tuple}, "Where to label the contour lines, as `(x, y)` points: each labels the line nearest to it on screen, instead of the labels placed by the backend. `contour_labels` sets the texts (PythonPlot, 2d)."),
     :interpolate => (Bool, "Colors a heatmap linearly between the centers of its cells, rather than each cell in one color."),
     :subplot => (Union{Integer, NTuple{2, Integer}, Subplot}, "The subplot that this series belongs to, as an index or the row and column of a grid layout."),
+    :lighting => (Bool, "Whether to shade surfaces and meshes by a light (default `true`). `false` draws them in their plain colors, as on the colorbar. PGFPlotsX, UnicodePlots and Gaston never shade."),
     :series_annotations => (Union{AVec, AStr, PlotText}, "These are annotations which are mapped to data points/positions."),
     :primary => (Bool, "Does this count as a 'real series'? For example, you could have a path (primary), and a scatter (secondary) as two separate series, maybe with different data (see `sticks` recipe for an example). The secondary series will get the same color, etc as the primary."),
     :hover => (AVec{AStr}, "Text to display when hovering over each data point."),

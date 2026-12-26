@@ -102,6 +102,8 @@
   conversion (#2717)
 - GR backend: `legend_rotation` turns the legend keys by that angle in degrees, their markers staying upright, so
   with `legend_font_rotation = 90` an entry runs up the side of the plot (#3938)
+- `lighting = false` draws surfaces and meshes in their plain colors, as on the colorbar, where GR, Plotly and
+  PythonPlot's `fill_z` surfaces were always shaded. The default is unchanged (#4790)
 - Arrays of DynamicQuantities.jl quantities plot with their unit in the axis guide, as Unitful ones do. `yunit = us"km"`
   picks the unit of an axis, and the series added to it are converted, or throw for another dimension (#5067)
 - GR's subplot `extra_kwargs` can set physical distances for the x and y axis titles on any side

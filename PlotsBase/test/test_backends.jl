@@ -1603,6 +1603,41 @@ end
     end
 end
 
+@testset "`lighting = false` draws a surface in the colors of its gradient (#4790)" begin
+    reds(pl) = (fn = tempname() * ".png"; png(pl, fn); filter(c -> red(c) > 0.5 && green(c) < 0.5, vec(load(fn))))
+    flat(x, y, z = (x, y) -> sin(x) * sin(y); kw...) = surface(x, y, z; color = cgrad([:red, :red]), colorbar = false, kw...)
+    r = -3:0.1:3
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        defaults = (0.2f0, 0.8f0, 0.7f0, 128.0f0)
+        reds(flat(r, r))  # the first image drawn differs in shading
+        shaded = reds(flat(r, r))
+        @test any(c -> red(c) < 1, shaded)
+        try
+            @test all(c -> red(c) == 1 && green(c) == 0, reds(flat(r, r; lighting = false)))
+            @test GR.gr3.getlightparameters() == defaults
+            @test reds(flat(r, r)) == shaded
+            # lights set by the user are kept
+            GR.gr3.setlightparameters(0.6, 0, 0, 1)
+            @test all(c -> red(c) == 1, reds(flat(r, r; lighting = false)))
+            @test GR.gr3.getlightparameters() == (0.6f0, 0.0f0, 0.0f0, 1.0f0)
+        finally
+            ccall(GR.Libdl.dlsym(GR.libGR3_handle[], :gr3_setdefaultlightparameters), Cvoid, ())
+        end
+    end
+    # PythonPlot shades a surface colored by a `fill_z` of its own only
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        c = RGB(0.6, 0.4, 0.2)
+        function facecolors(; kw...)
+            pl = surface(r, r, (x, y) -> x + y; fill_z = [sin(x) * sin(y) for y in r, x in r], color = cgrad([c, c]), kw...)
+            show(IOBuffer(), MIME("image/png"), pl)
+            return PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
+        end
+        unlit(colors) = all(row -> isapprox(row, [0.6, 0.4, 0.2, 1]; atol = 0.01), eachrow(colors))
+        @test unlit(facecolors(lighting = false))
+        @test !unlit(facecolors())
+    end
+end
+
 @testset "GR draws a surface on log axes (#4969)" begin
     with(:gr) do
         png(pl) = sprint(show, MIME("image/png"), pl)
