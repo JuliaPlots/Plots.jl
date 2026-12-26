@@ -209,6 +209,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GraphRecipes: the boxes of the nodes and edge labels take their size from the axis limits, so names stay inside them
+  with `axis_buffer = 1.0` or node positions far apart, where the text spilled out (#5333)
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed

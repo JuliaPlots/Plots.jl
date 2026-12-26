@@ -294,6 +294,25 @@ end
         @test all(PlotsBase.xlims(graphplot(path_graph(2); kw..., names = ["a", "b"])[1]) .≈ (-0.2, 1.2))
     end
 
+    @testset "node boxes follow the limits" begin
+        # widths of the boxes in units of the y axis, which sets the scale of this plot
+        function widths(scale = 1; kw...)
+            p = graphplot(
+                [0 1 1; 1 0 1; 1 1 0]; names = ["AAAAAAAAAAA", "iiiiiiiiiiiii", "c"],
+                x = scale .* [0.0, 1.0, 0.5], y = scale .* [0.0, 0.0, 1.0], nodeshape = :rect, kw...,
+            )
+            lo, hi = PlotsBase.ylims(p[1])
+            return [-(reverse(extrema(filter(isfinite, s[:x])))...) / (hi - lo) for s in p[1].series_list if s[:seriestype] ≡ :shape]
+        end
+        @test length(widths()) == 3
+        @test widths(axis_buffer = 1.0) ≈ widths()
+        @test widths(10) ≈ widths()
+        @test widths(ylims = (-1, 2)) ≈ widths()
+        # limits left to the backend keep the size
+        @test GraphRecipes.annotation_extent(Dict(:xlims => :auto), (0, 0, "a", 1)) ==
+            GraphRecipes.annotation_extent(Dict(), (0, 0, "a", 1))
+    end
+
     @testset "5287" begin
         widths(; kw...) = [
             maximum(s[:x]) - minimum(s[:x]) for s in graphplot(
