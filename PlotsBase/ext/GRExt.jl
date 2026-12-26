@@ -3096,6 +3096,10 @@ end
 function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     st = series[:seriestype]
+    # GR colors by `z` only, so a `fill_z` of its own is drawn cell by cell
+    if st ≡ :surface && (w = series[:fill_z]) ≢ nothing && ndims(z) == 2 && size(handle_surface(w)) == size(z)
+        return gr_draw_surface_cells(series, x, y, z, clims)
+    end
     st ≡ :surface && gr_set_surface_gradient(series, clims)
     if st in (:surface, :wireframe) && ndims(x) == ndims(y) == ndims(z) == 2
         # GR takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
@@ -3194,9 +3198,11 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
+    w = series[:seriestype] ≡ :wireframe || series[:fill_z] ≡ nothing ? nothing : handle_surface(series[:fill_z])
+    w ≡ nothing || size(w) == size(z) || (w = nothing)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(
-        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]),
+        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) && (w ≡ nothing || all(isfinite, w[c])),
         [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
     )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
@@ -3205,10 +3211,15 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
-        # `z` is in the coordinates of its axis
         sp = series[:subplot]
-        zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
-        fractions = gr_colorbar_fractions(sp, [zi(sum(z[c]) / 4) for c in cells], clims)
+        values = if w ≡ nothing
+            # `z` is in the coordinates of its axis
+            zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
+            [zi(sum(z[c]) / 4) for c in cells]
+        else
+            [sum(w[c]) / 4 for c in cells]
+        end
+        fractions = gr_colorbar_fractions(sp, values, clims)
         colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end

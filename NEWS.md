@@ -392,6 +392,7 @@
 - GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
   their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
   filled contour stay transparent (#4940)
+- GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,

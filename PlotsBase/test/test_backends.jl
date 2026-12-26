@@ -1853,6 +1853,26 @@ end
     end
 end
 
+@testset "GR colors a surface by its `fill_z`" begin
+    with(:gr) do
+        fills(args...; kw...) = Set(
+            m.match for m in eachmatch(
+                    r"fill=\"#\w+\"",
+                    sprint(show, MIME("image/svg+xml"), surface(args...; colorbar = false, camera = (0, 90), kw...)),
+                )
+        )
+        x, y, z = 1:4, 1:3, zeros(3, 4)
+        X, Y = [i for j in y, i in x], [j for j in y, i in x]
+        for grid in ((x, y), (X, Y))
+            one = length(fills(grid..., z; fill_z = zero(z), clims = (0, 4)))
+            @test length(fills(grid..., z; fill_z = X, clims = (0, 4))) == one + 2
+            @test length(fills(grid..., z; fill_z = Y, clims = (0, 4))) == one + 1
+            # cells without a color are left out
+            @test length(fills(grid..., z; fill_z = fill(NaN, 3, 4), clims = (0, 4))) == one - 1
+        end
+    end
+end
+
 @testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
