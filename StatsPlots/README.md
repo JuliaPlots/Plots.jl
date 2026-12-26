@@ -22,6 +22,7 @@ This package is a drop-in replacement for Plots.jl that contains many statistica
     - [boxplot](https://en.wikipedia.org/wiki/Box_plot)
     - [dotplot](https://en.wikipedia.org/wiki/Dot_plot_(statistics))
     - [violin](https://en.wikipedia.org/wiki/Violin_plot)
+    - [gantt](https://en.wikipedia.org/wiki/Gantt_chart)
     - marginalhist
     - corrplot/cornerplot
     - [andrewsplot](https://en.wikipedia.org/wiki/Andrews_plot)
@@ -161,7 +162,7 @@ marginalkde(x, x+y)
 
 
 ## corrplot and cornerplot
-This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
+This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`, or a single color, as `markercolor = :black`, to color all points alike. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
 
 ```julia
 gr(size = (600, 500))
@@ -276,6 +277,19 @@ iris = dataset("datasets", "iris")
 ![iris_andrews_curve](https://user-images.githubusercontent.com/1159782/46241166-c392e800-c368-11e8-93de-125c6eb38b52.png)
 
 ---
+
+## gantt
+
+One horizontal bar from `start` to `stop` for each task, the first one at the top. `start` and `stop` are dates,
+datetimes or numbers, and `stop` can also be the duration of each task. A repeated name adds a bar to its row, and
+`group` colors the bars. `x` keywords, such as `xlabel`, act on the axis of the names, `y` keywords on that of the dates.
+
+```julia
+using StatsPlots, Dates
+tasks = ["design", "build", "test"]
+gantt(tasks, Date.(2021, [1, 4, 9]), Date.(2021, [5, 10, 12]))
+gantt(tasks, Date.(2021, [1, 4, 9]), Month.([4, 6, 3]), group = ["ann", "bob", "ann"])
+```
 
 ## ErrorLine
 The ErrorLine function shows error distributions for lines plots in a variety of styles.

@@ -1193,7 +1193,7 @@ function _py_set_axis_colors(sp, ax, a::Axis)
     return if hasproperty(ax, axis_sym)
         tickcolor =
             sp[:framestyle] ∈ (:zerolines, :grid) ?
-            _py_color(plot_color(a[:foreground_color_grid], a[:gridalpha])) :
+            _py_color(PlotsBase.grid_color(sp, a[:foreground_color_grid], a[:gridalpha])) :
             _py_color(a[:foreground_color_axis])
         ax.tick_params(
             axis = string(a[:letter]),
@@ -1208,6 +1208,8 @@ end
 # --------------------------------------------------------------------------
 _py_hide_spines(ax) =
     foreach(spine -> getproperty(ax.spines, string(spine)).set_visible(false), ax.spines)
+
+PlotsBase._aspect_scale(::PythonPlotBackend, axis) = RecipesPipeline.scale_func(axis[:scale])
 
 function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
     # update the fig
@@ -1588,12 +1590,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end |> pyaxis.label.set_rotation
 
             if axis[:grid] && has_major_ticks
+                c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
                 pyaxis.grid(
                     true,
-                    color = _py_color(axis[:foreground_color_grid]),
+                    color = _py_color(c),
                     linestyle = _py_linestyle(:line, axis[:gridstyle]),
                     linewidth = _py_scale(plt, :lines, axis[:gridlinewidth]),
-                    alpha = axis[:gridalpha],
+                    alpha = alpha(c),
                 )
                 ax.set_axisbelow(true)
             else
@@ -1622,13 +1625,14 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",
-                color = _py_color(axis[:foreground_color_grid]),
+                color = _py_color(c),
                 linestyle = _py_linestyle(:line, axis[:minorgridstyle]),
                 linewidth = _py_scale(plt, :lines, axis[:minorgridlinewidth]),
-                alpha = axis[:minorgridalpha],
+                alpha = alpha(c),
             )
 
             _py_set_axis_colors(sp, ax, axis)
@@ -1720,6 +1724,8 @@ if ispos(width(bb)) && ispos(height(bb))
     padding[4] = max(padding[4], bottom(bb) - bottom(plotbb))
 end
 
+_py_cbar_side(sp) = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
+
 # set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
 function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
@@ -1751,7 +1757,7 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
         margins[i] += 2mm
     end
     if haskey(sp.attr, :cbar_pad)
-        side = sp[:colorbar] in (:left, :top, :bottom) ? sp[:colorbar] : :right
+        side = _py_cbar_side(sp)
         past(bb, d) = ispos(width(bb)) && ispos(height(bb)) ? max(0mm, d) : 0mm
         sp.attr[:cbar_pad].fixed_size = maximum(PlotsBase.twins(sp)) do s
             axbb, xbb, ybb = _py_bbox(s.o), _py_bbox_axis(s.o, :x), _py_bbox_axis(s.o, :y)
@@ -1778,6 +1784,20 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
                 _py_bbox_title(cbar_ax),
             )
             expand_padding!(padding, bb, plotbb)
+        end
+    end
+
+    # an outer legend also goes beyond the tick labels and title of a colorbar on its side
+    if (legend_side = _py_outer_legend_side(sp)) ≢ nothing && ispos(width(legbb)) && !RecipesPipeline.is3d(sp)
+        i = (left = 1, top = 2, right = 3, bottom = 4)[legend_side]
+        for s in PlotsBase.twins(sp)
+            haskey(s.attr, :cbar_ax) && _py_cbar_side(s) ≡ legend_side || continue
+            cax = s.attr[:cbar_handle].ax
+            barbb, beyond = _py_bbox(cax), [0mm, 0mm, 0mm, 0mm]
+            for bb in (_py_bbox_axis(cax, :x), _py_bbox_axis(cax, :y), _py_bbox_title(cax))
+                expand_padding!(beyond, bb, barbb)
+            end
+            padding[i] = max(padding[i], beyond[i] + (legend_side in (:left, :right) ? width(legbb) : height(legbb)))
         end
     end
 
