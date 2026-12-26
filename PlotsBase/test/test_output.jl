@@ -52,14 +52,24 @@ with(:gr) do
     end
 end
 
-@testset "GR writes eps at the size of the pdf (#649)" begin
+@testset "GR writes pdf, eps and ps at the true size (#3788)" begin
     with(:gr) do
-        io = IOBuffer()
-        PlotsBase.eps(plot(1:3; size = (600, 400)), io)
-        s = String(take!(io))
-        @test startswith(s, "%!PS")
-        box = parse.(Int, split(match(r"%%BoundingBox: (.*)", s)[1]))
-        @test box[3:4] - box[1:2] == [600, 400]
+        # 100 pixels, 72 points per inch
+        pl = plot(1:3; size = (600, 400))
+        for save in (PlotsBase.eps, PlotsBase.ps)
+            io = IOBuffer()
+            save(pl, io)
+            s = String(take!(io))
+            @test startswith(s, "%!PS")
+            box = parse.(Int, split(match(r"%%BoundingBox: (.*)", s)[1]))
+            @test box[3:4] - box[1:2] == [432, 288]
+        end
+        page(s) = match(r"/MediaBox \[ *0 +0 +(\d+) +(\d+)", s).captures
+        fn = tempname() * ".pdf"
+        savefig(pl, fn)
+        @test page(read(fn, String)) == ["432", "288"]
+        savefig([pl, pl], fn)
+        @test page(read(fn, String)) == ["432", "288"]
     end
 end
 

@@ -196,6 +196,21 @@ end
     end
 end
 
+@testset "PythonPlot draws a colorbar of a single contour level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = -2:0.5:2
+        # inside the data, on a log scale, and outside of the data on either side
+        for (level, scale) in ((2, :identity), (2, :log10), (100, :identity), (-1, :identity))
+            pl = contour(x, x, (x, y) -> x^2 + y^2 + 1; levels = [level], colorbar_scale = scale)
+            sprint(show, MIME("image/png"), pl)
+            cbar = pl[1].attr[:cbar_handle]
+            @test PythonPlot.pyconvert(Tuple, cbar.ax.get_ylim()) == (1, 9)
+            marks = [PythonPlot.pyconvert(Float64, l.get_ydata()[0]) for l in cbar.ax.lines]
+            @test marks == (level == 2 ? [2] : [])
+        end
+    end
+end
+
 @testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         θ = 0:0.1:2π
@@ -1761,6 +1776,33 @@ end
     end
 end
 
+@testset "the grid is opaque over an opaque background (#4940)" begin
+    opacities(s) = sort!(unique(m[1] for m in eachmatch(r"stroke-opacity:([\d.]+)", s)))
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        @test opacities(svg(plot(1:3; minorgrid = true))) == ["1"]
+        @test "0.1" in opacities(svg(plot(1:3; background_color = :transparent)))
+        @test "0.1" in opacities(svg(heatmap(rand(3, 3))))
+        @test opacities(svg(plot(0:0.1:2π, sin; proj = :polar, minorgrid = true))) == ["1"]
+    end
+    with(:pythonplot) do
+        pl = plot(1:3)
+        png(pl, tempname())
+        line = pl[1].o.xaxis.get_gridlines()[0]
+        @test PythonPlot.pyconvert(Float64, line.get_alpha()) == 1
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_color())[1:3] ≈ fill(0.9, 3)
+    end
+    with(:pgfplotsx) do
+        tex = String(repr("application/x-tex", plot(1:3; minorgrid = true)))
+        grids = [m[1] for m in eachmatch(r"grid style=\{color=\{[^}]*\}, draw opacity=\{([\d.]+)\}", tex)]
+        @test length(grids) == 4 && all(==("1.0"), grids)
+    end
+    Sys.isunix() && with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(1:3))
+        @test layout[:xaxis][:gridcolor] == "rgba(230, 230, 230, 1.000)"
+    end
+end
+
 @testset "GR leaves out lines of width 0 (#1416)" begin
     with(:gr) do
         lines(pl) = count("<polyline", sprint(show, MIME("image/svg+xml"), pl))
@@ -2801,6 +2843,20 @@ end
         # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
         kw = (; kw..., xflip = true)
         @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+    end
+end
+
+@testset "GR legend key of a `Shape` marker" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        function reds(; kw...)
+            fn = tempname() * ".png"
+            png(scatter(1:3; mc = :red, msw = 0, ms = 8, kw...), fn)
+            return count(c -> c.r > 0.9 && c.g < 0.1 && c.b < 0.1, load(fn))
+        end
+        shape = Shape([(-1, -1), (0, 1), (1, -1)])
+        for m in (shape, [shape, :circle, :circle])
+            @test reds(; m, label = "s") > reds(; m, label = "")
+        end
     end
 end
 
