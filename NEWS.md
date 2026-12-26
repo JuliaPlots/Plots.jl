@@ -220,8 +220,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- GR backend: a font family can name its file, as `fontfamily = "Hiragino Sans GB.ttc"` or with a full path, where only
-  `.ttf` fonts could be loaded and Japanese text was missing on macOS (#5749)
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
@@ -442,6 +440,8 @@
 - GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
 - StatsPlots: `errorline` with `errortype = :sem` divides by the square root of the number of values at each `x`,
   where `NaN` values were counted, which made the error too small
+- GR backend: a font family can name its file, as `fontfamily = "Hiragino Sans GB.ttc"` or with a full path, where only
+  `.ttf` fonts could be loaded and Japanese text was missing on macOS (#5749)
 - PGFPlotsX backend: the colorbar of `contourf` is drawn as flat bands at the levels, where it was a smooth bar which
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
