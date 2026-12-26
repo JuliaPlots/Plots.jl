@@ -41,6 +41,8 @@
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
   `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
   of each of them (#2689)
+- PGFPlotsX backend: `:omit => :theme` in `extra_kwargs` leaves out the look of the Plots theme, so that the style of
+  the LaTeX document applies, where each of these options had to be named (#4695)
 - `savefig([p1, p2], "plots.pdf")` saves several plots as the pages of one pdf, each with its own size, for GR, where
   each plot needed a file of its own (#2908)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
@@ -280,7 +282,6 @@
 - Units given to an empty plot, as `plot(; xunit = u"mm")`, apply to the series added to it, where they were replaced
   by the units of the data (#4793)
 - GR puts `Shape` markers and arrow heads at their points on 3d log axes, where they were placed as on linear ones
-- PGFPlotsX backend: a `surface` takes its colors and the limits of its colorbar from `fill_z`, where it ignored it
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
 - `graphplot` sizes a node or an edge label box after the longest line and the number of lines of a multi-line name,
@@ -308,6 +309,8 @@
   these threw
 - A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
   `ArgumentError` (#4046)
+- An empty series with `line_z`, `marker_z` or `fill_z`, as in the first frame of an animation, draws, where GR,
+  PythonPlot and Plotly could throw a `BoundsError`
 - IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
   every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
@@ -322,6 +325,7 @@
   that the bars of a permuted `bar` or a `gantt` were missing or upright
 - GR backend: an inset which reaches outside the figure, as one in data coordinates beyond the limits, is left out with
   a warning, where it was drawn over the other subplots
+- PGFPlotsX backend: a `surface` takes its colors and the limits of its colorbar from `fill_z`, where it ignored it
 - The inset of `lens!` on a plot with units has no guides, as on other plots, where the units were written over the
   parent
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
@@ -330,6 +334,8 @@
   wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
+- StatsPlots: `marginalkde`, `marginalhist`, `marginalscatter` and `cornerplot` draw densities with `bandwidth` or
+  `kernel` without a warning, where it said that the keyword was ignored
 - Plotly backend: an x guide stays by its tick labels, where it was drawn onto the subplot below in a layout (#4046)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
@@ -642,6 +648,10 @@
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
+- PythonPlot and Plotly backends: the colors of a `surface` with `fill_z` follow `clims`, where only the colorbar
+  did
+- PythonPlot backend: the colors of a `surface` with `fill_z` follow `colorbar_scale` and `fill_alpha`, a face is the
+  mean of its corners as on GR, and a `NaN` leaves out the faces which have it, where the whole surface disappeared
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)

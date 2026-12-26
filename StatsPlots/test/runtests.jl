@@ -733,6 +733,43 @@ end
     end
 end
 
+@testset "`bandwidth` and `kernel` of densities are not reported as unused" begin
+    m = randn(StableRNG(1337), 100, 2)
+    x, y = m[:, 1], m[:, 2]
+    function reported(f)
+        empty!(StatsPlots.PlotsBase._already_warned)
+        logger = Test.TestLogger(respect_maxlog = false)
+        Base.CoreLogging.with_logger(f, logger)
+        found = (match(r"^Keyword argument (\w+) is neither", l.message) for l in logger.logs)
+        return sort!(unique(Symbol(first(k)) for k in found if k ≢ nothing))
+    end
+    kw = (bandwidth = 0.3, kernel = StatsPlots.Uniform)
+    with(:gr) do
+        for f in (
+                () -> marginalkde(x, y; kw...),
+                () -> marginalhist(x, y; density = true, kw...),
+                () -> marginalscatter(x, y; density = true, kw...),
+                () -> cornerplot(m; density = true, quantiles = true, kw...),
+                () -> cornerplot(m; seriestype = (:scatter, :density), bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+                () -> cornerplot(m; diagonal = true, density = true, quantiles = true, kw...),
+                () -> cornerplot(m; diagonal = true, upper = :density, bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+            )
+            @test isempty(reported(f))
+        end
+        # where no series makes a density that takes them, they are still reported
+        for f in (
+                () -> marginalhist(x, y; kw...),
+                () -> marginalscatter(x, y; kw...),
+                () -> cornerplot(m; kw...),
+                () -> cornerplot(m; diagonal = true, kw...),
+                () -> cornerplot(m; compact = true, upper = :density, bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+            )
+            @test reported(f) == [:bandwidth, :kernel]
+        end
+        @test reported(() -> cornerplot(m; seriestype = (:scatter, :density), kw...)) == [:bandwidth]
+    end
+end
+
 @testset "`cornerplot` with `diagonal` and `upper`" begin
     M = randn(StableRNG(1), 200, 3)
     types(sp) = first(sp.series_list)[:seriestype]

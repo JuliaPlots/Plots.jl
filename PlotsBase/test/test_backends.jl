@@ -2175,6 +2175,44 @@ end
     end
 end
 
+@testset "the colors of a surface with `fill_z` follow the colorbar" begin
+    x, y, z = 1:4, 1:3, zeros(3, 4)
+    w = [10.0i for j in y, i in x]
+    with(:plotly) do
+        pl = surface(x, y, z; fill_z = w, clims = (0, 200))
+        PlotsBase.prepare_output(pl)
+        trace = first(PlotsBase.plotly_series(pl))
+        @test (trace[:cmin], trace[:cmax]) == (0, 200)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function colors(; fill_z = w, kw...)
+            pl = surface(x, y, z; fill_z, lighting = false, kw...)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            rgba = PythonPlot.pyconvert(Matrix{Float64}, pl[1][1][:serieshandle][end].get_facecolor())
+            return sortslices(rgba; dims = 1)
+        end
+        cmap(v) = PlotsBase.plot_color(PlotsBase.cgrad(:inferno)[v])
+        expected(values) = sort([Float64(PlotsBase.Colors.red(cmap(v))) for v in values])
+        faces = [15.0, 25, 35, 15, 25, 35]
+        @test colors(; clims = (0, 40), c = :inferno)[:, 1] ≈ expected(faces ./ 40) atol = 0.01
+        @test colors(; clims = (1, 100), colorbar_scale = :log10, c = :inferno)[:, 1] ≈
+            expected(log10.(faces) ./ 2) atol = 0.01
+        @test all(==(0), colors(; fill_z = -w, clims = (1, 100), colorbar_scale = :log10)[:, 4])
+        @test all(≈(0.5), colors(; fillalpha = 0.5)[:, 4])
+        holed = copy(w)
+        holed[1, 1] = NaN
+        @test sort(colors(; fill_z = holed)[:, 4]) == [0; ones(5)]
+        @test sort(colors(; fill_z = holed, fillalpha = 0.5)[:, 4]) == [0; fill(0.5, 5)]
+        # the light changes the colors alone, and those around the hole too
+        lit = colors(; fill_z = holed, fillalpha = 0.5, lighting = true)
+        @test sort(lit[:, 4]) ≈ [0; fill(0.5, 5)] && all(isfinite, lit)
+        # and they still follow the color limits
+        brightness(clims) = sum(colors(; clims, lighting = true)[:, 1:3])
+        @test brightness((0, 200)) < brightness((0, 40)) / 2
+    end
+end
+
 @testset "GR colors a surface by its `fill_z`" begin
     with(:gr) do
         fills(args...; kw...) = Set(
@@ -3571,9 +3609,21 @@ end
     haskey(TEST_BACKENDS, :GR) && with(:gr) do
         drawn(pl) = sprint(show, MIME("image/png"), pl)
         @test_throws "`line_z` has 2 values, too few to color segment 3" drawn(plot(1:6; marker = :o, line_z = [1, 2]))
+        @test_throws "`line_z` has 0 values" drawn(plot(1:6; line_z = Float64[]))
         # a value for each segment between the gaps, and for each shape
         @test drawn(plot(1:6; line_z = 1:5)) isa String
         @test drawn(plot([1, 2, 3, 4, 5, NaN]; line_z = 1:4)) isa String
         @test drawn(plot(Shape([0, 1, 1], [0, 0, 1]); line_z = [1])) isa String
+    end
+end
+
+@testset "an empty series with a `line_z` draws" begin
+    for backend in values(TEST_BACKENDS)
+        with(backend) do
+            pl = plot(Float64[]; line_z = Float64[], label = "a")
+            plot!(pl, 1:3; label = "b")
+            mime = get((unicodeplots = "text/plain", pgfplotsx = "application/x-tex"), backend, "image/png")
+            @test sprint(show, MIME(mime), pl) isa String
+        end
     end
 end

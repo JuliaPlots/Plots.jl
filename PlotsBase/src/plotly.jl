@@ -1192,6 +1192,7 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:opacity] = series[:fillalpha]
             if series[:fill_z] ≢ nothing
                 plotattributes_out[:surfacecolor] = handle_surface(series[:fill_z])
+                all(isfinite, clims) && ((plotattributes_out[:cmin], plotattributes_out[:cmax]) = clims)
             end
             plotattributes_out[:showscale] = hascolorbar(sp)
         end
@@ -1652,9 +1653,9 @@ function plotly_colorbar_hack(series::Series, plotattributes_base::KW, sym::Symb
     plotattributes_out[:type] = RecipesPipeline.is3d(series) ? :scatter3d : :scatter
     plotattributes_out[:hoverinfo] = :none
     plotattributes_out[:mode] = :markers
-    plotattributes_out[:x], plotattributes_out[:y] = [series[:x][1]], [series[:y][1]]
+    plotattributes_out[:x], plotattributes_out[:y] = first(series[:x], 1), first(series[:y], 1)
     if RecipesPipeline.is3d(series)
-        plotattributes_out[:z] = [series[:z][1]]
+        plotattributes_out[:z] = first(series[:z], 1)
     end
     # zrange = zmax == zmin ? 1 : zmax - zmin # if all marker_z values are the same, plot all markers same color (avoids division by zero in next line)
     plotattributes_out[:marker] = KW(
