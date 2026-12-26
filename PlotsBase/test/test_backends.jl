@@ -1754,6 +1754,37 @@ end
     end
 end
 
+@testset "the colors of a surface with `fill_z` follow the colorbar" begin
+    x, y, z = 1:4, 1:3, zeros(3, 4)
+    w = [10.0i for j in y, i in x]
+    with(:plotly) do
+        pl = surface(x, y, z; fill_z = w, clims = (0, 200))
+        PlotsBase.prepare_output(pl)
+        trace = first(PlotsBase.plotly_series(pl))
+        @test (trace[:cmin], trace[:cmax]) == (0, 200)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function colors(; fill_z = w, kw...)
+            pl = surface(x, y, z; fill_z, kw...)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            rgba = PythonPlot.pyconvert(Matrix{Float64}, pl[1][1][:serieshandle][end].get_facecolor())
+            return sortslices(rgba; dims = 1)
+        end
+        cmap(v) = PlotsBase.plot_color(PlotsBase.cgrad(:inferno)[v])
+        expected(values) = sort([Float64(PlotsBase.Colors.red(cmap(v))) for v in values])
+        faces = [15.0, 25, 35, 15, 25, 35]
+        @test colors(; clims = (0, 40), c = :inferno)[:, 1] ≈ expected(faces ./ 40) atol = 0.01
+        @test colors(; clims = (1, 100), colorbar_scale = :log10, c = :inferno)[:, 1] ≈
+            expected(log10.(faces) ./ 2) atol = 0.01
+        @test all(==(1), colors(; fill_z = -w, clims = (1, 100), colorbar_scale = :log10)[:, 4])
+        @test all(≈(0.5), colors(; fillalpha = 0.5)[:, 4])
+        holed = copy(w)
+        holed[1, 1] = NaN
+        @test sort(colors(; fill_z = holed)[:, 4]) == [0; ones(5)]
+    end
+end
+
 @testset "GR colors a surface by its `fill_z`" begin
     with(:gr) do
         fills(args...; kw...) = Set(

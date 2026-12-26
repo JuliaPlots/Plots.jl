@@ -273,12 +273,19 @@ _py_colormap(c) = _py_colormap(_as_gradient(c))
 
 PlotsBase.Colorbars.colors_surface_by_fill_z(::PythonPlotBackend, zsize, wsize) = true
 
-_py_shading(c, z) = mpl.colors.LightSource(270, 45).shade(
-    numpy.asarray(z),
-    _py_colormap(c),
-    vert_exag = 0.1,
-    blend_mode = "soft",
-)
+# the colors of the faces on the scale of the colorbar, without one where `fill_z` is `NaN`
+function _py_facecolors(series::Series, zsize, clims)
+    w = _py_handle_surface(series[:fill_z])
+    # a value for each point colors a face by the mean of its corners, as GR does
+    size(w) == zsize &&
+        (w = (w[1:(end - 1), 1:(end - 1)] .+ w[2:end, 1:(end - 1)] .+ w[1:(end - 1), 2:end] .+ w[2:end, 2:end]) ./ 4)
+    norm = mpl.colors.Normalize
+    if series[:subplot][:colorbar_scale] ∈ _log_scales
+        # `LogNorm` would leave out the values below zero, which GR gives the lowest color
+        norm, w = mpl.colors.LogNorm, max.(w, first(clims))
+    end
+    return _py_surfacecolormap(series)(norm(vmin = first(clims), vmax = last(clims))(numpy.asarray(float.(w))))
+end
 
 # get the style (solid, dashed, etc)
 function _py_linestyle(seriestype::Symbol, linestyle::Symbol)
@@ -987,8 +994,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
-                    extrakw[:facecolors] =
-                        _py_shading(series[:fillcolor], _py_handle_surface(series[:fill_z]))
+                    extrakw[:facecolors] = _py_facecolors(series, size(z), clims)
                     extrakw[:shade] = false
                 else
                     extrakw[:cmap] = _py_surfacecolormap(series)

@@ -211,6 +211,10 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot and Plotly backends: the colors of a `surface` with `fill_z` follow `clims`, where only the colorbar
+  did
+- PythonPlot backend: the colors of a `surface` with `fill_z` follow `colorbar_scale` and `fill_alpha`, a face is the
+  mean of its corners as on GR, and a `NaN` leaves out the faces which have it, where the whole surface disappeared
 - The colorbar of a `surface` with `fill_z` spans `fill_z` on GR, PythonPlot and Plotly, where it spanned `z` too, so
   that GR drew nearly one color and the colorbar of PythonPlot did not match its colors
 - GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`
