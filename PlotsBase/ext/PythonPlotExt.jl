@@ -952,6 +952,11 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 extrakw...,
             )
         ) |> push_h
+        # matplotlib's own levels start at the minimum, where a line only traces flat ground, as the rounding
+        # noise around a 2D density. GR draws none there
+        if st ≡ :contour && !isvector(levels) && PythonCall.pyconvert(Float64, handle.levels[0]) == ignorenan_minimum(z)
+            handle.get_paths()[0] = mpl.path.Path(numpy.empty((0, 2)))
+        end
         # `extend3d` puts another collection in place of the contour set
         st ≡ :contour3d && haskey(series[:extra_kwargs], :rasterized) &&
             ax.collections[-1].set_rasterized(series[:extra_kwargs][:rasterized])

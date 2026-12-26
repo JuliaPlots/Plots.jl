@@ -217,6 +217,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
+  `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
