@@ -12,8 +12,6 @@
 - `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
   `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
   (#5525)
-- `default(; check = false, key = value)` stores the value of a keyword which only recipes know, for every recipe
-  which declares it, where `default` could not set it (#3380)
 - `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
   `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
   there was no search and these were unknown attributes (#676)
@@ -22,6 +20,8 @@
 - `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
   threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
   grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
+- `default(; check = false, key = value)` stores the value of a keyword which only recipes know, for every recipe
+  which declares it, where `default` could not set it (#3380)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
