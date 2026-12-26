@@ -1364,6 +1364,9 @@ export lens!
             plotattributes = merge(backup, copy(series.plotattributes))
             subplot := lens_index
             primary := false
+            # the data of a permuted series is in place already, and its ribbon is a shape of its own
+            permute := :none
+            series[:permute] ≡ :none || (ribbon := nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
             # the inset has no categories of its own, it takes the labels of those it shows

@@ -724,6 +724,51 @@ end
         @test only(pl.subplots).series_list[1][:x] == M[:, 1]
     end
 
+    # densities, quantiles and other panels, github.com/JuliaPlots/Plots.jl/issues/5491 and 5442
+    with(:gr) do
+        types(sp) = [s[:seriestype] for s in sp.series_list]
+        N = M[:, 1:2]  # the panels are: top, top, scatter, scatter, right, scatter, scatter, right
+        pairs = [3, 4, 6, 7]
+        for (st, drawn) in (
+                :density => [:contour], :histogram2d => [:heatmap], :hist2d => [:heatmap],
+                (:histogram2d, :density) => [:heatmap, :contour],
+                (:scatter, :density) => [:scatter, :path, :contour],
+            )
+            pl = cornerplot(N; seriestype = st)
+            @test length(pl[1].series_list) == length(cornerplot(N)[1].series_list)
+            @test all(==(drawn), types.(pl.subplots[pairs]))
+            @test all(sp -> sp[:colorbar] ≡ :none, pl.subplots[pairs])
+            @test pl[3][:yaxis][:guide] == "x1" && pl[7][:xaxis][:guide] == "x2"
+        end
+        @test types(cornerplot(N; smooth = false)[3]) == [:scatter]
+        @test_throws ArgumentError cornerplot(N; seriestype = [:scatter, :density])
+
+        pl = cornerplot(N; density = true)
+        @test all(i -> types(pl[i]) == [:path], (1, 2, 5, 8))
+        @test all(i -> maximum(pl[i][1][:y]) == 1, (1, 2))
+        @test all(i -> maximum(pl[i][1][:x]) == 1, (5, 8))
+        @test all(i -> all((minimum(M[:, i]) .≤ pl[i][1][:x]) .& (pl[i][1][:x] .≤ maximum(M[:, i]))), (1, 2))  # trimmed
+
+        q = quantile(M[:, 2], [0.25, 0.75])
+        for density in (false, true)
+            pl = cornerplot(N; quantiles = [0.25, 0.75], density)
+            @test filter(isfinite, unique(pl[2][end][:x])) ≈ q  # vertical on top
+            @test filter(isfinite, unique(pl[8][end][:y])) ≈ q  # and horizontal on the right
+            @test collect(ylims(pl[3])) ≈ collect(ylims(pl[5]))  # the right panels keep the rows' limits
+        end
+
+        # the rows of each group, in its color
+        g = repeat([1, 2], 500)
+        pl = cornerplot(N; group = g, quantiles = true, density = true, seriestype = (:scatter, :density))
+        @test [first(s[:x]) for s in pl[1].series_list[2:2:end]] ≈ [median(M[g .== i, 1]) for i in 1:2]
+        colors = [s[:markercolor] for s in pl[3].series_list if s[:seriestype] ≡ :scatter]
+        @test [s[:linecolor] for s in pl[3].series_list if s[:seriestype] ≡ :contour] == colors
+        @test [s[:linecolor] for s in pl[1].series_list[1:2:end]] == colors
+        @test [s[:linecolor] for s in pl[1].series_list[2:2:end]] == colors
+        pl = cornerplot(N; group = g, color = :red, seriestype = (:scatter, :density))
+        @test all(s -> s[:markercolor] == PlotsBase.plot_color(:red), filter(s -> s[:seriestype] ≡ :scatter, pl[3].series_list))
+    end
+
     # `@df` names the panels of a vector of columns
     pl = @df (a = M[:, 1], b = M[:, 2]) corrplot([:a, :b])
     @test (pl[1][:yaxis][:guide], pl[4][:xaxis][:guide]) == ("a", "b")

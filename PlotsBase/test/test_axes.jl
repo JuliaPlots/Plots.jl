@@ -1057,5 +1057,22 @@ end
 @testset "polar plots of categories put the angles on the ticks" begin
     pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
     ticks = PlotsBase.get_ticks(pl[1], :x)
-    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315)
+    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315, "°")
+end
+
+@testset "the angle ticks of a polar plot are in degrees, once around the turn" begin
+    function angles(; kw...)
+        θ, labels = PlotsBase.get_ticks(plot(1:3; proj = :polar, kw...)[1], :x)
+        return round.(Int, rad2deg.(θ)), labels
+    end
+    degrees(v) = (collect(v), string.(v, "°"))
+    @test angles() == degrees(0:45:315)
+    @test angles(xticks = 6) == angles(xticks = (exact = 6,)) == angles(xticks = (ideal = 6,)) == degrees(0:60:300)
+    @test angles(xticks = (exact = 12,)) == degrees(0:30:330)
+    @test last(angles(xticks = (exact = 7,)))[2] == "51.43°"
+    @test angles(xticks = range(0, 2π, 7)) == degrees(0:60:300)
+    @test angles(xticks = ([0, π, 2π], ["a", "b", "c"])) == ([0, 180], ["a", "b"])
+    @test angles(xticks = [0, π], xformatter = x -> "$(round(x; digits = 1)) rad") == ([0, 180], ["0.0 rad", "3.1 rad"])
+    @test angles(xformatter = :none) == (collect(0:45:315), fill("", 8))
+    @test angles(xticks = :none) == ([], [])
 end
