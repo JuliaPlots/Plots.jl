@@ -117,6 +117,8 @@
   `surface(f)` over the current limits (-5 to 5 for a new plot) or `surface(f, xmin, xmax, ymin, ymax)` (#3946)
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
   `Normal` by default (#5418)
+- PGFPlotsX backend: `:omit => :theme` in `extra_kwargs` leaves out the look of the Plots theme, so that the style of
+  the LaTeX document applies, where each of these options had to be named (#4695)
 - `stem` and `stem!` draw a stem plot, the same as `sticks`, after the `:stem` alias of its series type (#4754)
 - PlotThemes: `theme(:tokyo_night)` is a dark theme with the colors of
   [Tokyo Night](https://github.com/tokyo-night/tokyo-night-vscode-theme)
@@ -1209,8 +1211,6 @@
   axis is no longer drawn linear when the plot before had z limits reaching 0
 - GR backend: a `Shape` marker in 3d is drawn at its point, where it was left out or misplaced unless x and y
   spanned about -1 to 1
-- PGFPlotsX backend: `:omit => :theme` in `extra_kwargs` leaves out the look of the Plots theme, so that the style of
-  the LaTeX document applies, where each of these options had to be named (#4695)
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 - PGFPlotsX backend: `legend = :outerbottom` no longer overlaps the x tick labels and the x label (#4189)
