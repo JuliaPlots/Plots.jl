@@ -279,6 +279,24 @@ end
     end
 end
 
+@testset "PythonPlot draws a filled contour without a warning" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        warnings = PythonPlot.pyimport("warnings")
+        recorder = warnings.catch_warnings(record = true)
+        caught = recorder.__enter__()
+        try
+            warnings.simplefilter("always")
+            pl = contourf([i^2 + j^2 for i in -4:4, j in -4:4]; label = "bowl", legend = true)
+            plot!(pl, 1:9; label = "line")
+            @test show(devnull, MIME("image/png"), pl) isa Nothing
+            @test !any(w -> occursin("not used by contour", string(w.message)), caught)
+            @test [string(t.get_text()) for t in pl[1].o.get_legend().get_texts()] == ["line"]
+        finally
+            recorder.__exit__(nothing, nothing, nothing)
+        end
+    end
+end
+
 @testset "PythonPlot colors fills and legend keys on a log colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         gray = cgrad([:black, :white])
