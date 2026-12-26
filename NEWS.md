@@ -288,8 +288,6 @@
 - Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
 - GR fades the colorbar of a `line_z` series by its `linealpha` and that of a `marker_z` series by its `markeralpha`,
   where both took the `fillalpha`, as of a line with a faint `fillrange`
-- PythonPlot backend: a contour with a single level, as `levels = [2]`, gets a colorbar over the color limits with a
-  line at the level, where it failed with an `IndexError`
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
 - GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
