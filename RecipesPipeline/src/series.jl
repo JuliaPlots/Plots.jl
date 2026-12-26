@@ -89,6 +89,8 @@ _compute_y(x, y::Function, z) = _nan_missing(map(y, x))
 _compute_y(x, y, z) = y
 
 _compute_z(x, y, z::Function) = _nan_missing(map(z, x, y))
+# matrices of grid points, as of a surface
+_compute_z(x::Surface, y::Surface, z::Function) = _prepare_series_data(Surface(map(z, x.surf, y.surf)))
 _compute_z(x, y, z::AbstractMatrix) = Surface(z)
 _compute_z(x, y, z::Nothing) = nothing
 _compute_z(x, y, z) = z
