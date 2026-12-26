@@ -145,13 +145,18 @@ end
     len = sum(length, panels.group_indices)
     group ≡ nothing || sum(length, group.group_indices) == len ||
         throw(ArgumentError("`facet` and `group` differ in length"))
-    all(a -> !(a isa AVec) || length(a) == len, args) ||
+    gridded = get(plotattributes, :seriestype, :path) in (:heatmap, :contour, :contourf, :surface, :wireframe, :image)
+    gridded && any(a -> a isa Union{AbstractMatrix, AbstractSurface, Function}, args) &&
+        throw(ArgumentError("`facet` splits `x`, `y` and `z` given point by point, not a grid of values"))
+    all(a -> !(a isa Union{AVec, AbstractMatrix}) || size(a, 1) == len, args) ||
         throw(ArgumentError("`facet` has $len values, the data do not"))
     group_as_matrix(args[1]) && throw(ArgumentError("`facet` does not work with this series type"))
 
-    layout --> length(panels.group_indices)
+    labels = string.(panels.group_labels)
+    subplots, retitle = facet_subplots(plt, labels)
+    layout --> length(labels)
     link --> :all
-    title --> reshape(string.(panels.group_labels), 1, :)
+    retitle && (title --> reshape(labels, 1, :))
     # one color scale, so that the panels compare
     mz = get(plotattributes, :marker_z, nothing)
     if mz isa AVec && !isempty(v for v in skipmissing(mz) if isfinite(v))
@@ -167,7 +172,7 @@ end
             indices = filter(in(in_panel), members)
             isempty(indices) && continue
             @series begin
-                subplot := i
+                subplot := subplots[i]
                 if group ≢ nothing
                     label --> string(group.group_labels[j])
                 end

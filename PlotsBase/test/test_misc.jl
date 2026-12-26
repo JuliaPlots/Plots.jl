@@ -286,6 +286,20 @@ end
     @df (; x, y, f, g) plot!(pl, :x, :y; facet = (; f = :f, g = :g))
     @test length(pl.series_list) == 8
 
+    # a value goes to the subplot it titles, or in order into subplots without titles
+    pl = plot(x, y; facet = f)
+    plot!(pl, x[5:8], y[5:8]; facet = f[5:8])
+    @test [sp[:title] for sp in pl.subplots] == ["a", "b", "c"]
+    @test [s[:subplot][:subplot_index] for s in pl.series_list] == [1, 2, 3, 2, 3]
+    @test_throws ArgumentError plot!(pl, x, y; facet = fill("d", 8))
+    @test length(plot!(plot(layout = 3), x, y; facet = f).series_list) == 3
+    @test_throws ArgumentError plot!(plot(1:3), x, y; facet = f)
+
+    @test length(plot(x, y; facet = nothing).series_list) == 1
+    @test_throws ArgumentError heatmap(rand(8, 2); facet = f)
+    @test_throws ArgumentError heatmap(x, y, +; facet = f)
+    @test_throws ArgumentError plot(rand(4, 2); facet = f)
+
     @test_throws ArgumentError plot(x, y; facet = f[1:4])
     @test_throws ArgumentError plot(x, y; facet = f, group = g[1:4])
 end
