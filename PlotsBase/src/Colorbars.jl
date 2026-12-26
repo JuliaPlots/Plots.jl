@@ -152,14 +152,37 @@ hascolorbar(series::Series) = colorbar_style(series) ≢ nothing
 hascolorbar(sp::Subplot) =
     sp[:colorbar] ≢ :none && any(hascolorbar(s) for s in series_list(sp))
 
-function get_colorbar_ticks(sp::Subplot; update = true, formatter = sp[:colorbar_formatter])
+# `clims` with the smallest or largest positive colored value in place of a limit at or below zero, for a log color scale
+function positive_clims(sp::Subplot, (lo, hi), series::Series...)
+    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
+        filter(s -> s[:colorbar_entry], series_list(sp))
+    values = [
+        s[attr] for s in colored for attr in (:z, :line_z, :marker_z, :fill_z) if
+            s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series)
+    ]
+    isempty(values) && return lo, hi  # nothing to color
+    zmin, zmax = Inf, -Inf
+    for vals in values, v in (vals isa Surfaces.AbstractSurface ? vals.surf : vals)
+        isfinite(v) && v > 0 && ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+    end
+    zmin ≤ zmax || throw(
+        DomainError((lo, hi), "Non-finite value in colorbar limits. Please provide explicit limits via `clims`."),
+    )
+    lo > 0 || (lo = zmin)
+    hi > 0 || (hi = zmax)
+    return lo < hi ? (lo, hi) : (lo / 2, 2lo)
+end
+
+function get_colorbar_ticks(
+        sp::Subplot;
+        update = true, formatter = sp[:colorbar_formatter], clims = Commons.get_clims(sp),
+    )
     # the colorbar has nowhere to write an offset
     formatter ≡ :offset && (formatter = :auto)
     if update || !haskey(sp.attr, :colorbar_optimized_ticks)
         ticks = Ticks._transform_ticks(sp[:colorbar_ticks], sp[:colorbar_title])
         cvals = sp[:colorbar_continuous_values]
         dvals = sp[:colorbar_discrete_values]
-        clims = Commons.get_clims(sp)
         scale = sp[:colorbar_scale]
         sp.attr[:colorbar_optimized_ticks] = Base.ScopedValues.@with PlotsBase.TICK_LABEL_BACKEND => sp.plt.backend Commons.get_ticks(
             ticks, cvals, dvals, clims, scale, formatter,

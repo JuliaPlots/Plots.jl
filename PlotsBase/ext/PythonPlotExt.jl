@@ -262,24 +262,7 @@ function _py_clims(sp::Subplot, series::Series...)
     # a single value gets widened to both sides, below zero for a small one
     usable = lo > 0 && hi > 0 && (lo != hi || lo > 0.5)
     (sp[:colorbar_scale] ∈ _log_scales && !usable) || return _py_clims((lo, hi))
-    # a log scale takes the extrema of the positive values instead
-    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
-        filter(s -> s[:colorbar_entry], series_list(sp))
-    values = [
-        s[attr] for s in colored for attr in (:z, :line_z, :marker_z, :fill_z) if
-            s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series)
-    ]
-    isempty(values) && return _py_clims((lo, hi))  # nothing to color
-    zmin, zmax = Inf, -Inf
-    for vals in values, v in (vals isa Surface ? vals.surf : vals)
-        isfinite(v) && v > 0 && ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
-    end
-    zmin ≤ zmax || throw(
-        DomainError((lo, hi), "Non-finite value in colorbar limits. Please provide explicit limits via `clims`."),
-    )
-    lo > 0 || (lo = zmin)
-    hi > 0 || (hi = zmax)
-    return lo < hi ? (lo, hi) : (lo / 2, 2lo)
+    return _py_clims(PlotsBase.Colorbars.positive_clims(sp, (lo, hi), series...))
 end
 
 function _py_colormap(cg::PlotUtils.ColorGradient)

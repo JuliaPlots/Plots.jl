@@ -320,6 +320,8 @@
   curvilinear grid, where it threw a `MethodError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
+- GR backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest or
+  largest positive value instead, where the colorbar was linear and a `heatmap` of data with zeros threw
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
