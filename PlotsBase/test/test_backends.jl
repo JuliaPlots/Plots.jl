@@ -1650,6 +1650,20 @@ end
         @test wide[2] > narrow[2]
     end
 end
+
+@testset "GR draws a long tick label next to the edge of the figure whole" begin
+    with(:gr) do
+        png(ticks...; labels = ["a rather long tick label"]) = sprint(
+            show, MIME("image/png"),
+            plot(1:100; xlims = (0, 103), xticks = (collect(ticks), labels), tick_direction = :none, grid = false)
+        )
+        # a label cut off by the edge is pushed inwards, so both of these end up in the same place
+        @test png(99) == png(100)
+        # unless that would run into its neighbor
+        labels = fill("a rather long tick label", 2)
+        @test png(75, 99; labels) != png(75, 100; labels)
+    end
+end
 @testset "GR draws several scripts and symbols in a text (#3936)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
