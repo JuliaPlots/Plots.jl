@@ -211,6 +211,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX backend: a `surface` takes its colors and the limits of its colorbar from `fill_z`, where it ignored it
 - The colorbar of a `surface` with `fill_z` spans `fill_z` on GR, PythonPlot and Plotly, where it spanned `z` too, so
   that GR drew nearly one color and the colorbar of PythonPlot did not match its colors
 - GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`

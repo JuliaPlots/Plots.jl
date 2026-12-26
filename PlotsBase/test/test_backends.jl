@@ -1739,8 +1739,7 @@ end
         haskey(TEST_BACKENDS, :PlotlyJS) || be ≢ :plotlyjs || continue
         haskey(TEST_BACKENDS, :PGFPlotsX) || be ≢ :pgfplotsx || continue
         with(be) do
-            # PGFPlotsX colors by `z`
-            @test clims(surface(x, y, z; fill_z = w)) == (be ≡ :pgfplotsx ? (2, 105) : (102, 105))
+            @test clims(surface(x, y, z; fill_z = w)) == (102, 105)
             @test clims(surface(x, y, z)) == (2, 5)
         end
     end
@@ -1751,6 +1750,24 @@ end
         @test clims(surface(vec([i for j in y, i in x]), vec([j for j in y, i in x]), vec(z); fill_z = vec(w))) == (2, 105)
         @test clims(wireframe(x, y, z; fill_z = w)) == (102, 105)
         @test clims(heatmap(x, y, z; fill_z = w)) == (2, 105)
+    end
+end
+
+@testset "PGFPlotsX colors a surface by its `fill_z`" begin
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        x, y, z = 1:4, 1:3, zeros(3, 4)
+        w = [10.0i + j for j in y, i in x]
+        # the coordinates and the color of each point of the table
+        function table(args...; kw...)
+            code = sprint(show, MIME("application/x-tex"), surface(args...; kw...))
+            rows = split(split(code, "meta  \\\\\n")[2], "}")[1]
+            return [parse.(Float64, split(r)[1:4]) for r in split(rows, "\\\\"; keepempty = false) if !isempty(strip(r))]
+        end
+        for grid in ((x, y), ([i for j in y, i in x], [j for j in y, i in x]))
+            @test all(r -> r[4] == 10r[1] + r[2], table(grid..., z; fill_z = w))
+        end
+        @test count(r -> r[4] == 0, table(x, y, z; fill_z = w .- 12.5, clims = (1, 100), colorbar_scale = :log10)) == 2
+        @test count(r -> isnan(r[4]), table(x, y, z; fill_z = replace(w, 11 => NaN))) == 1
     end
 end
 
