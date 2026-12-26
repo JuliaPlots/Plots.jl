@@ -1784,18 +1784,12 @@ function wrap_power_labels(labels::AVec{<:AbstractString})
     return new_labels
 end
 
-# angles are given in radians and labelled in degrees, by default every 45° as on GR
+# the degree sign of the angle ticks, in math mode
 function pgfx_angle_ticks(sp, axis)
     formatter = axis[:formatter]
-    vals = if axis[:ticks] ≡ :auto && !(formatter isa Function)
-        range(0, step = π / 4, length = 8)
-    else
-        vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
-        (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
-        vals
-    end
-    labs = [formatter ≡ :none ? "" : @sprintf("\$%g^\\circ\$", rad2deg(v)) for v in vals]
-    return vals, labs
+    vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
+    (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
+    return vals, replace.(labs, r"^(.*)°$" => s"$\1^\\circ$")
 end
 
 # --------------------------------------------------------------------------------------
