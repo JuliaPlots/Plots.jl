@@ -169,15 +169,16 @@ function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0
     # an `:auto` side is only fitted when the plot is drawn, after the recipe
     given = get(p, :size, (600, 400))
     width, height = map((s, d) -> s isa Real ? s : d, given ≡ :auto ? (600, 400) : given, (600, 400))
-    # with equal axes the shorter side sets the length of a data unit on both of them
     # the text keeps its pixel size, so wider limits need a larger box. 1.4 is the span at the default `axis_buffer`
     xscale, yscale = map((:xlims, :ylims)) do key
         lims = get(p, key, :auto)
-        lims isa Union{Tuple, AbstractVector} && all(x -> x isa Real && isfinite(x), lims) ? abs(lims[2] - lims[1]) / 1.4 : 1.0
+        lims isa Union{Tuple, AbstractVector} && all(x -> x isa Real && isfinite(x), lims) ?
+            max(abs(lims[2] - lims[1]) / 1.4, 1.0) : 1.0
     end
+    # with equal axes the shorter side sets the length of a data unit on both of them
     if get(p, :aspect_ratio, 1) in (1, :equal)
         width, height = min(width, 1.5height), min(height, width)
-        xscale = yscale = max(xscale * height / width, yscale)
+        xscale = yscale = max(xscale * height / width, yscale, 1.0)
     end
     fontsize = annotation[4]
     lines = split(str, '\n')
