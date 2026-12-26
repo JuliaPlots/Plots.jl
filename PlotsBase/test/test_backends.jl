@@ -279,6 +279,19 @@ end
     end
 end
 
+@testset "PythonPlot draws contours of scattered points (#2290)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x, y = [sin(3i) for i in 1:50], [cos(7i) for i in 1:50]
+        z = x .^ 2 .+ y .^ 2
+        z[5] = x[9] = NaN  # such points are left out
+        for f in (contour, contourf, contour3d)
+            pl = f(x, y, z; levels = [0.5, 1.0])
+            @test show(devnull, MIME("image/png"), pl) isa Nothing
+            @test PythonPlot.pyconvert(Vector{Float64}, first(pl[1][1][:serieshandle]).levels) == [0.5, 1.0]
+        end
+    end
+end
+
 @testset "PythonPlot colors fills and legend keys on a log colorbar" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         gray = cgrad([:black, :white])

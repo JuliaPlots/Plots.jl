@@ -923,9 +923,16 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw...,
         ) |> push_h
     elseif st ∈ (:contour, :contour3d)
+        contour, contourf = ax.contour, ax.contourf
+        # a vector of `z` has a value per point, which matplotlib triangulates
+        if (scattered = z isa AbstractVector)
+            finite = @. isfinite(x) & isfinite(y) & isfinite(z)
+            x, y, z = x[finite], y[finite], z[finite]
+            contour, contourf = ax.tricontour, ax.tricontourf
+        end
         if st ≡ :contour3d
             extrakw[:extend3d] = true
-            if !ismatrix(x) || !ismatrix(y)
+            if !scattered && (!ismatrix(x) || !ismatrix(y))
                 x, y = repeat(x', length(y), 1), repeat(y, 1, length(x))
             end
         end
@@ -937,7 +944,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             extrakw[:colors] = [_py_color(series[:linecolor], get_linealpha(series))]
         end
         (
-            handle = ax.contour(
+            handle = contour(
                 x,
                 y,
                 z,
@@ -963,13 +970,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 above = ignorenan_maximum(z) > maximum(levels)
                 extrakw[:extend] = below && above ? "both" : below ? "min" : above ? "max" : "neither"
             end
-            ax.contourf(
+            contourf(
                 x,
                 y,
                 z,
                 levelargs...;
                 zorder = zorder + 0.5,
-                label,
                 alpha,
                 extrakw...,
             ) |> push_h
