@@ -486,6 +486,7 @@
 - Plotly and PlotlyJS: the colorbar of a polar subplot colored by `marker_z`, `line_z` or `fill_z` adds no cartesian
   axes, where these hid other subplots and drew a stray line across a lone polar plot
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
+- GR backend: `yflip = true` puts the upper radial limit of a polar plot at its center, where it was ignored
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
 - PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
