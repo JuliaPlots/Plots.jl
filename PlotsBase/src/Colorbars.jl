@@ -87,27 +87,6 @@ function update_clims(series::Series, op = Commons.ignorenan_extrema)::Tuple{Flo
     return series[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
 end
 
-# `clims` with the smallest or largest positive colored value in place of a limit at or below zero, for a log color scale
-function positive_clims(sp::Subplot, (lo, hi), series::Series...)
-    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
-        filter(s -> s[:colorbar_entry], series_list(sp))
-    values = [
-        s[attr] for s in colored for attr in (:z, :line_z, :marker_z, :fill_z) if
-            s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series)
-    ]
-    isempty(values) && return lo, hi  # nothing to color
-    zmin, zmax = Inf, -Inf
-    for vals in values, v in (vals isa Surfaces.AbstractSurface ? vals.surf : vals)
-        isfinite(v) && v > 0 && ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
-    end
-    zmin ≤ zmax || throw(
-        DomainError((lo, hi), "Non-finite value in colorbar limits. Please provide explicit limits via `clims`."),
-    )
-    lo > 0 || (lo = zmin)
-    hi > 0 || (hi = zmax)
-    return lo < hi ? (lo, hi) : (lo / 2, 2lo)
-end
-
 update_clims(zmin, zmax, vals::Surfaces.AbstractSurface, op)::Tuple{Float64, Float64} =
     update_clims(zmin, zmax, vals.surf, op)
 update_clims(zmin, zmax, vals::Any, op)::Tuple{Float64, Float64} =
@@ -172,6 +151,27 @@ end
 hascolorbar(series::Series) = colorbar_style(series) ≢ nothing
 hascolorbar(sp::Subplot) =
     sp[:colorbar] ≢ :none && any(hascolorbar(s) for s in series_list(sp))
+
+# `clims` with the smallest or largest positive colored value in place of a limit at or below zero, for a log color scale
+function positive_clims(sp::Subplot, (lo, hi), series::Series...)
+    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
+        filter(s -> s[:colorbar_entry], series_list(sp))
+    values = [
+        s[attr] for s in colored for attr in (:z, :line_z, :marker_z, :fill_z) if
+            s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series)
+    ]
+    isempty(values) && return lo, hi  # nothing to color
+    zmin, zmax = Inf, -Inf
+    for vals in values, v in (vals isa Surfaces.AbstractSurface ? vals.surf : vals)
+        isfinite(v) && v > 0 && ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
+    end
+    zmin ≤ zmax || throw(
+        DomainError((lo, hi), "Non-finite value in colorbar limits. Please provide explicit limits via `clims`."),
+    )
+    lo > 0 || (lo = zmin)
+    hi > 0 || (hi = zmax)
+    return lo < hi ? (lo, hi) : (lo / 2, 2lo)
+end
 
 function get_colorbar_ticks(
         sp::Subplot;
