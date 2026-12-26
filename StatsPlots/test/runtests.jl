@@ -655,6 +655,10 @@ end
             @test maximum(abs, diff[1][end][:y]) ≈ ks
         end
 
+        # the range follows the data, not the whole support
+        d = Binomial(1000, 0.01)
+        @test maximum(ecdfplot(rand(StableRNG(1), d, 40), d)[1][1][:x]) < 50
+
         # a band per group, from its own size
         pl = ecdfplot(x, Uniform(); group = [fill("a", 10); fill("b", 30)], difference = true)
         @test [maximum(pl[1][i][:fillrange]) for i in (1, 4)] ≈

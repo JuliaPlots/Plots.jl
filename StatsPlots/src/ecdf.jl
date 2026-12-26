@@ -64,13 +64,14 @@ end
         N = length(y)
         lo, hi = default_range(refdist, 0.005)
         discrete = refdist isa DiscreteUnivariateDistribution
-        jumps = discrete ? [float.(sorted); only(yz_args(refdist))] : float.(sorted)
-        grid = range(min(lo, first(sorted)), max(hi, last(sorted)); length = 500)
+        lo, hi = min(lo, first(sorted)), max(hi, last(sorted))
+        jumps = float.(sorted)
+        discrete && append!(jumps, filter(k -> lo ≤ k ≤ hi, only(yz_args(refdist))))
+        grid = range(lo, hi; length = 500)
         # each jump gets a point for its left limit too, which is where the ECDF is furthest below the CDF
         points = [tuple.([grid; jumps], false); tuple.(jumps, true)]
         sort!(unique!(points); by = ((t, left),) -> (t, !left))
         t, left = first.(points), last.(points)
-        # `cdf` of a discrete distribution rounds `prevfloat(k)` up to `k`
         p = clamp.(cdf.(refdist, t) .- (discrete ? left .* pdf.(refdist, t) : 0), 0, 1)
         Fn = @. ifelse(left, searchsortedfirst((sorted,), t) - 1, searchsortedlast((sorted,), t)) / N
         offset = difference ? p : zero(p)
