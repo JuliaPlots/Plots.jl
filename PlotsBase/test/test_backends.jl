@@ -976,9 +976,17 @@ end
         @test png(; fillalpha = fill(0.4, 2, 3), colorbar = false) == png(; fillalpha = 0.4, colorbar = false)
     end
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
-        pl = heatmap(z; interpolate = true, fillalpha = a)
-        show(IOBuffer(), MIME("image/png"), pl)
-        alpha = PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_alpha())
+        cells(x) = begin
+            pl = heatmap(x, 1:2, z; interpolate = true, fillalpha = a)
+            show(IOBuffer(), MIME("image/png"), pl)
+            only(pl[1][1][:serieshandle])
+        end
+        # an image, as the edges of translucent gouraud triangles show
+        image = cells(1:3)
+        @test PythonPlot.pyconvert(Tuple, image.get_extent()) == (0.5, 3.5, 0.5, 2.5)
+        @test PythonPlot.pyconvert(Array, image.get_alpha()) == a
+        # which only takes evenly spaced cells
+        alpha = PythonPlot.pyconvert(Array, cells([1, 2, 4]).get_alpha())
         @test size(alpha) == (5, 7)
         @test alpha[2, 2] == 1 && alpha[4, 6] == 0.2
     end

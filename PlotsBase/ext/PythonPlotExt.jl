@@ -883,27 +883,46 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         expand_extrema!(xaxis, xe)
         expand_extrema!(yaxis, ye)
         cell_alpha = PlotsBase.heatmap_alpha(series, z)
-        if series[:interpolate] && x isa AVec
-            cell_alpha isa AbstractMatrix &&
-                (cell_alpha = last(PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], cell_alpha)))
-            x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
-            extrakw[:shading] = "gouraud"
-        else
-            x, y = xe, ye
-        end
-        # matplotlib leaves out a whole cell which has a corner below the center of the circle
-        ispolar(sp) && (y = clamp.(y, axis_limits(sp, :y)...))
-        ax.pcolormesh(
-            x,
-            y,
-            _py_mask_nans(z);
-            # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
+        opts = (;
             cmap = _py_surfacecolormap(series),
             zorder,
-            alpha = cell_alpha,
             label,
             extrakw...,
-        ) |> push_h
+        )
+        # agg and vector files show the edges of translucent gouraud triangles, an image of the cells does not
+        as_image = series[:interpolate] && x isa AVec && cell_alpha ≢ nothing && !ispolar(series) &&
+            xaxis[:scale] ≡ yaxis[:scale] ≡ :identity && !any(isnan, z) &&
+            PlotsBase.is_uniformly_spaced(xe) && PlotsBase.is_uniformly_spaced(ye)
+        if as_image
+            ax.imshow(
+                z;
+                interpolation = "bilinear",
+                origin = "lower",
+                extent = (first(xe), last(xe), first(ye), last(ye)),
+                aspect = get_aspect_ratio(sp) ≡ :equal ? "equal" : "auto",
+                alpha = cell_alpha,
+                opts...,
+            ) |> push_h
+        else
+            if series[:interpolate] && x isa AVec
+                cell_alpha isa AbstractMatrix &&
+                    (cell_alpha = last(PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], cell_alpha)))
+                x, y, z = PlotsBase.heatmap_interpolation_grid(x, xaxis[:scale], y, yaxis[:scale], z)
+                opts = (; opts..., shading = "gouraud")
+            else
+                x, y = xe, ye
+            end
+            # matplotlib leaves out a whole cell which has a corner below the center of the circle
+            ispolar(sp) && (y = clamp.(y, axis_limits(sp, :y)...))
+            ax.pcolormesh(
+                x,
+                y,
+                _py_mask_nans(z);
+                # edgecolors = (series[:linewidth] > 0 ? _py_linecolor(series) : "face"),
+                alpha = cell_alpha,
+                opts...,
+            ) |> push_h
+        end
     elseif st ≡ :mesh3d
         # without them, the points are joined as plotly does, by the triangles of their projection on the xy plane
         cns = @something series[:connections] begin

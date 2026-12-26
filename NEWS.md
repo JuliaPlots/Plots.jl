@@ -628,6 +628,8 @@
   that differ only by their marker size can be told apart in the legend (#2655)
 - GR and PythonPlot backends: a matrix `alpha` applies to a `heatmap` with `interpolate = true`, shaded between the
   centers of the cells like the colors, where it was ignored
+- PythonPlot backend: a translucent heatmap with `interpolate = true` on evenly spaced cells, linear axes and without
+  `NaN`s is drawn as an image, where the edges of the triangles showed
 - Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
   as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
   step off the categories (#3548)
