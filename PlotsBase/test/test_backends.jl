@@ -674,6 +674,24 @@ end
     end
 end
 
+@testset "GR puts the colorbar title beyond large tick labels" begin
+    with(:gr) do
+        # the x coordinates of the text drawn in a color
+        function xs(s, color)
+            paths = eachmatch(Regex("<path[^>]* d=\"([^\"]+)\"[^>]* fill=\"$color\""), s)
+            return [parse(Float64, m[1]) for p in paths for m in eachmatch(r"[ML]\s*([-\d.]+)", p[1])]
+        end
+        s = sprint(
+            show, MIME("image/svg+xml"),
+            heatmap(
+                [1 2; 3 800]; colorbar_title = "I", colorbar_title_font_color = :magenta,
+                colorbar_tick_font_color = :lime, colorbar_tick_font_size = 20,
+            ),
+        )
+        @test minimum(xs(s, "#ff00ff")) > maximum(xs(s, "#00ff00"))
+    end
+end
+
 @testset "GR arrows on flipped and log axes (#5744)" begin
     with(:gr) do
         function points(x; kw...)
