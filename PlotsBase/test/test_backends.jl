@@ -2475,6 +2475,18 @@ end
     end
 end
 
+@testset "PythonPlot draws a log plot with an aspect ratio a second time" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:100, 1:100; aspect_ratio = :equal, xscale = :log10, yscale = :log10)
+        drawn() = (
+            show(devnull, MIME("image/png"), pl);
+            PythonPlot.pyconvert(NTuple{4, Float64}, pl[1].o.get_position(original = false).bounds)
+        )
+        first_box = drawn()
+        @test all(isapprox.(drawn(), first_box; atol = 1.0e-3))
+    end
+end
+
 @testset "contour labels scale with the fonts" begin
     z = [x + y for x in 1:10, y in 1:10]
     labelled(; kw...) = contour(1:10, 1:10, z; contour_labels = true, kw...)

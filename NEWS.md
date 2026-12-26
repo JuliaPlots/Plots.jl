@@ -557,6 +557,8 @@
   different sizes, where it took one size only
 - PGFPlotsX backend: `contourf` with a number of `levels` spreads them over `clims`, as GR does, where pgfplots spread
   them over the data and failed in LaTeX on those beyond `clims`
+- An `aspect_ratio` no longer widens a log axis to zero or below, where GR drew it as linear, PlotlyJS threw a
+  `DomainError`, PGFPlotsX wrote a `NaN` limit and PythonPlot drew a blank plot the second time
 - Plotly backend: a heatmap given the edges of its cells, as `heatmap(0:5, 0:4, z)` for a `4 x 5` matrix `z`, draws its
   cells between them, where it took them for centers, adding a cell and shifting all by half of one
 - StatsPlots: the components of a mixture distribution are scaled by their weights, so that they fit a normalized
