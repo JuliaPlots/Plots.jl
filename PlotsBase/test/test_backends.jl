@@ -674,6 +674,24 @@ end
     end
 end
 
+@testset "GR puts the colorbar title beyond large tick labels" begin
+    with(:gr) do
+        # the x coordinates of the text drawn in a color
+        function xs(s, color)
+            paths = eachmatch(Regex("<path[^>]* d=\"([^\"]+)\"[^>]* fill=\"$color\""), s)
+            return [parse(Float64, m[1]) for p in paths for m in eachmatch(r"[ML]\s*([-\d.]+)", p[1])]
+        end
+        s = sprint(
+            show, MIME("image/svg+xml"),
+            heatmap(
+                [1 2; 3 800]; colorbar_title = "I", colorbar_title_font_color = :magenta,
+                colorbar_tick_font_color = :lime, colorbar_tick_font_size = 20,
+            ),
+        )
+        @test minimum(xs(s, "#ff00ff")) > maximum(xs(s, "#00ff00"))
+    end
+end
+
 @testset "GR arrows on flipped and log axes (#5744)" begin
     with(:gr) do
         function points(x; kw...)
@@ -875,6 +893,20 @@ end
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@testset "GR keeps a polar heatmap within its radial limits" begin
+    with(:gr) do
+        θ, z = range(0, 2π, 9), [i + j for i in 1:6, j in 1:9]
+        png(r, rows; kw...) = sprint(
+            show, MIME("image/png"),
+            heatmap(θ, r, z[rows, :]; proj = :polar, clims = (0, 15), colorbar = false, yticks = false, kw...)
+        )
+        # the cells outside the limits are left out
+        @test png(1:6, 1:6; ylims = (2.5, 4.5)) == png(3:4, 3:4; ylims = (2.5, 4.5))
+        # and the lower limit is at the center
+        @test png(3:4, 3:4; ylims = (2.5, 4.5)) == png(1:2, 3:4; ylims = (0.5, 2.5))
     end
 end
 
@@ -1566,6 +1598,20 @@ end
         circle, tri = red_pixels(:circle), red_pixels(Shape([(-1, -1), (1, -1), (0, 1)]))
         @test !isempty(tri)
         @test all(abs.(center(tri) .- center(circle)) .≤ 2)
+    end
+end
+
+@testset "PythonPlot keeps the colorbar of a 3D plot clear of an outer legend" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        for (position, title) in ((:outerright, ""), (:outertopright, ""), (:outerbottomright, "value"))
+            pl = scatter3d(1:5, 1:5, 1:5; marker_z = 1:5, label = "a", colorbar_title = title, legend = position)
+            sprint(show, MIME("image/png"), pl)
+            leg = extents(pl[1].o.get_legend().get_window_extent())
+            cb = extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+            @test leg[1] ≥ cb[3]
+        end
     end
 end
 
