@@ -190,6 +190,8 @@ _update_margins(sp::Subplot) =
     for sym in (:margin, :left_margin, :top_margin, :right_margin, :bottom_margin)
     if (margin = get(sp.attr, sym, nothing)) isa Tuple
         sp.attr[sym] = _to_length(margin)
+    elseif margin isa Real
+        throw(ArgumentError("`$sym` takes lengths such as `10mm`, got $margin"))
     end
 end
 

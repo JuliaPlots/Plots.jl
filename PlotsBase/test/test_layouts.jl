@@ -306,6 +306,12 @@ end
     @test minpad(5mm) == (5mm, 5mm, 5mm, 5mm)
 end
 
+@testset "a margin without a unit" begin
+    for margin in (:margin, :left_margin)
+        @test_throws "`$margin` takes lengths" plot(1:3; margin => 10)
+    end
+end
+
 @testset "Negative margins" begin
     # github.com/JuliaPlots/Plots.jl/issues/2817
     mm = PlotsBase.mm

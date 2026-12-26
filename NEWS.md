@@ -283,6 +283,8 @@
   plot area, as `legend = :outerright` with a colorbar, where it was drawn over them
 - StatsPlots: `violin` and `density` keep their shape with values far from the rest, where one outlier left a coarse
   or empty plot (#1389)
+- A margin given as a plain number, as `margin = 10`, throws an `ArgumentError` asking for a length such as `10mm`,
+  where drawing threw a `MethodError`
 - PGFPlotsX backend: the guides of a polar plot are below and left of the circle, as on PythonPlot, where they were
   inside it and over the angle labels
 - The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
