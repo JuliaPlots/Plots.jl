@@ -633,6 +633,45 @@ end
     end
 end
 
+@testset "ecdf against a distribution" begin
+    with(:gr) do
+        x = rand(StableRNG(1337), 40)
+        # band, CDF and ECDF, with one legend entry
+        pl = @test_logs ecdfplot(x, Uniform())
+        band, ref, data = pl[1].series_list
+        @test data[:x] == ecdfplot(x)[1][1][:x] && data[:y] == ecdfplot(x)[1][1][:y]
+        @test ref[:y] == clamp.(ref[:x], 0, 1)
+        @test band[:y] == quantile.(Binomial.(40, ref[:y]), 0.025) ./ 40
+        @test band[:fillrange] == quantile.(Binomial.(40, ref[:y]), 0.975) ./ 40
+        @test count(series -> series[:primary], pl[1].series_list) == 1
+
+        # the difference reaches its largest value on both sides of the jumps
+        for d in (Uniform(), Normal(), Poisson(3))
+            s = d isa Poisson ? rand(StableRNG(1), d, 40) : x
+            diff = @test_logs ecdfplot(s, d; difference = true, band = false)
+            @test length(diff[1].series_list) == 2
+            left(t) = d isa Poisson ? cdf(d, t) - pdf(d, t) : cdf(d, t)
+            ks = maximum(max(abs(count(≤(t), s) / 40 - cdf(d, t)), abs(count(<(t), s) / 40 - left(t))) for t in [s; 0:20])
+            @test maximum(abs, diff[1][end][:y]) ≈ ks
+        end
+
+        # the range follows the data, not the whole support
+        d = Binomial(1000, 0.01)
+        @test maximum(ecdfplot(rand(StableRNG(1), d, 40), d)[1][1][:x]) < 50
+
+        # a band per group, from its own size
+        pl = ecdfplot(x, Uniform(); group = [fill("a", 10); fill("b", 30)], difference = true)
+        @test [maximum(pl[1][i][:fillrange]) for i in (1, 4)] ≈
+            [maximum(quantile.(Binomial.(n, pl[1][i][:x]), 0.975) ./ n .- pl[1][i][:x]) for (i, n) in ((1, 10), (4, 30))]
+        @test ecdfplot(StatsBase.ecdf(x), Uniform())[1][3][:y] == data[:y]
+
+        @test_throws ArgumentError ecdfplot(x; difference = true)
+        @test_throws ArgumentError ecdfplot(x, Uniform(); band = 95)
+        @test_throws ArgumentError ecdfplot(x, Uniform(); weights = x)
+        @test_throws ArgumentError ecdfplot(StatsBase.ecdf(x; weights = x), Uniform())
+    end
+end
+
 @testset "corrplot / cornerplot point colors" begin
     M = randn(StableRNG(1), 90, 3)
     g = repeat(["a", "b", "c"], 30)
