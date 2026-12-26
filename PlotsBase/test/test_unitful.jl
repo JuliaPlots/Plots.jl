@@ -318,6 +318,11 @@ end
         @test ctitle(pl) == ""
     end
 
+    @testset "colorbar ticks" begin
+        pl = heatmap([1 2; 3 4]m; colorbar_ticks = ([150cm, 3m], ["lo", "hi"]))
+        @test PlotsBase.get_colorbar_ticks(pl[1]) == ([1.5, 3.0], ["lo", "hi"])
+    end
+
     @testset "twinx (#4750)" begin
         y = rand(10) * u"m"
         pl = plot(y; xlabel = "check", ylabel = "hello")

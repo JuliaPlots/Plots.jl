@@ -439,6 +439,8 @@
   interpolated along it, where they threw a `BoundsError`
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
+- `colorbar_ticks` given as Unitful quantities, as `colorbar_ticks = [150u"cm", 3u"m"]`, are converted to the unit of
+  the colorbar, where they threw a `MethodError`
 - A `subplot` given by a row and column outside the layout, as `subplot = (2, 3)`, says the size of the layout, where
   it threw a `BoundsError`
 - A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
