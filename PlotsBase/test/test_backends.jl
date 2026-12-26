@@ -2229,6 +2229,31 @@ end
     end
 end
 
+@testset "contour labels scale with the fonts" begin
+    z = [x + y for x in 1:10, y in 1:10]
+    labelled(; kw...) = contour(1:10, 1:10, z; contour_labels = true, kw...)
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        tex(; kw...) = (pl = labelled(; kw...); PlotsBase.prepare_output(pl); sprint(PGFPlotsX.print_tex, pl.o.the_plot))
+        @test !occursin("contour label style", tex())
+        for kw in ((scaling = (fonts = 2,),), (thickness_scaling = 2,))
+            @test occursin(r"contour label style=\{\s*every node/\.append style=\{\s*scale=\{2", tex(; kw...))
+        end
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        contours(; kw...) = only(PlotsBase.plotly_series(labelled(; kw...)))[:contours]
+        @test !haskey(contours(), :labelfont)
+        @test contours(scaling = (fonts = 2,))[:labelfont][:size] == 24
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function fontsize(; kw...)
+            pl = labelled(; kw...)
+            PlotsBase.prepare_output(pl)
+            return PythonPlot.pyconvert(Float64, pl[1].o.texts[0].get_fontsize())
+        end
+        @test fontsize(scaling = (fonts = 2,)) == fontsize(thickness_scaling = 2) == 2fontsize()
+    end
+end
+
 @testset "GR fits an aspect ratio beside the colorbar (#2424)" begin
     haskey(TEST_BACKENDS, :GR) && with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

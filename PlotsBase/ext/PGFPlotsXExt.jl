@@ -1082,6 +1082,9 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
         key = PlotsBase.contour_key_color(series, get_clims(series[:subplot], series))
         push!(series_opt, "legend image post style" => Options("draw" => key))
     end
+    # the nodes and not the label style as a whole, whose `scale` also spreads the labels further apart
+    (scale = pgfx_scaling(series, :fonts)) == 1 ||
+        push!(contour_opt, "contour label style" => Options("every node/.append style" => Options("scale" => scale)))
     push!(series_opt, "contour prepared" => contour_opt)
     contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
     levels = Contour.level.(Contour.levels(contours))

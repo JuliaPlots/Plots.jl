@@ -600,8 +600,9 @@ function _py_clabel(series::Series, handle; kw...)
     levels = PythonCall.pyconvert(Vector{Float64}, handle.levels)
     texts = DataSeries.contour_label_texts(series, levels)
     fmt = texts ≡ nothing ? (;) : (; fmt = PythonCall.pydict(Dict(zip(levels, string.(texts)))))
+    fontsize = _py_scale(series, :fonts, PythonCall.pyconvert(Float64, PythonPlot.matplotlib.rcParams["font.size"]))
     # not `handle.clabel`, 3d axes leave the labels out here, where it fails
-    return series[:subplot].o.clabel(handle, handle.levels; colors, fmt..., kw...)
+    return series[:subplot].o.clabel(handle, handle.levels; colors, fontsize, fmt..., kw...)
 end
 
 # matplotlib picks the nearest line on screen, so this needs the final scales, limits and plot areas
