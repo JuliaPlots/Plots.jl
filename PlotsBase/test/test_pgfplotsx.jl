@@ -418,6 +418,19 @@ with(:pgfplotsx) do
         Θ = range(0, stop = 1.5π, length = 100)
         r = abs.(0.1 * randn(100) + sin.(3Θ))
         @test plot(Θ, r, proj = :polar, m = 2) isa PlotsBase.Plot
+
+        # a `polaraxis` has no log mode, the radii are transformed instead
+        pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10)
+        tex = sprint(show, MIME("application/x-tex"), pl)
+        @test occursin("y coord trafo", tex)
+        @test !occursin("ymode", tex)
+        tex = sprint(show, MIME("application/x-tex"), plot(pl; ylims = (1, 100), yflip = true))
+        @test occursin("ymin={100", tex) && occursin("($(log(100)))-(\\pgfmathresult)", tex)
+        for lims in ((-1, 100), (0, 100))
+            pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10, ylims = lims)
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            @test !occursin("Inf", tex) && !occursin("NaN", tex)
+        end
     end
 
     @testset "Drawing shapes" begin
@@ -967,6 +980,11 @@ with(:pgfplotsx) do
             # PlotsBase.jl/issues/4308
             fn = tempname() * ".pdf"
             pl = plot((1:10) .^ 2, (1:10) .^ 2, xscale = :log10)
+            PlotsBase.pdf(pl, fn)
+            @test isfile(fn)
+
+            fn = tempname() * ".pdf"
+            pl = plot(0:6, exp10.(-8:2:4), proj = :polar, yscale = :log10)
             PlotsBase.pdf(pl, fn)
             @test isfile(fn)
         end

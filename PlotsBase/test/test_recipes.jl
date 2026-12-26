@@ -606,6 +606,18 @@ with(:gr) do
         @test length(plot([h, h])[1].series_list) == 2length(plot(h)[1].series_list)
     end
 
+    @testset "`line_z` of curves" begin
+        x, y = [1, 2, 3, NaN, 4, 6], [1, 3, 1, NaN, 2, 4]
+        s = plot(x, y; seriestype = :curves, line_z = [0, 4, 2, NaN, 6, 8])[1][1]
+        # interpolated along each curve, as its points are
+        @test length(s[:line_z]) == length(s[:x])
+        @test s[:line_z][[2, 31, 33, 62]] == [0, 2, 6, 8]
+        @test all(0 .< s[:line_z][3:30] .< 4)
+        s = plot(x, y; seriestype = :curves, line_z = (x, y) -> y)[1][1]
+        @test s[:line_z][[2, 31, 33, 62]] == [1, 1, 2, 4]
+        @test plot(x, y; seriestype = :curves, line_z = 2)[1][1][:line_z] == 2
+    end
+
     @testset "sticks and curves in 3d" begin
         s = plot(1:2, 1:2, [3, 4]; seriestype = :sticks)[1][1]
         @test s[:seriestype] ≡ :path3d && isequal(s[:z], [0, 3, NaN, 0, 4, NaN])

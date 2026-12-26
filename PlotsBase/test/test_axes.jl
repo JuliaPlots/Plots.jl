@@ -541,6 +541,29 @@ end
     end
 end
 
+@testset "an aspect ratio does not widen a log axis to zero or below" begin
+    with(:gr) do
+        x = [1, 10, 100]
+        for scales in ((xscale = :log10,), (yscale = :log10,), (xscale = :log10, yscale = :log10)),
+                ratio in (:equal, 2), size in ((600, 400), (400, 600))
+            pl = plot(x, x; aspect_ratio = ratio, size, scales...)
+            for _ in 1:2
+                show(devnull, MIME("image/png"), pl)
+                haskey(scales, :xscale) && @test xlims(pl)[1] > 0
+                haskey(scales, :yscale) && @test ylims(pl)[1] > 0
+            end
+        end
+        # a narrow range leaves room to widen
+        pl = plot(10:20, 10:20; aspect_ratio = :equal, xscale = :log10)
+        @test 0 < xlims(pl)[1] < 9
+    end
+    with(:plotly) do
+        pl = plot([1, 10, 100], [1, 10, 100]; aspect_ratio = :equal, xscale = :log10)
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.plotly_layout(pl) isa AbstractDict
+    end
+end
+
 @testset "linked axes line up (#1912, #1990)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -1041,6 +1064,17 @@ end
     @test [PlotsBase.axis_limits(sp, :x) for sp in pl.subplots] == [(1, 10), (1, 10)]
     @test !lf(plot(1:10; xlims = (5, -Inf)), :x)[2]
     @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
+end
+
+@testset "a polar log radius starts at the data" begin
+    pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10)
+    lo, hi = PlotsBase.axis_limits(pl[1], :y)
+    @test lo ≈ 1
+    @test hi ≈ 109.9
+    for lims in ((-1, 100), (0, 100))
+        pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10, ylims = lims)
+        @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (1, 100))
+    end
 end
 
 @testset "polar plots of categories put the angles on the ticks" begin

@@ -1763,17 +1763,21 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     return vp, leg
 end
 
-function PlotsBase._legend_room(sp::Subplot{GRBackend})
+function PlotsBase._side_room(sp::Subplot{GRBackend}, side)
     unit = gr_unit(sp)
-    room = (0.0, 0.0)
-    # the legend keys scale with the plot area, so measure it again with the room added
+    legend = cbar = (0.0, 0.0)
+    # legend keys and a given colorbar thickness scale with the plot area, so measure again with the room added
     for _ in 1:3
-        w, h = PlotsBase._min_plotarea ./ unit .+ room
+        w, h = PlotsBase._min_plotarea ./ unit .+ legend
         vp = GRViewport(0.0, w, 0.0, h)
         foreach(s -> gr_update_viewport_legend!(vp, s, gr_get_legend_geometry(vp, s)), PlotsBase.twins(sp))
-        room = (w - width(vp), h - height(vp))
+        legend = (w - width(vp), h - height(vp))
+        # GR reserves the colorbar in fractions of the longer side of the figure
+        w, h = PlotsBase._min_plotarea ./ side .+ cbar
+        vp = gr_update_viewport_cbar!(GRViewport(0.0, w, 0.0, h), sp; right_axes = false)
+        cbar = (w - width(vp), h - height(vp))
     end
-    return room .* unit
+    return legend .* unit .+ cbar .* side
 end
 
 # subplots linked on x in the same column, or on y in the same row, share the extent of their plot areas
