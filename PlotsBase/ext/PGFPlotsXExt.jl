@@ -2059,7 +2059,8 @@ function pgfx_outer_right_legend_room(sp)
     while layout isa PlotsBase.GridLayout
         width, layout = width / size(layout.grid, 2), layout.parent
     end
-    return clamp(room, 0mm, max(width - 25mm, 0mm))
+    # half is left to the axis and its tick labels, even if a long legend then overlaps
+    return min(room, width / 2)
 end
 
 PlotsBase._create_backend_figure(plt::Plot{PGFPlotsXBackend}) = plt.o = PGFPlotsXPlot()
