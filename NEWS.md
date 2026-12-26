@@ -110,6 +110,8 @@
   picks the unit of an axis, and the series added to it are converted, or throw for another dimension (#5067)
 - GR's subplot `extra_kwargs` can set physical distances for the x and y axis titles on any side
   of a 2D Cartesian plot and for the colorbar title (#1988)
+- `colorbar_extend = :min`, `:max` or `:both` draws pointed ends on the colorbar, in its end colors, for the values
+  beyond `clims`, with the `gr` and `pythonplot` backends (#2266)
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
   PythonPlot drew it (#3031)
 - StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)

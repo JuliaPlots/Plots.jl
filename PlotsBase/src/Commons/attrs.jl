@@ -437,6 +437,7 @@ const _subplot_defaults = KW(
     :colorbar_tick_line_width => :auto,
     :colorbar_width => :auto,
     :colorbar_height => :auto,
+    :colorbar_extend => :neither,
     :annotations => [],                # annotation tuples... list of (x,y,annotation)
     :annotation_font_family => :match,
     :annotation_font_size => 14,

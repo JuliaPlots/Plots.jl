@@ -277,6 +277,20 @@ end
     end
 end
 
+@testset "PythonPlot points the ends of a colorbar (#2266)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        extend(pl) = (PlotsBase.prepare_output(pl); string(pl[1].attr[:cbar_handle].extend))
+        z = reshape(1:25, 5, 5)
+        for st in (heatmap, surface, contourf), e in (:neither, :min, :max, :both)
+            @test extend(st(z; colorbar_extend = e)) == string(e)
+            @test extend(st(z; colorbar_extend = e, colorbar = :top)) == string(e)
+        end
+        # `contourf` keeps the ends its values go beyond
+        @test extend(contourf(z; clims = (5, 20), colorbar_extend = :min)) == "both"
+        @test extend(contourf(z; levels = [10], colorbar_extend = :both)) == "both"
+    end
+end
+
 @testset "PythonPlot draws a colorbar of a single contour level" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = -2:0.5:2
@@ -1566,6 +1580,32 @@ end
     end
 end
 
+@testset "GR points the ends of a colorbar (#2266)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        vp = GRExt.GRViewport(0.8, 0.83, 0.1, 0.5)
+        body, low, high = GRExt.gr_cbar_ends(vp, false, true, true)
+        # the tips are where the colorbar ended
+        @test low[2] == (0.815, 0.1) && high[2] == (0.815, 0.5)
+        @test body.ymin - 0.1 ≈ 0.5 - body.ymax ≈ 0.05 * (body.ymax - body.ymin)
+        body, low, high = GRExt.gr_cbar_ends(vp, false, false, true)
+        @test body.ymin == 0.1 && length(low) == 2 && length(high) == 3
+        body, low, high = GRExt.gr_cbar_ends(GRExt.GRViewport(0.1, 0.5, 0.8, 0.83), true, true, false)
+        @test low[2] == (0.1, 0.815) && body.xmax == 0.5 && length(high) == 2
+
+        png_(pl) = sprint(show, MIME("image/png"), pl)
+        z = reshape(1:25, 5, 5)
+        for st in (heatmap, surface, contourf), side in (:right, :top)
+            images = [png_(st(z; colorbar = side, colorbar_extend = e)) for e in (:neither, :min, :max, :both)]
+            @test allunique(images)
+            @test first(images) == png_(st(z; colorbar = side))
+        end
+        # lines have no end colors
+        @test png_(contour(z; colorbar_extend = :both)) == png_(contour(z))
+        @test_throws ArgumentError png_(heatmap(z; colorbar_extend = :up))
+    end
+end
+
 @testset "GR puts an outer legend beyond the colorbar on the same side" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -2377,6 +2417,8 @@ end
     @test PlotsBase.colorbar_tick_line(
         heatmap(rand(10, 10); colorbar_tick_line_width = 3)[1],
     )[2] == 3
+    @test heatmap(rand(10, 10); cbar_extend = :min)[1][:colorbar_extend] ≡ :min
+    @test PlotsBase.colorbar_extends(heatmap(rand(10, 10); colorbar_extend = :max)[1]) == (false, true)
     # the names used by the maintainer QA script must all resolve
     sp = heatmap(
         rand(10, 10);

@@ -170,6 +170,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :colorbar_tick_line_width,
         :colorbar_tick_font,
         :colorbar_width,
+        :colorbar_extend,
         :colorbar_height,
         :marker_z,
         :line,
@@ -688,7 +689,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # pass in an integer value as an arg, but a levels list as a keyword arg
     levels = series[:levels]
     # within given `clims` the levels spread over them, as on GR, where matplotlib spreads them over the data
-    if isscalar(levels) && iscontour(series) && sp[:clims] ≢ :auto
+    # pointed ends, as `clims`, take levels given to `contourf`
+    extended = series[:fillrange] ≢ nothing && any(colorbar_extends(sp))
+    if isscalar(levels) && iscontour(series) && (sp[:clims] ≢ :auto || extended)
         levels = collect(contour_levels(series, clims))
     end
     levelargs = isscalar(levels) ? levels : ()
@@ -1021,8 +1024,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             end
             # fill beyond the outer levels with the end colors, as GR does
             if isvector(levels)
-                below = ignorenan_minimum(z) < minimum(levels)
-                above = ignorenan_maximum(z) > maximum(levels)
+                lower, upper = colorbar_extends(sp)
+                below = lower || ignorenan_minimum(z) < minimum(levels)
+                above = upper || ignorenan_maximum(z) > maximum(levels)
                 extrakw[:extend] = below && above ? "both" : below ? "min" : above ? "max" : "neither"
             end
             contourf(
@@ -1386,6 +1390,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 cbar_series[:serieshandle][end]
             end
             kw[:spacing] = "proportional"
+            # matplotlib takes the ends of a contour set from its `contourf`, and categories have none
+            lower, upper = colorbar_extends(sp)
+            if (lower || upper) && !haskey(kw, :boundaries)
+                kw[:extend] = lower && upper ? "both" : lower ? "min" : "max"
+            end
 
             cb_sym = sp[:colorbar]
             label = string("cbar", sp[:subplot_index])

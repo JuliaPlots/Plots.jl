@@ -454,6 +454,15 @@ add_aliases(
     :cbarheight,
 )
 add_aliases(
+    :colorbar_extend,
+    :colorbarextend,
+    :colorkey_extend,
+    :cb_extend,
+    :cbextend,
+    :cbar_extend,
+    :cbarextend,
+)
+add_aliases(
     :colorbar_tick_font,
     :colorbar_tickfont,
     :colorkey_tickfont,

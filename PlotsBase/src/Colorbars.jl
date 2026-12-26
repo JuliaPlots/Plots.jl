@@ -1,6 +1,6 @@
 module Colorbars
 
-export colorbar_style, update_clims, hascolorbar, colorbar_border, colorbar_tick_line
+export colorbar_style, update_clims, hascolorbar, colorbar_border, colorbar_tick_line, colorbar_extends
 export get_colorbar_ticks, _update_subplot_colorbars
 
 import ..Surfaces
@@ -140,6 +140,19 @@ function colorbar_border(sp::Subplot)
     width = sp[:colorbar_border_width]
     width ≡ :auto && sp.attr[:colorbar_border_color] ≢ :match && (width = 1)
     return sp[:colorbar_border_color], width
+end
+
+"""
+    colorbar_extends(sp::Subplot)
+
+Whether `colorbar_extend` asks for a pointed end below and above the colorbar, as `(lower, upper)`.
+"""
+function colorbar_extends(sp::Subplot)
+    extend = sp[:colorbar_extend]
+    extend in (:neither, :min, :max, :both) || throw(
+        ArgumentError("`colorbar_extend` takes `:neither`, `:min`, `:max` or `:both`, not $(repr(extend))"),
+    )
+    return extend in (:min, :both), extend in (:max, :both)
 end
 
 """
