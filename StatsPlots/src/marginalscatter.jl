@@ -41,6 +41,10 @@ marginalscatter(randn(1000), randn(1000))
     # main scatter2d
     @series begin
         seriestype := :scatter
+        if density  # these are for the edges, and here they would warn as unused
+            delete!(plotattributes, :bandwidth)
+            delete!(plotattributes, :kernel)
+        end
         right_margin --> 0mm
         top_margin --> 0mm
         subplot := 2

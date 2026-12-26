@@ -379,6 +379,18 @@ Omission takes precedence over generated and explicitly supplied options. Names
 that are not present are ignored. Only top-level keys are removed; nested styles,
 legend entries, and commands appended with `:add` are not modified.
 
+`:omit => :theme` leaves out the look of the Plots theme (fonts, colors, backgrounds, line widths, marker
+sizes and grid style), so that the `\pgfplotsset` of your document applies, and the series follow its
+`cycle list`. Limits, ticks, scales, labels, positions, line styles, marker shapes, and colors or sizes which
+carry data stay. Styles set through Plots, as `linewidth = 3`, can't be told apart from the theme and are
+left out too: give pgfplots options next to `:omit` instead.
+
+```julia
+omit = Dict(:omit => :theme)
+pl = plot(rand(5, 2); extra_kwargs = Dict(:plot => omit, :subplot => omit, :series => omit))
+savefig(pl, "myline.tikz")
+```
+
 ## [UnicodePlots](https://github.com/JuliaPlots/UnicodePlots.jl)
 Simple and lightweight. Plot directly in your terminal. You won't produce anything publication quality, but for a quick look at your data it is awesome. Allows plotting over a headless node (SSH).
 

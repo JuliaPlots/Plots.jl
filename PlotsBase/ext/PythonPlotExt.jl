@@ -282,12 +282,20 @@ _py_colormap(c) = _py_colormap(_as_gradient(c))
 
 PlotsBase.Colorbars.colors_surface_by_fill_z(::PythonPlotBackend, zsize, wsize) = true  # COV_EXCL_LINE
 
-_py_shading(c, z) = mpl.colors.LightSource(270, 45).shade(
-    numpy.asarray(z),
-    _py_colormap(c),
-    vert_exag = 0.1,
-    blend_mode = "soft",
-)
+# the colors of the faces on the scale of the colorbar, without one where `fill_z` is `NaN`
+function _py_facecolors(series::Series, zsize, norm)
+    w = float.(_py_handle_surface(series[:fill_z]))
+    if size(w) == zsize
+        # a value for each point colors a face by the mean of its corners, as GR does
+        w = (w[1:(end - 1), 1:(end - 1)] .+ w[2:end, 1:(end - 1)] .+ w[1:(end - 1), 2:end] .+ w[2:end, 2:end]) ./ 4
+    end
+    rgba = _py_surfacecolormap(series)(norm(numpy.asarray(w)))
+    series[:lighting] || return rgba
+    light = mpl.colors.LightSource(270, 45)
+    height = numpy.nan_to_num(w; nan = ignorenan_minimum(w))  # the light spreads a `NaN` to the faces around it
+    rgb = light.shade_rgb(numpy.take(rgba, 0:2; axis = 2), height; vert_exag = 0.1, blend_mode = "soft")
+    return numpy.dstack((rgb, numpy.take(rgba, 3; axis = 2)))
+end
 
 # get the style (solid, dashed, etc)
 function _py_linestyle(seriestype::Symbol, linestyle::Symbol)
@@ -1062,13 +1070,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
-                    fill_z = _py_handle_surface(series[:fill_z])
-                    if series[:lighting]
-                        extrakw[:facecolors] = _py_shading(series[:fillcolor], fill_z)
-                    else
-                        norm = get(() -> mpl.colors.Normalize(vmin, vmax), extrakw, :norm)
-                        extrakw[:facecolors] = _py_surfacecolormap(series)(norm(numpy.asarray(fill_z)))
-                    end
+                    norm = get(() -> mpl.colors.Normalize(vmin, vmax), extrakw, :norm)
+                    extrakw[:facecolors] = _py_facecolors(series, size(z), norm)
                     extrakw[:shade] = false
                 else
                     extrakw[:cmap] = _py_surfacecolormap(series)

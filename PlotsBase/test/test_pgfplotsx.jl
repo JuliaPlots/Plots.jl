@@ -131,6 +131,56 @@ with(:pgfplotsx) do
         @test !haskey(only(get_pgf_axes(p)).options, "view")
     end
 
+    @testset "Omit the look of the Plots theme" begin
+        theme(dict...) = Dict(:omit => :theme, dict...)
+        extra_kwargs = Dict(:plot => theme(), :subplot => theme(), :series => theme())
+        paths(p) = filter(x -> x isa PGFPlotsX.Plot, only(get_pgf_axes(p)).contents)
+
+        p = plot(1:3; title = "t", xlabel = "x", label = "a", legend = :topleft, extra_kwargs)
+        axis = only(get_pgf_axes(p)).options
+        @test !haskey(axis, "axis background/.style")
+        @test !haskey(axis, "x grid style")
+        @test !haskey(axis["title style"], "font")
+        @test haskey(axis["title style"], "at")
+        @test haskey(axis["legend style"], "at") && !haskey(axis["legend style"], "fill")
+        @test haskey(axis, "xmin") && axis["xlabel"] == "x"
+        path = only(paths(p))
+        @test path.incremental
+        @test !haskey(path.options, "color") && !haskey(path.options, "line width")
+        @test path.options["mark"] == "none"
+        _, output = create_plot(1:3; extra_kwargs)
+        @test !occursin("background rectangle", String(output))
+
+        # one entry of the cycle list for each series, however many commands it takes
+        p = plot([1:4 [1, NaN, 3, 4] 2:5]; label = ["a" "b" "c"], extra_kwargs)
+        shifts = filter(x -> x isa String && occursin("cycle list shift", x), only(get_pgf_axes(p)).contents)
+        @test length(paths(p)) == 4
+        @test shifts == ["\\pgfplotsset{cycle list shift=-1}", "\\pgfplotsset{cycle list shift=0}"]
+
+        # a filled series and its markers take the color of the cycle list too
+        bar_path = first(paths(bar(1:3; extra_kwargs)))
+        @test haskey(bar_path.options, "fill") && bar_path.options["fill"] ≡ nothing
+        @test haskey(bar_path.options, "area legend")
+
+        # colors and sizes which carry data stay
+        path = first(paths(scatter(1:3; marker_z = 1:3, extra_kwargs)))
+        @test !path.incremental && haskey(path.options, "color")
+        @test haskey(first(paths(scatter(1:3; ms = [2, 4, 6], extra_kwargs))).options, "mark size")
+
+        # as do options given next to `:theme`, and names are omitted along with it
+        p, _ = create_plot(
+            1:3; extra_kwargs = Dict(
+                :subplot => theme(:omit => (:theme, :width), "title style" => PGFPlotsX.Options("color" => "blue")),
+                :series => theme("line width" => "2pt", :color => "red"),
+            ),
+        )
+        axis = only(get_pgf_axes(p)).options
+        @test axis["title style"]["color"] == "blue"
+        @test !haskey(axis, "width") && haskey(axis, "height")
+        path = only(paths(p))
+        @test path.options["line width"] == "2pt" && path.options["color"] == "red"
+    end
+
     pl = plot(1:5)
     axis = first(get_pgf_axes(pl))
     @test pl.o.the_plot isa PGFPlotsX.TikzDocument

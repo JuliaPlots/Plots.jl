@@ -136,6 +136,8 @@ for comp in (:line, :fill, :marker)
             c = series[$Symbol($compcolor)]  # series[:linecolor], series[:fillcolor], series[:markercolor]
             # series[:line_z], series[:fill_z], series[:marker_z]
             z, j = $(comp ≡ :fill) ? shape_fill_z(series, i) : (series[$Symbol($comp_z)], i)
+            # an empty series has no value to take its color from
+            z ≢ nothing && isempty(z) && isempty(series[:y]) && return get(Commons.get_gradient(c), 0)
             return if z ≡ nothing
                 isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_cycle(c, i))
             else
