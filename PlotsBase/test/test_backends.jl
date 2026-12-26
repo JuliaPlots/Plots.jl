@@ -187,6 +187,31 @@ end
     end
 end
 
+@testset "PythonPlot takes positive color limits on a log color scale" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x, y = 1:4, 1:3
+        z = [10.0i + j for j in y, i in x]
+        z[1, 1], z[1, 2] = 0, -1
+        function limits(f, args...; kw...)
+            pl = f(args...; colorbar_scale = :log10, kw...)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            return PythonPlot.pyconvert(Tuple, pl.o.axes[-1].get_ylim())  # of the colorbar
+        end
+        positive = (12.0, 43.0)
+        @test all(limits(heatmap, x, y, z) .≈ positive)
+        @test all(limits(surface, x, y, z) .≈ positive)
+        @test first(limits(contourf, x, y, z)) > 0  # spans whole decades
+        @test all(limits(heatmap, x, y, z; clims = (0, 200)) .≈ (12, 200))
+        @test all(limits(heatmap, x, y, z; clims = (-10, -1)) .≈ positive)
+        lo, hi = limits(histogram2d, 1:9, 1:9; seriestype = :hexbin, clims = (0, 200))
+        @test lo > 0 && hi ≈ 200
+        @test all(limits(heatmap, x, y, fill(0.25, 3, 4)) .≈ (0.125, 0.5))
+        @test_throws DomainError limits(heatmap, x, y, -abs.(z))
+        @test_nowarn PlotsBase.prepare_output(plot(1:3; colorbar_scale = :log10))
+    end
+end
+
 @testset "PythonPlot draws a rasterized series as an image in vector files (#4667)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
