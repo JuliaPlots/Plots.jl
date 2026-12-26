@@ -280,6 +280,8 @@ function _py_colormap(cg::PlotUtils.CategoricalColorGradient)
 end
 _py_colormap(c) = _py_colormap(_as_gradient(c))
 
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PythonPlotBackend, zsize, wsize) = true  # COV_EXCL_LINE
+
 _py_shading(c, z) = mpl.colors.LightSource(270, 45).shade(
     numpy.asarray(z),
     _py_colormap(c),
