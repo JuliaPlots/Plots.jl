@@ -1604,6 +1604,9 @@ end
         @test png_(contour(z; colorbar_extend = :both)) == png_(contour(z))
         @test_throws ArgumentError png_(heatmap(z; colorbar_extend = :up))
     end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        @test_logs (:warn, r"colorbar_extend not supported") match_mode = :any heatmap(rand(3, 3); colorbar_extend = :both)
+    end
 end
 
 @testset "GR puts an outer legend beyond the colorbar on the same side" begin

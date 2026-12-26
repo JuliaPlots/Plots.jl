@@ -310,6 +310,7 @@ function _update_subplot_attrs(
     Subplots._update_subplot_colors(sp)
     Subplots._update_margins(sp)
     Subplots._update_padding!(sp)
+    Subplots._warn_colorbar_extend(sp)
     # new series update the colorbar as they are added, but new `clims` apply to those already there
     haskey(plotattributes_in, :clims) && Colorbars._update_subplot_colorbars(sp)
 
