@@ -3504,7 +3504,7 @@ end
         with(backend) do
             pl = plot(Float64[]; line_z = Float64[], label = "a")
             plot!(pl, 1:3; label = "b")
-            mime = backend ≡ :unicodeplots ? "text/plain" : "image/png"
+            mime = get((unicodeplots = "text/plain", pgfplotsx = "application/x-tex"), backend, "image/png")
             @test sprint(show, MIME(mime), pl) isa String
         end
     end
