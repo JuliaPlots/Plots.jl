@@ -674,6 +674,24 @@ end
     end
 end
 
+@testset "GR puts the colorbar title beyond large tick labels" begin
+    with(:gr) do
+        # the x coordinates of the text drawn in a color
+        function xs(s, color)
+            paths = eachmatch(Regex("<path[^>]* d=\"([^\"]+)\"[^>]* fill=\"$color\""), s)
+            return [parse(Float64, m[1]) for p in paths for m in eachmatch(r"[ML]\s*([-\d.]+)", p[1])]
+        end
+        s = sprint(
+            show, MIME("image/svg+xml"),
+            heatmap(
+                [1 2; 3 800]; colorbar_title = "I", colorbar_title_font_color = :magenta,
+                colorbar_tick_font_color = :lime, colorbar_tick_font_size = 20,
+            ),
+        )
+        @test minimum(xs(s, "#ff00ff")) > maximum(xs(s, "#00ff00"))
+    end
+end
+
 @testset "GR arrows on flipped and log axes (#5744)" begin
     with(:gr) do
         function points(x; kw...)
@@ -875,6 +893,20 @@ end
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@testset "GR keeps a polar heatmap within its radial limits" begin
+    with(:gr) do
+        θ, z = range(0, 2π, 9), [i + j for i in 1:6, j in 1:9]
+        png(r, rows; kw...) = sprint(
+            show, MIME("image/png"),
+            heatmap(θ, r, z[rows, :]; proj = :polar, clims = (0, 15), colorbar = false, yticks = false, kw...)
+        )
+        # the cells outside the limits are left out
+        @test png(1:6, 1:6; ylims = (2.5, 4.5)) == png(3:4, 3:4; ylims = (2.5, 4.5))
+        # and the lower limit is at the center
+        @test png(3:4, 3:4; ylims = (2.5, 4.5)) == png(1:2, 3:4; ylims = (0.5, 2.5))
     end
 end
 
@@ -1268,6 +1300,17 @@ end
     end
 end
 
+@testset "UnicodePlots draws plot_xlabel and plot_ylabel next to a layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = plot(plot(1:2), plot(1:2); plot_title = "TTT", plot_xlabel = "XXX", plot_ylabel = "YYY")
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        @test contains(first(lines), "YYY") && contains(first(lines), "TTT")
+        @test contains(last(lines), "XXX")
+        @test count("┌", join(lines)) == 2  # no frame around the labels
+        @test allequal(length, lines)
+    end
+end
+
 @testset "UnicodePlots refuses a nested layout" begin
     haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
         @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
@@ -1569,6 +1612,20 @@ end
     end
 end
 
+@testset "PythonPlot keeps the colorbar of a 3D plot clear of an outer legend" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        for (position, title) in ((:outerright, ""), (:outertopright, ""), (:outerbottomright, "value"))
+            pl = scatter3d(1:5, 1:5, 1:5; marker_z = 1:5, label = "a", colorbar_title = title, legend = position)
+            sprint(show, MIME("image/png"), pl)
+            leg = extents(pl[1].o.get_legend().get_window_extent())
+            cb = extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+            @test leg[1] ≥ cb[3]
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -1602,6 +1659,20 @@ end
         # the right and top ends hold the labels `10`
         @test wide[3] > narrow[3]
         @test wide[2] > narrow[2]
+    end
+end
+
+@testset "GR draws a long tick label next to the edge of the figure whole" begin
+    with(:gr) do
+        png(ticks...; labels = ["a rather long tick label"]) = sprint(
+            show, MIME("image/png"),
+            plot(1:100; xlims = (0, 103), xticks = (collect(ticks), labels), tick_direction = :none, grid = false)
+        )
+        # a label cut off by the edge is pushed inwards, so both of these end up in the same place
+        @test png(99) == png(100)
+        # unless that would run into its neighbor
+        labels = fill("a rather long tick label", 2)
+        @test png(75, 99; labels) != png(75, 100; labels)
     end
 end
 @testset "GR draws several scripts and symbols in a text (#3936)" begin
@@ -2226,6 +2297,23 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "PythonPlot colorbar spans a plot with a numeric aspect ratio" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        bounds(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+        for side in (:right, :left, :top, :bottom), ratio in (0.5, 2)
+            pl = heatmap(reshape(1:16, 4, 4); aspect_ratio = ratio, colorbar = side)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            plot_area, bar = bounds(pl[1].o), bounds(pl[1].attr[:cbar_ax])
+            # position and length along the bar, then the gap to the plot
+            i, j = side in (:right, :left) ? (2, 1) : (1, 2)
+            @test all(isapprox.(bar[[i, i + 2]], plot_area[[i, i + 2]]; atol = 1.0e-6))
+            gap = max(bar[j] - plot_area[j] - plot_area[j + 2], plot_area[j] - bar[j] - bar[j + 2])
+            @test 0 < gap < 0.1
+        end
     end
 end
 

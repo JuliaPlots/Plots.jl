@@ -1325,14 +1325,22 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 fig.colorbar(handle; cax, kw...)
             else
                 # divider approach works only with 2d and polar plots, a subplot and its twins share one
-                base = first(PlotsBase.twins(sp)).o
-                divider = get!(() -> mpl_toolkits.axes_grid1.make_axes_locatable(base), dividers, base)
+                parent = first(PlotsBase.twins(sp))
+                base = parent.o
+                Size = mpl_toolkits.axes_grid1.axes_size
+                # the divider takes a unit of `y` as long as one of `x`, unless told the aspect ratio
+                ratio = get_aspect_ratio(parent)
+                yref = Size.AxesY(base; aspect = ratio isa Real ? ratio : 1)
+                divider = get!(dividers, base) do
+                    d = mpl_toolkits.axes_grid1.axes_divider.AxesDivider(base; yref)
+                    base.set_axes_locator(d.new_locator(nx = 0, ny = 0))
+                    return d
+                end
                 pos = cb_sym in (:left, :top, :bottom) ? cb_sym : :right  # `:right` or `:best`
                 orientation = pos in (:top, :bottom) ? "horizontal" : "vertical"
                 # widened in `_update_min_padding!` by the axis labels (and the title) on its side
-                Size = mpl_toolkits.axes_grid1.axes_size
                 sp.attr[:cbar_pad] = Size.Fixed(0)
-                ref = orientation == "vertical" ? Size.AxesX(base) : Size.AxesY(base)
+                ref = orientation == "vertical" ? Size.AxesX(base) : yref
                 # the labels of a circle move as it is resized, so a polar plot gets more room than measured
                 pad = Size.from_any(ispolar(sp) ? "5%" : "2.5%", fraction_ref = ref) + sp.attr[:cbar_pad]
                 # thickness of the bar, `5%` is a reasonable value for most usecases
@@ -1802,7 +1810,10 @@ function PlotsBase._update_min_padding!(sp::Subplot{PythonPlotBackend})
     if RecipesPipeline.is3d(sp)
         expand_padding!(padding, _py_bbox_axis(ax, :z), plotbb)
         if haskey(sp.attr, :cbar_ax)
-            sp.attr[:cbar_bbox] = _py_bbox(sp.attr[:cbar_handle].ax)
+            bb = sp.attr[:cbar_bbox] = _py_bbox(sp.attr[:cbar_handle].ax)
+            # the colorbar stands between the plot area and an outer legend on the right
+            beside = _py_cbar_beside(sp, legbb)
+            ispos(beside) && (padding[3] = max(padding[3], 2width(bb) + 4mm + beside))
         end
     end
 
@@ -1882,6 +1893,15 @@ function _py_outer_legend_anchor(sp, side)
     else
         left(pa) + 0.5width(pa), bottom(bb) - sp[:bottom_margin], "lower center"
     end
+end
+
+# how far an outer legend on the right moves a 3D colorbar towards the plot area
+function _py_cbar_beside(sp, legbb)
+    _py_outer_legend_side(sp) ≡ :right && ispos(width(legbb)) || return 0mm
+    cax = sp.attr[:cbar_handle].ax
+    bar = _py_bbox(cax)
+    # the tick labels have the width of the bar, a title reaches further
+    return width(legbb) + max(0mm, right(_py_bbox_axis(cax, :y)) - right(bar) - width(bar))
 end
 
 function _py_add_legend(plt::Plot, sp::Subplot, ax)
@@ -2078,8 +2098,9 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
             else
                 h * height(sp.bbox)
             end
+            beside = pyisnone(leg) ? 0mm : _py_cbar_beside(sp, _py_bbox(leg))
             cb_bbox = BoundingBox(
-                right(sp.bbox) - 2width(bb) - 2pad,  # x0
+                right(sp.bbox) - 2width(bb) - 2pad - beside,  # x0
                 top(sp.bbox) + 0.5(height(sp.bbox) - cb_height),  # y0, vertically centered
                 cb_width,  # width
                 cb_height,  # height
