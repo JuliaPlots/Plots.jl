@@ -1209,6 +1209,8 @@
   axis is no longer drawn linear when the plot before had z limits reaching 0
 - GR backend: a `Shape` marker in 3d is drawn at its point, where it was left out or misplaced unless x and y
   spanned about -1 to 1
+- PGFPlotsX backend: `:omit => :theme` in `extra_kwargs` leaves out the look of the Plots theme, so that the style of
+  the LaTeX document applies, where each of these options had to be named (#4695)
 - PythonPlot backend: the x axis keeps its minor ticks when the y axis has some, where they were reset to matplotlib's
   automatic ones
 - PGFPlotsX backend: `legend = :outerbottom` no longer overlaps the x tick labels and the x label (#4189)
