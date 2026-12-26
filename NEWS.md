@@ -41,6 +41,8 @@
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
   `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
   of each of them (#2689)
+- PGFPlotsX backend: `:omit => :theme` in `extra_kwargs` leaves out the look of the Plots theme, so that the style of
+  the LaTeX document applies, where each of these options had to be named (#4695)
 - `savefig([p1, p2], "plots.pdf")` saves several plots as the pages of one pdf, each with its own size, for GR, where
   each plot needed a file of its own (#2908)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
