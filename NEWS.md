@@ -17,6 +17,8 @@
   there was no search and these were unknown attributes (#676)
 - StatsPlots: `ecdfplot(x, d)` with a distribution `d` draws the ECDF of `x` against the CDF of `d` with a pointwise
   confidence band, and `difference = true` draws their difference, where `d` was ignored (#5413)
+- `facet = column` draws one subplot per value of `column`, titled by it and with linked axes, while `group` splits
+  the series within each, where `group` and `layout` handed the series to the subplots in turn (#839)
 - `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
   threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
   grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
