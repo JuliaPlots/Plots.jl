@@ -1351,14 +1351,22 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 fig.colorbar(handle; cax, kw...)
             else
                 # divider approach works only with 2d and polar plots, a subplot and its twins share one
-                base = first(PlotsBase.twins(sp)).o
-                divider = get!(() -> mpl_toolkits.axes_grid1.make_axes_locatable(base), dividers, base)
+                parent = first(PlotsBase.twins(sp))
+                base = parent.o
+                Size = mpl_toolkits.axes_grid1.axes_size
+                # the divider takes a unit of `y` as long as one of `x`, unless told the aspect ratio
+                ratio = get_aspect_ratio(parent)
+                yref = Size.AxesY(base; aspect = ratio isa Real ? ratio : 1)
+                divider = get!(dividers, base) do
+                    d = mpl_toolkits.axes_grid1.axes_divider.AxesDivider(base; yref)
+                    base.set_axes_locator(d.new_locator(nx = 0, ny = 0))
+                    return d
+                end
                 pos = cb_sym in (:left, :top, :bottom) ? cb_sym : :right  # `:right` or `:best`
                 orientation = pos in (:top, :bottom) ? "horizontal" : "vertical"
                 # widened in `_update_min_padding!` by the axis labels (and the title) on its side
-                Size = mpl_toolkits.axes_grid1.axes_size
                 sp.attr[:cbar_pad] = Size.Fixed(0)
-                ref = orientation == "vertical" ? Size.AxesX(base) : Size.AxesY(base)
+                ref = orientation == "vertical" ? Size.AxesX(base) : yref
                 # the labels of a circle move as it is resized, so a polar plot gets more room than measured
                 pad = Size.from_any(ispolar(sp) ? "5%" : "2.5%", fraction_ref = ref) + sp.attr[:cbar_pad]
                 # thickness of the bar, `5%` is a reasonable value for most usecases
