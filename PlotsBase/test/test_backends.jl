@@ -3554,9 +3554,21 @@ end
     haskey(TEST_BACKENDS, :GR) && with(:gr) do
         drawn(pl) = sprint(show, MIME("image/png"), pl)
         @test_throws "`line_z` has 2 values, too few to color segment 3" drawn(plot(1:6; marker = :o, line_z = [1, 2]))
+        @test_throws "`line_z` has 0 values" drawn(plot(1:6; line_z = Float64[]))
         # a value for each segment between the gaps, and for each shape
         @test drawn(plot(1:6; line_z = 1:5)) isa String
         @test drawn(plot([1, 2, 3, 4, 5, NaN]; line_z = 1:4)) isa String
         @test drawn(plot(Shape([0, 1, 1], [0, 0, 1]); line_z = [1])) isa String
+    end
+end
+
+@testset "an empty series with a `line_z` draws" begin
+    for backend in values(TEST_BACKENDS)
+        with(backend) do
+            pl = plot(Float64[]; line_z = Float64[], label = "a")
+            plot!(pl, 1:3; label = "b")
+            mime = get((unicodeplots = "text/plain", pgfplotsx = "application/x-tex"), backend, "image/png")
+            @test sprint(show, MIME(mime), pl) isa String
+        end
     end
 end
