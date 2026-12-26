@@ -9,9 +9,6 @@
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
-- A shape takes a value for each corner in `fill_z`, as `plot(Shape(x, y); fill_z = v)`, which PythonPlot shades
-  between the corners over triangles from the first one on linear axes and which is colored by their mean elsewhere,
-  where the first value colored the whole shape (#3044)
 - `smooth` takes a function `(x, y) -> f` whose curve is drawn over the range of the data, as
   `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl, where it only drew a regression line
   (#5525)
@@ -187,6 +184,9 @@
 - `decimate = n` draws a large `heatmap` in at most `n` cells per side, each in the value of its block of cells farthest
   from the median of `z`, or in the value `f` gives for the block with `decimate = (n, f)`, as `(500, maximum)`, so
   that narrow peaks stay, where every cell was drawn and which of them showed was left to the backend (#702)
+- A shape takes a value for each corner in `fill_z`, as `plot(Shape(x, y); fill_z = v)`, which PythonPlot shades
+  between the corners over triangles from the first one on linear axes and which is colored by their mean elsewhere,
+  where the first value colored the whole shape (#3044)
 - GR and PythonPlot draw the error bars of a series across its legend key, in their color and width (#2360)
 - A subplot and its twins at the same `legend_position` share one legend with the series of all of them, on GR and
   PythonPlot, where each drew its own, the twin's over the other one or on the other side (#2417). An outer legend
