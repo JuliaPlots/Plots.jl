@@ -1086,8 +1086,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     if haskey(series[:extra_kwargs], :rasterized)
-        # `setp` goes into the lists that `plot` returns
-        mpl.artist.setp(PythonCall.pylist(handles); rasterized = series[:extra_kwargs][:rasterized])
+        # `setp` goes into the lists that `plot` returns. `extend3d` takes the contour set it returns out of the
+        # axes, and rasterizing that one only warns
+        drawn = filter(h -> !(PythonCall.pyhasattr(h, "axes") && pyisnone(h.axes)), handles)
+        mpl.artist.setp(PythonCall.pylist(drawn); rasterized = series[:extra_kwargs][:rasterized])
     end
     return
 end
