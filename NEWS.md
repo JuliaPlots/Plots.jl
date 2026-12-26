@@ -609,6 +609,8 @@
   Colorbar ticks beyond the bar are left out, where they widened it with blank space (#2266)
 - A category added by a later series is one apart from the last one, as for `bar!(["c"], [3])` after
   `bar(["a", "b"], [1, 2])`, where the width of the bars widened the gap
+- GR backend: a large `heatmap` draws faster and allocates a quarter of the memory objects, or next to none on an uneven
+  grid, where it allocated 4 to 8 times per cell (#357)
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
 - PythonPlot backend: with `colorbar_scale = :log10`, shapes, `fillrange` areas and `mesh3d` faces colored by `fill_z`

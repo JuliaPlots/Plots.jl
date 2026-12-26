@@ -528,6 +528,23 @@ end
     end
 end
 
+@testset "GR allocates little for each heatmap cell" begin
+    with(:gr) do
+        draw(pl) = show(devnull, MIME("image/png"), pl)
+        # allocations per cell added from 50x50 to 100x100 cells
+        function per_cell(x)
+            a, b = map((50, 100)) do n
+                pl = heatmap(x(n), 1:n, rand(n, n))
+                draw(pl)
+                @allocations draw(pl)
+            end
+            return (b - a) / (100^2 - 50^2)
+        end
+        @test per_cell(n -> 1:n) < 6  # `PlotUtils` makes 2 per cell
+        @test per_cell(n -> (1:n) .^ 2) < 2
+    end
+end
+
 @testset "PythonPlot draws no contour line where the data is flat at its minimum" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         # the number of points of the line of each level
