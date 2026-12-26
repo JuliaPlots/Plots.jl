@@ -211,6 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- PGFPlotsX draws a `surface` of vectors whose points form a grid in any order, or a sheared one listed line by line,
+  and says so for other points, where LaTeX failed or the mesh came out tangled (#2290)
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed

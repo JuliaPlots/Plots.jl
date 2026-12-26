@@ -1225,4 +1225,18 @@ with(:pgfplotsx) do
         markers = tex(; scaling = (markers = 2,))
         @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
     end
+
+    @testset "surfaces of vectors of points (#2290)" begin
+        function mesh(pl)
+            s = sprint(show, MIME("application/x-tex"), pl)
+            return [parse(Int, match(Regex("mesh/$k=\\{(\\d+)\\}"), s)[1]) for k in ("rows", "cols")]
+        end
+        pts = [(a, b) for a in 0:0.25:1 for b in 0:2]  # `y` runs fastest
+        surf(p) = surface(first.(p), last.(p), first.(p) .^ 2 .+ last.(p))
+        @test mesh(surf(pts)) == [5, 3]
+        @test mesh(surf(sort(pts; by = reverse))) == [3, 5]  # `x` runs fastest
+        @test mesh(surf(pts[[4; 1:3; 5:end]])) == [5, 3]  # in no order
+        @test mesh(surf([(a - 2b, b) for a in 0:0.25:1 for b in 0:2])) == [5, 3]  # sheared
+        @test_throws ArgumentError mesh(surf([(sin(i), cos(2i)) for i in 1:15]))
+    end
 end
