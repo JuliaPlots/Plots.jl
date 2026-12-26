@@ -299,6 +299,7 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
         scale(letter) = get(plotattributes, get_attr_symbol(letter, :scale), :identity)
         x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
         if x isa AVec && y isa AVec && z isa RecipesPipeline.Surface
+            x, y, z = PlotsBase.ascending_heatmap!(plotattributes)
             # throws for `x` and `y` fitting `z` neither as the centers of its cells nor as their edges
             xe, ye = PlotsBase.heatmap_edges(x, scale(:x), y, scale(:y), size(z.surf))
             expand_extrema!(sp[:xaxis], xe)

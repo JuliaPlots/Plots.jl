@@ -306,6 +306,31 @@ end
         @test all(PlotsBase.xlims(graphplot(path_graph(2); kw..., names = ["a", "b"])[1]) .≈ (-0.2, 1.2))
     end
 
+    @testset "node boxes follow the limits" begin
+        # widths of the boxes, and the span of the y axis which sets the scale of this plot
+        function boxes(; kw...)
+            p = graphplot(
+                [0 1 1; 1 0 1; 1 1 0]; names = ["AAAAAAAAAAA", "iiiiiiiiiiiii", "c"],
+                nodeshape = :rect, rng = StableRNG(1), kw...,
+            )
+            lo, hi = PlotsBase.ylims(p[1])
+            return [-(reverse(extrema(filter(isfinite, s[:x])))...) for s in p[1].series_list if s[:seriestype] ≡ :shape], hi - lo
+        end
+        relative(; kw...) = ((w, span) = boxes(; kw...); w ./ span)
+        @test length(relative()) == 3
+        @test relative(axis_buffer = 1.0) ≈ relative()
+        @test relative(ylims = (-1, 2)) ≈ relative()
+        # they only grow, and `nodesize` stays relative to positions which were given
+        @test boxes(axis_buffer = 0.0)[1] ≈ boxes()[1]
+        given = (x = [0.0, 10.0, 5.0], y = [0.0, 0.0, 10.0])
+        @test boxes(; given..., axis_buffer = 1.0)[1] ≈ boxes(; given...)[1]
+        # limits left to the backend keep the size
+        for lims in (:auto, (:auto, 2), (-2, Inf))
+            @test GraphRecipes.annotation_extent(Dict(:xlims => lims), (0, 0, "a", 1)) ==
+                GraphRecipes.annotation_extent(Dict(), (0, 0, "a", 1))
+        end
+    end
+
     @testset "5287" begin
         widths(; kw...) = [
             maximum(s[:x]) - minimum(s[:x]) for s in graphplot(

@@ -460,6 +460,7 @@ more details.
     end
 
     user_lims = haskey(plotattributes, :xlims), haskey(plotattributes, :ylims)
+    computed_layout = false
 
     # center and rescale to the widest of all dimensions
     if method ≡ :arcdiagram
@@ -469,7 +470,8 @@ more details.
         aspect_ratio --> :equal
     elseif !all(axis_buffer .< 0)  # negative buffers leave the limits alone
         xlims = ignorenan_extrema(x)
-        if method != :chorddiagram && numnothing > 0
+        computed_layout = method != :chorddiagram && numnothing > 0
+        if computed_layout
             x .-= mean(x)
             x /= _width(xlims)
             y .-= mean(y)
@@ -487,6 +489,8 @@ more details.
             zlims --> extrema_plus_buffer(z, axis_buffer[3])
         end
     end
+    # boxes follow the limits of a computed layout only, `nodesize` is relative to positions which were given
+    box_attributes = computed_layout ? plotattributes : filter(!in((:xlims, :ylims)) ∘ first, plotattributes)
     xyz = is3d ? (x, y, z) : (x, y)
     # Get the coordinates for the edges of the nodes.
     node_vec_vec_xy = []
@@ -509,7 +513,7 @@ more details.
                 ]
             else
                 annotation_extent(
-                    plotattributes,
+                    box_attributes,
                     (
                         x[i],
                         y[i],
@@ -698,7 +702,7 @@ more details.
                     push!(
                         edge_label_box_vertices_array,
                         annotation_extent(
-                            plotattributes,
+                            box_attributes,
                             (q..., edgelabel[key], 0.05fontsize),
                         ),
                     )
@@ -763,7 +767,7 @@ more details.
                         )
                         edge_label_box_vertices = (
                             annotation_extent(
-                                plotattributes,
+                                box_attributes,
                                 (
                                     q[1],
                                     q[2],
@@ -806,7 +810,7 @@ more details.
                     )
                     edge_label_box_vertices = (
                         annotation_extent(
-                            plotattributes,
+                            box_attributes,
                             (
                                 q[1],
                                 q[2],
@@ -924,7 +928,7 @@ more details.
                     ),
                 )
                 edge_label_box_vertices = annotation_extent(
-                    plotattributes,
+                    box_attributes,
                     (q..., edgelabel[(si, di, edge_has_been_seen[(si, di)])], 0.05fontsize),
                 )
                 if !any(isnan.(q))
