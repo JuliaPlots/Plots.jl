@@ -204,6 +204,8 @@
   of each task, where it took a permuted `bar` with `fillrange` (#4381)
 - TAB after `plot(` or `plot!(` in the REPL also lists the signatures of the recipes defined with `@recipe`, narrowed
   by the arguments already typed, where only the methods of `plot` were listed (#4433)
+- `ticks = (steady = true,)`, alone or with the numbers of ticks, keeps the tick step from jumping back and forth in most
+  animations whose limits grow, as from 10 to 5 and back around `ylims = (0, 35)` (#4136)
 - `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
   the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
 - StatsPlots: `cornerplot` takes `diagonal = true` to put the histograms or densities on the diagonal, and `upper` for

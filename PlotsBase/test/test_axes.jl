@@ -151,6 +151,25 @@ end
     end
 end
 
+@testset "Steady tick step" begin
+    # github.com/JuliaPlots/Plots.jl/issues/4136
+    positions(h, ticks; kw...) = first(PlotsBase.get_ticks(plot([0, h]; ylims = (0, h), yticks = ticks, kw...)[1], :y))
+    step(h, ticks) = (t = positions(h, ticks); t[2] - t[1])
+    drops(ticks) = count(<(-1.0e-9), diff(step.(10:0.5:100, Ref(ticks))))
+
+    @test step.((34, 35, 36), :auto) == (10, 5, 10)
+    @test step.((34, 35, 36), Ref((steady = true,))) == (10, 10, 10)
+    @test drops((steady = true,)) < drops(:auto) ÷ 2
+    @test 6 ≤ length(positions(35, (steady = true, min = 6, max = 12))) ≤ 12
+    @test positions(35, (steady = false,)) == positions(35, :auto)
+    @test positions(35, (steady = true,); yscale = :log10) == positions(35, :auto; yscale = :log10)
+
+    letters(ticks) = PlotsBase.get_ticks(plot('a':'j', 1:10; xticks = ticks)[1], :x)
+    @test letters((steady = true,)) == letters(:auto)
+    @test PlotsBase.polar_angle_ticks((steady = true,), :auto) == PlotsBase.polar_angle_ticks(:auto, :auto)
+    @test_throws ArgumentError positions(35, (steady = 1,))
+end
+
 @testset "Integer number of ticks" begin
     # github.com/JuliaPlots/Plots.jl/issues/5738: `ticks = n` requests `n` ticks, which
     # `optimize_ticks` honors with a span wider than the data - the limits must be expanded

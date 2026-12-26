@@ -51,7 +51,7 @@ function counted_date_ticks(formatter, amin, amax, (lo, ideal, hi))
     return best
 end
 
-function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
+function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false; steady_step = false)
     amin, amax = alims
     typeformatter = formatter isa TypedFormatter ? formatter.type.formatter : formatter
 
@@ -92,9 +92,10 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false)
                 k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks
                 k_max = 8, # maximum number of ticks
                 scale,
+                steady_step,
             ) |> first
         else
-            Ticks.optimize_counted_ticks(lo / m, hi / m, counts...; scale)
+            Ticks.optimize_counted_ticks(lo / m, hi / m, counts...; scale, steady_step)
         end
         iszero(shift) ? t .* m : unique(t .* m .+ shift)
     elseif typeof(ticks) <: Int
@@ -147,13 +148,16 @@ end
 
 Commons.get_ticks(ticks::AVec, cvals, dvals, args...) =
     optimal_ticks_and_labels(ticks, args...)
-Commons.get_ticks(ticks::NamedTuple, cvals, dvals, alims, scale, formatter) =
-if isempty(dvals)
-    optimal_ticks_and_labels(ticks, alims, scale, formatter)
-else
-    lo, ideal, hi = Ticks.tick_counts(ticks, scale)
-    n = haskey(ticks, :ideal) || haskey(ticks, :exact) ? ideal : clamp(length(dvals), lo, hi)
-    Commons.get_ticks(min(n, length(dvals)), cvals, dvals, alims, scale, formatter)
+function Commons.get_ticks(ticks::NamedTuple, cvals, dvals, alims, scale, formatter)
+    counts, steady_step = Ticks.split_steady(ticks)
+    if isempty(dvals)
+        counts = counts ≡ :auto ? nothing : counts
+        return optimal_ticks_and_labels(counts, alims, scale, formatter; steady_step)
+    end
+    counts ≡ :auto && return Commons.get_ticks(:auto, cvals, dvals, alims, scale, formatter)
+    lo, ideal, hi = Ticks.tick_counts(counts, scale)
+    n = haskey(counts, :ideal) || haskey(counts, :exact) ? ideal : clamp(length(dvals), lo, hi)
+    return Commons.get_ticks(min(n, length(dvals)), cvals, dvals, alims, scale, formatter)
 end
 Commons.get_ticks(ticks::Int, cvals, dvals, alims, scale, formatter, widen = false) =
 if isempty(dvals)
@@ -170,6 +174,7 @@ end
 
 # the ticks of the angle axis of a polar plot: angles in radians labelled in degrees, a count of them dividing the turn
 function polar_angle_ticks(ticks, formatter)
+    ticks = ticks isa NamedTuple ? first(Ticks.split_steady(ticks)) : ticks
     vals, labs = if ticks isa Tuple
         ticks
     else
