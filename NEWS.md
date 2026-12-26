@@ -211,8 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PythonPlot backend: a `contour3d` with `rasterized = true` is rasterized without a warning, where matplotlib warned
-  that the rasterization is ignored
+- PythonPlot backend: `contour` and `contour3d` with `rasterized = true` are rasterized without a warning, where
+  matplotlib warned that it ignores the rasterization
 - PythonPlot backend: `contour3d` draws with `fill = true`, of a constant `z` and with `levels` outside the data, where
   these threw
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as

@@ -202,7 +202,7 @@ end
     end
 end
 
-@testset "PythonPlot rasterizes a `contour3d` without a warning" begin
+@testset "PythonPlot rasterizes contours without a warning" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         warnings = PythonPlot.pyimport("warnings")
         recorder = warnings.catch_warnings(record = true)
@@ -210,8 +210,11 @@ end
         try
             warnings.simplefilter("always")
             z = [i^2 + j^2 for i in -4:4, j in -4:4]
-            svg = sprint(show, MIME("image/svg+xml"), contour3d(z; colorbar = false, rasterized = true))
-            @test occursin("<image", svg)
+            svg(f; kw...) = sprint(show, MIME("image/svg+xml"), f(z; colorbar = false, kw...))
+            for f in (contour, contour3d), kw in ((;), (fill = true,), (levels = [10],), (fill = true, levels = [10]))
+                @test occursin("<image", svg(f; rasterized = true, kw...))
+                @test !occursin("<image", svg(f; rasterized = false, kw...))
+            end
             @test !any(w -> occursin("Rasterization", string(w.message)), caught)
         finally
             recorder.__exit__(nothing, nothing, nothing)
