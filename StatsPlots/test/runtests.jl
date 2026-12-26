@@ -1349,7 +1349,7 @@ end
         for pl in (
                 (@df t histogram(:a, :b)), (@df t plot(:a, :b; st = :hist)), (@df t stephist(:a, :b)),
                 (@df t plot(:a, :b; seriestype = :density)),
-                (@df t vline(:a, :b)), (@df t cdensity(:a, :b)), (@df t ecdfplot(:a, :b)),
+                (@df t plot(:a, :b; seriestype = :vline)), (@df t cdensity(:a, :b)), (@df t ecdfplot(:a, :b)),
                 (@df t gantt(:g, :a, :b)),
             )
             @test guides(pl) == ("", "")
