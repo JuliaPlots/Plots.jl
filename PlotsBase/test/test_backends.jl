@@ -387,6 +387,25 @@ end
     end
 end
 
+@testset "PythonPlot draws no contour line where the data is flat at its minimum" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # the number of points of the line of each level
+        function points(z; kw...)
+            pl = contour(z; kw...)
+            PlotsBase.prepare_output(pl)
+            return [length(p.vertices) for p in pl[1].o.collections[0].get_paths()]
+        end
+        z = [max(i - 5, 0) for i in 1:10, j in 1:10]
+        for kw in ((;), (; levels = 4), (; fill = true))
+            n = points(z; kw...)
+            @test n[1] == 0 && any(>(0), n)
+        end
+        # given levels are drawn as they are
+        @test points(z; levels = [0, 2])[1] > 0
+        @test all(>(0), points([i - 5 for i in 1:10, j in 1:10]; levels = 3)[2:(end - 1)])
+    end
+end
+
 @testset "GR draws contour lines with their linealpha (#2228)" begin
     with(:gr) do
         x = range(-3, 3, length = 30)
