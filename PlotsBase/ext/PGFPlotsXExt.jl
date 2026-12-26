@@ -933,13 +933,7 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         x, y, z = pgfx_series_arguments(series, opt)
         meta = by_fill_z ? surface_to_vecs(opt[:x], opt[:y], series[:fill_z])[3] : z
         push!(series_opt, "point meta" => "\\thisrow{meta}")
-        scaled = map(sf, meta)
-        if by_fill_z && sf ≢ identity
-            # pgfplots would leave out the values below zero, which GR gives the lowest color
-            lowest = first(pgfx_colorbar_limits(series[:subplot]))
-            scaled = map((v, s) -> v ≤ 0 ? lowest : s, meta, scaled)
-        end
-        table = Table(["x" => x, "y" => y, "z" => z, "meta" => scaled])
+        table = Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, meta)])
         push!(axis, series_func(series_opt, table))
         return pgfx_add_legend!(axis, series, opt)
     end

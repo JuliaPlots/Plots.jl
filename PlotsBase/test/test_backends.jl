@@ -1766,7 +1766,7 @@ end
         for grid in ((x, y), ([i for j in y, i in x], [j for j in y, i in x]))
             @test all(r -> r[4] == 10r[1] + r[2], table(grid..., z; fill_z = w))
         end
-        @test count(r -> r[4] == 0, table(x, y, z; fill_z = w .- 12.5, clims = (1, 100), colorbar_scale = :log10)) == 2
+        @test count(r -> isnan(r[4]), table(x, y, z; fill_z = w .- 12.5, clims = (1, 100), colorbar_scale = :log10)) == 2
         @test count(r -> isnan(r[4]), table(x, y, z; fill_z = replace(w, 11 => NaN))) == 1
     end
 end
