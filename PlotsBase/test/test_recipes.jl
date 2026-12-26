@@ -308,6 +308,32 @@ end
     @test pl[2][:colorbar] ≡ :none
 end
 
+@testset "lens! on log and flipped axes" begin
+    log = (xscale = :log10, yscale = :log10)
+    flip = (xflip = true, yflip = true)
+    for kw in ((;), log, (xscale = :log10,), (yscale = :log10,), flip, (; log..., flip...))
+        pl = plot(1:100, (1:100) .^ 2; kw...)
+        limits = [PlotsBase.xlims(pl[1]), PlotsBase.ylims(pl[1])]
+        lens!(pl, [5, 20], [25, 400]; inset = (1, bbox(0.1, 0.1, 0.3, 0.3)))
+        @test all(PlotsBase.xlims(pl[1]) .≈ limits[1])
+        @test all(PlotsBase.ylims(pl[1]) .≈ limits[2])
+        leader = pl[1].series_list[2]
+        @test length(pl[1].series_list) == 3
+        # where a point is in the plot area, from its left and from its top
+        function place(v, letter)
+            f = PlotsBase.RecipesPipeline.scale_func(pl[1][Symbol(letter, :axis)][:scale])
+            lo, hi = f.(limits[letter ≡ :x ? 1 : 2])
+            t = (f(v) - lo) / (hi - lo)
+            return (letter ≡ :y) ⊻ pl[1][Symbol(letter, :axis)][:flip] ? 1 - t : t
+        end
+        # it starts on the magnified region and ends on the edge of the inset
+        x, y = leader[:x][1], leader[:y][1]
+        @test clamp(x, 5, 20) ≈ x && clamp(y, 25, 400) ≈ y
+        @test x ≈ 5 || x ≈ 20 || y ≈ 25 || y ≈ 400
+        @test max(abs(place(leader[:x][2], :x) - 0.25), abs(place(leader[:y][2], :y) - 0.25)) ≈ 0.15
+    end
+end
+
 @testset "hline, vline colors" begin
     colors = [:red, :green, :blue, :yellow]
     expected = [RGBA(colorant"red"), RGBA(colorant"green"), RGBA(colorant"blue"), RGBA(colorant"yellow")]

@@ -163,6 +163,31 @@ l1 = @layout [grid(2, 3) a{0.25w}]
 l2 = @layout [b{0.25h}; $l1]
 ```
 
+### [Automatic figure size](@id auto_size)
+With `size = :auto`, the figure grows from its default size until the plot area of each subplot is at least 40mm wide
+and 30mm high:
+```julia
+plot([plot(rand(20); xlabel = "x", legend = false) for _ in 1:24]...; layout = (8, 3), size = :auto)
+```
+One side alone is fitted with `size = (800, :auto)` or `size = (:auto, 400)`.
+
+With an `aspect_ratio`, the automatic side follows the shape of the plot area, so that no blank canvas is left around
+it, and the figure can shrink if all subplots have one:
+```julia
+heatmap(rand(10, 30); aspect_ratio = 1, colorbar = false, size = (800, :auto))
+```
+The 40mm by 30mm minimum does not apply to those subplots, and an automatic side is at most 10000 pixels.
+
+PGFPlotsX and Gaston lay out their axes themselves and draw smaller plot areas than these.
+
+The size is fitted again each time the plot is shown or saved. A plot with an automatic size counts as one without a
+size when combined with others, so give `size` to the combined plot to fit it too. The frames of an animation must all
+have the same size for `gif`, so give them a `size` in numbers.
+
+Some limits remain: a narrow cell, as in `@layout [a{0.1h}; b]`, makes the whole figure large enough for its minimum,
+the strip of a `plot_title` grows with the height of the figure, and a colorbar can leave blank space next to a subplot
+with an `aspect_ratio`.
+
 ### Ignore plots in layout
 You can use the `_` character to ignore plots in the layout (they will be rendered as blank plots):
 ```julia

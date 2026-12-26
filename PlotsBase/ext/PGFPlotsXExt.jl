@@ -749,6 +749,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
                     # a node at a NaN coordinate fails the LaTeX run
                     all(isfinite, pos) || continue
+                    ispolar(sp) && (pos = (rad2deg(pos[1]), pos[2]))
                     pgfx_add_annotation!(
                         axis,
                         pos,
@@ -761,9 +762,12 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             for ann in sp[:annotations]
                 # [1:end-1] -> coordinates, [end] is string
                 loc_val = locate_annotation(sp, ann...)
+                pos = loc_val[1:(end - 1)]
+                # a polar axis takes degrees, a position given relative to the limits is left as it is
+                ispolar(sp) && length(ann) == 3 && (pos = (rad2deg(pos[1]), pos[2]))
                 pgfx_add_annotation!(
                     axis,
-                    loc_val[1:(end - 1)],
+                    pos,
                     loc_val[end],
                     pgfx_scaling(sp, :fonts),
                 )
@@ -1928,7 +1932,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         push!(
             opt,
             "$(letter)ticklabels" => curly(tick_labels),
-            "$(letter)tick" => curly(join(tick_values, ',')),
+            # pgfplots places its own ticks given an empty list
+            "$(letter)tick" => isempty(tick_values) ? "\\empty" : curly(join(tick_values, ',')),
             if (tick_dir = axis[:tick_direction]) ≡ :none || axis[:showaxis] ≡ false
                 "$(letter)tick style" => "draw=none"
             else
