@@ -744,6 +744,7 @@ Sys.isunix() && with(:plotly) do
         for trace in (surf, mesh)
             @test !haskey(trace(), :lighting)
             @test trace(lighting = false)[:lighting] == unlit
+            @test trace(lighting = Dict(:ambient => 0.5))[:lighting] == Dict(:ambient => 0.5)
         end
     end
 

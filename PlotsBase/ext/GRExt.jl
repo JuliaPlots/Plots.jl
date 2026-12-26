@@ -3130,12 +3130,10 @@ function gr_draw_surface(series, x, y, z, clims)
         if translucent
             gr_set_transparency(fillcolor, fillalpha)
             GR.surface(x, y, z, d_opt)
+        elseif series[:lighting]
+            GR.gr3.surface(x, y, z, d_opt)
         else
-            if series[:lighting]
-                GR.gr3.surface(x, y, z, d_opt)
-            else
-                gr3_unlit_surface(x, y, z, d_opt)
-            end
+            gr3_unlit_surface(x, y, z, d_opt)
         end
     elseif st ≡ :wireframe
         gr_needs_cells(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
