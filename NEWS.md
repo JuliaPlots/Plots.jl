@@ -211,6 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- A polar plot with a log radius, as `yscale = :log10`, has its radial axis start at the data, where it started at 0,
+  labeled `10^{-∞}`. PGFPlotsX draws it, where LaTeX failed with a PGF Math error
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed

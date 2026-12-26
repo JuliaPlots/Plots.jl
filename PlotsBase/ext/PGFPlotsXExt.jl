@@ -1858,7 +1858,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
 
     # scale
     scale = axis[:scale]
-    if (is_log_scale = scale in (:ln, :log2, :log10))
+    is_log_scale = scale in (:ln, :log2, :log10)
+    if is_log_scale && !(ispolar(sp) && letter ≡ :y)
         push!(opt, "$(letter)mode" => "log")
         scale ≡ :ln || push!(opt, "log basis $letter" => "$(scale ≡ :log2 ? 2 : 10)")
     end
@@ -1890,13 +1891,18 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
-    if ispolar(sp) && letter ≡ :y && !is_log_scale && lims[1] != 0
+    if ispolar(sp) && letter ≡ :y && (is_log_scale || lims[1] != 0)
         # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit
-        push!(
-            opt,
-            "y coord trafo/.code" => "\\pgfmathparse{#1-($(lims[1]))}",
-            "y coord inv trafo/.code" => "\\pgfmathparse{#1+($(lims[1]))}",
-        )
+        trafo, inv_trafo = if is_log_scale
+            # a `polaraxis` has no log mode, and TeX's fixed point numbers are too small for the radii
+            lo = log(lims[1])
+            "\\pgfmathfloatparsenumber{#1}\\pgfmathfloatln{\\pgfmathresult}\\pgfmathfloattofixed{\\pgfmathresult}" *
+                "\\pgfmathparse{\\pgfmathresult-($lo)}",
+                "\\pgfmathparse{#1+($lo)}\\pgfmathfloatparsenumber{\\pgfmathresult}\\pgfmathfloatexp{\\pgfmathresult}"
+        else
+            "\\pgfmathparse{#1-($(lims[1]))}", "\\pgfmathparse{#1+($(lims[1]))}"
+        end
+        push!(opt, "y coord trafo/.code" => trafo, "y coord inv trafo/.code" => inv_trafo)
     end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
     if !is_log_scale && !ispolar(sp) && !RecipesPipeline.is3d(sp) && all(isfinite, lims)
