@@ -1,6 +1,6 @@
 module Colorbars
 
-export colorbar_style, update_clims, hascolorbar, colorbar_border, colorbar_tick_line, colorbar_extends
+export colorbar_style, update_clims, hascolorbar, colorbar_border, colorbar_tick_line
 export get_colorbar_ticks, _update_subplot_colorbars
 
 import ..Surfaces

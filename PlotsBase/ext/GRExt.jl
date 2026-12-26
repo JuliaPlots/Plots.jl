@@ -1051,8 +1051,13 @@ function gr_cbar_ends(vp::GRViewport, horizontal, lower, upper)
 end
 
 # the triangle of a pointed end, if there is one
-function gr_fill_cbar_end(points, color)
+function gr_fill_cbar_end(points, color, overlap)
     length(points) == 3 || return nothing
+    base1, tip, base2 = points
+    # reaching into the colors, as two shapes which only touch leave a light seam
+    into = (base1 .+ base2) ./ 2 .- tip
+    step = into .* (overlap / hypot(into...))
+    points = [base1, tip, base2, base2 .+ step, base1 .+ step]
     GR.savestate()
     GR.selntran(0)
     GR.setscale(0)
@@ -1213,7 +1218,7 @@ end
 # add the colorbar
 function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     all(isfinite, gr_clims(sp)) || return nothing  # no finite value, so no range to show
-    lower, upper = colorbar_extends(sp)
+    lower, upper = Colorbars.colorbar_extends(sp)
     # the lines of a contour have no end colors to extend
     isempty(cbar.gradients) && isempty(cbar.fills) && (lower = upper = false)
     GR.savestate()
@@ -1226,6 +1231,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     vp_cmap = gr_set_viewport_cmap(sp, vp)
     vp_body, low_end, high_end = gr_cbar_ends(vp_cmap, horizontal, lower, upper)
     lower | upper && GR.setviewport(vp_body.xmin, vp_body.xmax, vp_body.ymin, vp_body.ymax)
+    overlap = 1px / gr_unit(sp)
     GR.setscale(0)
     horizontal ? GR.setwindow(z_min, z_max, x_min, x_max) : GR.setwindow(x_min, x_max, z_min, z_max)
     if !isempty(cbar.gradients)
@@ -1237,8 +1243,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         else
             GR.cellarray(x_min, x_max, z_max, z_min, 1, 256, 1_000:1_255)
         end
-        gr_fill_cbar_end(low_end, 1_000)
-        gr_fill_cbar_end(high_end, 1_255)
+        gr_fill_cbar_end(low_end, 1_000, overlap)
+        gr_fill_cbar_end(high_end, 1_255, overlap)
     end
 
     if !isempty(cbar.fills)
@@ -1252,8 +1258,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             GR.setfillcolorind(color)
             horizontal ? GR.fillrect(from, to, x_min, x_max) : GR.fillrect(x_min, x_max, from, to)
         end
-        gr_fill_cbar_end(low_end, first(colors))
-        gr_fill_cbar_end(high_end, last(colors))
+        gr_fill_cbar_end(low_end, first(colors), overlap)
+        gr_fill_cbar_end(high_end, last(colors), overlap)
     end
 
     if !isempty(cbar.lines)

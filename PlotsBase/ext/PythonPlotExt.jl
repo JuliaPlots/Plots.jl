@@ -690,7 +690,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     levels = series[:levels]
     # within given `clims` the levels spread over them, as on GR, where matplotlib spreads them over the data
     # pointed ends, as `clims`, take levels given to `contourf`
-    extended = series[:fillrange] ≢ nothing && any(colorbar_extends(sp))
+    extended = series[:fillrange] ≢ nothing && any(Colorbars.colorbar_extends(sp))
     if isscalar(levels) && iscontour(series) && (sp[:clims] ≢ :auto || extended)
         levels = collect(contour_levels(series, clims))
     end
@@ -1024,7 +1024,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             end
             # fill beyond the outer levels with the end colors, as GR does
             if isvector(levels)
-                lower, upper = colorbar_extends(sp)
+                lower, upper = Colorbars.colorbar_extends(sp)
                 below = lower || ignorenan_minimum(z) < minimum(levels)
                 above = upper || ignorenan_maximum(z) > maximum(levels)
                 extrakw[:extend] = below && above ? "both" : below ? "min" : above ? "max" : "neither"
@@ -1391,7 +1391,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end
             kw[:spacing] = "proportional"
             # matplotlib takes the ends of a contour set from its `contourf`, and categories have none
-            lower, upper = colorbar_extends(sp)
+            lower, upper = Colorbars.colorbar_extends(sp)
             if (lower || upper) && !haskey(kw, :boundaries)
                 kw[:extend] = lower && upper ? "both" : lower ? "min" : "max"
             end

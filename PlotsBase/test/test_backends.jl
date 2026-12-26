@@ -2421,7 +2421,7 @@ end
         heatmap(rand(10, 10); colorbar_tick_line_width = 3)[1],
     )[2] == 3
     @test heatmap(rand(10, 10); cbar_extend = :min)[1][:colorbar_extend] ≡ :min
-    @test PlotsBase.colorbar_extends(heatmap(rand(10, 10); colorbar_extend = :max)[1]) == (false, true)
+    @test PlotsBase.Colorbars.colorbar_extends(heatmap(rand(10, 10); colorbar_extend = :max)[1]) == (false, true)
     # the names used by the maintainer QA script must all resolve
     sp = heatmap(
         rand(10, 10);
