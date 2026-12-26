@@ -73,6 +73,8 @@
 - `formatter = :offset`, as `yformatter = :offset`, takes a common offset and power of ten out of the tick labels and
   writes them with the guide, as `(×1e-12 +10)`, where ticks of data such as `10 .+ 1e-13 .* (1:10)` all read alike
   (#2341, #5201)
+- PythonPlot and PlotlyJS backends: `gui(plt; wait = true)` returns once the window is closed, so that a script can
+  wait for it, where `gui` returned at once. The other backends warn (#4920)
 - `savefig("plot.svgz")` saves a gzip-compressed svg, for the backends that can show svg (#4916)
 - Font sizes, as `titlefontsize`, `guidefontsize`, `tickfontsize`, `legendfontsize` or `font(10pt)`, take lengths, as
   `10pt` or `4mm`, turned into points (#4350)

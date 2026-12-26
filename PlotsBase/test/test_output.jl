@@ -278,6 +278,50 @@ end
     @test_logs (:warn, r"_display is not defined") invoke(PlotsBase._display, Tuple{PlotsBase.Plot}, pl)
 end
 
+@testset "`gui(; wait = true)` waits for the window to close (#4920)" begin
+    with(:unicodeplots) do
+        redirect_stdout(devnull) do
+            @test_logs (:warn, r"cannot wait") gui(plot(1:3); wait = true)
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pyplot = PlotsBase.get_backend_module(:PythonPlot)[1].PythonPlot.pyplot
+        # the first figure loads the gui backend of matplotlib, which looks at `pyplot.show`
+        gui(plot(1:3))
+        show, blocked = pyplot.show, Bool[]
+        pyplot.show = (; block) -> (push!(blocked, Bool(block)); nothing)
+        try
+            gui(plot(1:3))
+            @test isempty(blocked)
+            gui(plot(1:3); wait = true)
+            @test blocked == [true]
+        finally
+            pyplot.show = show
+        end
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && !is_pkgeval() && with(:plotlyjs) do
+        Blink = PlotsBase.get_backend_module(:PlotlyJS)[1].PlotlyJS.Blink
+        pl = plot(1:3)
+        # electron can take longer to start than `Blink` waits for it, the second time less
+        try
+            gui(pl)
+        catch
+            sleep(10)
+            gui(pl)
+        end
+        waiting = @async PlotsBase._wait_window(pl)
+        sleep(1)
+        @test !istaskdone(waiting)
+        window = pl.o.window
+        @async close(window)  # a call to electron, which would hang the tests if not answered
+        @test timedwait(() -> istaskdone(waiting), 60) ≡ :ok
+        # a display above the one of PlotlyJS takes the plot instead, so there is no window
+        pushdisplay(TextDisplay(devnull))
+        @test_logs (:warn, r"cannot wait") gui(pl; wait = true)
+        popdisplay()
+    end
+end
+
 struct ShownPlots <: AbstractDisplay
     plots::Vector{Any}
 end
