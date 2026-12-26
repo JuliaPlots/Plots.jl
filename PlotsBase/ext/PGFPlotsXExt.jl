@@ -915,7 +915,7 @@ function pgfx_add_series!(::Val{:scatter3d}, axis, series_opt, args...)
 end
 
 # the mesh which the points of a surface of vectors form: the length of its lines and the order to write them in
-function pgfx_mesh_lines(x, y)
+function pgfx_mesh_lines(x, y, st = :surface)
     n = length(x)
     n < 2 && return 1, Colon()
     ny = length(unique(y))
@@ -930,11 +930,18 @@ function pgfx_mesh_lines(x, y)
         grid && !(monotonic(line) && monotonic(w)) || return k, Colon()
     end
     grid && return ny, sortperm(collect(zip(x, y)))
-    throw(
-        ArgumentError(
-            "PGFPlotsX draws a `surface` of vectors only when their points form a grid, listed line by line. GR and PythonPlot also take scattered points",
-        ),
-    )
+    others = st ≡ :surface ? ". GR and PythonPlot also take scattered points" :
+        st ≡ :contour ? ". GR also takes scattered points" : ""
+    throw(ArgumentError("PGFPlotsX draws a `$st` of vectors only when their points form a grid, listed line by line$others"))
+end
+
+# vectors of points which form a mesh become the matrices of that mesh, one line per column
+function pgfx_mesh_matrices(series, opt)
+    opt[:z] isa AVec || return opt
+    n, order = pgfx_mesh_lines(opt[:x], opt[:y], series[:seriestype])
+    opt = copy(opt)
+    opt[:x], opt[:y], opt[:z] = map(v -> Surface(reshape(v[order], n, :)), (opt[:x], opt[:y], opt[:z]))
+    return opt
 end
 
 function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func, opt)
@@ -969,6 +976,7 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
 end
 
 function pgfx_add_series!(::Val{:wireframe}, axis, series_opt, series, series_func, opt)
+    opt = pgfx_mesh_matrices(series, opt)
     series_opt = merge(series_opt, pgfx_linestyle(opt))
     # pgfplots draws a mesh in the colormap, so it gets the line color as an explicit one
     c = series_opt["color"]
@@ -1081,6 +1089,7 @@ end
 
 function pgfx_add_series!(::Val{:contour}, axis, series_opt, series, series_func, opt)
     push!(axis.options, "view" => "{0}{90}")
+    opt = pgfx_mesh_matrices(series, opt)
     if isfilledcontour(series)
         pgfx_add_series!(Val(:filledcontour), axis, series_opt, series, series_func, opt)
         return nothing
@@ -1094,6 +1103,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
         "contour filled" => Options(), # labels not supported
         "patch type" => "bilinear",
         "shader" => "flat",
+        "unbounded coords" => "jump",  # as for `surface`, leaves a hole at a NaN
     )
     # a number of levels spreads them over `clims`, as on GR, pgfplots fails coloring levels beyond them
     push!(series_opt["contour filled"], "levels" => collect(DataSeries.contour_levels(series, get_clims(series[:subplot], series))))
@@ -1106,6 +1116,7 @@ function pgfx_add_series!(::Val{:filledcontour}, axis, series_opt, series, serie
 end
 
 function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_func, opt)
+    opt = pgfx_mesh_matrices(series, opt)
     contour_opt = Options("labels" => DataSeries.has_contour_labels(series))
     # pgfplots maps the levels on the colormap of the axis unless the lines have a color of their own
     if (lc = opt[:linecolor]) isa Colorant
@@ -1118,7 +1129,12 @@ function pgfx_add_series!(::Val{:contour3d}, axis, series_opt, series, series_fu
     (scale = pgfx_scaling(series, :fonts)) == 1 ||
         push!(contour_opt, "contour label style" => Options("every node/.append style" => Options("scale" => scale)))
     push!(series_opt, "contour prepared" => contour_opt)
-    contours = Contour.contours(pgfx_series_arguments(series, opt)..., opt[:levels])
+    x, y, z = pgfx_series_arguments(series, opt)
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = opt[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(z), n))
+    contours = Contour.contours(x, y, z, n)
+    # the lines have `NaN` vertices around `NaN` values, which pgfplots would otherwise draw across
+    push!(series_opt, "unbounded coords" => "jump")
     levels = Contour.level.(Contour.levels(contours))
     texts = DataSeries.contour_label_texts(series, levels)
     plot_opt = merge(series_opt, pgfx_linestyle(opt))

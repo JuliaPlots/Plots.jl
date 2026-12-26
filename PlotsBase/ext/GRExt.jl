@@ -586,6 +586,14 @@ gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, seri
 # the angle at which a polar subplot draws `θ`, counterclockwise from the right
 gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
 
+# radii are placed by their log on a log axis, which has no place for 0 and below
+gr_polar_scale(scale) = return if scale ∈ _log_scales
+    f = RecipesPipeline.scale_func(scale)
+    v -> v > 0 ? f(v) : NaN
+else
+    identity
+end
+
 # the radii at the center and at the outer circle of a polar plot
 gr_polar_rlims(sp) = sp[:yaxis][:flip] ? reverse(gr_y_axislims(sp)) : gr_y_axislims(sp)
 
@@ -598,13 +606,15 @@ end
 
 # as on PythonPlot, a negative radius turns the point around, and one below the lower limit becomes `below`, so that
 # it is left out, or lies at the center with `below` set to that limit
-function gr_convert_to_polar(θ, r, lims, below = NaN)
+function gr_convert_to_polar(θ, r, lims, below = NaN; scale = :identity)
     center, outer = lims
     if min(center, outer) ≥ 0
         θ = @. ifelse(r < 0, θ + π, θ)
         r = abs.(r)
     end
-    return PlotsBase.convert_to_polar(θ, ifelse.(center < outer ? r .< center : r .> center, below, r), lims)
+    f = gr_polar_scale(scale)
+    r = ifelse.(center < outer ? r .< center : r .> center, below, r)
+    return PlotsBase.convert_to_polar(θ, f.(r), f.(lims))
 end
 
 function gr_polar_angle_ticks(sp)
@@ -650,6 +660,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
+    f = gr_polar_scale(yaxis[:scale])
+    rmin, rmax, rtick_values = f(rmin), f(rmax), f.(rtick_values)
 
     color(axis) = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
 
@@ -1096,9 +1108,10 @@ end
 # from the far side of a colorbar to the far end of its tick labels
 function gr_cbar_labels_extent(sp)
     _has_ticks(sp[:colorbar_ticks]) || return 0.0
+    ticks = gr_colorbar_ticks(sp)  # may throw, which would leave a saved state behind
     GR.savestate()
     gr_set_font(colorbartickfont(sp), sp)
-    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(get_colorbar_ticks(sp), 0))
+    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(ticks, 0))
     GR.restorestate()
     return 0.01 + l
 end
@@ -1168,6 +1181,7 @@ end
 
 # add the colorbar
 function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
+    all(isfinite, gr_clims(sp)) || return nothing  # no finite value, so no range to show
     GR.savestate()
     side, horizontal = gr_cbar_side(sp), gr_cbar_horizontal(sp)
     # across the colorbar the window spans the axis limits of the plot, and the ticks go on its outer edge
@@ -1245,7 +1259,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             end
             GR.restorestate()
         else
-            ticks_vals, ticks_labels = get_colorbar_ticks(sp)
+            ticks_vals, ticks_labels = gr_colorbar_ticks(sp)
             if !isempty(ticks_vals)
                 ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
                 # `GR.drawaxis` draws the dollars of math text and fails on its commands
@@ -1688,8 +1702,16 @@ gr_colorbar_scale(series) = series[:subplot][:colorbar_scale]
 
 get_z_normalized(z, clims...) = isnan(z) ? 256 / 255 : remap(clamp(z, clims...), clims...)
 
+function gr_colorbar_ticks(sp)
+    clims = sp[:colorbar_scale] ∈ _log_scales ? gr_clims(sp) : get_clims(sp)
+    return get_colorbar_ticks(sp; clims)
+end
+
 function gr_clims(sp, args...)
     lo, hi = get_clims(sp, args...)
+    if sp[:colorbar_scale] ∈ _log_scales && !(lo > 0 && hi > 0 && lo != hi)
+        lo, hi = PlotsBase.Colorbars.positive_clims(sp, (lo, hi), args...)
+    end
     if lo == hi
         if lo == 0
             hi = one(hi)
@@ -1779,6 +1801,13 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
     vp_sp = gr_viewport_from_bbox(sp, bbox(sp), w, h, vp_canvas)
     vp_plt, leg = gr_plotarea_viewport(sp, w, h, vp_canvas)
 
+    # GR keeps the last viewport when given one outside its unit square, and draws over that subplot
+    edges = (vp_plt.xmin, vp_plt.xmax, vp_plt.ymin, vp_plt.ymax)
+    if sp ∈ sp.plt.inset_subplots && !all(v -> -1.0e-6 ≤ v ≤ 1 + 1.0e-6, edges)
+        @maxlog_warn "GR cannot draw an inset which reaches outside the figure, it is left out"
+        return nothing
+    end
+
     # fill in the plot area background
     gr_fill_plotarea(sp, vp_plt)
 
@@ -1828,7 +1857,7 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
             x, y, val = locate_annotation(sp, ann...)
             # a position given relative to the limits is left as it is
             if ispolar(sp) && length(ann) == 3
-                x, y = gr_convert_to_polar(gr_polar_theta(sp, x), y, gr_polar_rlims(sp))
+                x, y = gr_convert_to_polar(gr_polar_theta(sp, x), y, gr_polar_rlims(sp); scale = sp[:yaxis][:scale])
                 isfinite(x) || continue
             end
             GR.wctondc(x, y)
@@ -2741,12 +2770,13 @@ function gr_add_series(sp, series)
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_polar_rlims(sp)
         x = gr_polar_theta(sp, x)
+        scale = sp[:yaxis][:scale]
         if frng ≢ nothing
             fills = is_2tuple(frng) ? frng : (y, frng)
-            (fx1, fy1), (fx2, fy2) = map(f -> gr_convert_to_polar(x, f, extrema_r, first(extrema_r)), fills)
+            (fx1, fy1), (fx2, fy2) = map(f -> gr_convert_to_polar(x, f, extrema_r, first(extrema_r); scale), fills)
             frng, fillx = (fy1, fy2), (fx1, fx2)
         end
-        x, y = gr_convert_to_polar(x, y, extrema_r)
+        x, y = gr_convert_to_polar(x, y, extrema_r; scale)
     end
     # cut off at the outer circle
     ispolar(sp) && z ≡ nothing && gr_set_clip_region(GR.REGION_ELLIPSE)
@@ -3000,7 +3030,8 @@ function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
         lims = gr_polar_rlims(series[:subplot])
-        x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims))
+        scale = series[:subplot][:yaxis][:scale]
+        x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims); scale)
     end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
@@ -3068,7 +3099,9 @@ function gr_draw_contour(series, x, y, z, clims)
     filled = series[:fillrange] ≢ nothing
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
-        x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_polar_rlims(series[:subplot]))
+        sp = series[:subplot]
+        r, lims = gr_polar_scale(sp[:yaxis][:scale]), gr_polar_rlims(sp)
+        x, y, z = gr_polar_contour_grid(gr_polar_theta(sp, x), r.(max.(y, minimum(lims))), z, r.(lims))
     end
     # GR contours a rectangular grid only, so the lines of another one come from Contour
     if ndims(x) == ndims(y) == 2 && length(unique(x)) * length(unique(y)) ≠ length(z)
@@ -3130,8 +3163,10 @@ function gr_draw_surface(series, x, y, z, clims)
         if translucent
             gr_set_transparency(fillcolor, fillalpha)
             GR.surface(x, y, z, d_opt)
-        else
+        elseif series[:lighting]
             GR.gr3.surface(x, y, z, d_opt)
+        else
+            gr3_unlit_surface(x, y, z, d_opt)
         end
     elseif st ≡ :wireframe
         gr_needs_cells(series[:subplot], x, y, z) && return gr_draw_surface_cells(series, x, y, z, clims)
@@ -3170,6 +3205,20 @@ function gr_draw_surface(series, x, y, z, clims)
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)
     else
         throw(ArgumentError("Not handled !"))  # COV_EXCL_LINE
+    end
+    return nothing
+end
+
+function gr3_unlit_surface(x, y, z, d_opt)
+    lights = GR.gr3.getlightparameters()
+    GR.gr3.setlightparameters(1, 0, 0, 1)
+    GR.gr3.surface(x, y, z, d_opt)
+    # the values gr3 starts with mean that it chooses its lights itself, which setting them would end
+    # (GR.jl has no wrapper for the call that lets it choose again)
+    if lights == (0.2f0, 0.8f0, 0.7f0, 128.0f0)
+        ccall(GR.Libdl.dlsym(GR.libGR3_handle[], :gr3_setdefaultlightparameters), Cvoid, ())
+    else
+        GR.gr3.setlightparameters(lights...)
     end
     return nothing
 end
@@ -3258,6 +3307,30 @@ function gr_interpolated_heatmap(x, xscale, y, yscale, z; n = 400)
     return ix.(xe), iy.(ye), permutedims(reshape(zq, n, n))
 end
 
+# the cell of the edges `e` under each of the samples spread evenly over them
+function gr_cell_samples(e; n = max(1000, 2length(e)))
+    mids = range(first(e), last(e), 2n + 1)[2:2:end]
+    return clamp.(searchsortedlast.(Ref(e), mids; rev = first(e) > last(e)), 1, length(e) - 1)
+end
+
+function gr_draw_uneven_image(sp, x, y, colors)
+    fx, fy = map(l -> scale_inverse_scale_func(sp[l][:scale])[1], (:xaxis, :yaxis))
+    x, y = fx.(x), fy.(y)
+    colors = colors[gr_cell_samples(x), gr_cell_samples(y)]
+    # `drawimage` misplaces images on log axes unless evenly spaced in the data, so this one is drawn in log coordinates
+    scaleop, window = Int(GR.inqscale()), GR.inqwindow()
+    GR.setscale(scaleop & (GR.OPTION_FLIP_X | GR.OPTION_FLIP_Y))
+    xlo, xhi, ylo, yhi = fx(window[1]), fx(window[2]), fy(window[3]), fy(window[4])
+    GR.setwindow(xlo, xhi, ylo, yhi)
+    # nor does it move an image on a flipped axis, which is placed by hand as in `gr_draw_image`
+    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - last(x), xlo + xhi - first(x)) : (first(x), last(x))
+    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - first(y), ylo + yhi - last(y)) : (last(y), first(y))
+    GR.drawimage(x1, x2, y1, y2, size(colors)..., gr_color.(colors))
+    GR.setwindow(window...)
+    GR.setscale(scaleop)
+    return nothing
+end
+
 # the cells of the edges `e` that overlap `lo..hi`
 function gr_visible_cells(e, lo, hi)
     issorted(e) && isfinite(lo) && isfinite(hi) || return 1:(length(e) - 1)
@@ -3273,7 +3346,10 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         x isa AbstractVector &&
         PlotsBase.is_uniformly_spaced(x) &&
         PlotsBase.is_uniformly_spaced(y)
-    cell_alpha = uniform ? alpha : nothing
+    # only an image takes an alpha, so translucent cells of uneven sizes are sampled onto one
+    as_image = uniform ||
+        !ispolar(series) && x isa AbstractVector && alpha ≢ nothing && any(<(1), alpha)
+    cell_alpha = as_image ? alpha : nothing
     if x isa AbstractVector
         # only the cells within the axis limits are drawn, so nothing relies on clipping
         xr = ispolar(series) ? (1:(length(x) - 1)) : gr_visible_cells(x, gr_x_axislims(sp)...)
@@ -3284,7 +3360,7 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         cell_alpha isa AbstractMatrix && (cell_alpha = cell_alpha[xr, yr])
     end
     w, h = length(x) - 1, length(y) - 1
-    if uniform
+    if as_image
         # For uniformly spaced data use GR.drawimage, which can be
         # much faster than GR.nonuniformcellarray, especially for
         # pdf output, and also supports alpha values.
@@ -3299,7 +3375,11 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         for i in eachindex(colors)
             isnan(_z[i]) && (colors[i] = set_RGBA_alpha(0, colors[i]))
         end
-        GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
+        if uniform
+            GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
+        else
+            gr_draw_uneven_image(sp, x, y, colors)
+        end
     else
         if any(<(1), something(series[:fillalpha], 1))
             @maxlog_warn "GR: transparency not supported in non-uniform heatmaps. Alpha values ignored."
@@ -3316,7 +3396,9 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         end
         if ispolar(series)
             rmin, rmax = gr_y_axislims(sp)
-            ρ = clamp.(y, rmin, rmax) .- rmin
+            f = gr_polar_scale(sp[:yaxis][:scale])
+            y, rmin, rmax = f.(clamp.(y, rmin, rmax)), f(rmin), f(rmax)
+            ρ = y .- rmin
             # flipped, as distances from the outer limit, which goes to the center
             sp[:yaxis][:flip] && ((ρ, rgba) = (rmax - rmin .- reverse(ρ), reverse(rgba; dims = 2)))
             GR.setwindow(rmin - rmax, rmax - rmin, rmin - rmax, rmax - rmin)  # square ar

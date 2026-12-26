@@ -168,3 +168,11 @@ end
         end
     end
 end
+
+@testset "contour of data with no finite value" begin
+    with(:gr) do
+        for f in (contour, contourf)
+            @test show(IOBuffer(), MIME("image/png"), f(fill(NaN, 3, 3))) isa Nothing
+        end
+    end
+end

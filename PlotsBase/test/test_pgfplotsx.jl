@@ -1155,6 +1155,19 @@ end
     end
 end
 
+@testset "PGFPlotsX leaves a hole in contours at NaNs" begin
+    with(:pgfplotsx) do
+        z = [NaN 2 3; 2 3 4; 3 4 5]
+        for f in (contour, contourf, contour3d)
+            pl = f(z; levels = 1)
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test opts["unbounded coords"] == "jump"
+            # the level halfway between the finite extrema
+            f ≡ contourf || @test occursin(r"\s3\.5\s", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+end
+
 @testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
     with(:pgfplotsx) do
         x = range(-2, 2, 10)
@@ -1291,5 +1304,16 @@ with(:pgfplotsx) do
         end
         @test mesh(surf([(a - 2b, b) for a in 0:0.25:1 for b in 0:2])) == [5, 3]  # sheared
         @test_throws ArgumentError mesh(surf([(sin(i), cos(2i)) for i in 1:15]))
+    end
+
+    @testset "contours and wireframes of vectors of points (#2290)" begin
+        tex(f, args...) = replace(sprint(show, MIME("application/x-tex"), f(args...)), r"name path=\{\d+\}" => "")
+        x = [a - 2b for b in 0:4, a in 0:3]  # sheared
+        y = [b for b in 0:4, a in 0:3]
+        z = x .^ 2 .+ y
+        for f in (contour, contourf, contour3d, wireframe)
+            @test tex(f, vec(x), vec(y), vec(z)) == tex(f, x, y, z)
+            @test_throws ArgumentError tex(f, [sin(i) for i in 1:15], [cos(2i) for i in 1:15], 1:15)
+        end
     end
 end
