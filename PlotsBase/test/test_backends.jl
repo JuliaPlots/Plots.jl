@@ -1601,6 +1601,20 @@ end
     end
 end
 
+@testset "PythonPlot keeps the colorbar of a 3D plot clear of an outer legend" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        for (position, title) in ((:outerright, ""), (:outertopright, ""), (:outerbottomright, "value"))
+            pl = scatter3d(1:5, 1:5, 1:5; marker_z = 1:5, label = "a", colorbar_title = title, legend = position)
+            sprint(show, MIME("image/png"), pl)
+            leg = extents(pl[1].o.get_legend().get_window_extent())
+            cb = extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+            @test leg[1] ≥ cb[3]
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)

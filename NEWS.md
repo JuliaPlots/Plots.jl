@@ -363,6 +363,8 @@
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
   densities at the edges took them too
+- PythonPlot backend: the colorbar of a 3D plot stands clear of an outer legend on the right, as with
+  `legend = :outerright`, where the two were drawn over each other
 - GR backend: the colorbar title moves beyond large or long colorbar tick labels, where it was drawn over them
 - GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
   their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
