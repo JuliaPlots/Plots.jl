@@ -41,8 +41,6 @@
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
   `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
   of each of them (#2689)
-- `Plots.@plot plot(x, y)` takes the series labels and axis guides from the expressions of the arguments, as
-  `Plots.@plot plot(time, [position velocity])`, where they had to be written out as keywords (#1072)
 - `savefig([p1, p2], "plots.pdf")` saves several plots as the pages of one pdf, each with its own size, for GR, where
   each plot needed a file of its own (#2908)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
@@ -115,6 +113,8 @@
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
   PythonPlot drew it (#3031)
 - StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)
+- `Plots.@plot plot(x, y)` takes the series labels and axis guides from the expressions of the arguments, as
+  `Plots.@plot plot(time, [position velocity])`, where they had to be written out as keywords (#1072)
 - `surface`, `contour`, `contourf`, `heatmap` and `wireframe` take a function of two variables without a grid, as
   `surface(f)` over the current limits (-5 to 5 for a new plot) or `surface(f, xmin, xmax, ymin, ymax)` (#3946)
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
