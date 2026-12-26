@@ -242,4 +242,7 @@ end
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
     @test :mm ∉ names(Plots)
+    y = [1, 3, 2]
+    @test (Plots.@plot plot(y))[1][1][:label] == "y"
+    @test Symbol("@plot") ∉ names(Plots)
 end

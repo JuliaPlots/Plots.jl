@@ -20,6 +20,7 @@ plot
 bbox
 grid
 @layout
+Plots.@plot
 default
 theme
 with
