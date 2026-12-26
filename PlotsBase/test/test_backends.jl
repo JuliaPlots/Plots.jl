@@ -187,12 +187,59 @@ end
     end
 end
 
+@testset "PythonPlot draws a rasterized series as an image in vector files (#4667)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        z = [sin(i / 5) * cos(j / 5) for i in 1:50, j in 1:50]
+        for f in (surface, wireframe, heatmap, contourf, contour3d, scatter, plot)
+            @test !occursin("<image", svg(f(z[:, 1:3]; colorbar = false)))
+            @test occursin("<image", svg(f(z[:, 1:3]; colorbar = false, rasterized = true)))
+        end
+        full = svg(surface(z; xlabel = "label"))
+        small = svg(surface(z; xlabel = "label", extra_kwargs = :series, rasterized = true))
+        @test 3length(small) < length(full)
+        @test occursin("<!-- label -->", small)
+    end
+end
+
 @testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(3, 3); foreground_color = :red)
         PlotsBase.prepare_output(pl)
         outline = pl[1].attr[:cbar_handle].outline.get_edgecolor()
         @test PythonPlot.pyconvert(Vector{Float64}, outline) == [1, 0, 0, 1]
+    end
+end
+
+@testset "PythonPlot draws a colorbar of a single contour level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = -2:0.5:2
+        # inside the data, on a log scale, and outside of the data on either side
+        for (level, scale) in ((2, :identity), (2, :log10), (100, :identity), (-1, :identity))
+            pl = contour(x, x, (x, y) -> x^2 + y^2 + 1; levels = [level], colorbar_scale = scale)
+            sprint(show, MIME("image/png"), pl)
+            cbar = pl[1].attr[:cbar_handle]
+            @test PythonPlot.pyconvert(Tuple, cbar.ax.get_ylim()) == (1, 9)
+            marks = [PythonPlot.pyconvert(Float64, l.get_ydata()[0]) for l in cbar.ax.lines]
+            @test marks == (level == 2 ? [2] : [])
+        end
+    end
+end
+
+@testset "PythonPlot draws a filled or 3D contour with a single level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = 1:5
+        render(pl) = (sprint(show, MIME("image/png"), pl); pl)
+        # inside the data, and outside of it on either side
+        for (level, bounds) in ((5, [2, 5, 10]), (50, [2, 10, 10]), (-1, [2, 2, 10]))
+            pl = render(contourf(x, x, +; levels = [level]))
+            fill = pl.series_list[1][:serieshandle][end]
+            @test PythonPlot.pyconvert(Vector{Float64}, fill.levels) ≈ bounds
+            colors = [PythonPlot.pyconvert(Tuple, fill.to_rgba(v)) for v in (3, 9)]
+            @test (colors[1] == colors[2]) == (level != 5)
+        end
+        pl = render(plot(x, x, +; seriestype = :contour3d, levels = [5]))
+        @test PythonPlot.pyconvert(Tuple, pl[1].attr[:cbar_handle].ax.get_ylim()) == (2, 10)
     end
 end
 
@@ -246,6 +293,30 @@ end
         colors = PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
         @test size(colors, 1) == 16 && !allequal(eachrow(colors))
         @test show(IOBuffer(), MIME("image/png"), heatmap(["a" "b"; "b" "c"])) ≡ nothing
+    end
+end
+
+@testset "PythonPlot colors fills and legend keys on a log colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        gray = cgrad([:black, :white])
+        kw = (colorbar_scale = :log10, clims = (1, 100), fillcolor = gray, label = "a")
+        red(c) = PythonPlot.pyconvert(Float64, c[0])
+        key(pl) = only(pl[1].o.get_legend().legend_handles)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+
+        pl = drawn(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 10, kw...))
+        @test red(only(pl[1].o.patches).get_facecolor()) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2, [1, 1]; fillrange = 0, fill_z = [10, 10], linecolor = :red, kw...))
+        @test red(only(pl[1][1][:serieshandle][end].get_facecolor())) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = [(1, 2, 3)], fill_z = [10], kw...))
+        @test red(only(only(pl[1][1][:serieshandle]).get_facecolor())) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2; line_z = [10, 10], linecolor = gray, kw...))
+        @test red(key(pl).get_color()) ≈ 0.5 atol = 0.01
     end
 end
 
@@ -489,6 +560,9 @@ end
         given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
         @test given != polar()
         @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a count divides the turn, and angles given in radians are labelled in degrees
+        @test polar(; xticks = (exact = 8,)) == polar() == polar(; xticks = range(0, 2π, 9))
+        @test polar(; xticks = (exact = 12,)) != polar()
         # a full turn lands on the first tick, which keeps its label
         @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
         @test polar(; xformatter = x -> "a") != polar()
@@ -617,6 +691,24 @@ end
             pl = scatter(1:3; marker_z = 1:3, xlabel = "x", ylabel = "y", colorbar_title = "I", extra_kwargs = extras(key => value))
             @test_throws ArgumentError svg(pl)
         end
+    end
+end
+
+@testset "GR puts the colorbar title beyond large tick labels" begin
+    with(:gr) do
+        # the x coordinates of the text drawn in a color
+        function xs(s, color)
+            paths = eachmatch(Regex("<path[^>]* d=\"([^\"]+)\"[^>]* fill=\"$color\""), s)
+            return [parse(Float64, m[1]) for p in paths for m in eachmatch(r"[ML]\s*([-\d.]+)", p[1])]
+        end
+        s = sprint(
+            show, MIME("image/svg+xml"),
+            heatmap(
+                [1 2; 3 800]; colorbar_title = "I", colorbar_title_font_color = :magenta,
+                colorbar_tick_font_color = :lime, colorbar_tick_font_size = 20,
+            ),
+        )
+        @test minimum(xs(s, "#ff00ff")) > maximum(xs(s, "#00ff00"))
     end
 end
 
@@ -763,6 +855,26 @@ end
     end
 end
 
+@testset "A heatmap with descending coordinates has each value at its own" begin
+    z, a = [1.0 2 3; 4 5 6], [0.1 0.2 0.3; 0.4 0.5 0.6]
+    with(:gr) do
+        pl = heatmap([4, 2, 1], 2:-1:1, z; fillalpha = a)
+        series = pl[1][1]
+        @test series[:x] == [1, 2, 4] && series[:y] == 1:2
+        @test series[:z].surf == [6 5 4; 3 2 1]
+        @test series[:fillalpha] == [0.6 0.5 0.4; 0.3 0.2 0.1]
+        @test xlims(pl) == (0.5, 5) && ylims(pl) == (0.5, 2.5)
+        png_data(x, y, z; kw...) = sprint(show, MIME("image/png"), heatmap(x, y, z; kw...))
+        for interpolate in (false, true)
+            @test png_data(3:-1:1, 2:-1:1, z; interpolate) == png_data(1:3, 1:2, [6 5 4; 3 2 1]; interpolate)
+        end
+        # as edges of the cells, and as dates
+        @test png_data(4:-1:1, 3:-1:1, z) == png_data(1:4, 1:3, [6 5 4; 3 2 1])
+        days = Date(2020, 1, 1):Day(1):Date(2020, 1, 3)
+        @test png_data(reverse(days), 1:2, z) == png_data(days, 1:2, [3 2 1; 6 5 4])
+    end
+end
+
 @testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))
@@ -821,6 +933,20 @@ end
         pl = heatmap(range(0, 2π, 10), 0:5, rand(6, 10); projection = :polar, colorbar = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
         @test first(findlast("<polyline", svg)) > first(findfirst("<image", svg))
+    end
+end
+
+@testset "GR keeps a polar heatmap within its radial limits" begin
+    with(:gr) do
+        θ, z = range(0, 2π, 9), [i + j for i in 1:6, j in 1:9]
+        png(r, rows; kw...) = sprint(
+            show, MIME("image/png"),
+            heatmap(θ, r, z[rows, :]; proj = :polar, clims = (0, 15), colorbar = false, yticks = false, kw...)
+        )
+        # the cells outside the limits are left out
+        @test png(1:6, 1:6; ylims = (2.5, 4.5)) == png(3:4, 3:4; ylims = (2.5, 4.5))
+        # and the lower limit is at the center
+        @test png(3:4, 3:4; ylims = (2.5, 4.5)) == png(1:2, 3:4; ylims = (0.5, 2.5))
     end
 end
 
@@ -1214,6 +1340,17 @@ end
     end
 end
 
+@testset "UnicodePlots draws plot_xlabel and plot_ylabel next to a layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = plot(plot(1:2), plot(1:2); plot_title = "TTT", plot_xlabel = "XXX", plot_ylabel = "YYY")
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        @test contains(first(lines), "YYY") && contains(first(lines), "TTT")
+        @test contains(last(lines), "XXX")
+        @test count("┌", join(lines)) == 2  # no frame around the labels
+        @test allequal(length, lines)
+    end
+end
+
 @testset "UnicodePlots refuses a nested layout" begin
     haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
         @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
@@ -1515,6 +1652,20 @@ end
     end
 end
 
+@testset "PythonPlot keeps the colorbar of a 3D plot clear of an outer legend" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # (x0, y0, x1, y1) in pixels, from the bottom left
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        for (position, title) in ((:outerright, ""), (:outertopright, ""), (:outerbottomright, "value"))
+            pl = scatter3d(1:5, 1:5, 1:5; marker_z = 1:5, label = "a", colorbar_title = title, legend = position)
+            sprint(show, MIME("image/png"), pl)
+            leg = extents(pl[1].o.get_legend().get_window_extent())
+            cb = extents(pl[1].attr[:cbar_handle].ax.get_tightbbox())
+            @test leg[1] ≥ cb[3]
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -1548,6 +1699,20 @@ end
         # the right and top ends hold the labels `10`
         @test wide[3] > narrow[3]
         @test wide[2] > narrow[2]
+    end
+end
+
+@testset "GR draws a long tick label next to the edge of the figure whole" begin
+    with(:gr) do
+        png(ticks...; labels = ["a rather long tick label"]) = sprint(
+            show, MIME("image/png"),
+            plot(1:100; xlims = (0, 103), xticks = (collect(ticks), labels), tick_direction = :none, grid = false)
+        )
+        # a label cut off by the edge is pushed inwards, so both of these end up in the same place
+        @test png(99) == png(100)
+        # unless that would run into its neighbor
+        labels = fill("a rather long tick label", 2)
+        @test png(75, 99; labels) != png(75, 100; labels)
     end
 end
 @testset "GR draws several scripts and symbols in a text (#3936)" begin
@@ -1758,6 +1923,33 @@ end
         alphas = [alpha[m[1]] for m in eachmatch(r"/(GS\d+) gs", String(take!(content)))]
         # 6 vertical and 6 horizontal grid lines
         @test count(a -> isapprox(a, 0.25; atol = 0.01), alphas) ≥ 12
+    end
+end
+
+@testset "the grid is opaque over an opaque background (#4940)" begin
+    opacities(s) = sort!(unique(m[1] for m in eachmatch(r"stroke-opacity:([\d.]+)", s)))
+    with(:gr) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        @test opacities(svg(plot(1:3; minorgrid = true))) == ["1"]
+        @test "0.1" in opacities(svg(plot(1:3; background_color = :transparent)))
+        @test "0.1" in opacities(svg(heatmap(rand(3, 3))))
+        @test opacities(svg(plot(0:0.1:2π, sin; proj = :polar, minorgrid = true))) == ["1"]
+    end
+    with(:pythonplot) do
+        pl = plot(1:3)
+        png(pl, tempname())
+        line = pl[1].o.xaxis.get_gridlines()[0]
+        @test PythonPlot.pyconvert(Float64, line.get_alpha()) == 1
+        @test PythonPlot.pyconvert(Vector{Float64}, line.get_color())[1:3] ≈ fill(0.9, 3)
+    end
+    with(:pgfplotsx) do
+        tex = String(repr("application/x-tex", plot(1:3; minorgrid = true)))
+        grids = [m[1] for m in eachmatch(r"grid style=\{color=\{[^}]*\}, draw opacity=\{([\d.]+)\}", tex)]
+        @test length(grids) == 4 && all(==("1.0"), grids)
+    end
+    Sys.isunix() && with(:plotly) do
+        layout = PlotsBase.plotly_layout(plot(1:3))
+        @test layout[:xaxis][:gridcolor] == "rgba(230, 230, 230, 1.000)"
     end
 end
 
@@ -2145,6 +2337,23 @@ end
         pl = contour(1:10, 1:10, z; contour_labels = true, foreground_color = :red)
         PlotsBase.prepare_output(pl)
         @test !any(t -> PythonPlot.pyconvert(Vector{Float64}, PythonPlot.matplotlib.colors.to_rgba(t.get_color())) == [1, 0, 0, 1], pl[1].o.texts)
+    end
+end
+
+@testset "PythonPlot colorbar spans a plot with a numeric aspect ratio" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        bounds(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+        for side in (:right, :left, :top, :bottom), ratio in (0.5, 2)
+            pl = heatmap(reshape(1:16, 4, 4); aspect_ratio = ratio, colorbar = side)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            plot_area, bar = bounds(pl[1].o), bounds(pl[1].attr[:cbar_ax])
+            # position and length along the bar, then the gap to the plot
+            i, j = side in (:right, :left) ? (2, 1) : (1, 2)
+            @test all(isapprox.(bar[[i, i + 2]], plot_area[[i, i + 2]]; atol = 1.0e-6))
+            gap = max(bar[j] - plot_area[j] - plot_area[j + 2], plot_area[j] - bar[j] - bar[j + 2])
+            @test 0 < gap < 0.1
+        end
     end
 end
 
@@ -2801,6 +3010,20 @@ end
         # `drawimage` ignores the flip, so a heatmap wider than the limits was mirrored onto the wrong cells
         kw = (; kw..., xflip = true)
         @test png(heatmap(1:20, 1:20, z; kw...)) == png(heatmap(1:10, 1:20, z[:, 1:10]; kw...))
+    end
+end
+
+@testset "GR legend key of a `Shape` marker" begin
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        function reds(; kw...)
+            fn = tempname() * ".png"
+            png(scatter(1:3; mc = :red, msw = 0, ms = 8, kw...), fn)
+            return count(c -> c.r > 0.9 && c.g < 0.1 && c.b < 0.1, load(fn))
+        end
+        shape = Shape([(-1, -1), (0, 1), (1, -1)])
+        for m in (shape, [shape, :circle, :circle])
+            @test reds(; m, label = "s") > reds(; m, label = "")
+        end
     end
 end
 

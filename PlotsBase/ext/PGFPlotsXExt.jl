@@ -1784,18 +1784,12 @@ function wrap_power_labels(labels::AVec{<:AbstractString})
     return new_labels
 end
 
-# angles are given in radians and labelled in degrees, by default every 45° as on GR
+# the degree sign of the angle ticks, in math mode
 function pgfx_angle_ticks(sp, axis)
     formatter = axis[:formatter]
-    vals = if axis[:ticks] ≡ :auto && !(formatter isa Function)
-        range(0, step = π / 4, length = 8)
-    else
-        vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
-        (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
-        vals
-    end
-    labs = [formatter ≡ :none ? "" : @sprintf("\$%g^\\circ\$", rad2deg(v)) for v in vals]
-    return vals, labs
+    vals, labs = get_ticks(sp, axis, formatter = latex_formatter(formatter))
+    (formatter isa Function || axis[:ticks] isa Tuple) && return vals, labs
+    return vals, replace.(labs, r"^(.*)°$" => s"$\1^\\circ$")
 end
 
 # --------------------------------------------------------------------------------------
@@ -1854,7 +1848,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
     letter ≡ :x && pgfx_legend_below_labels(sp) && push!(opt["xlabel style"], "name" => pgfx_xlabel_name(sp))
 
     # flip/reverse?
-    axis[:flip] && push!(opt, "$letter dir" => "reverse")
+    flip_radius = ispolar(sp) && letter ≡ :y
+    axis[:flip] && !flip_radius && push!(opt, "$letter dir" => "reverse")
 
     # scale
     scale = axis[:scale]
@@ -1890,12 +1885,19 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
         end
     end
     push!(opt, "$(letter)min" => lims[1], "$(letter)max" => lims[2])
-    if ispolar(sp) && letter ≡ :y && !is_log_scale && lims[1] != 0
-        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit
+    if flip_radius && !is_log_scale && (axis[:flip] || lims[1] != 0)
+        # pgfplots keeps radius 0 at the center, so shift the radii to start the radial axis at its lower limit,
+        # or mirror them to end it at its upper one when flipped
+        trafo, inverse = if axis[:flip]
+            push!(opt, "ymin" => lims[2], "ymax" => lims[1])
+            "($(lims[2]))-(#1)", "($(lims[2]))-(#1)"
+        else
+            "#1-($(lims[1]))", "#1+($(lims[1]))"
+        end
         push!(
             opt,
-            "y coord trafo/.code" => "\\pgfmathparse{#1-($(lims[1]))}",
-            "y coord inv trafo/.code" => "\\pgfmathparse{#1+($(lims[1]))}",
+            "y coord trafo/.code" => "\\pgfmathparse{$trafo}",
+            "y coord inv trafo/.code" => "\\pgfmathparse{$inverse}",
         )
     end
     # pgfplots fails with "Dimension too large" for points far outside the axis, those are left out
@@ -1942,8 +1944,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
             "$(letter)ticklabel style" => pgfx_get_ticklabel_style(sp, axis),
             "$letter grid style" => pgfx_linestyle(
                 pgfx_scaling(sp, :lines) * axis[:gridlinewidth],
-                axis[:foreground_color_grid],
-                axis[:gridalpha],
+                PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha]),
+                nothing,
                 axis[:gridstyle],
             ),
         )
@@ -1964,8 +1966,8 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                     "grid" => axis[:minorgrid] ? "major" : "none",
                     "$letter grid style" => pgfx_linestyle(
                         pgfx_scaling(sp, :lines) * axis[:minorgridlinewidth],
-                        axis[:foreground_color_minor_grid],
-                        axis[:minorgridalpha],
+                        PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                        nothing,
                         axis[:minorgridstyle],
                     ),
                     if length(minor_ticks) > 0
