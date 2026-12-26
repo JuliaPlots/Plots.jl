@@ -174,8 +174,7 @@ function Commons.axis_limits(
             amin, amax = 0, 2π
         elseif lims ≡ :auto
             # widen max radius so ticks dont overlap with theta axis, a log radius starts at the data
-            f, invf, _ = scale_inverse_scale_func(axis[:scale])
-            amin, amax = axis[:scale] in _log_scales ? amin : 0, invf(f(amax) + 0.1abs(f(amax) - f(amin)))
+            amin, amax = axis[:scale] in _log_scales ? amin : 0, amax + 0.1abs(amax - amin)
         end
     else
         for m in pairs(chain)  # applied left to right
