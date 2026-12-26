@@ -344,13 +344,27 @@ function plotly_domain(sp::Subplot)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)
     x_domain = [pcts[1], pcts[1] + pcts[3]]
     y_domain = [pcts[2], pcts[2] + pcts[4]]
-    if hascolorbar(sp)
+    if any(hascolorbar, PlotsBase.twins(sp))
         subplot_width = pcts[3]
         colorbar_fractional_size = 0.25
         colorbar_width = subplot_width * colorbar_fractional_size
         x_domain[2] = x_domain[2] - colorbar_width
     end
     return x_domain, y_domain
+end
+
+plotly_outer_right_legend(sp::Subplot) =
+    (pos = sp[:legend_position]) ≢ :none && !(pos isa Tuple{Real, Real}) && plotly_legend_pos(pos).coords[1] > 1
+
+# the room a y axis on the right of the plot area takes there, the subplot's own or a twin's
+function plotly_right_axis_width(sp::Subplot)
+    (RecipesPipeline.is3d(sp) || ispolar(sp)) && return 0.0
+    width = maximum(PlotsBase.twins(sp)) do s
+        axis = s[:yaxis]
+        axis[:mirror] && axis[:showaxis] || return 0mm
+        return PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)
+    end
+    return width / px / sp.plt[:size][1]
 end
 
 function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
@@ -375,8 +389,14 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :mirror => framestyle ≡ :box,
         :showticklabels => axis[:showaxis],
     )
-    # plotly puts an x guide further out than the padding reaches, onto the subplot below
-    if letter ≡ :x && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
+    # plotly puts a guide further out than the padding reaches, onto the subplot below an x guide,
+    # or what is beside a y guide: a plot label, a colorbar or an outer legend
+    crowded = letter ≡ :x || if axis[:mirror]
+        any(s -> hascolorbar(s) || plotly_outer_right_legend(s), PlotsBase.twins(sp))
+    else
+        !isempty(sp.plt[:plot_ylabel])
+    end
+    if crowded && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
         ax[:title] = KW(:text => ax[:title], :standoff => 2)
     end
     # plotly's own width is 1, which is only spelled out to scale it
@@ -734,6 +754,15 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
     # the positions are on the paper, so put the legend in the plot area of its subplot
     (x0, x1), (y0, y1) = plotly_domain(sp)
     x, y = legend_position.coords
+    paper_x = x0 + x * (x1 - x0)
+    # an outer legend on the right goes beyond the axis and the colorbar there
+    if plotly_outer_right_legend(sp)
+        if (axis_width = plotly_right_axis_width(sp)) > 0
+            paper_x = max(paper_x, x1 + axis_width + 5 / sp.plt[:size][1])
+        end
+        # the colorbar has the quarter of the plot area which `plotly_domain` leaves
+        any(hascolorbar, PlotsBase.twins(sp)) && (paper_x = x1 + (x1 - x0) / 3 + axis_width)
+    end
     return plotattributes_out[name] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
@@ -743,7 +772,7 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
         :yanchor => legend_position.yanchor,
         :font => plotly_font(legendfont(sp); scale = get_category_scaling(sp, :fonts)),
         :tracegroupgap => 0,
-        :x => x0 + x * (x1 - x0),
+        :x => paper_x,
         :y => y0 + y * (y1 - y0),
         :title => KW(
             :text => sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title]),
@@ -1210,7 +1239,7 @@ function plotly_colorbar(sp::Subplot, scale::Symbol = :identity)
         ),
         :y => Statistics.mean(y_domain),
         :len => diff(y_domain)[1],
-        :x => x_domain[2],
+        :x => x_domain[2] + plotly_right_axis_width(sp),
         :tickfont => plotly_font(colorbartickfont(sp); scale = fonts),
         :tickangle => -sp[:colorbar_tick_font_rotation],
     )
