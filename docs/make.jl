@@ -337,6 +337,21 @@ function generate_supported_markdown(; default_backends)
     end
 end
 
+# the page of a GR gallery example, seen from an attribute page
+function gallery_url(i)
+    page = "gallery/gr/generated$(get(ENV, "PLOTDOCS_SUFFIX", ""))/gr-$(PlotsBase.ref_name(i))"
+    return Base.get_bool_env("CI", false) ? "../../$page/" : "../$page.html"
+end
+
+function example_markdown(attribute, gallery)
+    code = get(PlotsBase._arg_examples, attribute, nothing)
+    code ≡ nothing || return " Example: `$code`"
+    pages = get(gallery, attribute, Int[])
+    isempty(pages) && return ""
+    links = ("[$(PlotsBase._examples[i].header)]($(gallery_url(i)))" for i in first(pages, 3))
+    return " Examples: $(join(links, ", "))"
+end
+
 function make_attr_df(ktype::Symbol, defs::KW)
     n = length(defs)
     df = DataFrames.DataFrame(
@@ -346,6 +361,7 @@ function make_attr_df(ktype::Symbol, defs::KW)
         Type = fill("", n),
         Description = fill("", n),
     )
+    gallery = PlotsBase._gallery_examples()
     for (i, (k, def)) in enumerate(defs)
         type, desc = get(PlotsBase._arg_desc, k, (Any, ""))
 
@@ -354,7 +370,7 @@ function make_attr_df(ktype::Symbol, defs::KW)
         df.Aliases[i] = join(aliases, ", ")
         df.Default[i] = show_default(def)
         df.Type[i] = string(type)
-        df.Description[i] = string(desc)
+        df.Description[i] = string(desc, example_markdown(k, gallery))
     end
     sort!(df, [:Attribute])
     return df

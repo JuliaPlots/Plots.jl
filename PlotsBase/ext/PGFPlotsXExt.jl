@@ -291,7 +291,7 @@ function pgfx_preamble(pgfx_plot::Plot{PGFPlotsXBackend})
     return preamble
 end
 
-PlotsBase.Colorbars.colors_surface_by_fill_z(::PGFPlotsXBackend, zsize, wsize) = wsize == zsize
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PGFPlotsXBackend, zsize, wsize) = wsize == zsize  # COV_EXCL_LINE
 
 function surface_to_vecs(x::AVec, y::AVec, s::Union{AMat, Surface})
     a = Array(s)

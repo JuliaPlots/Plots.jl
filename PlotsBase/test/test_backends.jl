@@ -583,6 +583,23 @@ end
     end
 end
 
+@testset "GR allocates little for each heatmap cell" begin
+    with(:gr) do
+        draw(pl) = show(devnull, MIME("image/png"), pl)
+        # allocations per cell added from 50x50 to 100x100 cells
+        function per_cell(x)
+            a, b = map((50, 100)) do n
+                pl = heatmap(x(n), 1:n, rand(n, n))
+                draw(pl)
+                @allocations draw(pl)
+            end
+            return (b - a) / (100^2 - 50^2)
+        end
+        @test per_cell(n -> 1:n) < 6  # `PlotUtils` makes 2 per cell
+        @test per_cell(n -> (1:n) .^ 2) < 2
+    end
+end
+
 @testset "PythonPlot draws no contour line where the data is flat at its minimum" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         # the number of points of the line of each level
@@ -1093,6 +1110,44 @@ end
         @test png_data(4:-1:1, 3:-1:1, z) == png_data(1:4, 1:3, [6 5 4; 3 2 1])
         days = Date(2020, 1, 1):Day(1):Date(2020, 1, 3)
         @test png_data(reverse(days), 1:2, z) == png_data(days, 1:2, [3 2 1; 6 5 4])
+    end
+end
+
+@testset "GR takes a font family with the extension of its file (#5749)" begin
+    with(:gr) do
+        font = joinpath(GR.GRPreferences.grdir[], "fonts", "DejaVuSans.ttf")
+        show(devnull, MIME("image/png"), plot(1:2; title = "a", titlefontfamily = font))
+        @test Base.get_extension(PlotsBase, :GRExt).gr_font_family[lowercase(font)] > 0
+    end
+end
+
+@testset "GR keeps an evenly spaced heatmap in place on flipped axes" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        # the first and last column and row of the pixels of the one red cell
+        function red_box(x, y, z; kw...)
+            png(heatmap(x, y, z; color = cgrad([:blue, :red]), clims = (0, 1), colorbar = false, kw...), fn)
+            cells = findall(c -> red(c) > 0.8 && blue(c) < 0.2, FileIO.load(fn))
+            return [extrema(c -> c[2], cells)..., extrema(c -> c[1], cells)...]
+        end
+        z = zeros(4, 4)
+        z[2, 1] = 1
+        near(a, b) = all(abs.(a .- b) .<= 2)
+        # a flipped axis looks as the mirrored data does on an axis which is not
+        lims = (; xlims = (0, 8), ylims = (0, 8))
+        @test near(red_box(4:7, 1:4, z; lims..., xflip = true), red_box(1:4, 1:4, reverse(z; dims = 2); lims...))
+        @test near(red_box(1:4, 4:7, z; lims..., yflip = true), red_box(1:4, 1:4, reverse(z; dims = 1); lims...))
+        # GR moves the image itself with a log axis
+        lims = (; xlims = (0.5, 20), ylims = (-1, 9), xscale = :log10)
+        @test near(
+            red_box(1:5, 0.5:4.5, z; lims..., xflip = true),
+            red_box(10 ./ reverse(1:5), 0.5:4.5, reverse(z; dims = 2); lims...),
+        )
+        # as it does an image, in the columns of the same cells
+        img = map(v -> v == 1 ? RGB(1.0, 0, 0) : RGB(0.0, 0, 1), z)
+        png(plot(4:7, 1:4, img; lims..., xflip = true), fn)
+        columns = extrema(c -> c[2], findall(c -> red(c) > 0.8 && blue(c) < 0.2, FileIO.load(fn)))
+        @test near(columns, red_box(3.5:7.5, 0.5:4.5, z; lims..., xflip = true)[1:2])
     end
 end
 

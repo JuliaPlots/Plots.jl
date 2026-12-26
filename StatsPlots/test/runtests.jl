@@ -633,6 +633,45 @@ end
     end
 end
 
+@testset "ecdf against a distribution" begin
+    with(:gr) do
+        x = rand(StableRNG(1337), 40)
+        # band, CDF and ECDF, with one legend entry
+        pl = @test_logs ecdfplot(x, Uniform())
+        band, ref, data = pl[1].series_list
+        @test data[:x] == ecdfplot(x)[1][1][:x] && data[:y] == ecdfplot(x)[1][1][:y]
+        @test ref[:y] == clamp.(ref[:x], 0, 1)
+        @test band[:y] == quantile.(Binomial.(40, ref[:y]), 0.025) ./ 40
+        @test band[:fillrange] == quantile.(Binomial.(40, ref[:y]), 0.975) ./ 40
+        @test count(series -> series[:primary], pl[1].series_list) == 1
+
+        # the difference reaches its largest value on both sides of the jumps
+        for d in (Uniform(), Normal(), Poisson(3))
+            s = d isa Poisson ? rand(StableRNG(1), d, 40) : x
+            diff = @test_logs ecdfplot(s, d; difference = true, band = false)
+            @test length(diff[1].series_list) == 2
+            left(t) = d isa Poisson ? cdf(d, t) - pdf(d, t) : cdf(d, t)
+            ks = maximum(max(abs(count(≤(t), s) / 40 - cdf(d, t)), abs(count(<(t), s) / 40 - left(t))) for t in [s; 0:20])
+            @test maximum(abs, diff[1][end][:y]) ≈ ks
+        end
+
+        # the range follows the data, not the whole support
+        d = Binomial(1000, 0.01)
+        @test maximum(ecdfplot(rand(StableRNG(1), d, 40), d)[1][1][:x]) < 50
+
+        # a band per group, from its own size
+        pl = ecdfplot(x, Uniform(); group = [fill("a", 10); fill("b", 30)], difference = true)
+        @test [maximum(pl[1][i][:fillrange]) for i in (1, 4)] ≈
+            [maximum(quantile.(Binomial.(n, pl[1][i][:x]), 0.975) ./ n .- pl[1][i][:x]) for (i, n) in ((1, 10), (4, 30))]
+        @test ecdfplot(StatsBase.ecdf(x), Uniform())[1][3][:y] == data[:y]
+
+        @test_throws ArgumentError ecdfplot(x; difference = true)
+        @test_throws ArgumentError ecdfplot(x, Uniform(); band = 95)
+        @test_throws ArgumentError ecdfplot(x, Uniform(); weights = x)
+        @test_throws ArgumentError ecdfplot(StatsBase.ecdf(x; weights = x), Uniform())
+    end
+end
+
 @testset "corrplot / cornerplot point colors" begin
     M = randn(StableRNG(1), 90, 3)
     g = repeat(["a", "b", "c"], 30)
@@ -691,6 +730,36 @@ end
         # a tuple is the `bandwidth` of the 2D densities, so the edges keep their own
         pl = cornerplot(m; density = true, seriestype = :density, bandwidth = (0.5, 0.5))
         @test pl[1][1][:y] ≈ curve(m[:, 1])
+    end
+end
+
+@testset "`cornerplot` with `diagonal` and `upper`" begin
+    M = randn(StableRNG(1), 200, 3)
+    types(sp) = first(sp.series_list)[:seriestype]
+    with(:gr) do
+        pl = cornerplot(M; diagonal = true, seriestype = :density, upper = :scatter, label = ["a", "b", "c"])
+        @test length(pl.subplots) == 9
+        @test types.(pl.subplots[[1, 2, 4, 5]]) == [:shape, :scatter, :contour, :shape]
+        @test pl[2][1][:x] == M[:, 2] && pl[2][1][:y] == M[:, 1]
+        # the histograms keep their own counts, the pairs of a row share the values
+        @test ylims(pl[4]) == ylims(pl[6]) != ylims(pl[5])
+        @test xlims(pl[2]) == xlims(pl[5]) == xlims(pl[8])
+        @test [sp[:xaxis][:guide] for sp in pl.subplots[7:9]] == ["a", "b", "c"]
+
+        pl = cornerplot(M; diagonal = true, compact = true, upper = :histogram2d)
+        @test types.(pl.subplots) == [:shape, :scatter, :shape, :scatter, :scatter, :shape]
+        @test ylims(pl[4]) == ylims(pl[5]) != ylims(pl[6])
+
+        # the quantile lines keep the axis of the last diagonal panel
+        for compact in (false, true)
+            pl = cornerplot(M; diagonal = true, compact, quantiles = 3, label = ["a", "b", "c"])
+            axis = pl.subplots[end][:xaxis]
+            @test axis[:guide] == "c" && axis[:formatter] ≡ :auto
+        end
+
+        # `upper` works with the histograms along the edges too
+        pl = cornerplot(M[:, 1:2]; upper = :histogram2d)
+        @test types(pl[4]) == :heatmap && types(pl[6]) == :scatter
     end
 end
 

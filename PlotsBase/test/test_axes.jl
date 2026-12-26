@@ -564,6 +564,27 @@ end
     end
 end
 
+@testset "an aspect ratio keeps linked axes together (#1407)" begin
+    # `spy` gives its limits and an aspect ratio, the line lies inside them
+    spyline(; kw...) = plot(spy(rand(10, 10)), plot(2:6); kw...)
+    with(:gr) do
+        pl = spyline(; link = :x, layout = (2, 1))
+        @test xlims(pl, 1) == xlims(pl, 2)
+        pl = spyline(; link = :y, layout = (1, 2))
+        @test ylims(pl, 1) == ylims(pl, 2)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function boxes(pl)
+            PlotsBase.prepare_output(pl)
+            return [PythonPlot.pyconvert(Vector{Float64}, sp.o.get_position(original = false).bounds) for sp in pl.subplots]
+        end
+        a, b = boxes(spyline(; link = :x, layout = (2, 1)))
+        @test a[[1, 3]] ≈ b[[1, 3]]
+        a, b = boxes(plot(plot(2:6), spy(rand(10, 10)); link = :y, layout = (1, 2)))
+        @test a[[2, 4]] ≈ b[[2, 4]]
+    end
+end
+
 @testset "linked axes line up (#1912, #1990)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
