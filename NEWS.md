@@ -211,6 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- An `aspect_ratio` no longer widens a log axis to zero or below, where GR drew it as linear, PlotlyJS threw a
+  `DomainError`, PGFPlotsX wrote a `NaN` limit and PythonPlot drew a blank plot the second time
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
