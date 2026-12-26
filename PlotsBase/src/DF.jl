@@ -200,7 +200,9 @@ const OTHER_AXES = (
 function shows_arguments(f, kwargs)
     st = f isa Function ? Symbol(rstrip(string(nameof(f)), '!')) : :path
     for (k, v) in pairs(kwargs)
-        get(Commons._keyAliases, k, k) ≡ :seriestype && (st = v)
+        get(Commons._keyAliases, k, k) ≡ :seriestype || continue
+        v ≡ :density && return false  # of the second argument, unlike that of the two-argument `density`
+        st = v
     end
     return get(Commons._typeAliases, st, st) ∉ OTHER_AXES
 end
