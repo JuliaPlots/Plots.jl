@@ -512,6 +512,8 @@
 - GR backend: `yflip = true` puts the upper radial limit of a polar plot at its center, where it was ignored
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
+- PGFPlotsX backend: an outer legend on the right has room of its own, where it covered or was cut off by the next
+  subplot of a layout
 - PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
   `colorbar`, and takes `colorbar_width` and `colorbar_height`, where it was at one place in the figure, over other
   subplots and the colorbars of other polar plots
