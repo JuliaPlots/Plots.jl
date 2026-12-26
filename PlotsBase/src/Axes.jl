@@ -692,14 +692,8 @@ function Commons.get_ticks(
         dvals = axis[:discrete_values]
         ticks = _transform_ticks(axis[:ticks], axis)
         axis.plotattributes[:optimized_ticks] =
-        if (
-                axis[:letter] ≡ :x &&
-                    ticks isa Symbol &&
-                    ticks ≢ :none &&
-                    !isempty(dvals) &&
-                    ispolar(sp)
-            )
-            collect(0:(π / 4):(7π / 4)), string.(0:45:315)
+        if axis[:letter] ≡ :x && ispolar(sp) && _has_ticks(ticks)
+            PlotsBase.polar_angle_ticks(ticks, formatter)
         else
             cvals = axis[:continuous_values]
             # NOTE: unexpanded, see `expand_limits_to_ticks`

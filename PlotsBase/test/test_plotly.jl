@@ -46,6 +46,49 @@ Sys.isunix() && with(:plotly) do
         @test get(anns["shared time"], :textangle, 0) == 0 && anns["shared value"][:textangle] == -90
     end
 
+    @testset "Outer legends have room of their own" begin
+        layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        lines(pos; kw...) = plot([1:5, 5:-1:1]; label = ["alpha" "beta"], legend = pos, kw...)
+
+        l = layout(lines(:outertop; title = "title"))
+        legend, title = l[:legend], only(l[:annotations])
+        @test legend[:yanchor] == "top"
+        # two entries are about 49 pixels high
+        @test legend[:y] < title[:y] - 14 / 400
+        @test l[:yaxis][:domain][2] < legend[:y] - 49 / 400
+
+        l = layout(lines(:outerbottom; xlabel = "x"))
+        @test l[:legend][:yanchor] == "bottom"
+        @test l[:yaxis][:domain][1] > l[:legend][:y] + (49 + 30) / 400
+
+        # beside the plot area, and short of the next subplot
+        l = layout(plot(lines(:outerright), plot(1:5; ylabel = "y"); layout = 2))
+        @test l[:yaxis2][:title][:standoff] == 2
+        @test l[:legend][:xanchor] == "right"
+        @test l[:legend][:x] < l[:xaxis2][:domain][1]
+        @test l[:xaxis1][:domain][2] < l[:legend][:x] - 73 / 600
+
+        l = layout(plot(plot(1:5), lines(:outerleft; ylabel = "y"); layout = 2))
+        @test l[:legend2][:xanchor] == "left"
+        @test l[:legend2][:x] > l[:xaxis1][:domain][2]
+        @test l[:xaxis2][:domain][1] > l[:legend2][:x] + 73 / 600
+        @test l[:yaxis2][:title][:standoff] == 2
+
+        # beyond the right axis of a twin, which shares the legend
+        pl = plot(1:5; label = "a", legend = :outerright)
+        plot!(twinx(pl), 10:10:50; label = "b", ylabel = "right")
+        l = layout(pl)
+        @test l[:xaxis1][:domain][2] < l[:legend][:x] - (60 + 30) / 600
+
+        # no room without labelled series
+        @test layout(plot(1:5; label = "", legend = :outerright))[:xaxis][:domain] ==
+            layout(plot(1:5; legend = false))[:xaxis][:domain]
+        # a long list leaves half of the figure to the plot area
+        l = layout(plot(rand(3, 30); label = permutedims(string.(1:30)), legend = :outertop))
+        bottom, top = l[:yaxis][:domain]
+        @test top - bottom > 0.4
+    end
+
     @testset "Guides, colorbars and outer legends keep clear of each other" begin
         layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
         # a y guide stays by its tick labels, away from the plot y label
@@ -295,12 +338,11 @@ Sys.isunix() && with(:plotly) do
             pl = plot(1:2; label = "a", legend = pos)
             PlotsBase.prepare_output(pl)
             leg = PlotsBase.plotly_layout(pl)[:legend]
-            (x0, x1), _ = PlotsBase.Plotly.plotly_domain(pl[1])
-            @test leg[:xanchor] in ("left", "center", "right") && leg[:yanchor] in ("top", "middle", "bottom")
-            @test leg[:xanchor] == (leg[:x] > x1 ? "left" : leg[:x] < x0 ? "right" : "center")
+            (x0, x1), (y0, y1) = PlotsBase.Plotly.plotly_domain(pl[1])
+            @test leg[:x] < x0 || leg[:x] > x1 || leg[:y] < y0 || leg[:y] > y1
         end
         # a legend placed by its angle
-        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "left"
+        @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = (0, :outer)))[:legend][:xanchor] == "right"
         @test PlotsBase.plotly_layout(plot(1:2; label = "a", legend = 180))[:legend][:xanchor] == "left"
     end
 
@@ -795,5 +837,21 @@ Sys.isunix() && with(:plotly) do
 
         s, l = dicts(; scaling = (markers = 2,))
         @test s[2][:marker][:size] == 2series[2][:marker][:size] && l == layout
+    end
+end
+
+@testset "Plotly fills shapes and paths on polar plots" begin
+    with(:plotly) do
+        traces(args...; kw...) = PlotsBase.plotly_series(plot(args...; proj = :polar, fillcolor = :viridis, clims = (0, 3), kw...))
+        fills(t) = filter(d -> haskey(d, :fill), t)
+        color = [PlotsBase.rgba_string(cgrad(:viridis)[2 / 3])]
+
+        t = fills(traces(Shape([0, 1, 1], [0, 0.5, 1]); fill_z = 2))
+        @test [d[:fill] for d in t] == ["toself"] && [d[:fillcolor] for d in t] == color
+
+        # the outline goes back through the fill range
+        t = fills(traces([0, 1, 2], [1, 1, 1]; fill = 0, fill_z = 2))
+        @test [d[:fill] for d in t] == ["toself"] && [d[:fillcolor] for d in t] == color
+        @test t[1][:r] == [0, 0, 0, 1, 1, 1]
     end
 end
