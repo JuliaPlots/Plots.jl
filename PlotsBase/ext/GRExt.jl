@@ -865,7 +865,8 @@ function gr_set_font(
     GR.setcharheight(gr_point_mult(s) * f.pointsize)
     GR.setcharup(sincosd(-rotation)...)
     if !haskey(gr_font_family, family)
-        gr_font_family[family] = GR.loadfont(string(f.family, ".ttf"))
+        file = endswith(family, r"\.(ttf|ttc|otf)") ? f.family : string(f.family, ".ttf")
+        gr_font_family[family] = GR.loadfont(file)
     end
     if haskey(gr_font_family, family)
         id = gr_font_family[family]
