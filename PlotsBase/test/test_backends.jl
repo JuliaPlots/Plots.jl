@@ -1600,6 +1600,15 @@ end
             @test allunique(images)
             @test first(images) == png_(st(z; colorbar = side))
         end
+        # the border follows the pointed ends
+        border(; kw...) = begin
+            pl = heatmap(z; colorbar_border_width = 2, colorbar_border_color = :red, kw...)
+            m = match(r"stroke:#ff0000[^>]*points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))
+            length(split(m[1]))
+        end
+        for colorbar in (:right, :top)
+            @test [border(; colorbar, colorbar_extend = e) for e in (:neither, :min, :max, :both)] == [5, 6, 6, 7]
+        end
         # lines have no end colors
         @test png_(contour(z; colorbar_extend = :both)) == png_(contour(z))
         @test_throws ArgumentError png_(heatmap(z; colorbar_extend = :up))
