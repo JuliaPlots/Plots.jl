@@ -271,7 +271,7 @@ end
 @testset "PythonPlot cuts the cells of a polar heatmap at its radial limits" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         θ, z = range(0, 1.75π, 8), reshape(1:32, 4, 8)
-        for (r, kw, lims) in ((1:4, (ylims = (1, 3),), (1, 3)), (1:4, (ylims = (1, 3), yflip = true), (1, 3)), (0:3, (;), (0, 3.5)))
+        for (r, kw, lims) in ((1:4, (ylims = (1, 3),), (1, 3)), (1:4, (ylims = (1, 3), yflip = true), (1, 3)), (0:3, (;), (0, 3.5)), (1:4, (ylims = (1.2, 3), interpolate = true), (1.2, 3)))
             pl = heatmap(θ, r, z; proj = :polar, kw...)
             PlotsBase.prepare_output(pl)
             corners = pl[1].o.collections[0].get_coordinates()
