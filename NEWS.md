@@ -357,6 +357,8 @@
 - Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
   linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
+- GR backend: a heatmap with evenly spaced cells follows a flipped axis with limits other than its own, and an image a
+  flipped log axis, where the heatmap was not moved and the image was misplaced
 - The strip of `plot_title` grows with the lines and the font size of the title, and a top margin wider than the default
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a

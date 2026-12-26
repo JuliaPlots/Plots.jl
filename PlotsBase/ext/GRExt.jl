@@ -3322,10 +3322,7 @@ function gr_draw_uneven_image(sp, x, y, colors)
     GR.setscale(scaleop & (GR.OPTION_FLIP_X | GR.OPTION_FLIP_Y))
     xlo, xhi, ylo, yhi = fx(window[1]), fx(window[2]), fy(window[3]), fy(window[4])
     GR.setwindow(xlo, xhi, ylo, yhi)
-    # nor does it move an image on a flipped axis, which is placed by hand as in `gr_draw_image`
-    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - last(x), xlo + xhi - first(x)) : (first(x), last(x))
-    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - first(y), ylo + yhi - last(y)) : (last(y), first(y))
-    GR.drawimage(x1, x2, y1, y2, size(colors)..., gr_color.(colors))
+    gr_drawimage(first(x), last(x), last(y), first(y), size(colors)..., gr_color.(colors))
     GR.setwindow(window...)
     GR.setscale(scaleop)
     return nothing
@@ -3376,7 +3373,7 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
         # broadcast, as a loop over the untyped `_z` and `colors` allocates for each cell
         colors .= ifelse.(isnan.(_z), set_RGBA_alpha.(0, colors), colors)
         if uniform
-            GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
+            gr_drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
         else
             gr_draw_uneven_image(sp, x, y, colors)
         end
@@ -3422,16 +3419,26 @@ function gr_draw_heatmap(series, x, y, z, clims, alpha)
     return nothing
 end
 
+# GR.drawimage mirrors the pixels on a flipped axis, but moves the image only with a log axis, else it is placed by hand
+function gr_drawimage(x1, x2, y1, y2, w, h, colors)
+    scaleop = Int(GR.inqscale())
+    if scaleop & (GR.OPTION_X_LOG | GR.OPTION_Y_LOG) == 0
+        xlo, xhi, ylo, yhi = GR.inqwindow()
+        if scaleop & GR.OPTION_FLIP_X != 0
+            x1, x2 = xlo + xhi - x2, xlo + xhi - x1
+        end
+        if scaleop & GR.OPTION_FLIP_Y != 0
+            y1, y2 = ylo + yhi - y2, ylo + yhi - y1
+        end
+    end
+    GR.drawimage(x1, x2, y1, y2, w, h, colors)
+    return nothing
+end
+
 function gr_draw_image(series, x, y, z, clims)
     x_min, x_max = ignorenan_extrema(x)
     y_min, y_max = ignorenan_extrema(y)
-    # GR.drawimage mirrors the pixels on a flipped x axis, but does not move the image, so it is placed by hand
-    sp = series[:subplot]
-    xlo, xhi, ylo, yhi = gr_xy_axislims(sp)
-    x1, x2 = sp[:xaxis][:flip] ? (xlo + xhi - x_max, xlo + xhi - x_min) : (x_min, x_max)
-    y1, y2 = sp[:yaxis][:flip] ? (ylo + yhi - y_min, ylo + yhi - y_max) : (y_max, y_min)
-    colors = gr_color.(z)
-    GR.drawimage(x1, x2, y1, y2, size(z)..., colors)
+    gr_drawimage(x_min, x_max, y_max, y_min, size(z)..., gr_color.(z))
     return nothing
 end
 

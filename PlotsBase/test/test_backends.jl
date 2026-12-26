@@ -1113,6 +1113,36 @@ end
     end
 end
 
+@testset "GR keeps an evenly spaced heatmap in place on flipped axes" begin
+    with(:gr) do
+        fn = tempname() * ".png"
+        # the first and last column and row of the pixels of the one red cell
+        function red_box(x, y, z; kw...)
+            png(heatmap(x, y, z; color = cgrad([:blue, :red]), clims = (0, 1), colorbar = false, kw...), fn)
+            cells = findall(c -> red(c) > 0.8 && blue(c) < 0.2, FileIO.load(fn))
+            return [extrema(c -> c[2], cells)..., extrema(c -> c[1], cells)...]
+        end
+        z = zeros(4, 4)
+        z[2, 1] = 1
+        near(a, b) = all(abs.(a .- b) .<= 2)
+        # a flipped axis looks as the mirrored data does on an axis which is not
+        lims = (; xlims = (0, 8), ylims = (0, 8))
+        @test near(red_box(4:7, 1:4, z; lims..., xflip = true), red_box(1:4, 1:4, reverse(z; dims = 2); lims...))
+        @test near(red_box(1:4, 4:7, z; lims..., yflip = true), red_box(1:4, 1:4, reverse(z; dims = 1); lims...))
+        # GR moves the image itself with a log axis
+        lims = (; xlims = (0.5, 20), ylims = (-1, 9), xscale = :log10)
+        @test near(
+            red_box(1:5, 0.5:4.5, z; lims..., xflip = true),
+            red_box(10 ./ reverse(1:5), 0.5:4.5, reverse(z; dims = 2); lims...),
+        )
+        # as it does an image, in the columns of the same cells
+        img = map(v -> v == 1 ? RGB(1.0, 0, 0) : RGB(0.0, 0, 1), z)
+        png(plot(4:7, 1:4, img; lims..., xflip = true), fn)
+        columns = extrema(c -> c[2], findall(c -> red(c) > 0.8 && blue(c) < 0.2, FileIO.load(fn)))
+        @test near(columns, red_box(3.5:7.5, 0.5:4.5, z; lims..., xflip = true)[1:2])
+    end
+end
+
 @testset "GR keeps the dashes of a thick dashed line in its legend key (#4892)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), plot(1:10; ls = :dash, lw = 5, label = "a"))
