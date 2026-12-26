@@ -172,22 +172,22 @@ with(:pgfplotsx) do
             return PlotsBase.rightpad(pl[1]) / PlotsBase.px
         end
         for legend in (:outerright, :outertopright, :outerbottomright, (1.05, 0.5), (0, :outer))
-            # a long label gets half of the subplot, the rest is left to the axis
-            @test room(; legend) ≈ 150
+            # a long label gets a third of the subplot, the rest is left to the axis
+            @test room(; legend) ≈ 100
         end
         for legend in (:topright, :outerleft, (180, :outer), (45, :inner))
             @test room(; legend) == 0
         end
-        @test 40 < room(; legend = :outerright, label = "data") < 80
+        @test 20 < room(; legend = :outerright, label = "data") < 50
         @test room(; legend = :outerright, label = "") == 0
         # the axis keeps a part of a small subplot
-        @test room(; legend = :outerright, size = (300, 200)) ≈ 75
+        @test room(; legend = :outerright, size = (300, 200)) ≈ 50
         # also in columns of other widths, where pgfplots would fail on a negative one
         for layout in (@layout([a; b c d]), @layout([a{0.2w} b]), @layout([[a b c] d; e f]))
             pl = plot(rand(10, 6); layout, legend = :outerright, label = "a very long legend label here")
             tex = sprint(show, MIME("application/x-tex"), pl)
             widths = [parse(Float64, m[1]) for m in eachmatch(r" width=\{(-?[\d.]+)mm\}", tex)]
-            @test length(widths) == length(pl.subplots) && all(≥(20), widths)
+            @test length(widths) == length(pl.subplots) && all(≥(30), widths)
         end
     end
 

@@ -466,7 +466,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
             # pgfplots fails on a narrow axis, which the room of a legend, here or in another subplot, can leave
-            any(s -> rightpad(s) > 0mm, plt.subplots) && (axis_w = max(axis_w, 20mm))
+            any(s -> rightpad(s) > 0mm, plt.subplots) && (axis_w = max(axis_w, 30mm))
             PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
@@ -2053,14 +2053,15 @@ function pgfx_outer_right_legend_room(sp)
     title = sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title])
     chars = max(length(title), maximum(length, labels))
     columns = (n = sp[:legend_column]) < 0 ? length(labels) : min(n, length(labels))
-    room = columns * (0.55 * chars * sp[:legend_font_size] * pgfx_scaling(sp, :fonts) * pt + 10mm)
+    # less 8mm, as pgfplots leaves more of an axis to its tick labels than they take
+    room = columns * (0.55 * chars * sp[:legend_font_size] * pgfx_scaling(sp, :fonts) * pt + 10mm) - 8mm
     # about the width of the subplot, which is not laid out yet
     width, layout = sp.plt[:size][1] * px, (PlotsBase.istwin(sp) ? sp.parent : sp).parent
     while layout isa PlotsBase.GridLayout
         width, layout = width / size(layout.grid, 2), layout.parent
     end
-    # half is left to the axis and its tick labels, even if a long legend then overlaps
-    return min(room, width / 2)
+    # about half is left to the axis and its tick labels, even if a long legend then overlaps
+    return min(room, width / 3)
 end
 
 PlotsBase._create_backend_figure(plt::Plot{PGFPlotsXBackend}) = plt.o = PGFPlotsXPlot()
