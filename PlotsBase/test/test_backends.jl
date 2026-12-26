@@ -1777,11 +1777,12 @@ end
         @test colors(; clims = (0, 40), c = :inferno)[:, 1] ≈ expected(faces ./ 40) atol = 0.01
         @test colors(; clims = (1, 100), colorbar_scale = :log10, c = :inferno)[:, 1] ≈
             expected(log10.(faces) ./ 2) atol = 0.01
-        @test all(==(1), colors(; fill_z = -w, clims = (1, 100), colorbar_scale = :log10)[:, 4])
+        @test all(==(0), colors(; fill_z = -w, clims = (1, 100), colorbar_scale = :log10)[:, 4])
         @test all(≈(0.5), colors(; fillalpha = 0.5)[:, 4])
         holed = copy(w)
         holed[1, 1] = NaN
         @test sort(colors(; fill_z = holed)[:, 4]) == [0; ones(5)]
+        @test sort(colors(; fill_z = holed, fillalpha = 0.5)[:, 4]) == [0; fill(0.5, 5)]
     end
 end
 

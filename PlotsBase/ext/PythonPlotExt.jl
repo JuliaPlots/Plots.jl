@@ -279,11 +279,7 @@ function _py_facecolors(series::Series, zsize, clims)
     # a value for each point colors a face by the mean of its corners, as GR does
     size(w) == zsize &&
         (w = (w[1:(end - 1), 1:(end - 1)] .+ w[2:end, 1:(end - 1)] .+ w[1:(end - 1), 2:end] .+ w[2:end, 2:end]) ./ 4)
-    norm = mpl.colors.Normalize
-    if series[:subplot][:colorbar_scale] ∈ _log_scales
-        # `LogNorm` would leave out the values below zero, which GR gives the lowest color
-        norm, w = mpl.colors.LogNorm, max.(w, first(clims))
-    end
+    norm = series[:subplot][:colorbar_scale] ∈ _log_scales ? mpl.colors.LogNorm : mpl.colors.Normalize
     return _py_surfacecolormap(series)(norm(vmin = first(clims), vmax = last(clims))(numpy.asarray(float.(w))))
 end
 
