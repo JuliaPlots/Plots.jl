@@ -211,6 +211,7 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR backend: a polar plot with a log radius places it by its log, where it drew the radius linearly under log labels
 - A polar plot with a log radius, as `yscale = :log10`, has its radial axis start at the data, where it started at 0,
   labeled `10^{-∞}`. PGFPlotsX draws it, where LaTeX failed with a PGF Math error
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as

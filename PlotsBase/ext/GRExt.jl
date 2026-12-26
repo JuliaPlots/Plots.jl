@@ -586,6 +586,10 @@ gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, seri
 # the angle at which a polar subplot draws `θ`, counterclockwise from the right
 gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
 
+# radii are placed by their log on a log axis, which has no place for 0 and below
+gr_polar_scale(scale) =
+    scale ∈ _log_scales ? v -> v > 0 ? RecipesPipeline.scale_func(scale)(v) : NaN : identity
+
 # GR applies a clip region only when clipping is switched on
 function gr_set_clip_region(region)
     GR.setclip(0)
@@ -595,13 +599,14 @@ end
 
 # as on PythonPlot, a negative radius turns the point around, and one below the lower limit becomes `below`, so that
 # it is left out, or lies at the center with `below` set to that limit
-function gr_convert_to_polar(θ, r, lims, below = NaN)
+function gr_convert_to_polar(θ, r, lims, below = NaN; scale = :identity)
     rmin = first(lims)
     if rmin ≥ 0
         θ = @. ifelse(r < 0, θ + π, θ)
         r = abs.(r)
     end
-    return PlotsBase.convert_to_polar(θ, ifelse.(r .< rmin, below, r), lims)
+    f = gr_polar_scale(scale)
+    return PlotsBase.convert_to_polar(θ, f.(ifelse.(r .< rmin, below, r)), f.(lims))
 end
 
 function gr_polar_angle_ticks(sp)
@@ -652,6 +657,8 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     sinf = sind.(a)
     cosf = cosd.(a)
     rtick_values, rtick_labels = get_ticks(sp, yaxis, update = false)
+    f = gr_polar_scale(yaxis[:scale])
+    rmin, rmax, rtick_values = f(rmin), f(rmax), f.(rtick_values)
 
     color(axis) = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
 
@@ -1813,7 +1820,8 @@ function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
             x, y, val = locate_annotation(sp, ann...)
             # a position given relative to the limits is left as it is
             if ispolar(sp) && length(ann) == 3
-                x, y = PlotsBase.convert_to_polar(gr_polar_theta(sp, x), y, gr_y_axislims(sp))
+                x, y = gr_convert_to_polar(gr_polar_theta(sp, x), y, gr_y_axislims(sp); scale = sp[:yaxis][:scale])
+                isfinite(x) || continue
             end
             GR.wctondc(x, y)
         end
@@ -2714,12 +2722,13 @@ function gr_add_series(sp, series)
     if ispolar(sp) && z ≡ nothing
         extrema_r = gr_y_axislims(sp)
         x = gr_polar_theta(sp, x)
+        scale = sp[:yaxis][:scale]
         if frng ≢ nothing
             fills = is_2tuple(frng) ? frng : (y, frng)
-            (fx1, fy1), (fx2, fy2) = map(f -> gr_convert_to_polar(x, f, extrema_r, first(extrema_r)), fills)
+            (fx1, fy1), (fx2, fy2) = map(f -> gr_convert_to_polar(x, f, extrema_r, first(extrema_r); scale), fills)
             frng, fillx = (fy1, fy2), (fx1, fx2)
         end
-        x, y = gr_convert_to_polar(x, y, extrema_r)
+        x, y = gr_convert_to_polar(x, y, extrema_r; scale)
     end
     # cut off at the outer circle
     ispolar(sp) && z ≡ nothing && gr_set_clip_region(GR.REGION_ELLIPSE)
@@ -2971,7 +2980,8 @@ function gr_draw_shapes(series, clims)
     x, y = PlotsBase.shape_data(series)
     if ispolar(series)
         lims = gr_y_axislims(series[:subplot])
-        x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims))
+        scale = series[:subplot][:yaxis][:scale]
+        x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims); scale)
     end
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
@@ -3039,7 +3049,9 @@ function gr_draw_contour(series, x, y, z, clims)
     filled = series[:fillrange] ≢ nothing
     gr_set_transparency(filled ? get_fillalpha(series) : get_linealpha(series))
     if ispolar(series) && size(z) == (length(x), length(y))
-        x, y, z = gr_polar_contour_grid(gr_polar_theta(series[:subplot], x), y, z, gr_y_axislims(series[:subplot]))
+        sp = series[:subplot]
+        r, lims = gr_polar_scale(sp[:yaxis][:scale]), gr_y_axislims(sp)
+        x, y, z = gr_polar_contour_grid(gr_polar_theta(sp, x), r.(max.(y, minimum(lims))), z, r.(lims))
     end
     # GR contours a rectangular grid only, so the lines of another one come from Contour
     if ndims(x) == ndims(y) == 2 && length(unique(x)) * length(unique(y)) ≠ length(z)
@@ -3276,6 +3288,8 @@ function gr_draw_heatmap(series, x, y, z, clims)
         end
         if ispolar(series)
             rmin, rmax = gr_y_axislims(sp)
+            f = gr_polar_scale(sp[:yaxis][:scale])
+            y, rmin, rmax = f.(clamp.(y, rmin, rmax)), f(rmin), f(rmax)
             GR.setwindow(rmin - rmax, rmax - rmin, rmin - rmax, rmax - rmin)  # square ar
             # nonuniformpolarcellarray(θ, ρ, nx, ny, color)
             GR.nonuniformpolarcellarray(rad2deg.(gr_polar_theta(sp, x)), clamp.(y, rmin, rmax) .- rmin, w, h, rgba)
