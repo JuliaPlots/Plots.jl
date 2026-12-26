@@ -346,7 +346,11 @@ end
 # the contour lines at the height of their level, for a backend without 3d contours
 @recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
     xs, ys, zs = Float64[], Float64[], Float64[]
-    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+    # matrix `x` and `y` come wrapped like `z`, so all three are transposed alike
+    x, y, zm = map(handle_surface, (x, y, z))
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = plotattributes[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(zm), n))
+    for cl in Contour.levels(Contour.contours(x, y, zm, n))
         for line in Contour.lines(cl)
             lx, ly = Contour.coordinates(line)
             isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
@@ -1381,6 +1385,8 @@ export lens!
             isnothing(sp[:yaxis][:unit]) || (yguide --> nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
+            xflip --> sp[:xaxis][:flip]
+            yflip --> sp[:yaxis][:flip]
             # the inset has no categories of its own, it takes the labels of those it shows
             for (letter, v1, v2) in ((:x, x1, x2), (:y, y1, y2))
                 axis = sp[get_attr_symbol(letter, :axis)]

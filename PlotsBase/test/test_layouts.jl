@@ -306,6 +306,12 @@ end
     @test minpad(5mm) == (5mm, 5mm, 5mm, 5mm)
 end
 
+@testset "a margin without a unit" begin
+    for margin in (:margin, :left_margin)
+        @test_throws "`$margin` takes lengths" plot(1:3; margin => 10)
+    end
+end
+
 @testset "Negative margins" begin
     # github.com/JuliaPlots/Plots.jl/issues/2817
     mm = PlotsBase.mm
@@ -759,6 +765,18 @@ end
         )
         @test fit(legends(:outerright))[1] > 800
         @test fit(legends(:outerbottom))[2] > 400
+
+        # GR reserves a tenth of the longer side of the figure for each colorbar, which grows with the figure
+        for (layout, side) in (((3, 4), :right), ((1, 4), :right), ((3, 4), :top))
+            pl = plot([heatmap(rand(4, 4); colorbar = side) for _ in 1:prod(layout)]...; layout, size = :auto)
+            reserved = 0.1 * maximum(fit(pl)) * PlotsBase.px
+            w, h = minimum(sp -> PlotsBase.width(PlotsBase.plotarea(sp)), pl.subplots),
+                minimum(sp -> PlotsBase.height(PlotsBase.plotarea(sp)), pl.subplots)
+            side ≡ :right ? (w -= reserved) : (h -= reserved)
+            @test w > 39.9PlotsBase.mm && h > 29.9PlotsBase.mm
+        end
+        # no size fits ten of them in a row
+        @test fit(plot([heatmap(rand(4, 4)) for _ in 1:10]...; layout = (1, 10), size = :auto))[1] < 4000
 
         # a copy of one plot stays auto, unless given a size
         for size in (:auto, (800, :auto))

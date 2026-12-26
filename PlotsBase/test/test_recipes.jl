@@ -332,6 +332,7 @@ end
         @test all(PlotsBase.ylims(pl[1]) .≈ limits[2])
         leader = pl[1].series_list[2]
         @test length(pl[1].series_list) == 3
+        @test all(pl[2][a][:flip] == pl[1][a][:flip] for a in (:xaxis, :yaxis))
         # where a point is in the plot area, from its left and from its top
         function place(v, letter)
             f = PlotsBase.RecipesPipeline.scale_func(pl[1][Symbol(letter, :axis)][:scale])
@@ -418,6 +419,15 @@ end
         @test s[:seriestype] ≡ :path3d
         @test unique(filter(!isnan, s[:z])) == [0.25, 0.5]
         @test isequal(s[:line_z], s[:z])
+        # a number of levels is spread between the finite extrema, leaving a gap at `NaN`
+        s = contour3d([1 2 3; 2 3 4; 3 4 NaN]; levels = 1)[1][1]
+        @test unique(filter(!isnan, s[:z])) == [2.5]
+        @test any(isnan, s[:x])
+        # on a grid of matrices `x` and `y` each point of a line has the value of its level
+        X = [a + b / 2 for b in 0:2, a in 0:3]
+        Y = [b for b in 0:2, a in 0:3]
+        s = contour3d(X, Y, X + 10Y; levels = [5])[1][1]
+        @test !isempty(s[:x]) && s[:x] + 10s[:y] ≈ s[:z]
     end
 end
 

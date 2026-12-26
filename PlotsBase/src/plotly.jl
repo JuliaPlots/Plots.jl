@@ -1246,6 +1246,15 @@ function plotly_series(plt::Plot, series::Series)
         return KW()
     end
 
+    if st in (:surface, :mesh3d) && series[:lighting] ≢ true
+        # a dictionary is passed on to plotly
+        plotattributes_out[:lighting] = if series[:lighting] ≡ false
+            KW(:ambient => 1, :diffuse => 0, :specular => 0, :fresnel => 0)
+        else
+            series[:lighting]
+        end
+    end
+
     # add "marker"
     if hasmarker
         inds = eachindex(x)
