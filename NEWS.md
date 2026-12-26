@@ -4,9 +4,6 @@
 ## Unreleased
 
 ### Features
-- StatsPlots: `cornerplot` takes `density = true` for densities instead of the histograms, `quantiles` to mark them,
-  and `seriestype` as `:density`, `:histogram2d` or a tuple such as `(:scatter, :density)` for the panels of a pair,
-  where these panels were always scatter plots and the edges histograms (#5491, #5442)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
@@ -25,6 +22,9 @@
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)
+- StatsPlots: `cornerplot` takes `density = true` for densities instead of the histograms, `quantiles` to mark them,
+  and `seriestype` as `:density`, `:histogram2d` or a tuple such as `(:scatter, :density)` for the panels of a pair,
+  where these panels were always scatter plots and the edges histograms (#5491, #5442)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
@@ -325,6 +325,13 @@
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
   function as well, where LaTeX failed with `Missing $ inserted`
+- Plotly backend: a y guide stays by its tick labels beside `plot_ylabel` or a colorbar, and a colorbar and an outer
+  legend on the right go beyond a right y axis, such as that of `twinx`, and the legend beyond the colorbar, where
+  they were drawn over one another. A colorbar of a `twinx` subplot alone has its room next to the plot area
+- GR draws the legend key of a series with a `Shape` marker, where it threw a `MethodError`
+- GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
+  `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
+  default size, now 432 by 288, and ps files tiny (#3788)
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
@@ -337,6 +344,8 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- PythonPlot backend: a contour with a single level, as `levels = [2]`, gets a colorbar over the color limits with a
+  line at the level, where it failed with an `IndexError`
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
@@ -353,6 +362,9 @@
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
   densities at the edges took them too
+- GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
+  their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
+  filled contour stay transparent (#4940)
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,

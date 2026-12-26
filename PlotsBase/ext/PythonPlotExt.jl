@@ -1182,7 +1182,7 @@ function _py_set_axis_colors(sp, ax, a::Axis)
     return if hasproperty(ax, axis_sym)
         tickcolor =
             sp[:framestyle] ∈ (:zerolines, :grid) ?
-            _py_color(plot_color(a[:foreground_color_grid], a[:gridalpha])) :
+            _py_color(PlotsBase.grid_color(sp, a[:foreground_color_grid], a[:gridalpha])) :
             _py_color(a[:foreground_color_axis])
         ax.tick_params(
             axis = string(a[:letter]),
@@ -1273,6 +1273,9 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             slist = series_list(sp)
             cbar_series = slist[findfirst(hascolorbar, slist)]
             kw = KW()
+            # matplotlib fails on the colorbar of a single contour level, so that one spans the `clims`
+            lone_level = cbar_series[:seriestype] ≡ :contour &&
+                length(cbar_series[:serieshandle][end].levels) == 1
             handle =
             if !isempty(sp[:zaxis][:discrete_values]) &&
                     cbar_series[:seriestype] ≡ :heatmap
@@ -1282,7 +1285,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 kw[:values] = sp[:zaxis][:continuous_values]
                 kw[:boundaries] = vcat(0, kw[:values] .+ 0.5)
                 cbar_series[:serieshandle][end]
-            elseif any(
+            elseif lone_level || any(
                     cbar_series[attr] ≢ nothing for attr in (:line_z, :fill_z, :marker_z)
                 )
                 cmin, cmax = _py_clims(get_clims(sp))
@@ -1291,9 +1294,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 else
                     mpl.colors.LogNorm(vmin = cmin, vmax = cmax)
                 end
-                cmap = nothing
+                # blank behind the line of a level, as matplotlib draws it for more levels
+                cmap = lone_level ? mpl.colors.ListedColormap(PythonPlot.pylist(["none"])) : nothing
                 for func in (_py_linecolormap, _py_fillcolormap, _py_markercolormap)
-                    (cmap = func(cbar_series)) ≡ nothing || break
+                    cmap ≡ nothing || break
+                    cmap = func(cbar_series)
                 end
                 c_map = mpl.cm.ScalarMappable(; cmap, norm)
                 c_map.set_array(PythonPlot.pylist([]))
@@ -1341,6 +1346,16 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
                 # the tick labels face away from the plot area
                 fig.colorbar(handle; orientation, cax, ticklocation = string(pos), kw...)
+            end
+            if lone_level
+                cs = cbar_series[:serieshandle][end]
+                level = PythonCall.pyconvert(Float64, cs.levels[0])
+                lo, hi = _py_clims(get_clims(sp))
+                if lo ≤ level ≤ hi
+                    # not `add_lines`, which misplaces the line on a log scale
+                    mark = sp[:colorbar] in (:top, :bottom) ? cbar.ax.axvline : cbar.ax.axhline
+                    mark(level; color = cs.to_rgba(cs.cvalues, cs.alpha)[0], linewidth = cs.get_linewidths()[0])
+                end
             end
 
             cbar.set_label(
@@ -1564,12 +1579,13 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end |> pyaxis.label.set_rotation
 
             if axis[:grid] && has_major_ticks
+                c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])
                 pyaxis.grid(
                     true,
-                    color = _py_color(axis[:foreground_color_grid]),
+                    color = _py_color(c),
                     linestyle = _py_linestyle(:line, axis[:gridstyle]),
                     linewidth = _py_scale(plt, :lines, axis[:gridlinewidth]),
-                    alpha = axis[:gridalpha],
+                    alpha = alpha(c),
                 )
                 ax.set_axisbelow(true)
             else
@@ -1598,13 +1614,14 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",
-                color = _py_color(axis[:foreground_color_grid]),
+                color = _py_color(c),
                 linestyle = _py_linestyle(:line, axis[:minorgridstyle]),
                 linewidth = _py_scale(plt, :lines, axis[:minorgridlinewidth]),
-                alpha = axis[:minorgridalpha],
+                alpha = alpha(c),
             )
 
             _py_set_axis_colors(sp, ax, axis)
