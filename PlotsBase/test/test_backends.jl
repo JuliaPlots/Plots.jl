@@ -264,6 +264,30 @@ end
     end
 end
 
+@testset "PythonPlot colors fills and legend keys on a log colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        gray = cgrad([:black, :white])
+        kw = (colorbar_scale = :log10, clims = (1, 100), fillcolor = gray, label = "a")
+        red(c) = PythonPlot.pyconvert(Float64, c[0])
+        key(pl) = only(pl[1].o.get_legend().legend_handles)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+
+        pl = drawn(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 10, kw...))
+        @test red(only(pl[1].o.patches).get_facecolor()) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2, [1, 1]; fillrange = 0, fill_z = [10, 10], linecolor = :red, kw...))
+        @test red(only(pl[1][1][:serieshandle][end].get_facecolor())) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = [(1, 2, 3)], fill_z = [10], kw...))
+        @test red(only(only(pl[1][1][:serieshandle]).get_facecolor())) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2; line_z = [10, 10], linecolor = gray, kw...))
+        @test red(key(pl).get_color()) ≈ 0.5 atol = 0.01
+    end
+end
+
 @testset "PythonPlot draws the pixel marker at the size of a pixel" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = scatter(1:3; markershape = :pixel, markersize = 8)
