@@ -424,6 +424,11 @@ with(:pgfplotsx) do
         tex = sprint(show, MIME("application/x-tex"), pl)
         @test occursin("y coord trafo", tex)
         @test !occursin("ymode", tex)
+        for lims in ((-1, 100), (0, 100))
+            pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10, ylims = lims)
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            @test !occursin("Inf", tex) && !occursin("NaN", tex)
+        end
     end
 
     @testset "Drawing shapes" begin

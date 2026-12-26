@@ -1048,6 +1048,10 @@ end
     lo, hi = PlotsBase.axis_limits(pl[1], :y)
     @test lo ≈ 1
     @test hi ≈ 109.9
+    for lims in ((-1, 100), (0, 100))
+        pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10, ylims = lims)
+        @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (1, 100))
+    end
 end
 
 @testset "polar plots of categories put the angles on the ticks" begin
