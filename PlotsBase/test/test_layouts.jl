@@ -470,7 +470,10 @@ end
     pl = plot(plot(1:2), plot(1:3), plot(1:4), plot(1:5); layout = (2, 2), plot_title = "t")
     plot!(pl, 1:3; subplot = (2, 1))
     @test length(pl[3].series_list) == 2
-    @test_throws BoundsError plot!(pl, 1:3; subplot = (3, 1))
+    @test_throws "the layout is 2×2, it has no cell in row 3 and column 1" plot!(pl, 1:3; subplot = (3, 1))
+    pl = plot(layout = @layout [a; b c])
+    @test_throws "the layout is 2×1, it has no cell in row 2 and column 2" plot!(pl, 1:3; subplot = (2, 2))
+    @test_throws "no single subplot in row 2 and column 1" plot!(pl, 1:3; subplot = (2, 1))
 end
 
 @testset "Subplots keep 5% of the width of the plot when their padding takes up all of it" begin
