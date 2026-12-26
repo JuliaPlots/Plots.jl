@@ -465,6 +465,8 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             dx += lpad
             dy += tpad
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
+            # pgfplots fails on a narrow axis, which the room of a legend, here or in another subplot, can leave
+            any(s -> rightpad(s) > 0mm, plt.subplots) && (axis_w = max(axis_w, 20mm))
             PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
@@ -2052,9 +2054,12 @@ function pgfx_outer_right_legend_room(sp)
     chars = max(length(title), maximum(length, labels))
     columns = (n = sp[:legend_column]) < 0 ? length(labels) : min(n, length(labels))
     room = columns * (0.55 * chars * sp[:legend_font_size] * pgfx_scaling(sp, :fonts) * pt + 10mm)
-    # pgfplots fails on an axis which is too narrow
-    widest = sp.plt[:size][1] * px / size(sp.plt.layout.grid, 2) - 25mm
-    return clamp(room, 0mm, max(widest, 0mm))
+    # about the width of the subplot, which is not laid out yet
+    width, layout = sp.plt[:size][1] * px, (PlotsBase.istwin(sp) ? sp.parent : sp).parent
+    while layout isa PlotsBase.GridLayout
+        width, layout = width / size(layout.grid, 2), layout.parent
+    end
+    return clamp(room, 0mm, max(width - 25mm, 0mm))
 end
 
 PlotsBase._create_backend_figure(plt::Plot{PGFPlotsXBackend}) = plt.o = PGFPlotsXPlot()

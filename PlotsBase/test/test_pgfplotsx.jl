@@ -172,14 +172,21 @@ with(:pgfplotsx) do
             return PlotsBase.rightpad(pl[1])
         end
         for legend in (:outerright, :outertopright, :outerbottomright, (1.05, 0.5), (0, :outer))
-            @test room(; legend) > 40mm
+            @test room(; legend) > 40PlotsBase.mm
         end
         for legend in (:topright, :outerleft, (180, :outer), (45, :inner))
-            @test room(; legend) == 0mm
+            @test room(; legend) == 0PlotsBase.mm
         end
-        @test room(; legend = :outerright, label = "") == 0mm
+        @test room(; legend = :outerright, label = "") == 0PlotsBase.mm
         # the axis keeps a part of a small subplot
-        @test room(; legend = :outerright, size = (300, 200)) < 30mm
+        @test room(; legend = :outerright, size = (300, 200)) < 30PlotsBase.mm
+        # also in columns of other widths, where pgfplots would fail on a negative one
+        for layout in (@layout([a; b c d]), @layout([a{0.2w} b]), @layout([[a b c] d; e f]))
+            pl = plot(rand(10, 6); layout, legend = :outerright, label = "a very long legend label here")
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            widths = [parse(Float64, m[1]) for m in eachmatch(r" width=\{(-?[\d.]+)mm\}", tex)]
+            @test length(widths) == length(pl.subplots) && all(≥(20), widths)
+        end
     end
 
     @testset "Surface with NaN" begin
