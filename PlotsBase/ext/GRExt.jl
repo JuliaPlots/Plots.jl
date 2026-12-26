@@ -587,13 +587,11 @@ gr_polar_heatmap(sp) = ispolar(sp) && any(s -> s[:seriestype] ≡ :heatmap, seri
 gr_polar_theta(sp, θ) = sp[:xaxis][:flip] ? sp[:theta_offset] .- θ : θ .+ sp[:theta_offset]
 
 # radii are placed by their log on a log axis, which has no place for 0 and below
-function gr_polar_scale(scale)
-    if scale ∈ _log_scales
-        f = RecipesPipeline.scale_func(scale)
-        return v -> v > 0 ? f(v) : NaN
-    else
-        return identity
-    end
+gr_polar_scale(scale) = return if scale ∈ _log_scales
+    f = RecipesPipeline.scale_func(scale)
+    v -> v > 0 ? f(v) : NaN
+else
+    identity
 end
 
 # the radii at the center and at the outer circle of a polar plot
