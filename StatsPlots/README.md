@@ -212,6 +212,13 @@ leaves out the regression line.
 cornerplot(M, seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84], smooth = false)
 ```
 
+`diagonal = true` puts the histograms or densities on the diagonal instead, and `upper` sets what the panels above
+it show:
+
+```julia
+cornerplot(M, diagonal = true, density = true, seriestype = :density, upper = :scatter, markercolor = :black)
+```
+
 ---
 
 ## boxplot, dotplot, and violin
@@ -268,6 +275,21 @@ ea_histogram(a, bins = :scott, fillalpha = 0.4)
 ```
 
 ![equal area histogram](https://user-images.githubusercontent.com/8429802/29754490-8d1b01f6-8b86-11e7-9f86-e1063a88dfd8.png)
+
+---
+
+## ECDF
+
+`ecdfplot` draws the empirical cumulative distribution function of a sample. Given a distribution as a second argument,
+it also draws its CDF and a pointwise 95% band for samples of this size: at each point, the ECDF of such a sample lies
+in the band with a probability of at least 95%, so the whole curve leaves it more often than that. `difference = true`
+plots the ECDF minus the CDF instead, and `band` sets the probability, or removes the band with `false`.
+
+```julia
+using Distributions
+ecdfplot(rand(Uniform(), 100), Uniform(), difference = true, label = "Uniform(0, 1)")
+ecdfplot!(rand(Beta(1, 1.3), 100), Uniform(), difference = true, band = false, label = "Beta(1, 1.3)")
+```
 
 ---
 

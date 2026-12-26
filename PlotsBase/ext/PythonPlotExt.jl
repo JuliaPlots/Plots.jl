@@ -280,7 +280,7 @@ function _py_colormap(cg::PlotUtils.CategoricalColorGradient)
 end
 _py_colormap(c) = _py_colormap(_as_gradient(c))
 
-PlotsBase.Colorbars.colors_surface_by_fill_z(::PythonPlotBackend, zsize, wsize) = true
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PythonPlotBackend, zsize, wsize) = true  # COV_EXCL_LINE
 
 # the colors of the faces on the scale of the colorbar, without one where `fill_z` is `NaN`
 function _py_facecolors(series::Series, zsize, norm)
@@ -1801,6 +1801,32 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
     return _py_drawfig(fig)
 end
 
+# give `sp` the width or height of the subplots linked to it which their aspect ratio narrows
+function _py_match_narrowed_links!(sp)
+    xs, ys = map(letter -> PlotsBase.Axes.narrowed_links(sp, letter), (:x, :y))
+    isempty(xs) && isempty(ys) && return
+    ax = sp.o
+    locator = ax.get_axes_locator()  # the divider of a colorbar
+    matched = (_, renderer) -> begin
+        bb = PythonCall.pyis(locator, PythonCall.pybuiltins.None) ? ax.get_position(original = true) :
+            locator(ax, renderer)
+        x, y, w, h = PythonCall.pyconvert(NTuple{4, Float64}, bb.bounds)
+        for (s, along_x) in Iterators.flatten((zip(xs, Iterators.repeated(true)), zip(ys, Iterators.repeated(false))))
+            # the other one may not be drawn yet, narrow it here
+            other = s.o.get_axes_locator()
+            s.o.apply_aspect(PythonCall.pyis(other, PythonCall.pybuiltins.None) ? nothing : other(s.o, renderer))
+            ox, oy, ow, oh = PythonCall.pyconvert(NTuple{4, Float64}, s.o.get_position(original = false).bounds)
+            if along_x
+                x, w = max(x, ox), min(x + w, ox + ow) - max(x, ox)
+            else
+                y, h = max(y, oy), min(y + h, oy + oh) - max(y, oy)
+            end
+        end
+        mpl.transforms.Bbox.from_bounds(x, y, w, h)
+    end
+    return ax.set_axes_locator(PythonCall.pyfunc(matched))
+end
+
 expand_padding!(padding, bb, plotbb) =
 if ispos(width(bb)) && ispos(height(bb))
     padding[1] = max(padding[1], left(plotbb) - left(bb))
@@ -2160,6 +2186,7 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
 
         # ax.set_position signature: `[left, bottom, width, height]`
         bbox_to_pcts(sp.plotarea, figw, figh) |> ax.set_position
+        _py_match_narrowed_links!(sp)
         leg = ax.get_legend()
         if (side = _py_outer_legend_side(sp)) ≢ nothing && !pyisnone(leg)
             x, y = _py_outer_legend_anchor(sp, side)

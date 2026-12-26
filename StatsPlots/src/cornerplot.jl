@@ -7,6 +7,8 @@ With `group`, a single color or a vector with one color per row as `markercolor`
 
 # Keyword arguments
 - `compact = false`: show only the lower triangle of scatter plots
+- `diagonal = false`: put the histograms on the diagonal of a grid of one row and column per variable, instead of
+  along the edges. `histpct` has no effect then
 - `maxvariables = 30`: error out if `mat` has more columns than this (usually a sign it needs transposing)
 - `histpct = 0.1`: fraction of the plot width and height used by the histograms, `0` to leave them out
 - `label`: vector with one name per column, used as axis labels (default `["x1", "x2", ...]`)
@@ -15,6 +17,7 @@ With `group`, a single color or a vector with one color per row as `markercolor`
   evenly spaced ones, and `true` the median
 - `seriestype = :scatter`: what the panels of a pair show, also `:density` (contours of the 2D density, `levels` sets
   them) or `:histogram2d`. A tuple draws several in order, as `(:scatter, :density)`
+- `upper`: the same for the panels above the diagonal, `seriestype` by default
 - `smooth = true`: the regression line of the scatters
 
 # Example
@@ -23,6 +26,7 @@ using StatsPlots
 cornerplot(randn(100, 3))
 cornerplot(randn(100, 3), compact = true)
 cornerplot(randn(1000, 3), seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84])
+cornerplot(randn(1000, 3), diagonal = true, density = true, seriestype = :density, upper = :scatter)
 ```
 """
 @userplot CornerPlot
@@ -36,6 +40,8 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
         histpct = 0.1,
         density = false,
         quantiles = Float64[],
+        diagonal = false,
+        upper = nothing,
     )
     mat = to_corrplot_matrix(cp.args[1])
     C = cor(mat)
@@ -52,6 +58,9 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
     # h is the number of rows/columns of histograms, n the total number of rows/columns
     h = histpct > 0 ? 1 : 0
+    if diagonal
+        h = k = 0
+    end
     n = N + h - k
 
     labs = column_labels!(plotattributes, ["x$i" for i in 1:N])
@@ -89,7 +98,8 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     ticks := nothing
     xformatter := x -> ""
     yformatter := y -> ""
-    link := :both
+    # a diagonal panel shares its x axis with its column, but keeps its own y axis
+    link := diagonal ? :x : :both
     by_cor = color_by_correlation(plotattributes, size(mat, 1))
     fg = PlotsBase.fg_color(plotattributes)
     group = get(plotattributes, :idxfilter, nothing)
@@ -106,6 +116,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     types isa AbstractArray &&
         throw(ArgumentError("give `cornerplot` several series types as a tuple, as `seriestype = (:scatter, :density)`"))
     types isa Symbol && (types = (types,))
+    if upper ≡ nothing
+        upper = types
+    elseif upper isa Symbol
+        upper = (upper,)
+    end
     grad = cgrad(by_cor ? get(plotattributes, :markercolor, :RdYlBu) : :RdYlBu)
 
     # figure out good defaults for scatter plot dots:
@@ -114,14 +129,21 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     markersize --> clamp(pltarea * 800 / sqrt(nsamples), 1, 10)
     markeralpha --> clamp(pltarea * 100 / nsamples^0.42, 0.005, 0.4)
 
-    # the histograms in the right column and in the top row
-    right = [(i, indices[i + h - k, n], true) for i in (compact ? 2 : 1):N]
-    top = [(j, indices[1, j], false) for j in 1:(N - k)]
+    # the histograms on the diagonal, or in the right column and in the top row
+    marginals = if diagonal
+        [(i, indices[i, i], false) for i in 1:N]
+    elseif h == 1
+        right = [(i, indices[i + h - k, n], true) for i in (compact ? 2 : 1):N]
+        top = [(j, indices[1, j], false) for j in 1:(N - k)]
+        vcat(right, top)
+    else
+        ()
+    end
     wts = get(plotattributes, :weights, nothing)
     # a row holds a value per group, and a tuple is the `bandwidth` of the 2D density
     keys = filter(k -> !(get(plotattributes, k, ()) isa Tuple), (:bandwidth, :kernel))
     kde_kw = (; (k => _cycle(plotattributes[k], i_group) for k in keys)...)
-    for (i, sp, flip) in (h == 0 ? () : vcat(right, top))
+    for (i, sp, flip) in marginals
         v = view(mat, :, i)
         # densities and quantiles are computed here, from the rows of the group
         if density || !isempty(qs)
@@ -132,6 +154,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             flip && (permute := (:x, :y))
             subplot := sp
             grid := false
+            if diagonal && i == N
+                xticks := :auto
+                xformatter := :auto
+                xguide := _cycle(labs, i)
+            end
             if density
                 d, at = violin_coords(sample; trim = true, wts = w, kde_kw...)
                 seriestype := :path
@@ -154,6 +181,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             linestyle := :dash
             subplot := sp
             idxfilter := nothing
+            if diagonal && i == N
+                xticks := :auto
+                xformatter := :auto
+                xguide := _cycle(labs, i)
+            end
             # or the last series of the panel sets the limits back
             density && (flip ? (xlims := (0, 1.05)) : (ylims := (0, 1.05)))
             w ≡ nothing ? quantile(sample, qs) : quantile(sample, weights(w), qs)
@@ -168,9 +200,13 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             if compact && i ≤ j
                 continue
             end
+            if diagonal && i == j
+                continue
+            end
 
             vj = view(mat, :, j)
-            for st in types
+            panel_types = i < j ? upper : types
+            for st in panel_types
                 @series begin
                     ticks := :auto
                     if i == N
@@ -183,10 +219,13 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                     end
                     seriestype := st
                     subplot := indices[i + h - k, j]
+                    if diagonal
+                        ylink := [indices[i, c] for c in 1:N if c != i && indices[i, c] > 0]
+                    end
                     if st ≡ :scatter
                         by_cor && (markercolor := grad[0.5 + 0.5C[i, j]])
                         # or the other series types of earlier groups would move a group on in the palette
-                        length(types) > 1 && group ≢ nothing && (seriescolor --> i_group)
+                        length(panel_types) > 1 && group ≢ nothing && (seriescolor --> i_group)
                         fillcolor --> fg
                         linecolor --> fg
                         smooth --> true
@@ -199,7 +238,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                         end
                     end
                     # a later scatter would bring back the colorbar of a heatmap or a contour
-                    any(≠(:scatter), types) && (colorbar --> :none)
+                    any(≠(:scatter), (types..., upper...)) && (colorbar --> :none)
                     vj, vi
                 end
             end
