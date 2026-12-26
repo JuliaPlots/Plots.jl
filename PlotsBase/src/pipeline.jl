@@ -79,10 +79,10 @@ function _preprocess_userrecipe(kw::AKW)
         for k in Commons._axis_attrs
             k1 = Commons._attrsymbolcache[l1][k]
             k2 = Commons._attrsymbolcache[l2][k]
-            kwk = keys(kw)
-            if k1 in kwk || k2 in kwk
-                kw[k1], kw[k2] = get(kw, k2, default(k2)), get(kw, k1, default(k1))
-            end
+            # only what is given, so that the other letter keeps what an earlier series set
+            v1, v2 = pop!(kw, k1, missing), pop!(kw, k2, missing)
+            v1 ≡ missing || (kw[k2] = v1)
+            v2 ≡ missing || (kw[k1] = v2)
         end
         # the formatter and inverse of a type recipe follow its data too
         k1, k2 = get_attr_symbol(l1, :(_formatted)), get_attr_symbol(l2, :(_formatted))
@@ -475,6 +475,13 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
             lk = get_attr_symbol(letter, k)
             haskey(attr, lk) && (kw[lk] = attr[lk])
         end
+        # the call names the axes as before `permute`, so only what `kw` swapped applies to them
+        if (perm = get(kw, :permute, :none)) ≢ :none
+            for letter in perm, k in Commons._axis_attrs
+                lk = get_attr_symbol(letter, k)
+                haskey(plotattributes, lk) && get!(attr, lk, missing)
+            end
+        end
         sp_attrs[sp] = attr
     end
 
@@ -489,6 +496,7 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
         else
             get(sp_attrs, sp, KW())
         end
+        filter!(a -> a.second ≢ missing, attr)
         Plots._update_subplot_attrs(plt, sp, attr, idx, false)
     end
 
@@ -633,13 +641,31 @@ function RecipesPipeline.add_series!(plt::Plot, plotattributes)
                 sp[get_attr_symbol(letter2, :axis)][:lims],
                 sp[get_attr_symbol(letter1, :axis)][:lims]
         end
-        (perm == (:x, :y) || perm == (:y, :x)) && _add_permuted_fill(plt, sp, plotattributes)
+        if perm == (:x, :y) || perm == (:y, :x)
+            _transpose_grid!(plotattributes)
+            _add_permuted_fill(plt, sp, plotattributes)
+        end
         plotattributes[letter1], plotattributes[letter2] =
             plotattributes[letter2], plotattributes[letter1]
     end
     _expand_subplot_extrema(sp, plotattributes, plotattributes[:seriestype])
     _update_series_attributes!(plotattributes, plt, sp)
     return _add_the_series(plt, sp, plotattributes)
+end
+
+# the columns of a matrix `z` run along x and its rows along y, so permuting x and y transposes it
+function _transpose_grid!(plotattributes::AKW)
+    x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
+    (x isa AVec && y isa AVec && z isa Surface) || return nothing
+    # but not for a point per value, as in `surface(vec(X), vec(Y), Z)`
+    length(x) == length(y) == length(z.surf) && return nothing
+    for key in (:z, :fill_z, :seriesalpha, :fillalpha)
+        v = plotattributes[key]
+        a = v isa Surface ? v.surf : v
+        a isa AbstractMatrix && size(a) == size(z.surf) || continue
+        plotattributes[key] = v isa Surface ? Surface(permutedims(a)) : permutedims(a)
+    end
+    return nothing
 end
 
 # the fill of a path is drawn between its y and its fillrange, so once x and y are permuted it is a shape of its own
