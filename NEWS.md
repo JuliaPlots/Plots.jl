@@ -26,7 +26,8 @@
   The other backends keep the values, with a warning (#4531)
 - StatsPlots: `cornerplot` takes `density = true` for densities instead of the histograms, `quantiles` to mark them,
   and `seriestype` as `:density`, `:histogram2d` or a tuple such as `(:scatter, :density)` for the panels of a pair,
-  where these panels were always scatter plots and the edges histograms (#5491, #5442)
+  where these panels were always scatter plots and the edges histograms. The densities take `bandwidth` and
+  `kernel` (#5491, #5442)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and

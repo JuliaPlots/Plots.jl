@@ -677,6 +677,23 @@ end
     end
 end
 
+@testset "`cornerplot` densities take `bandwidth` and `kernel`" begin
+    rng = StableRNG(1337)
+    m = randn(rng, 100, 2)
+    g = repeat(["a", "b"], 50)
+    curve(sample; kw...) = (d = first(StatsPlots.violin_coords(sample; trim = true, kw...)); d ./ maximum(d))
+    with(:gr) do
+        for kw in ((bandwidth = 0.05,), (kernel = StatsPlots.Uniform,))
+            @test cornerplot(m; density = true, kw...)[1][1][:y] ≈ curve(m[:, 1]; kw...)
+        end
+        pl = cornerplot(m; density = true, group = g, bandwidth = [0.05 0.5])
+        @test pl[1][2][:y] ≈ curve(m[g .== "b", 1]; bandwidth = 0.5)
+        # a tuple is the `bandwidth` of the 2D densities, so the edges keep their own
+        pl = cornerplot(m; density = true, seriestype = :density, bandwidth = (0.5, 0.5))
+        @test pl[1][1][:y] ≈ curve(m[:, 1])
+    end
+end
+
 @testset "corrplot / cornerplot" begin
     M = randn(StableRNG(1337), 1_000, 4)
     @. M[:, 2] += 0.8sqrt(abs(M[:, 1])) - 0.5M[:, 3] + 5
