@@ -169,16 +169,23 @@ function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0
     # an `:auto` side is only fitted when the plot is drawn, after the recipe
     given = get(p, :size, (600, 400))
     width, height = map((s, d) -> s isa Real ? s : d, given ≡ :auto ? (600, 400) : given, (600, 400))
+    # the text keeps its pixel size, so wider limits need a larger box. 1.4 is the span at the default `axis_buffer`
+    xscale, yscale = map((:xlims, :ylims)) do key
+        lims = get(p, key, :auto)
+        lims isa Union{Tuple, AbstractVector} && all(x -> x isa Real && isfinite(x), lims) ?
+            max(abs(lims[2] - lims[1]) / 1.4, 1.0) : 1.0
+    end
     # with equal axes the shorter side sets the length of a data unit on both of them
     if get(p, :aspect_ratio, 1) in (1, :equal)
         width, height = min(width, 1.5height), min(height, width)
+        xscale = yscale = max(xscale * height / width, yscale, 1.0)
     end
     fontsize = annotation[4]
     lines = split(str, '\n')
-    yextent_length = height_scalar * (400 / height) * fontsize * length(lines)
+    yextent_length = yscale * height_scalar * (400 / height) * fontsize * length(lines)
     yextent = [position[2] - yextent_length, position[2] + yextent_length]
     xextent_length =
-        width_scalar * (600 / width) * fontsize * max(maximum(label_length, lines), 1)^0.8
+        xscale * width_scalar * (600 / width) * fontsize * max(maximum(label_length, lines), 1)^0.8
     # round nodes are sized by the width alone, which has to clear the corners of the lines
     length(lines) > 1 && (xextent_length = max(xextent_length, 1.3yextent_length))
     xextent = [position[1] - xextent_length, position[1] + xextent_length]

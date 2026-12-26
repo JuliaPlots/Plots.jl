@@ -139,6 +139,11 @@ for comp in (:line, :fill, :marker)
                 isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_cycle(c, i))
             else
                 grad = Commons.get_gradient(c)
+                if z isa AbstractArray && !checkbounds(Bool, z, i)
+                    ArgumentError(
+                        "`$($(QuoteNode(comp_z)))` has $(length(z)) values, too few to color segment $i"
+                    ) |> throw
+                end
                 if s ≡ :identity
                     get(grad, z[i], (cmin, cmax))
                 else
@@ -197,6 +202,8 @@ function contour_levels(series::Series, clims)
     zmin, zmax = clims
     levels = series[:levels]
     if levels isa Integer
+        # data with no finite value has no range to spread them over
+        isfinite(zmin) && isfinite(zmax) || ((zmin, zmax) = (0.0, 1.0))
         levels = range(zmin, stop = zmax, length = levels + 2)
         isfilledcontour(series) || (levels = levels[2:(end - 1)])
     end

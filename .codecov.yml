@@ -1,3 +1,6 @@
 comment: false
 github_checks:
   annotations: false
+flags:
+  full:
+    carryforward: true  # for pull requests which only test some packages

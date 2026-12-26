@@ -318,6 +318,11 @@ end
         @test ctitle(pl) == ""
     end
 
+    @testset "colorbar ticks" begin
+        pl = heatmap([1 2; 3 4]m; colorbar_ticks = ([150cm, 3m], ["lo", "hi"]))
+        @test PlotsBase.get_colorbar_ticks(pl[1]) == ([1.5, 3.0], ["lo", "hi"])
+    end
+
     @testset "twinx (#4750)" begin
         y = rand(10) * u"m"
         pl = plot(y; xlabel = "check", ylabel = "hello")
@@ -549,6 +554,16 @@ end
     pl = plot((1:10)m, (1:10)s)
     lens!(pl, [2m, 4m], [2s, 4s]; inset = (1, (x = (500cm, 9m), y = (2s, 6s))), subplot = 2)
     @test PlotsBase.width(PlotsBase.inset_rect(pl[2])).value ≈ 4 / -(reverse(PlotsBase.xlims(pl[1]))...)
+end
+
+@testset "the inset of `lens!` has no unit guides" begin
+    pl = plot((0:10)s, (0:10)m)
+    lens!(pl, [1s, 2s], [1m, 2m]; inset = (1, bbox(0.1, 0.1, 0.4, 0.4)))
+    @test (xguide(pl, 1), yguide(pl, 1)) == ("s", "m")
+    @test (xguide(pl, 2), yguide(pl, 2)) == ("", "")
+    # it still takes quantities in the units of its parent
+    plot!(pl, [1500u"ms", 2s], [1m, 2m]; subplot = 2)
+    @test xseries(pl) == [1.5, 2]
 end
 
 @testset "plot! reads the unit of the axis the data is permuted to" begin
