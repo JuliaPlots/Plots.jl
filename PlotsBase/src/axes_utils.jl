@@ -319,8 +319,9 @@ end
 
 discrete_value!(axis::Axis, dv) =
 if (cv_idx = get(axis[:discrete_map], dv, -1)) == -1
-    ex = axis[:extrema]
-    cv = NaNMath.max(0.5, ex.emax + 1)
+    # not from the extrema once there are categories, as bars reach beyond the last one
+    cvs = axis[:continuous_values]
+    cv = isempty(cvs) ? NaNMath.max(0.5, axis[:extrema].emax + 1) : maximum(cvs) + 1
     expand_extrema!(axis, cv)
     push!(axis[:discrete_values], dv)
     push!(axis[:continuous_values], cv)

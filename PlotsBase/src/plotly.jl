@@ -344,13 +344,27 @@ function plotly_domain(sp::Subplot)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)
     x_domain = [pcts[1], pcts[1] + pcts[3]]
     y_domain = [pcts[2], pcts[2] + pcts[4]]
-    if hascolorbar(sp)
+    if any(hascolorbar, PlotsBase.twins(sp))
         subplot_width = pcts[3]
         colorbar_fractional_size = 0.25
         colorbar_width = subplot_width * colorbar_fractional_size
         x_domain[2] = x_domain[2] - colorbar_width
     end
     return x_domain, y_domain
+end
+
+plotly_outer_right_legend(sp::Subplot) =
+    (pos = sp[:legend_position]) ≢ :none && !(pos isa Tuple{Real, Real}) && plotly_legend_pos(pos).coords[1] > 1
+
+# the room a y axis on the right of the plot area takes there, the subplot's own or a twin's
+function plotly_right_axis_width(sp::Subplot)
+    (RecipesPipeline.is3d(sp) || ispolar(sp)) && return 0.0
+    width = maximum(PlotsBase.twins(sp)) do s
+        axis = s[:yaxis]
+        axis[:mirror] && axis[:showaxis] || return 0mm
+        return PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)
+    end
+    return width / px / sp.plt[:size][1]
 end
 
 function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
@@ -362,7 +376,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :title => (guide = PlotsBase.get_guide(axis)) isa AbstractString ? guide : string(guide),
         :showgrid => axis[:grid],
         :gridcolor =>
-            rgba_string(plot_color(axis[:foreground_color_grid], axis[:gridalpha])),
+            rgba_string(PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])),
         :gridwidth => lines * axis[:gridlinewidth],
         :zeroline => framestyle ≡ :zerolines,
         :zerolinecolor => rgba_string(axis[:foreground_color_axis]),
@@ -375,8 +389,14 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :mirror => framestyle ≡ :box,
         :showticklabels => axis[:showaxis],
     )
-    # plotly puts an x guide further out than the padding reaches, onto the subplot below
-    if letter ≡ :x && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
+    # plotly puts a guide further out than the padding reaches, onto the subplot below an x guide,
+    # or what is beside a y guide: a plot label, a colorbar or an outer legend
+    crowded = letter ≡ :x || if axis[:mirror]
+        any(s -> hascolorbar(s) || plotly_outer_right_legend(s), PlotsBase.twins(sp))
+    else
+        !isempty(sp.plt[:plot_ylabel])
+    end
+    if crowded && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
         ax[:title] = KW(:text => ax[:title], :standoff => 2)
     end
     # plotly's own width is 1, which is only spelled out to scale it
@@ -422,7 +442,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
                     :ticks => ax[:ticks],
                     :showgrid => axis[:minorgrid],
                     :gridcolor => rgba_string(
-                        plot_color(axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                        PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
                     ),
                     :gridwidth => lines * axis[:minorgridlinewidth],
                 )
@@ -626,6 +646,8 @@ function plotly_layout(plt::Plot)
 
         # annotations
         for ann in sp[:annotations]
+            # drawn by `plotly_polar_annotations`
+            ispolar(sp) && length(ann) == 3 && continue
             if RecipesPipeline.is3d(sp)
                 scene = plotattributes_out[plotly_scene(sp)]
                 push!(
@@ -648,6 +670,7 @@ function plotly_layout(plt::Plot)
         end
         # series_annotations
         for series in series_list(sp)
+            ispolar(sp) && break
             anns, z = series[:series_annotations], series[:z]
             for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
                 if RecipesPipeline.is3d(sp) && z isa AVec
@@ -731,6 +754,15 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
     # the positions are on the paper, so put the legend in the plot area of its subplot
     (x0, x1), (y0, y1) = plotly_domain(sp)
     x, y = legend_position.coords
+    paper_x = x0 + x * (x1 - x0)
+    # an outer legend on the right goes beyond the axis and the colorbar there
+    if plotly_outer_right_legend(sp)
+        if (axis_width = plotly_right_axis_width(sp)) > 0
+            paper_x = max(paper_x, x1 + axis_width + 5 / sp.plt[:size][1])
+        end
+        # the colorbar has the quarter of the plot area which `plotly_domain` leaves
+        any(hascolorbar, PlotsBase.twins(sp)) && (paper_x = x1 + (x1 - x0) / 3 + axis_width)
+    end
     return plotattributes_out[name] = KW(
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
@@ -740,7 +772,7 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
         :yanchor => legend_position.yanchor,
         :font => plotly_font(legendfont(sp); scale = get_category_scaling(sp, :fonts)),
         :tracegroupgap => 0,
-        :x => x0 + x * (x1 - x0),
+        :x => paper_x,
         :y => y0 + y * (y1 - y0),
         :title => KW(
             :text => sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title]),
@@ -1207,7 +1239,7 @@ function plotly_colorbar(sp::Subplot, scale::Symbol = :identity)
         ),
         :y => Statistics.mean(y_domain),
         :len => diff(y_domain)[1],
-        :x => x_domain[2],
+        :x => x_domain[2] + plotly_right_axis_width(sp),
         :tickfont => plotly_font(colorbartickfont(sp); scale = fonts),
         :tickangle => -sp[:colorbar_tick_font_rotation],
     )
@@ -1571,9 +1603,36 @@ if ispolar(series[:subplot])  # convert polar plots x/y to theta/radius
     plotattributes_out[:theta] = rad2deg.(theta)
     plotattributes_out[:r] = r
     plotattributes_out[:type] = :scatterpolar
-    # plotly names the first polar subplot "polar", not "polar1"
-    spidx = series[:subplot][:subplot_index]
-    plotattributes_out[:subplot] = "polar$(spidx == 1 ? "" : spidx)"
+    plotattributes_out[:subplot] = plotly_polar_name(series[:subplot])
+end
+
+# plotly names the first polar subplot "polar", not "polar1"
+plotly_polar_name(sp::Subplot) = "polar$(sp[:subplot_index] == 1 ? "" : sp[:subplot_index])"
+
+# plotly places layout annotations on cartesian axes only, so those in polar coordinates are text traces
+function plotly_polar_annotations(sp::Subplot)
+    anns = Any[locate_annotation(sp, ann...) for ann in sp[:annotations] if length(ann) == 3]
+    for series in series_list(sp), (x, y, str, fnt) in EachAnn(series[:series_annotations], series[:x], series[:y])
+        push!(anns, (x, y, PlotText(str, fnt)))
+    end
+    return map(anns) do (θ, r, ptxt)
+        # `textposition` says on which side of the point the text goes, the opposite of an alignment
+        vside = ptxt.font.valign ≡ :top ? "bottom" : ptxt.font.valign ≡ :bottom ? "top" : "middle"
+        hside = ptxt.font.halign ≡ :left ? "right" : ptxt.font.halign ≡ :right ? "left" : "center"
+        KW(
+            :type => :scatterpolar,
+            :mode => :text,
+            :theta => [rad2deg(θ)],
+            :r => [r],
+            :text => [ptxt.str],
+            :textfont => plotly_font(ptxt.font),
+            :textposition => "$vside $hside",
+            :subplot => plotly_polar_name(sp),
+            :cliponaxis => false,
+            :showlegend => false,
+            :hoverinfo => :skip,
+        )
+    end
 end
 
 function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
@@ -1590,12 +1649,13 @@ end
 
 # get a list of dictionaries, each representing the series params
 function plotly_series(plt::Plot)
-    isempty(plt.series_list) && return KW[]
-    return mapreduce(vcat, plt.series_list) do series
+    series_traces = mapreduce(vcat, plt.series_list; init = KW[]) do series
         traces = plotly_series(plt, series)
         (name = plotly_legend_name(series[:subplot])) == "legend" || foreach(t -> t[:legend] = name, traces)
         traces
     end
+    foreach(sp -> ispolar(sp) && append!(series_traces, plotly_polar_annotations(sp)), plt.subplots)
+    return series_traces
 end
 
 # get json string for a list of dictionaries, each representing the series params
