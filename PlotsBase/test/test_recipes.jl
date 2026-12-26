@@ -1027,6 +1027,65 @@ end
     end
 end
 
+@testset "decimate reduces a heatmap to at most n cells per side (#702)" begin
+    cells(pl) = pl.series_list[1][:z].surf
+    z = [sinpi(i / 7) * cospi(j / 11) for i in 1:30, j in 1:1000]
+    z[17, 555], z[4, 111] = 100, -100
+    z0 = copy(z)
+
+    pl, full = heatmap(z; decimate = 100), heatmap(z)
+    @test size(cells(pl)) == (30, 100) && z == z0
+    @test 100 in cells(pl) && -100 in cells(pl)
+    @test cells(pl)[17, 56] == 100 && cells(pl)[4, 12] == -100
+    @test xlims(pl) == xlims(full) && ylims(pl) == ylims(full)
+    @test PlotsBase.get_clims(pl[1]) == PlotsBase.get_clims(full[1])
+    @test cells(plot(pl)) == cells(pl)  # not reduced again
+
+    # a single peak is kept wherever it is
+    for j in 1000:1030
+        w = fill(0.1, 3, 5000)
+        w[2, j] = 1
+        @test maximum(cells(heatmap(w; decimate = 500))) == 1
+    end
+
+    # `f` reduces a block, the last of which can be smaller
+    for f in (maximum, minimum, PlotsBase.Statistics.mean)
+        r = cells(heatmap(z; decimate = (7, f)))
+        @test size(r) == (6, 7)
+        @test r[1, 1] ≈ f(vec(z[1:5, 1:143]))
+        @test r[end, end] ≈ f(vec(z[26:30, 859:1000]))
+    end
+
+    # edges, uneven centers and a log axis keep their limits
+    for (x, y, kw) in ((0:1000, 0:30, (;)), ((1:1000) .^ 2, 1:30, (;)), (1:1000, 1:30, (; xscale = :log10)))
+        a, b = heatmap(x, y, z; decimate = 7, kw...), heatmap(x, y, z; kw...)
+        @test all(xlims(a) .≈ xlims(b)) && ylims(a) == ylims(b)
+    end
+    dates = Date(2000) .+ Day.(0:999)
+    @test xlims(heatmap(dates, 1:30, z; decimate = 7)) == xlims(heatmap(dates, 1:30, z))
+    pl = heatmap(z; permute = (:x, :y), decimate = 100)
+    @test size(cells(pl)) == (100, 30) && ylims(pl) == xlims(full)
+
+    # `NaN` only where a whole block is, and a log colorbar skips what it cannot show
+    w = [fill(NaN, 2, 2) [1 NaN; NaN NaN]; -5 0 3 4; 1 2 -1 -2]
+    @test isequal(cells(heatmap(w; decimate = (2, maximum))), [NaN 1; 2 4])
+    @test isequal(cells(heatmap(w; decimate = 2, colorbar_scale = :log10)), [NaN 1; 1 4])
+
+    pl = heatmap(["a", "b", "c", "d"], 1:2, [1 2 3 4; 5 6 7 8]; decimate = 2)
+    @test size(cells(pl)) == (2, 2) && xlims(pl) == (0, 4)
+
+    # left as they are
+    @test size(cells(heatmap(z; decimate = 1000))) == (30, 1000)
+    @test size(cells(heatmap(z; decimate = 10, fillalpha = fill(0.5, size(z))))) == (30, 1000)
+    @test size(cells(surface(z; decimate = 10))) == (30, 1000)
+    @test size(cells(heatmap(z; decimate = 10, c = palette(:viridis, 5)))) == (10, 10)
+    @test with(() -> size(cells(heatmap(z))), :gr; decimate = 10) == (10, 10)
+    for bad in (true, 0, 2.5, (0, maximum))
+        @test_throws ArgumentError heatmap(z; decimate = bad)
+    end
+    @test length(plot(1:1000, z[1, :]; decimate = (10, maximum)).series_list[1][:y]) ≤ 40
+end
+
 @testset "lens! on a categorical axis" begin
     cats = ["a", "b", "c", "d", "e"]
     pl = plot(cats, [1, 3, 2, 4, 3])

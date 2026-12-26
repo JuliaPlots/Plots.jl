@@ -332,9 +332,8 @@ _per_point(v::Tuple) = any(_per_point, v)
 
 # thins a long line to the first, last and extreme points of `n` chunks of it, unless it has values point by point
 function _decimate!(kw)
-    (n = get(kw, :decimate, default(:decimate))) ≡ nothing && return
-    n isa Integer && !(n isa Bool) && n > 0 ||
-        throw(ArgumentError("`decimate` takes a positive number of chunks, got `$n`"))
+    (dec = get(kw, :decimate, default(:decimate))) ≡ nothing && return
+    n, _ = _decimate_args(dec)
     st = get(kw, :seriestype, :path)
     st = get(Commons._typeAliases, st, st)
     x, y = get(kw, :x, nothing), get(kw, :y, nothing)
@@ -371,6 +370,60 @@ function _decimate_indices(x, y, inds, n, xok, yok)
         end
     end
     return keep
+end
+
+# `decimate` is `n`, or `(n, f)` to reduce the blocks of a heatmap by `f`
+function _decimate_args(dec)
+    n, f = dec isa Tuple{Any, Any} ? dec : (dec, nothing)
+    n isa Integer && !(n isa Bool) && n > 0 ||
+        throw(ArgumentError("`decimate` takes a positive number `n`, or `(n, f)`, got `$dec`"))
+    return n, f
+end
+
+# a heatmap of more than `n` cells per side is drawn as blocks of cells, each in the value `f` gives for it
+function _decimate_heatmap!(plotattributes::AKW, sp::Subplot)
+    (dec = plotattributes[:decimate]) ≡ nothing && return
+    n, f = _decimate_args(dec)
+    x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
+    x isa AVec && y isa AVec && z isa Surface && z.surf isa AbstractMatrix{<:Real} && !ispolar(sp) || return
+    ny, nx = size(z.surf)
+    max(nx, ny) > n || return
+    # a value of its own per cell, or a color of its own, as the image recipes give, cannot be shared
+    any(k -> plotattributes[k] isa AMat && size(plotattributes[k]) == (ny, nx), (:fillalpha, :seriesalpha)) && return
+    (c = plotattributes[:fillcolor]) isa ColorPalette && length(c) == nx * ny && return
+    xe, ye = heatmap_edges(x, sp[:xaxis][:scale], y, sp[:yaxis][:scale], (ny, nx))
+    logz = sp[:colorbar_scale] in Commons._log_scales
+    shown(v) = !isnan(v) && (!logz || v > 0)
+    f ≡ nothing && (f = _farthest_from_median(filter(shown, vec(z.surf))))
+    kx, ky = cld(nx, n), cld(ny, n)
+    zs = _reduce_blocks(f, shown, z.surf, ky, kx)
+    plotattributes[:x], plotattributes[:y] = [xe[1:kx:nx]; xe[end]], [ye[1:ky:ny]; ye[end]]
+    plotattributes[:z] = Surface(zs)
+    return
+end
+
+# the value farthest from the median of all `vals`, their extremes first, which keeps the color limits
+function _farthest_from_median(vals)
+    isempty(vals) && return first
+    lo, hi = extrema(vals)
+    mid = Statistics.median!(vals)
+    return v -> argmax(w -> (w == lo || w == hi, abs(w - mid)), v)
+end
+
+# `f` of the `shown` values of each block of `ky` × `kx` cells, `NaN` for a block without any
+function _reduce_blocks(f, shown, z::AbstractMatrix, ky, kx)
+    ny, nx = size(z)
+    zs = fill(float(eltype(z))(NaN), cld(ny, ky), cld(nx, kx))
+    vals = eltype(z)[]
+    for J in axes(zs, 2), I in axes(zs, 1)
+        empty!(vals)
+        for j in ((J - 1) * kx + 1):min(J * kx, nx), i in ((I - 1) * ky + 1):min(I * ky, ny)
+            v = z[begin + i - 1, begin + j - 1]
+            shown(v) && push!(vals, v)
+        end
+        isempty(vals) || (zs[I, J] = f(vals))
+    end
+    return zs
 end
 
 # TODO: Should some of this logic be moved to RecipesPipeline ?
@@ -649,6 +702,7 @@ function RecipesPipeline.add_series!(plt::Plot, plotattributes)
             plotattributes[letter2], plotattributes[letter1]
     end
     _expand_subplot_extrema(sp, plotattributes, plotattributes[:seriestype])
+    plotattributes[:seriestype] ≡ :heatmap && _decimate_heatmap!(plotattributes, sp)
     _update_series_attributes!(plotattributes, plt, sp)
     return _add_the_series(plt, sp, plotattributes)
 end
