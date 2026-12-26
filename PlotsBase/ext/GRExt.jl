@@ -1738,17 +1738,21 @@ function gr_plotarea_viewport(sp, w, h, vp_canvas; align = true)
     return vp, leg
 end
 
-function PlotsBase._legend_room(sp::Subplot{GRBackend})
+function PlotsBase._side_room(sp::Subplot{GRBackend}, side)
     unit = gr_unit(sp)
-    room = (0.0, 0.0)
-    # the legend keys scale with the plot area, so measure it again with the room added
+    legend = cbar = (0.0, 0.0)
+    # legend keys and a given colorbar thickness scale with the plot area, so measure again with the room added
     for _ in 1:3
-        w, h = PlotsBase._min_plotarea ./ unit .+ room
+        w, h = PlotsBase._min_plotarea ./ unit .+ legend
         vp = GRViewport(0.0, w, 0.0, h)
         foreach(s -> gr_update_viewport_legend!(vp, s, gr_get_legend_geometry(vp, s)), PlotsBase.twins(sp))
-        room = (w - width(vp), h - height(vp))
+        legend = (w - width(vp), h - height(vp))
+        # GR reserves the colorbar in fractions of the longer side of the figure
+        w, h = PlotsBase._min_plotarea ./ side .+ cbar
+        vp = gr_update_viewport_cbar!(GRViewport(0.0, w, 0.0, h), sp; right_axes = false)
+        cbar = (w - width(vp), h - height(vp))
     end
-    return room .* unit
+    return legend .* unit .+ cbar .* side
 end
 
 # subplots linked on x in the same column, or on y in the same row, share the extent of their plot areas
@@ -3096,6 +3100,10 @@ end
 function gr_draw_surface(series, x, y, z, clims)
     e_kwargs = series[:extra_kwargs]
     st = series[:seriestype]
+    # GR colors by `z` only, so a `fill_z` of its own is drawn cell by cell
+    if st ≡ :surface && (w = series[:fill_z]) ≢ nothing && ndims(z) == 2 && size(handle_surface(w)) == size(z)
+        return gr_draw_surface_cells(series, x, y, z, clims)
+    end
     st ≡ :surface && gr_set_surface_gradient(series, clims)
     if st in (:surface, :wireframe) && ndims(x) == ndims(y) == ndims(z) == 2
         # GR takes a grid as one vector of x and one of y, so other grids are drawn cell by cell
@@ -3194,9 +3202,11 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
+    w = series[:seriestype] ≡ :wireframe || series[:fill_z] ≡ nothing ? nothing : handle_surface(series[:fill_z])
+    w ≡ nothing || size(w) == size(z) || (w = nothing)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(
-        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]),
+        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) && (w ≡ nothing || all(isfinite, w[c])),
         [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
     )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
@@ -3205,10 +3215,15 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
     else
-        # `z` is in the coordinates of its axis
         sp = series[:subplot]
-        zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
-        fractions = gr_colorbar_fractions(sp, [zi(sum(z[c]) / 4) for c in cells], clims)
+        values = if w ≡ nothing
+            # `z` is in the coordinates of its axis
+            zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
+            [zi(sum(z[c]) / 4) for c in cells]
+        else
+            [sum(w[c]) / 4 for c in cells]
+        end
+        fractions = gr_colorbar_fractions(sp, values, clims)
         colors = map(t -> plot_color(get(fillgrad, t), fillalpha), fractions)
         GR.setborderwidth(0)
     end
