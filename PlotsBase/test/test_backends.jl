@@ -268,6 +268,19 @@ end
     end
 end
 
+@testset "PythonPlot cuts the cells of a polar heatmap at its radial limits" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        θ, z = range(0, 1.75π, 8), reshape(1:32, 4, 8)
+        for (r, kw, lims) in ((1:4, (ylims = (1, 3),), (1, 3)), (1:4, (ylims = (1, 3), yflip = true), (1, 3)), (0:3, (;), (0, 3.5)))
+            pl = heatmap(θ, r, z; proj = :polar, kw...)
+            PlotsBase.prepare_output(pl)
+            corners = pl[1].o.collections[0].get_coordinates()
+            radii = PythonPlot.pyconvert(Array{Float64}, corners)[:, :, 2]
+            @test extrema(radii) == lims
+        end
+    end
+end
+
 @testset "PythonPlot draws a surface colored by fill_z and a heatmap of categories" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         r = 1:5
