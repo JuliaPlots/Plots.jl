@@ -282,8 +282,10 @@ function widen_to_aspect_ratio(sp, letter, amin, amax)
 
     if factor > 1
         center = (amin + amax) / 2
-        amin = center + factor * (amin - center)
-        amax = center + factor * (amax - center)
+        lower = center + factor * (amin - center)
+        # a log axis cannot reach zero, so the backend narrows the box of the aspect ratio instead
+        lower > 0 || get_axis(sp, letter)[:scale] ≡ :identity || return amin, amax
+        amin, amax = lower, center + factor * (amax - center)
     end
     return amin, amax
 end
@@ -692,14 +694,8 @@ function Commons.get_ticks(
         dvals = axis[:discrete_values]
         ticks = _transform_ticks(axis[:ticks], axis)
         axis.plotattributes[:optimized_ticks] =
-        if (
-                axis[:letter] ≡ :x &&
-                    ticks isa Symbol &&
-                    ticks ≢ :none &&
-                    !isempty(dvals) &&
-                    ispolar(sp)
-            )
-            collect(0:(π / 4):(7π / 4)), string.(0:45:315)
+        if axis[:letter] ≡ :x && ispolar(sp) && _has_ticks(ticks)
+            PlotsBase.polar_angle_ticks(ticks, formatter)
         else
             cvals = axis[:continuous_values]
             # NOTE: unexpanded, see `expand_limits_to_ticks`

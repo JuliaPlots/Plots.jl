@@ -470,7 +470,10 @@ end
     pl = plot(plot(1:2), plot(1:3), plot(1:4), plot(1:5); layout = (2, 2), plot_title = "t")
     plot!(pl, 1:3; subplot = (2, 1))
     @test length(pl[3].series_list) == 2
-    @test_throws BoundsError plot!(pl, 1:3; subplot = (3, 1))
+    @test_throws "the layout is 2×2, it has no cell in row 3 and column 1" plot!(pl, 1:3; subplot = (3, 1))
+    pl = plot(layout = @layout [a; b c])
+    @test_throws "the layout is 2×1, it has no cell in row 2 and column 2" plot!(pl, 1:3; subplot = (2, 2))
+    @test_throws "no single subplot in row 2 and column 1" plot!(pl, 1:3; subplot = (2, 1))
 end
 
 @testset "Subplots keep 5% of the width of the plot when their padding takes up all of it" begin
@@ -749,6 +752,25 @@ end
         plot!(twinx(pl), 3:-1:1)
         @test fit(pl)[1] < 600
         @test fit(plot(1:3; proj = :polar, aspect_ratio = 1, size = (800, :auto))) == (800, 400)
+
+        # GR takes the room of an outer legend from the plot area
+        legends(position) = plot(
+            [plot(1:3; label = "a very long legend label here", legend = position) for _ in 1:4]...; size = :auto,
+        )
+        @test fit(legends(:outerright))[1] > 800
+        @test fit(legends(:outerbottom))[2] > 400
+
+        # GR reserves a tenth of the longer side of the figure for each colorbar, which grows with the figure
+        for (layout, side) in (((3, 4), :right), ((1, 4), :right), ((3, 4), :top))
+            pl = plot([heatmap(rand(4, 4); colorbar = side) for _ in 1:prod(layout)]...; layout, size = :auto)
+            reserved = 0.1 * maximum(fit(pl)) * PlotsBase.px
+            w, h = minimum(sp -> PlotsBase.width(PlotsBase.plotarea(sp)), pl.subplots),
+                minimum(sp -> PlotsBase.height(PlotsBase.plotarea(sp)), pl.subplots)
+            side ≡ :right ? (w -= reserved) : (h -= reserved)
+            @test w > 39.9PlotsBase.mm && h > 29.9PlotsBase.mm
+        end
+        # no size fits ten of them in a row
+        @test fit(plot([heatmap(rand(4, 4)) for _ in 1:10]...; layout = (1, 10), size = :auto))[1] < 4000
 
         # a copy of one plot stays auto, unless given a size
         for size in (:auto, (800, :auto))

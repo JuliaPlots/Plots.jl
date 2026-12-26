@@ -541,6 +541,29 @@ end
     end
 end
 
+@testset "an aspect ratio does not widen a log axis to zero or below" begin
+    with(:gr) do
+        x = [1, 10, 100]
+        for scales in ((xscale = :log10,), (yscale = :log10,), (xscale = :log10, yscale = :log10)),
+                ratio in (:equal, 2), size in ((600, 400), (400, 600))
+            pl = plot(x, x; aspect_ratio = ratio, size, scales...)
+            for _ in 1:2
+                show(devnull, MIME("image/png"), pl)
+                haskey(scales, :xscale) && @test xlims(pl)[1] > 0
+                haskey(scales, :yscale) && @test ylims(pl)[1] > 0
+            end
+        end
+        # a narrow range leaves room to widen
+        pl = plot(10:20, 10:20; aspect_ratio = :equal, xscale = :log10)
+        @test 0 < xlims(pl)[1] < 9
+    end
+    with(:plotly) do
+        pl = plot([1, 10, 100], [1, 10, 100]; aspect_ratio = :equal, xscale = :log10)
+        PlotsBase.prepare_output(pl)
+        @test PlotsBase.plotly_layout(pl) isa AbstractDict
+    end
+end
+
 @testset "linked axes line up (#1912, #1990)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -1046,5 +1069,22 @@ end
 @testset "polar plots of categories put the angles on the ticks" begin
     pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
     ticks = PlotsBase.get_ticks(pl[1], :x)
-    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315)
+    @test ticks[1] ≈ collect(0:(π / 4):(7π / 4)) && ticks[2] == string.(0:45:315, "°")
+end
+
+@testset "the angle ticks of a polar plot are in degrees, once around the turn" begin
+    function angles(; kw...)
+        θ, labels = PlotsBase.get_ticks(plot(1:3; proj = :polar, kw...)[1], :x)
+        return round.(Int, rad2deg.(θ)), labels
+    end
+    degrees(v) = (collect(v), string.(v, "°"))
+    @test angles() == degrees(0:45:315)
+    @test angles(xticks = 6) == angles(xticks = (exact = 6,)) == angles(xticks = (ideal = 6,)) == degrees(0:60:300)
+    @test angles(xticks = (exact = 12,)) == degrees(0:30:330)
+    @test last(angles(xticks = (exact = 7,)))[2] == "51.43°"
+    @test angles(xticks = range(0, 2π, 7)) == degrees(0:60:300)
+    @test angles(xticks = ([0, π, 2π], ["a", "b", "c"])) == ([0, 180], ["a", "b"])
+    @test angles(xticks = [0, π], xformatter = x -> "$(round(x; digits = 1)) rad") == ([0, 180], ["0.0 rad", "3.1 rad"])
+    @test angles(xformatter = :none) == (collect(0:45:315), fill("", 8))
+    @test angles(xticks = :none) == ([], [])
 end
