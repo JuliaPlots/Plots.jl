@@ -2529,6 +2529,23 @@ end
     end
 end
 
+@testset "PythonPlot colorbar spans a plot with an aspect ratio on a log axis" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        bounds(ax) = PythonPlot.pyconvert(NTuple{4, Float64}, ax.get_position(original = false).bounds)
+        x = 10 .^ range(0, 2, 10)
+        drawn(; kw...) = (pl = scatter(x, x; marker_z = x, kw...); PlotsBase.prepare_output(pl); pl.o.canvas.draw(); pl)
+        for side in (:right, :top), ratio in (:equal, 2), scales in ((xscale = :log10,), (yscale = :log10,), (xscale = :log10, yscale = :log2))
+            alone = bounds(drawn(; aspect_ratio = ratio, colorbar = false, scales...)[1].o)
+            pl = drawn(; aspect_ratio = ratio, colorbar = side, scales...)
+            plot_area, bar = bounds(pl[1].o), bounds(pl[1].attr[:cbar_ax])
+            @test plot_area[3] / plot_area[4] ≈ alone[3] / alone[4] rtol = 1.0e-3
+            i, j = side === :right ? (2, 1) : (1, 2)
+            @test all(isapprox.(bar[[i, i + 2]], plot_area[[i, i + 2]]; atol = 1.0e-6))
+            @test 0 < bar[j] - plot_area[j] - plot_area[j + 2] < 0.1
+        end
+    end
+end
+
 @testset "GR fits an aspect ratio beside the colorbar (#2424)" begin
     haskey(TEST_BACKENDS, :GR) && with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

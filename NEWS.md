@@ -452,6 +452,8 @@
   `plot(sin, 0, 10)`, where the limits were widened to `(-20, 20)` (#4632)
 - `text("a", 14)` annotations and `series_annotations` without a color take the foreground color of the plot, as
   `theme(:dark)` sets, where they were drawn black (#2707)
+- PythonPlot backend: a plot with a log axis, an `aspect_ratio` and a colorbar keeps the shape it has without the
+  colorbar, with the colorbar along it, where its plot area collapsed
 - GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
   rest, where it drew nothing or stray lines, and the z limits of a surface on a log z axis ignore nonpositive values
 - A series recipe giving `seriestype = :scatter`, as `dotplot` does, draws circle markers, where it drew none unless

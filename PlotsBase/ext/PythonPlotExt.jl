@@ -1395,8 +1395,10 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     sp[orientation == "vertical" ? :colorbar_width : :colorbar_height]
                 cbar_size = thickness ≡ :auto ? "5%" : "$(100thickness)%"
                 cax = divider.append_axes(string(pos); size = cbar_size, axes_class = mpl.axes.Axes, label, pad)
-                if ispolar(sp)
-                    # the divider would keep the aspect of angle against radius, the circle keeps its own
+                # matplotlib takes the aspect ratio of a log axis from its own transform, not from the limits
+                log_aspect = ratio ≢ :none && any(l -> parent[l][:scale] ≢ :identity, (:xaxis, :yaxis))
+                if ispolar(sp) || log_aspect
+                    # the divider would keep the aspect of the limits, the plot area or circle keeps its own
                     divider.set_aspect(false)
                     base.set_anchor((right = "E", left = "W", top = "N", bottom = "S")[pos])
                     _py_span_cbar!(cax, base, orientation == "horizontal")
@@ -1724,7 +1726,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     ax.set_box_aspect(axis_spans(sp) .* (1, ratio, 1))
                 end
             else
-                ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio, anchor = "C")
+                ax.set_aspect(ratio isa Symbol ? string(ratio) : ratio)  # anchored by a colorbar
             end
         end
 
