@@ -1026,3 +1026,18 @@ end
         @test_throws ArgumentError plot(y; decimate = bad)
     end
 end
+
+@testset "lens! on a categorical axis" begin
+    cats = ["a", "b", "c", "d", "e"]
+    pl = plot(cats, [1, 3, 2, 4, 3])
+    lens!(pl, ["b", "d"], [1.5, 3]; inset = (1, bbox(0.5, 0.0, 0.4, 0.4)))
+    region = pl[1].series_list[end]
+    @test extrema(region[:x]) == (1.5, 3.5)
+    @test PlotsBase.xlims(pl[2]) == (1.5, 3.5)
+    @test PlotsBase.xticks(pl[2])[2] == ["b", "c", "d"]
+    @test pl[1][:xaxis][:discrete_values] == cats
+    pl = plot(1:5, cats)
+    lens!(pl, [1.5, 3], ["b", "d"]; inset = (1, bbox(0.5, 0.0, 0.4, 0.4)))
+    @test PlotsBase.ylims(pl[2]) == (1.5, 3.5)
+    @test PlotsBase.yticks(pl[2])[2] == ["b", "c", "d"]
+end
