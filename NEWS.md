@@ -81,12 +81,12 @@
 - `markevery` draws the markers of a path at every n-th point, or at the points of the given indices, as
   `markevery = 10`, the legend keeping the line and the marker. PythonPlot and PGFPlotsX legends show the marker of
   such paths and of steps with markers, where they showed the line alone (#2523)
-- `legend_linewidth` sets the width of the lines in the legend keys, in the units of `linewidth`, on GR and PythonPlot.
-  `:series` takes the width of each series, and the default `:auto` keeps the widths as they were (#2655)
 - `subplot = (2, 3)` puts a series in the subplot of row 2 and column 3 of a grid layout, as `subplot = 6` does in a
   `layout = (2, 3)` (#2231)
 - `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
   `marker_palette = [:circle, :rect, :utriangle]` (#1509)
+- `legend_linewidth` sets the width of the lines in the legend keys, in the units of `linewidth`, on GR and PythonPlot.
+  `:series` takes the width of each series, and the default `:auto` keeps the widths as they were (#2655)
 - `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn
   before the line, where the fill stayed along the old x axis (#2702)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
