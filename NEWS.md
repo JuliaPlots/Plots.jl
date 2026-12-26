@@ -15,6 +15,8 @@
 - `plotattr(search = "limit")` lists the attributes whose name or description matches a string or a `Regex`, and
   `plotattr` describes magic arguments, as `plotattr("marker")`, and series types, as `plotattr("scatter")`, where
   there was no search and these were unknown attributes (#676)
+- StatsPlots: `ecdfplot(x, d)` with a distribution `d` draws the ECDF of `x` against the CDF of `d` with a pointwise
+  confidence band, and `difference = true` draws their difference, where `d` was ignored (#5413)
 - `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
   threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
   grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
@@ -152,6 +154,8 @@
   `line = (linewidth = 2, linecolor = :red)`, and an axis attribute takes one value per axis,
   as in `lims = (x = (0, 1), y = :auto)`
 - GR backend: Add support for `colorbar_ticks` to customize tick positions and labels on colorbars (#3560)
+- the attribute pages of the docs link the gallery examples using an attribute, or show a one-line example, and
+  `plotattr` names them, where only the description was given (#5676)
 - New colorbar attributes `colorbar_border_color`, `colorbar_border_width`, `colorbar_tick_color`,
   `colorbar_tick_line_width`, `colorbar_width` and `colorbar_height`, supported by the `gr`,
   `plotly`/`plotlyjs`, `pgfplotsx` and `pythonplot` backends (#3174).
@@ -200,6 +204,8 @@
   by the arguments already typed, where only the methods of `plot` were listed (#4433)
 - `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
   the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
+- StatsPlots: `cornerplot` takes `diagonal = true` to put the histograms or densities on the diagonal, and `upper` for
+  what the panels above it show, where they stood along the edges and both triangles showed the same (#5442)
 - PythonPlot backend: `contour_label_positions` takes `(x, y)` points and labels the contour line nearest to each one,
   as `contour_label_positions = [(0, 1), (-2, 0)]`, where only the backend placed the labels. The other backends keep
   their own places, with a warning (#4531)
@@ -281,8 +287,6 @@
   attributes had no description and `plotattr` threw a `KeyError` for them. The subplot attribute page is split into
   sections as Legend and Colorbar, and the search of the docs links each attribute to its section (#5648)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
-- StatsPlots: `marginalkde`, `marginalhist`, `marginalscatter` and `cornerplot` draw densities with `bandwidth` or
-  `kernel` without a warning, where it said that the keyword was ignored
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
 - PythonPlot backend: an outer legend goes beyond the colorbar, its tick labels and title on the same side of the
@@ -323,6 +327,8 @@
   wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
+- StatsPlots: `marginalkde`, `marginalhist`, `marginalscatter` and `cornerplot` draw densities with `bandwidth` or
+  `kernel` without a warning, where it said that the keyword was ignored
 - Plotly backend: an x guide stays by its tick labels, where it was drawn onto the subplot below in a layout (#4046)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
@@ -353,6 +359,8 @@
 - Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
   linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
+- GR backend: a heatmap with evenly spaced cells follows a flipped axis with limits other than its own, and an image a
+  flipped log axis, where the heatmap was not moved and the image was misplaced
 - The strip of `plot_title` grows with the lines and the font size of the title, and a top margin wider than the default
   also goes above it, where a two-line title ran into the plot and `margin` left it at the top edge (#4353)
 - PGFPlotsX backend: the powers labelling a log colorbar or axis are written in math mode with `formatter = :plain` or a
@@ -418,6 +426,8 @@
 - GR backend: a `surface` takes its colors from `fill_z`, where it threw a `MethodError`
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
+- A function as `z` with matrices `x` and `y`, as `surface(X, Y, f)`, is evaluated at each grid point, where it was
+  flattened to a vector, which drew wrong values or threw an error
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
@@ -430,6 +440,8 @@
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
+- Plotly and PlotlyJS backends: the y label of a `twinx` axis stays clear of the subplot to the right, where it was
+  drawn over it
 - Plotly and PlotlyJS fill shapes and paths on polar plots, so that `fill_z` shows, where they were left unfilled
 - StatsPlots: `groupedbar` with a `group` keeps the error bars of a matrix `y` with their bars when `yerror` is a matrix
   of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
@@ -449,6 +461,9 @@
 - GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
   was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
+- A subplot with limits of its own keeps them when linked and narrows the plot areas linked to it to match, where a
+  line linked to a `spy` got wider limits than the matrix, and where Plotly ignored the aspect ratio of the first of
+  several subplots (#1407)
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
 - UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where
@@ -548,6 +563,8 @@
   stayed linear (#6171)
 - `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
   `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
+- GR backend: a large `heatmap` draws faster and allocates a quarter of the memory objects, or next to none on an uneven
+  grid, where it allocated 4 to 8 times per cell (#357)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
   empty (#6171)
 - `barh` draws horizontal bars, as `bar` with `permute = (:x, :y)`, where it threw an error (#6438)
