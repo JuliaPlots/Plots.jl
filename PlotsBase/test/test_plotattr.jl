@@ -153,13 +153,13 @@ end
 @testset "attribute examples" begin
     gallery = PlotsBase._gallery_examples()
     @test 1 ∈ gallery[:linewidth]  # `w = 3`
-    @test 3 ∈ gallery[:fillcolor]  # `fill = (0, :orange)`
     @test isempty(PlotsBase._used_attributes!(Set{Symbol}(), :(range(0, 1, scale = :log10))))
-    @test occursin("Gallery examples: \"Lines\"", PlotsBase._example_note(:linewidth))
+    @test occursin("Gallery examples: \"Ribbons\"", PlotsBase._example_note(:ribbon))
     @test occursin("Example: `plot(1:3, dpi = 300)`", PlotsBase._example_note(:dpi))
 
     with(:gr) do
         for (attribute, code) in PlotsBase._arg_examples
+            @test haskey(PlotsBase._arg_desc, attribute)
             ex = Meta.parseall(code)
             @test attribute ∈ PlotsBase._used_attributes!(Set{Symbol}(), ex)
             scope = Module()

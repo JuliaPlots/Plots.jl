@@ -21,50 +21,16 @@ function _base_attribute(attribute::Symbol)
     return Symbol(chop(string(attribute), head = 1, tail = 0))
 end
 
-_is_literal(x) = x isa Union{Number, AbstractString, QuoteNode} ||
-    (Meta.isexpr(x, (:tuple, :vect, :hcat)) && all(_is_literal, x.args))
-
-_literal(x) = x
-_literal(x::QuoteNode) = x.value
-function _literal(x::Expr)
-    values = map(_literal, x.args)
-    x.head ≡ :tuple && return Tuple(values)
-    return x.head ≡ :hcat ? permutedims(values) : values
-end
-
-# the attributes set by `key = value`, where a magic argument is expanded by the values written out
-function _set_attributes(key::Symbol, value)
-    attribute = _base_attribute(key)
-    haskey(Commons._magic_components, attribute) || return [attribute]
-    # `grid` and the legend fonts are attributes as well as magic arguments
-    stored = any(d -> haskey(d, attribute), values(_attribute_defaults)) ? [attribute] : Symbol[]
-    value = if Meta.isexpr(value, :tuple) && all(a -> Meta.isexpr(a, :(=)), value.args)
-        (; (a.args[1] => nothing for a in value.args)...)
-    elseif Meta.isexpr(value, :tuple)
-        Tuple(map(_literal, filter(_is_literal, value.args)))
-    elseif _is_literal(value)
-        _literal(value)
-    else
-        return stored
-    end
-    attrs = KW(key => value)
-    Commons.preprocess_attributes!(attrs)
-    return [stored; [k ≡ :markershape_to_add ? :markershape : _base_attribute(k) for k in keys(attrs)]]
-end
-
-# other calls have keywords of the same names, as `range(0, 1, length = 3)`
-function _is_plotting_call(f)
-    f isa Symbol || return false
-    f = Symbol(chopsuffix(string(f), "!"))
-    return f in (:plot, :default, :with, :yaxis, :lens, :areaplot) ||
-        haskey(Commons._typeAliases, f) || f in Commons._all_seriestypes || f in all_seriestypes()
-end
+# not every call with keywords is a plot, as `range(0, 1, length = 3)`
+_is_plotting_call(f) = f isa Symbol && (
+    f in (:plot, :plot!, :default) || Symbol(chopsuffix(string(f), "!")) in all_seriestypes()
+)
 
 function _used_attributes!(found::Set{Symbol}, ex)
     ex isa Expr || return found
     if Meta.isexpr(ex, :call) && _is_plotting_call(ex.args[1])
         for arg in ex.args[2:end], kw in (Meta.isexpr(arg, :parameters) ? arg.args : (arg,))
-            Meta.isexpr(kw, :kw) && union!(found, _set_attributes(kw.args...))
+            Meta.isexpr(kw, :kw) && push!(found, _base_attribute(kw.args[1]))
         end
     end
     foreach(a -> _used_attributes!(found, a), ex.args)
@@ -76,12 +42,10 @@ function _gallery_examples()
     used = Dict{Symbol, Vector{Int}}()
     page = 0
     for (i, example) in enumerate(_examples)
-        # an example without a header continues the page before it
-        isempty(example.header) || (page = i)
+        isempty(example.header) || (page = i)  # else it continues the page before it
         i ∈ _backend_skips[:gr] && continue
         for attribute in _used_attributes!(Set{Symbol}(), example.exprs)
-            pages = get!(used, attribute, Int[])
-            page ∈ pages || push!(pages, page)
+            union!(get!(used, attribute, Int[]), page)
         end
     end
     return used
