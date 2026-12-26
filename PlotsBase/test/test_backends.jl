@@ -1743,6 +1743,8 @@ end
             one = length(fills(grid..., z; fill_z = zero(z), clims = (0, 4)))
             @test length(fills(grid..., z; fill_z = X, clims = (0, 4))) == one + 2
             @test length(fills(grid..., z; fill_z = Y, clims = (0, 4))) == one + 1
+            # cells without a color are left out
+            @test length(fills(grid..., z; fill_z = fill(NaN, 3, 4), clims = (0, 4))) == one - 1
         end
     end
 end

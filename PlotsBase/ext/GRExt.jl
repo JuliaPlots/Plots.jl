@@ -3173,9 +3173,11 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
+    w = series[:seriestype] ≡ :wireframe || series[:fill_z] ≡ nothing ? nothing : handle_surface(series[:fill_z])
+    w ≡ nothing || size(w) == size(z) || (w = nothing)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(
-        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]),
+        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) && (w ≡ nothing || all(isfinite, w[c])),
         [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
     )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])
@@ -3185,12 +3187,11 @@ function gr_draw_surface_cells(series, x, y, z, clims)
         gr_set_bordercolor(get_linecolor(series))
     else
         sp = series[:subplot]
-        values = if (w = series[:fill_z]) ≡ nothing
+        values = if w ≡ nothing
             # `z` is in the coordinates of its axis
             zi = scale_inverse_scale_func(sp[:zaxis][:scale])[2]
             [zi(sum(z[c]) / 4) for c in cells]
         else
-            w = handle_surface(w)
             [sum(w[c]) / 4 for c in cells]
         end
         fractions = gr_colorbar_fractions(sp, values, clims)
