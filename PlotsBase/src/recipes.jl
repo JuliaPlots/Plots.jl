@@ -1381,6 +1381,8 @@ export lens!
             isnothing(sp[:yaxis][:unit]) || (yguide --> nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
+            xflip --> sp[:xaxis][:flip]
+            yflip --> sp[:yaxis][:flip]
             # the inset has no categories of its own, it takes the labels of those it shows
             for (letter, v1, v2) in ((:x, x1, x2), (:y, y1, y2))
                 axis = sp[get_attr_symbol(letter, :axis)]
