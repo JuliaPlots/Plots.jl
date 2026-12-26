@@ -878,6 +878,23 @@ end
     end
 end
 
+@testset "An interpolated heatmap takes a matrix alpha" begin
+    z, a = [1.0 2 3; 4 5 6], [1.0 0.8 0.6; 0.4 0.3 0.2]
+    with(:gr) do
+        png(; kw...) = sprint(show, MIME("image/png"), heatmap(z; interpolate = true, kw...))
+        @test png(; fillalpha = a) != png()
+        # a matrix of one value looks as that value does, apart from the colorbar
+        @test png(; fillalpha = fill(0.4, 2, 3), colorbar = false) == png(; fillalpha = 0.4, colorbar = false)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = heatmap(z; interpolate = true, fillalpha = a)
+        show(IOBuffer(), MIME("image/png"), pl)
+        alpha = PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_alpha())
+        @test size(alpha) == (5, 7)
+        @test alpha[2, 2] == 1 && alpha[4, 6] == 0.2
+    end
+end
+
 @testset "A heatmap with descending coordinates has each value at its own" begin
     z, a = [1.0 2 3; 4 5 6], [0.1 0.2 0.3; 0.4 0.5 0.6]
     with(:gr) do

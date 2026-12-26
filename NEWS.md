@@ -593,6 +593,8 @@
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 - `legend_markersize = :series` keeps the marker size of each series in its legend key, on GR and PythonPlot, so series
   that differ only by their marker size can be told apart in the legend (#2655)
+- GR and PythonPlot backends: a matrix `alpha` applies to a `heatmap` with `interpolate = true`, shaded between the
+  centers of the cells like the colors, where it was ignored
 - Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
   as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
   step off the categories (#3548)
