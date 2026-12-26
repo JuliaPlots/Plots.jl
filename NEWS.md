@@ -209,6 +209,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- The inset of `lens!` on a plot with units has no guides, as on other plots, where the units were written over the
+  parent
 - The inset of `lens!` draws a series with `permute` as the parent plot does, where `x` and `y` were swapped back, so
   that the bars of a permuted `bar` or a `gantt` were missing or upright
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as

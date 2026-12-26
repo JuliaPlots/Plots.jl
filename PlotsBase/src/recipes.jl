@@ -1367,6 +1367,9 @@ export lens!
             # the data of a permuted series is in place already, and its ribbon is a shape of its own
             permute := :none
             series[:permute] ≡ :none || (ribbon := nothing)
+            # else an axis with a unit is labelled by it, over the parent
+            isnothing(sp[:xaxis][:unit]) || (xguide --> nothing)
+            isnothing(sp[:yaxis][:unit]) || (yguide --> nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
             ()
