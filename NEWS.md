@@ -283,6 +283,7 @@
 - The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
   `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- PythonPlot backend: `contourf` and `contour3d` draw a single level given as `levels = [2]`, where matplotlib threw
 - A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
   `ArgumentError` (#4046)
 - IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
