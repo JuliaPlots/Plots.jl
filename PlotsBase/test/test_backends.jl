@@ -226,6 +226,23 @@ end
     end
 end
 
+@testset "PythonPlot draws a filled or 3D contour with a single level" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        x = 1:5
+        render(pl) = (sprint(show, MIME("image/png"), pl); pl)
+        # inside the data, and outside of it on either side
+        for (level, bounds) in ((5, [2, 5, 10]), (50, [2, 10, 10]), (-1, [2, 2, 10]))
+            pl = render(contourf(x, x, +; levels = [level]))
+            fill = pl.series_list[1][:serieshandle][end]
+            @test PythonPlot.pyconvert(Vector{Float64}, fill.levels) ≈ bounds
+            colors = [PythonPlot.pyconvert(Tuple, fill.to_rgba(v)) for v in (3, 9)]
+            @test (colors[1] == colors[2]) == (level != 5)
+        end
+        pl = render(plot(x, x, +; seriestype = :contour3d, levels = [5]))
+        @test PythonPlot.pyconvert(Tuple, pl[1].attr[:cbar_handle].ax.get_ylim()) == (2, 10)
+    end
+end
+
 @testset "PythonPlot draws the colorbar of a polar plot next to its circle" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         θ = 0:0.1:2π
@@ -289,6 +306,7 @@ end
             @test show(devnull, MIME("image/png"), pl) isa Nothing
             @test PythonPlot.pyconvert(Vector{Float64}, first(pl[1][1][:serieshandle]).levels) == [0.5, 1.0]
         end
+        @test show(devnull, MIME("image/png"), contourf(x, y, z; levels = [0.5])) isa Nothing
     end
 end
 
@@ -556,6 +574,9 @@ end
         given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
         @test given != polar()
         @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a count divides the turn, and angles given in radians are labelled in degrees
+        @test polar(; xticks = (exact = 8,)) == polar() == polar(; xticks = range(0, 2π, 9))
+        @test polar(; xticks = (exact = 12,)) != polar()
         # a full turn lands on the first tick, which keeps its label
         @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
         @test polar(; xformatter = x -> "a") != polar()
@@ -845,6 +866,26 @@ end
         pl = heatmap(z; interpolate = true)
         show(IOBuffer(), MIME("image/png"), pl)
         @test size(PythonPlot.pyconvert(Array, only(pl[1][1][:serieshandle]).get_coordinates()))[1:2] == (5, 7)
+    end
+end
+
+@testset "A heatmap with descending coordinates has each value at its own" begin
+    z, a = [1.0 2 3; 4 5 6], [0.1 0.2 0.3; 0.4 0.5 0.6]
+    with(:gr) do
+        pl = heatmap([4, 2, 1], 2:-1:1, z; fillalpha = a)
+        series = pl[1][1]
+        @test series[:x] == [1, 2, 4] && series[:y] == 1:2
+        @test series[:z].surf == [6 5 4; 3 2 1]
+        @test series[:fillalpha] == [0.6 0.5 0.4; 0.3 0.2 0.1]
+        @test xlims(pl) == (0.5, 5) && ylims(pl) == (0.5, 2.5)
+        png_data(x, y, z; kw...) = sprint(show, MIME("image/png"), heatmap(x, y, z; kw...))
+        for interpolate in (false, true)
+            @test png_data(3:-1:1, 2:-1:1, z; interpolate) == png_data(1:3, 1:2, [6 5 4; 3 2 1]; interpolate)
+        end
+        # as edges of the cells, and as dates
+        @test png_data(4:-1:1, 3:-1:1, z) == png_data(1:4, 1:3, [6 5 4; 3 2 1])
+        days = Date(2020, 1, 1):Day(1):Date(2020, 1, 3)
+        @test png_data(reverse(days), 1:2, z) == png_data(days, 1:2, [3 2 1; 6 5 4])
     end
 end
 
@@ -1310,6 +1351,17 @@ end
         @test PythonPlot.pyconvert(Vector{Int}, pl[1].o.get_yaxis().get_major_formatter()._powerlimits) == [0, 0]
         # only the first of the markers, a square of 5 vertices
         @test PythonPlot.pylen(drawn(scatter(1:3; markershape = [:rect, :circle, :x])).get_paths()[0].vertices) == 5
+    end
+end
+
+@testset "UnicodePlots draws plot_xlabel and plot_ylabel next to a layout" begin
+    haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
+        pl = plot(plot(1:2), plot(1:2); plot_title = "TTT", plot_xlabel = "XXX", plot_ylabel = "YYY")
+        lines = split(sprint(show, MIME("text/plain"), pl), '\n')
+        @test contains(first(lines), "YYY") && contains(first(lines), "TTT")
+        @test contains(last(lines), "XXX")
+        @test count("┌", join(lines)) == 2  # no frame around the labels
+        @test allequal(length, lines)
     end
 end
 

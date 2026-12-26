@@ -203,6 +203,15 @@ cornerplot(M, compact=true)
 
 ![](https://user-images.githubusercontent.com/8429802/51600140-9bc02500-1f01-11e9-87e3-746ae4daccbb.png)
 
+
+`density = true` draws densities instead of the histograms and `quantiles` marks quantiles on them. The panels of
+a pair show `seriestype`: `:scatter` (default), `:density`, `:histogram2d` or a tuple of them, and `smooth = false`
+leaves out the regression line.
+
+```julia
+cornerplot(M, seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84], smooth = false)
+```
+
 ---
 
 ## boxplot, dotplot, and violin
