@@ -44,6 +44,10 @@ marginalhist(randn(1000), randn(1000))
     # main histogram2d
     @series begin
         seriestype := :histogram2d
+        if density  # these are for the edges, and here they would warn as unused
+            delete!(plotattributes, :bandwidth)
+            delete!(plotattributes, :kernel)
+        end
         right_margin --> 0mm
         top_margin --> 0mm
         subplot := 2

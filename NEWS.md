@@ -275,6 +275,8 @@
   attributes had no description and `plotattr` threw a `KeyError` for them. The subplot attribute page is split into
   sections as Legend and Colorbar, and the search of the docs links each attribute to its section (#5648)
 - GR draws a `wireframe` with matrices for `x` and `y`, as of a sphere, where it threw
+- StatsPlots: `marginalkde`, `marginalhist`, `marginalscatter` and `cornerplot` draw densities with `bandwidth` or
+  `kernel` without a warning, where it said that the keyword was ignored
 - GR draws the near faces of `mesh3d`, `histogram3d` and curvilinear surfaces over the far ones in the orthographic
   projection, where the hidden faces covered them
 - PythonPlot backend: an outer legend goes beyond the colorbar, its tick labels and title on the same side of the
