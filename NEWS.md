@@ -428,6 +428,8 @@
   `plot_xlabel` or `plot_ylabel` threw about a nested layout and `plot_title` came with an empty frame
 - `formatter = :si` tick labels use the next prefix when a value rounds up to 1000, as `1k` for `999.99999999`,
   where it showed `1000` (#2717)
+- `curves` with a `line_z` vector or function, one value per control point, color the curve with the values
+  interpolated along it, where they threw a `BoundsError`
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
 - A `subplot` given by a row and column outside the layout, as `subplot = (2, 3)`, says the size of the layout, where
