@@ -1364,6 +1364,7 @@ export lens!
             plotattributes = merge(backup, copy(series.plotattributes))
             subplot := lens_index
             primary := false
+            permute := :none  # the data of the series is permuted already
             xlims := (x1, x2)
             ylims := (y1, y2)
             ()

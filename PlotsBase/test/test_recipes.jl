@@ -308,6 +308,14 @@ end
     @test pl[2][:colorbar] ≡ :none
 end
 
+@testset "lens! on a permuted series" begin
+    pl = bar(1:10; permute = (:x, :y))
+    lens!(pl, [2, 4], [2, 5]; inset = (1, bbox(0.5, 0.5, 0.4, 0.4)))
+    bars = pl[1].series_list[1]
+    drawn = pl[2].series_list[1]
+    @test isequal(drawn[:x], bars[:x]) && isequal(drawn[:y], bars[:y])
+end
+
 @testset "lens! on log and flipped axes" begin
     log = (xscale = :log10, yscale = :log10)
     flip = (xflip = true, yflip = true)

@@ -209,6 +209,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- The inset of `lens!` draws a series with `permute` as the parent plot does, where `x` and `y` were swapped back, so
+  that the bars of a permuted `bar` or a `gantt` were missing or upright
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
