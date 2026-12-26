@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
+  while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
@@ -543,6 +545,8 @@
   `bar(["a", "b"], [1, 2])`, where the width of the bars widened the gap
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
+- PythonPlot backend: with `colorbar_scale = :log10`, shapes, `fillrange` areas and `mesh3d` faces colored by `fill_z`
+  match the colorbar, as do the legend keys of these and of `line_z` lines, where they were colored on a linear scale
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
   pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or

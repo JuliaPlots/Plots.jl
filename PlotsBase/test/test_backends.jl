@@ -187,6 +187,21 @@ end
     end
 end
 
+@testset "PythonPlot draws a rasterized series as an image in vector files (#4667)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        svg(pl) = sprint(show, MIME("image/svg+xml"), pl)
+        z = [sin(i / 5) * cos(j / 5) for i in 1:50, j in 1:50]
+        for f in (surface, wireframe, heatmap, contourf, contour3d, scatter, plot)
+            @test !occursin("<image", svg(f(z[:, 1:3]; colorbar = false)))
+            @test occursin("<image", svg(f(z[:, 1:3]; colorbar = false, rasterized = true)))
+        end
+        full = svg(surface(z; xlabel = "label"))
+        small = svg(surface(z; xlabel = "label", extra_kwargs = :series, rasterized = true))
+        @test 3length(small) < length(full)
+        @test occursin("<!-- label -->", small)
+    end
+end
+
 @testset "PythonPlot colorbar border takes the foreground color (#5030)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(3, 3); foreground_color = :red)
@@ -278,6 +293,30 @@ end
         colors = PythonPlot.pyconvert(Matrix{Float64}, first(pl[1][1][:serieshandle]).get_facecolor())
         @test size(colors, 1) == 16 && !allequal(eachrow(colors))
         @test show(IOBuffer(), MIME("image/png"), heatmap(["a" "b"; "b" "c"])) ≡ nothing
+    end
+end
+
+@testset "PythonPlot colors fills and legend keys on a log colorbar" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        gray = cgrad([:black, :white])
+        kw = (colorbar_scale = :log10, clims = (1, 100), fillcolor = gray, label = "a")
+        red(c) = PythonPlot.pyconvert(Float64, c[0])
+        key(pl) = only(pl[1].o.get_legend().legend_handles)
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl)
+
+        pl = drawn(plot(Shape([0, 1, 1], [0, 0, 1]); fill_z = 10, kw...))
+        @test red(only(pl[1].o.patches).get_facecolor()) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2, [1, 1]; fillrange = 0, fill_z = [10, 10], linecolor = :red, kw...))
+        @test red(only(pl[1][1][:serieshandle][end].get_facecolor())) ≈ 0.5 atol = 0.01
+        @test red(key(pl).get_facecolor()) ≈ 0.5 atol = 0.01
+
+        pl = drawn(mesh3d([0, 1, 0], [0, 0, 1], [0, 0, 0]; connections = [(1, 2, 3)], fill_z = [10], kw...))
+        @test red(only(only(pl[1][1][:serieshandle]).get_facecolor())) ≈ 0.5 atol = 0.01
+
+        pl = drawn(plot(1:2; line_z = [10, 10], linecolor = gray, kw...))
+        @test red(key(pl).get_color()) ≈ 0.5 atol = 0.01
     end
 end
 
