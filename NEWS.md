@@ -353,6 +353,8 @@
   `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
   threw a `MethodError` or an `ArgumentError` (#839)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- A `line_z` or `fill_z` with more values than the series has points throws, as ``"`line_z` has 6 values for 5
+  points"``, as `marker_z` does, where the extra values were dropped without a word (#4596)
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
   ignored unless `colorbar_ticks` were given.
@@ -511,8 +513,6 @@
   supported, where they threw a `DivideError` (#4440)
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
-- A `line_z` or `fill_z` with more values than the series has points throws, as ``"`line_z` has 6 values for 5
-  points"``, as `marker_z` does, where the extra values were dropped without a word (#4596)
 - `contour` and `contourf` of data with no finite value draw an empty plot, where GR and PGFPlotsX threw
   "start and stop must be finite"
 - GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
