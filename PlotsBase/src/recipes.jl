@@ -491,6 +491,9 @@ end
     newx, newy = zeros(0), zeros(0)
     newfr = (fr = plotattributes[:fillrange]) ≢ nothing ? zeros(0) : nothing
     newz = z ≢ nothing ? zeros(0) : nothing
+    # a `line_z` with one value per control point is interpolated as the coordinates are
+    lz = get(plotattributes, :line_z, nothing)
+    newlz = lz isa AVec && length(lz) == length(x) ? zeros(0) : nothing
 
     # for each line segment (point series with no NaNs), convert it into a bezier curve
     # where the points are the control points of the curve
@@ -505,6 +508,9 @@ end
         if fr ≢ nothing
             nanappend!(newfr, map(t -> bezier_value(_cycle(fr, rng), t), ts))
         end
+        if newlz ≢ nothing
+            nanappend!(newlz, map(t -> bezier_value(_cycle(lz, rng), t), ts))
+        end
     end
 
     x := newx
@@ -517,6 +523,9 @@ end
     end
     if fr ≢ nothing
         fillrange := newfr
+    end
+    if newlz ≢ nothing
+        line_z := newlz
     end
     ()
 end
@@ -1314,8 +1323,8 @@ export lens!
         sp[:yaxis][:flip] && (bby = yls1 + yls2 - bby)
     end
     lens_index = last(plt.subplots)[:subplot_index] + 1
-    x1, x2 = plotattributes[:x]
-    y1, y2 = plotattributes[:y]
+    x1, x2 = map(v -> data_value(sp[:xaxis], v), plotattributes[:x])
+    y1, y2 = map(v -> data_value(sp[:yaxis], v), plotattributes[:y])
     xs1, xs2 = RecipesPipeline.scale_func(xscale).((x1, x2))
     ys1, ys2 = RecipesPipeline.scale_func(yscale).((y1, y2))
 
@@ -1364,8 +1373,22 @@ export lens!
             plotattributes = merge(backup, copy(series.plotattributes))
             subplot := lens_index
             primary := false
+            # the data of a permuted series is in place already, and its ribbon is a shape of its own
+            permute := :none
+            series[:permute] ≡ :none || (ribbon := nothing)
+            # else an axis with a unit is labelled by it, over the parent
+            isnothing(sp[:xaxis][:unit]) || (xguide --> nothing)
+            isnothing(sp[:yaxis][:unit]) || (yguide --> nothing)
             xlims := (x1, x2)
             ylims := (y1, y2)
+            # the inset has no categories of its own, it takes the labels of those it shows
+            for (letter, v1, v2) in ((:x, x1, x2), (:y, y1, y2))
+                axis = sp[get_attr_symbol(letter, :axis)]
+                isempty(axis[:discrete_values]) && continue
+                shown = findall(v -> min(v1, v2) ≤ v ≤ max(v1, v2), axis[:continuous_values])
+                plotattributes[get_attr_symbol(letter, :ticks)] =
+                    (axis[:continuous_values][shown], discrete_labels(axis[:discrete_values][shown], axis[:formatter]))
+            end
             ()
         end
     end

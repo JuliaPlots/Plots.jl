@@ -19,6 +19,7 @@ end
 PlotsBase.@extension_static PlotlyJSBackend plotlyjs
 PlotsBase.is_extra_kwarg_supported(::PlotlyJSBackend, k) = true  # COV_EXCL_LINE
 PlotsBase.labelfunc(scale::Symbol, ::PlotlyJSBackend) = PlotsBase.labelfunc(scale, PlotsBase.PlotlyBackend())
+PlotsBase._update_min_padding!(sp::PlotsBase.Subplot{PlotlyJSBackend}) = PlotsBase.Plotly.plotly_update_min_padding!(sp)
 
 const _plotlyjs_attrs = PlotsBase.Plotly._plotly_attrs
 const _plotlyjs_seriestypes = PlotsBase.Plotly._plotly_seriestypes

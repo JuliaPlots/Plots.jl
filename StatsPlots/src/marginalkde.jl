@@ -42,8 +42,13 @@ marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
     xmin, xmax = minimum(first, xlimits), maximum(last, xlimits)
     ymin, ymax = minimum(first, ylimits), maximum(last, ylimits)
 
-    xpeak = maximum(maximum(KernelDensity.kde(x[g]).density) for g in groups)
-    ypeak = maximum(maximum(KernelDensity.kde(y[g]).density) for g in groups)
+    # the limits fit the edge densities, so they take the same keywords, which can be rows with a value per group
+    peak(v) = maximum(enumerate(groups)) do (i, g)
+        keys = filter(k -> haskey(plotattributes, k), (:bandwidth, :kernel))
+        kw = (; (k => _cycle(plotattributes[k], i) for k in keys)...)
+        maximum(KernelDensity.kde(v[g]; kw...).density)
+    end
+    xpeak, ypeak = peak(x), peak(y)
 
     if grouped
         i = findfirst(==(idx), groups)
