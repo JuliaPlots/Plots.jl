@@ -2135,6 +2135,9 @@ end
         # the light changes the colors alone, and those around the hole too
         lit = colors(; fill_z = holed, fillalpha = 0.5, lighting = true)
         @test sort(lit[:, 4]) ≈ [0; fill(0.5, 5)] && all(isfinite, lit)
+        # and they still follow the color limits
+        brightness(clims) = sum(colors(; clims, lighting = true)[:, 1:3])
+        @test brightness((0, 200)) < brightness((0, 40)) / 2
     end
 end
 
