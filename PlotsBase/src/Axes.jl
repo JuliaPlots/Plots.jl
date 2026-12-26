@@ -194,6 +194,9 @@ function Commons.axis_limits(
         # a linked axis takes the aspect ratio of each subplot it is shared by, a twin's that of its parent
         for s in axis.sps
             PlotsBase.istwin(s) && s.parent in axis.sps && continue
+            # one with limits of its own keeps them, and narrows its plot area to the ratio instead. Not for
+            # its twins, which share the plot area
+            has_own_limits(s, letter) && !(PlotsBase.istwin(sp) && sp.parent ≡ s) && continue
             amin, amax = widen_to_aspect_ratio(s, letter, amin, amax)
         end
     end
@@ -260,6 +263,23 @@ function fit_visible_extrema(sp, axis, letter)
         return deepcopy(axis[:extrema])
     finally
         foreach((l, e) -> get_axis(sp, l)[:extrema] = e, (:x, :y, :z), saved)
+    end
+end
+
+function has_own_limits(sp, letter)
+    axis = get_axis(sp, letter)
+    return process_limits(axis[:lims], axis) isa Tuple
+end
+
+# the subplots in the same column (on x) or row (on y) as `sp`, linked to it, which narrow their plot area to the
+# aspect ratio of their own limits, so that `sp`, with none of its own, has to narrow its own to match
+function narrowed_links(sp, letter)
+    (PlotsBase.istwin(sp) || PlotsBase.has_aspect(sp)) && return []
+    f, g = letter ≡ :x ? (PlotsBase.left, PlotsBase.right) : (PlotsBase.top, PlotsBase.bottom)
+    pa = PlotsBase.plotarea(sp)
+    return filter(get_axis(sp, letter).sps) do s
+        s ≢ sp && !PlotsBase.istwin(s) && PlotsBase.has_aspect(s) && has_own_limits(s, letter) &&
+            f(PlotsBase.plotarea(s)) == f(pa) && g(PlotsBase.plotarea(s)) == g(pa)
     end
 end
 
