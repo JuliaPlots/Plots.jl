@@ -978,6 +978,12 @@ end
             # one color and one legend entry for the three
             @test count(s -> s[:primary], pl.series_list) == 1
             @test allequal(s[:fillcolor] for s in pl.series_list)
+
+            pl = raincloud(x, y; side, box_bar_width = 0.1, dot_bar_width = 0.2, boxshift = 0.1, dotshift = 0.2)
+            moved, box = shapes(pl)
+            @test isequal(moved[:x], violins[:x])
+            @test collect(extrema(filter(isfinite, box[:x]))) ≈ [0.45, 1.55] .- 0.1sgn
+            @test all(0.2 .≤ sgn .* (centers .- only(dots(pl))[:x]) .≤ 0.3)
         end
 
         # the keywords of one part do not reach the backend with the others

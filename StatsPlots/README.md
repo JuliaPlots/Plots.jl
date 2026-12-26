@@ -259,8 +259,9 @@ on their side with `permute`:
 @df singers raincloud(string.(:VoicePart), :Height, permute=(:x, :y), legend=false)
 ```
 
-`side = :left` swaps the sides of the violin and the dots, `bar_width` scales all three, and other keywords are passed on
-to `violin`, `boxplot` and `dotplot`.
+`side = :left` swaps the sides of the violin and the dots, and `bar_width` scales all three. `box_bar_width` and
+`dot_bar_width` set the widths of the box and the dots, `boxshift` and `dotshift` move them away from the violin, and
+other keywords are passed on to `violin`, `boxplot` and `dotplot`.
 
 ---
 
