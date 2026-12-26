@@ -891,6 +891,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         else
             x, y = xe, ye
         end
+        # matplotlib leaves out a whole cell which has a corner below the center of the circle
+        ispolar(sp) && (y = clamp.(y, axis_limits(sp, :y)...))
         ax.pcolormesh(
             x,
             y,
