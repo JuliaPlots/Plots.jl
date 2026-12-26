@@ -191,6 +191,18 @@ end
         @test length(p[1][:annotations]) == 2
     end
 
+    @testset "straight self edges are loops" begin
+        for nodeshape in (:circle, :rect)
+            pl = graphplot([1 1; 0 0]; curves = false, nodeshape, self_edge_size = 0.5)
+            loop = first(s for s in pl[1].series_list if s[:x][1] != s[:x][end])
+            x, y = loop[:x], loop[:y]
+            reach = maximum(hypot.(x .- x[1], y .- y[1]))
+            @test reach > 2hypot(x[end] - x[1], y[end] - y[1])
+            @test all(PlotsBase.xlims(pl)[1] .< x .< PlotsBase.xlims(pl)[2])
+            @test all(PlotsBase.ylims(pl)[1] .< y .< PlotsBase.ylims(pl)[2])
+        end
+    end
+
     @testset "5354" begin
         g = SimpleGraph(3)
         add_edge!(g, 1, 2)
@@ -292,6 +304,31 @@ end
         # limits given are kept, and those around nodes that fit are not changed
         @test PlotsBase.xlims(graphplot(path_graph(2); kw..., xlims = (-0.1, 1.1))[1]) == (-0.1, 1.1)
         @test all(PlotsBase.xlims(graphplot(path_graph(2); kw..., names = ["a", "b"])[1]) .≈ (-0.2, 1.2))
+    end
+
+    @testset "node boxes follow the limits" begin
+        # widths of the boxes, and the span of the y axis which sets the scale of this plot
+        function boxes(; kw...)
+            p = graphplot(
+                [0 1 1; 1 0 1; 1 1 0]; names = ["AAAAAAAAAAA", "iiiiiiiiiiiii", "c"],
+                nodeshape = :rect, rng = StableRNG(1), kw...,
+            )
+            lo, hi = PlotsBase.ylims(p[1])
+            return [-(reverse(extrema(filter(isfinite, s[:x])))...) for s in p[1].series_list if s[:seriestype] ≡ :shape], hi - lo
+        end
+        relative(; kw...) = ((w, span) = boxes(; kw...); w ./ span)
+        @test length(relative()) == 3
+        @test relative(axis_buffer = 1.0) ≈ relative()
+        @test relative(ylims = (-1, 2)) ≈ relative()
+        # they only grow, and `nodesize` stays relative to positions which were given
+        @test boxes(axis_buffer = 0.0)[1] ≈ boxes()[1]
+        given = (x = [0.0, 10.0, 5.0], y = [0.0, 0.0, 10.0])
+        @test boxes(; given..., axis_buffer = 1.0)[1] ≈ boxes(; given...)[1]
+        # limits left to the backend keep the size
+        for lims in (:auto, (:auto, 2), (-2, Inf))
+            @test GraphRecipes.annotation_extent(Dict(:xlims => lims), (0, 0, "a", 1)) ==
+                GraphRecipes.annotation_extent(Dict(), (0, 0, "a", 1))
+        end
     end
 
     @testset "5287" begin

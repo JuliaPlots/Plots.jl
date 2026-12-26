@@ -402,26 +402,31 @@ end
 # GR draws the box of an aspect ratio from the limits, on a log axis too, `PythonPlot` from their logarithms
 _aspect_scale(::AbstractBackend, axis) = identity
 
-# the plot area a layout needs, `avail` being what it would get at the given and default sizes
-function _needed_plotarea(sp::Subplot, perim, avail, free)
-    is_plot_text(sp) && return (0mm, 0mm)
-    has_aspect(sp) || return _min_plotarea
-    b = _box_ratio(sp)
-    isfinite(b) && b > 0 || return _min_plotarea
-    w = !free[1] ? avail[1] : !free[2] ? b * avail[2] : min(avail[1], b * avail[2])
-    return (w, w / b)
-end
-_needed_plotarea(::AbstractLayout, perim, avail, free) = (0mm, 0mm)
+# the room a backend takes from the plot area for what is beside it, in a figure whose longer side is `side`
+_side_room(::Subplot, side) = (0mm, 0mm)
 
-function _needed_plotarea(layout::GridLayout, perim, avail, free)
-    size_needed = _needed_size(layout, perim, map(+, avail, _perim_total(perim)), free)
+# the plot area a layout needs, `avail` being what it would get at the given and default sizes
+function _needed_plotarea(sp::Subplot, perim, avail, free, side)
+    is_plot_text(sp) && return (0mm, 0mm)
+    room = _side_room(sp, side)
+    has_aspect(sp) || return map(+, _min_plotarea, room)
+    b = _box_ratio(sp)
+    isfinite(b) && b > 0 || return map(+, _min_plotarea, room)
+    avail = map((a, r, m) -> max(a - r, m), avail, room, _min_plotarea)
+    w = !free[1] ? avail[1] : !free[2] ? b * avail[2] : min(avail[1], b * avail[2])
+    return map(+, (w, w / b), room)
+end
+_needed_plotarea(::AbstractLayout, perim, avail, free, side) = (0mm, 0mm)
+
+function _needed_plotarea(layout::GridLayout, perim, avail, free, side)
+    size_needed = _needed_size(layout, perim, map(+, avail, _perim_total(perim)), free, side)
     return map(-, size_needed, _perim_total(perim))
 end
 
 _perim_total(p) = (p[1] + p[3], p[2] + p[4])
 
 # mirrors how `update_child_bboxes!` splits a layout of size `total`
-function _needed_size(layout::GridLayout, perim, total, free)
+function _needed_size(layout::GridLayout, perim, total, free, side)
     pad_left, pad_top, pad_right, pad_bottom = _grid_paddings(layout, perim)
     pads = (sum(pad_left) + sum(pad_right), sum(pad_top) + sum(pad_bottom))
     avail = map((t, p, m) -> max(t - p, m), total, pads, _min_plotarea)
@@ -435,7 +440,7 @@ function _needed_size(layout::GridLayout, perim, total, free)
     for r in axes(layout.grid, 1), c in axes(layout.grid, 2)
         shares = (widths[c], heights[r])
         child_perim = (pad_left[c], pad_top[r], pad_right[c], pad_bottom[r])
-        w, h = _needed_plotarea(layout.grid[r, c], child_perim, map(*, avail, shares), free)
+        w, h = _needed_plotarea(layout.grid[r, c], child_perim, map(*, avail, shares), free, side)
         area_w, area_h = max(area_w, w / shares[1]), max(area_h, h / shares[2])
     end
     if title ≢ nothing
@@ -450,15 +455,28 @@ function _fit_size(plt::Plot, auto)
     given = _provisional_size(auto)
     above = _plot_title_margin(plt)
     total = (given[1] * px, given[2] * px - above)
-    needed = _needed_size(plt.layout, (0mm, 0mm, 0mm, 0mm), total, free)
-    needed = (needed[1], needed[2] + above)
     # a figure of boxes with a fixed shape shrinks to them, others only grow
     shrink = all(has_aspect, leaf_subplots(plt.layout))
-    return map(free, given, needed) do isfree, g, n
-        isfree || return g
-        fitted = ceil(Int, min(n / px, _max_auto_side) - 1.0e-6)
-        return shrink ? fitted : max(g, fitted)
+    function fit(side)
+        needed = _needed_size(plt.layout, (0mm, 0mm, 0mm, 0mm), total, free, side * px)
+        return map(free, given, (needed[1], needed[2] + above)) do isfree, g, n
+            isfree || return Float64(g)
+            fitted = min(n / px, _max_auto_side)
+            return shrink ? fitted : max(g, fitted)
+        end
     end
+    # the room beside a plot area can grow with the figure, solve for the longer side by Newton's method
+    side = Float64(maximum(given))
+    for _ in 1:10
+        longer = maximum(fit(side))
+        abs(longer - side) < 1 && break
+        slope = maximum(fit(side + 1)) - longer
+        # no size is enough when the room grows as fast as the figure, as with ten GR colorbars in a row
+        next = slope < 1 ? side + (longer - side) / (1 - slope) : Inf
+        next ≤ _max_auto_side || break
+        side = next
+    end
+    return map(s -> ceil(Int, s - 1.0e-6), fit(side))
 end
 
 """

@@ -165,6 +165,32 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "north"
     end
 
+    @testset "Outer right legend has room of its own" begin
+        function room(; kw...)
+            pl = plot(rand(10, 4); layout = 4, label = "a very long legend label here", kw...)
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.rightpad(pl[1]) / PlotsBase.px
+        end
+        for legend in (:outerright, :outertopright, :outerbottomright, (1.05, 0.5), (0, :outer))
+            # a long label gets a third of the subplot, the rest is left to the axis
+            @test room(; legend) ≈ 100
+        end
+        for legend in (:topright, :outerleft, (180, :outer), (45, :inner))
+            @test room(; legend) == 0
+        end
+        @test 20 < room(; legend = :outerright, label = "data") < 50
+        @test room(; legend = :outerright, label = "") == 0
+        # the axis keeps a part of a small subplot
+        @test room(; legend = :outerright, size = (300, 200)) ≈ 50
+        # also in columns of other widths, where pgfplots would fail on a negative one
+        for layout in (@layout([a; b c d]), @layout([a{0.2w} b]), @layout([[a b c] d; e f]))
+            pl = plot(rand(10, 6); layout, legend = :outerright, label = "a very long legend label here")
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            widths = [parse(Float64, m[1]) for m in eachmatch(r" width=\{(-?[\d.]+)mm\}", tex)]
+            @test length(widths) == length(pl.subplots) && all(≥(30), widths)
+        end
+    end
+
     @testset "Surface with NaN" begin
         opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
         @test opts["unbounded coords"] == "jump"
@@ -418,6 +444,19 @@ with(:pgfplotsx) do
         Θ = range(0, stop = 1.5π, length = 100)
         r = abs.(0.1 * randn(100) + sin.(3Θ))
         @test plot(Θ, r, proj = :polar, m = 2) isa PlotsBase.Plot
+
+        # a `polaraxis` has no log mode, the radii are transformed instead
+        pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10)
+        tex = sprint(show, MIME("application/x-tex"), pl)
+        @test occursin("y coord trafo", tex)
+        @test !occursin("ymode", tex)
+        tex = sprint(show, MIME("application/x-tex"), plot(pl; ylims = (1, 100), yflip = true))
+        @test occursin("ymin={100", tex) && occursin("($(log(100)))-(\\pgfmathresult)", tex)
+        for lims in ((-1, 100), (0, 100))
+            pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10, ylims = lims)
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            @test !occursin("Inf", tex) && !occursin("NaN", tex)
+        end
     end
 
     @testset "Drawing shapes" begin
@@ -969,6 +1008,11 @@ with(:pgfplotsx) do
             pl = plot((1:10) .^ 2, (1:10) .^ 2, xscale = :log10)
             PlotsBase.pdf(pl, fn)
             @test isfile(fn)
+
+            fn = tempname() * ".pdf"
+            pl = plot(0:6, exp10.(-8:2:4), proj = :polar, yscale = :log10)
+            PlotsBase.pdf(pl, fn)
+            @test isfile(fn)
         end
     end
 
@@ -1111,6 +1155,19 @@ end
     end
 end
 
+@testset "PGFPlotsX leaves a hole in contours at NaNs" begin
+    with(:pgfplotsx) do
+        z = [NaN 2 3; 2 3 4; 3 4 5]
+        for f in (contour, contourf, contour3d)
+            pl = f(z; levels = 1)
+            opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)).options
+            @test opts["unbounded coords"] == "jump"
+            # the level halfway between the finite extrema
+            f ≡ contourf || @test occursin(r"\s3\.5\s", sprint(show, MIME("application/x-tex"), pl))
+        end
+    end
+end
+
 @testset "PGFPlotsX colors a contour, heatmap or surface with a palette" begin
     with(:pgfplotsx) do
         x = range(-2, 2, 10)
@@ -1182,6 +1239,11 @@ end
         @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
         @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
         @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
+        # a flipped one has the upper limit at the center, and leaves the angles alone
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5), yflip = true)
+        @test !haskey(opts, "y dir")
+        @test (opts["ymin"], opts["ymax"]) == (5, 2)
+        @test opts["y coord trafo/.code"] == opts["y coord inv trafo/.code"] == "\\pgfmathparse{(5)-(#1)}"
         # a circle in the middle of the plot area, which takes a layout to have a size
         polar(size) = only(get_pgf_axes(first(create_plot(r, r; proj = :polar, size)))).options
         wide, tall, square = polar((600, 300)), polar((300, 600)), polar((300, 300))
@@ -1224,5 +1286,34 @@ with(:pgfplotsx) do
         @test occursin(width, lines) && !occursin(width, base)
         markers = tex(; scaling = (markers = 2,))
         @test occursin("mark size={12.0 pt}", markers) && occursin("mark size={6.0 pt}", base)
+    end
+
+    @testset "surfaces of vectors of points (#2290)" begin
+        function mesh(pl)
+            s = sprint(show, MIME("application/x-tex"), pl)
+            return [parse(Int, match(Regex("mesh/$k=\\{(\\d+)\\}"), s)[1]) for k in ("rows", "cols")]
+        end
+        pts = [(a, b) for a in 0:0.25:1 for b in 0:2]  # `y` runs fastest
+        surf(p) = surface(first.(p), last.(p), first.(p) .^ 2 .+ last.(p))
+        @test mesh(surf(pts)) == [5, 3]
+        @test mesh(surf(sort(pts; by = reverse))) == [3, 5]  # `x` runs fastest
+        # in no order, or with lines which jump back and forth, the points of a grid are sorted
+        table(pl) = replace(sprint(show, MIME("application/x-tex"), pl), r"name path=\{\d+\}" => "")
+        for order in ([4; 1:3; 5:15], [1:3; 13:15; 4:12], [2; 1; 3; 5; 4; 6; 8; 7; 9; 11; 10; 12; 14; 13; 15])
+            @test table(surf(pts[order])) == table(surf(pts))
+        end
+        @test mesh(surf([(a - 2b, b) for a in 0:0.25:1 for b in 0:2])) == [5, 3]  # sheared
+        @test_throws ArgumentError mesh(surf([(sin(i), cos(2i)) for i in 1:15]))
+    end
+
+    @testset "contours and wireframes of vectors of points (#2290)" begin
+        tex(f, args...) = replace(sprint(show, MIME("application/x-tex"), f(args...)), r"name path=\{\d+\}" => "")
+        x = [a - 2b for b in 0:4, a in 0:3]  # sheared
+        y = [b for b in 0:4, a in 0:3]
+        z = x .^ 2 .+ y
+        for f in (contour, contourf, contour3d, wireframe)
+            @test tex(f, vec(x), vec(y), vec(z)) == tex(f, x, y, z)
+            @test_throws ArgumentError tex(f, [sin(i) for i in 1:15], [cos(2i) for i in 1:15], 1:15)
+        end
     end
 end
