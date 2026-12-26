@@ -1017,6 +1017,15 @@ end
     z = [0.0; range(1, 100, 999)]
     @test ylims(plot(z; yscale = :log10, decimate = 10)) == ylims(plot(z; yscale = :log10))
 
+    # the chunks of a log axis are equally wide on it
+    v = -1:10_000
+    w = [sinpi(i / 7) + i / 10_000 for i in v]
+    xs, = xy(plot(v, w; xscale = :log10, decimate = 10))
+    for c in 1:10
+        chunk = filter(i -> 10^(0.4(c - 1)) < v[i] ≤ 10^(0.4c), eachindex(v))
+        @test extrema(w[chunk]) == extrema(w[filter(i -> v[i] in xs, chunk)])
+    end
+
     u = reverse(x)
     xs, ys = xy(plot(u, y; st = :line, decimate = 10))
     @test issorted(xs) && ys == y[1001 .- Int.(xs)] && length(ys) ≤ 40
