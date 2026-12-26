@@ -1017,7 +1017,6 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 z,
                 levelargs...;
                 zorder = zorder + 0.5,
-                label,
                 alpha,
                 extrakw...,
             ) |> push_h

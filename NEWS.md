@@ -532,6 +532,8 @@
   `thickness_scaling` on the first two, where they kept one size
 - A scatter given `markershape = :none` draws no markers, as for `series_annotations` alone, where it took circles;
   a scatter without a shape still gets circles (#994)
+- PythonPlot backend: a filled contour draws without a warning, where matplotlib warned that `label` is not used by
+  `contour`
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
   legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
