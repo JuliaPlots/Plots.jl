@@ -560,6 +560,9 @@ end
         given = polar(; xticks = (quarters, ["a", "b", "c", "d"]))
         @test given != polar()
         @test given != polar(; xticks = (quarters, ["e", "f", "g", "h"]))
+        # a count divides the turn, and angles given in radians are labelled in degrees
+        @test polar(; xticks = (exact = 8,)) == polar() == polar(; xticks = range(0, 2π, 9))
+        @test polar(; xticks = (exact = 12,)) != polar()
         # a full turn lands on the first tick, which keeps its label
         @test given == polar(; xticks = (0:(π / 2):2π, ["a", "b", "c", "d", "e"]))
         @test polar(; xformatter = x -> "a") != polar()

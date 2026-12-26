@@ -375,6 +375,9 @@
   PGFPlotsX failed on these and PythonPlot on contours
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
+- The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`
+  divide the circle into `n` equal angles, where PythonPlot labelled radians, with 0 and 2π on top of each other, GR
+  ignored a count and printed given angles in radians, and PlotlyJS and PGFPlotsX put counted ticks at odd angles
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or

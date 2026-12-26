@@ -488,15 +488,10 @@ function plotly_polaraxis(sp::Subplot, axis::Axis)
     if axis[:letter] ≡ :x
         # an angle has no range or scale, and plotly takes and labels it in degrees
         foreach(k -> delete!(ax, k), (:range, :autorange, :type))
-        unformatted = axis[:formatter] in (:auto, :none)
-        if axis[:ticks] ≡ :auto && unformatted
+        if axis[:ticks] ≡ :auto && axis[:formatter] in (:auto, :none)
             foreach(k -> delete!(ax, k), (:tickmode, :tickvals, :ticktext))
         elseif haskey(ax, :tickvals)
             ax[:tickvals] = rad2deg.(ax[:tickvals])
-            if unformatted && !(axis[:ticks] isa Tuple) && !isempty(ax[:tickvals])
-                # plotly leaves the degree sign out of ticks given as an array
-                ax[:ticktext] = PlotsBase.Showoff.showoff(ax[:tickvals], :auto) .* "°"
-            end
         end
     end
     return ax

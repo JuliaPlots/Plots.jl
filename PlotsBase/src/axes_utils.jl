@@ -168,6 +168,33 @@ else
     cvals[rng], discrete_labels(dvals[rng], formatter)
 end
 
+# the ticks of the angle axis of a polar plot: angles in radians labelled in degrees, a count of them dividing the turn
+function polar_angle_ticks(ticks, formatter)
+    vals, labs = if ticks isa Tuple
+        ticks
+    else
+        vals = if ticks isa AVec
+            ticks
+        elseif ticks isa NamedTuple || (ticks isa Integer && !(ticks isa Bool))
+            n = ticks isa Integer ? Int(ticks) : Ticks.tick_counts(ticks, :identity)[2]
+            (0:(n - 1)) .* (2π / n)
+        else
+            (0:7) .* (π / 4)
+        end
+        labs = if formatter isa Function
+            get_labels(formatter, vals, :identity)
+        elseif formatter ≡ :none
+            fill("", length(vals))
+        else
+            map(v -> replace(string(round(rad2deg(v); digits = 2) + 0.0), r"\.0$" => "") * "°", vals)
+        end
+        collect(vals), labs
+    end
+    # a full turn lands on the first tick again
+    keep = unique(i -> round.(Int, 1.0e6 .* sincos(vals[i])), eachindex(vals))
+    return vals[keep], [_cycle(labs, i) for i in keep]
+end
+
 # the backend whose labels the ticks get, that of their plot rather than the current one
 const TICK_LABEL_BACKEND = ScopedValue{Union{Nothing, AbstractBackend}}(nothing)
 
