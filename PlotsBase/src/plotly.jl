@@ -32,6 +32,7 @@ push!(PlotsBase._initialized_backends, :plotly)
 eval(PlotsBase.backend_defines(:PlotlyBackend, :plotly))
 # any other keyword goes on to the plotly trace or layout
 PlotsBase.is_extra_kwarg_supported(::PlotlyBackend, k) = true  # COV_EXCL_LINE
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PlotlyBackend, zsize, wsize) = true
 
 const _plotly_attrs = PlotsBase.merge_with_base_supported(
     [

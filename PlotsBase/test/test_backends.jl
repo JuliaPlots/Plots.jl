@@ -1729,6 +1729,31 @@ end
     end
 end
 
+@testset "the colorbar of a surface with `fill_z` spans `fill_z`" begin
+    x, y = 1:3, 1:2
+    z = [i + j for j in y, i in x]
+    w = 100 .+ z
+    clims(pl) = PlotsBase.Commons.get_clims(pl[1])
+    for be in (:gr, :pythonplot, :plotly, :plotlyjs, :pgfplotsx)
+        haskey(TEST_BACKENDS, :PythonPlot) || be ≢ :pythonplot || continue
+        haskey(TEST_BACKENDS, :PlotlyJS) || be ≢ :plotlyjs || continue
+        haskey(TEST_BACKENDS, :PGFPlotsX) || be ≢ :pgfplotsx || continue
+        with(be) do
+            # PGFPlotsX colors by `z`
+            @test clims(surface(x, y, z; fill_z = w)) == (be ≡ :pgfplotsx ? (2, 105) : (102, 105))
+            @test clims(surface(x, y, z)) == (2, 5)
+        end
+    end
+    with(:gr) do
+        @test clims(surface!(surface(x, y, z; fill_z = w), x, y, 10 .* z)) == (20, 105)
+        @test clims(surface(x, y, z; fill_z = w, clims = (0, 200))) == (0, 200)
+        # where `fill_z` does not color the surface
+        @test clims(surface(vec([i for j in y, i in x]), vec([j for j in y, i in x]), vec(z); fill_z = vec(w))) == (2, 105)
+        @test clims(wireframe(x, y, z; fill_z = w)) == (102, 105)
+        @test clims(heatmap(x, y, z; fill_z = w)) == (2, 105)
+    end
+end
+
 @testset "GR colors a surface by its `fill_z`" begin
     with(:gr) do
         fills(args...; kw...) = Set(

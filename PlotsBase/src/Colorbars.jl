@@ -72,7 +72,7 @@ function update_clims(series::Series, op = Commons.ignorenan_extrema)::Tuple{Flo
     zmin, zmax = Inf, -Inf
 
     # keeping this unrolled has higher performance
-    if series[:seriestype] ∈ Commons._z_colored_series && series[:z] ≢ nothing
+    if series[:seriestype] ∈ Commons._z_colored_series && series[:z] ≢ nothing && !_colored_by_fill_z(series)
         zmin, zmax = update_clims(zmin, zmax, series[:z], op)
     end
     if series[:line_z] ≢ nothing
@@ -85,6 +85,15 @@ function update_clims(series::Series, op = Commons.ignorenan_extrema)::Tuple{Flo
         zmin, zmax = update_clims(zmin, zmax, series[:fill_z], op)
     end
     return series[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
+end
+
+# whether `backend` colors a surface over a grid of size `zsize` by a `fill_z` of size `wsize`, instead of by `z`
+colors_surface_by_fill_z(backend, zsize, wsize) = false
+
+function _colored_by_fill_z(series::Series)
+    series[:seriestype] ≡ :surface && (w = series[:fill_z]) ≢ nothing || return false
+    z = series[:z]
+    return length(size(z)) == 2 && colors_surface_by_fill_z(series[:subplot].plt.backend, size(z), size(w))
 end
 
 update_clims(zmin, zmax, vals::Surfaces.AbstractSurface, op)::Tuple{Float64, Float64} =
