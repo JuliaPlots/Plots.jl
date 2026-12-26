@@ -789,6 +789,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     if st ≡ :shape
+        # matplotlib misplaces gouraud triangles on non-affine axes, where the shapes keep their mean color
+        linear = !ispolar(series) && sp[:xaxis][:scale] ≡ sp[:yaxis][:scale] ≡ :identity
+        corners = linear ? PlotsBase.DataSeries.shape_corners(series) : nothing
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
             if length(rng) > 1
@@ -802,6 +805,19 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
                 path = mpl.path.Path(hcat(x[rng], y[rng]))
 
+                # colors interpolated between the corners, over a fan of triangles from the first one
+                if corners ≢ nothing && !has_fs && length(rng) > 2
+                    ax.tripcolor(
+                        x[rng], y[rng], corners[i][2];
+                        triangles = [(0, k, k + 1)[j] for k in 1:(length(rng) - 2), j in 1:3],
+                        shading = "gouraud",
+                        cmap = _py_colormap(PlotsBase.Commons.get_gradient(series[:fillcolor])),
+                        alpha = fa,
+                        zorder,
+                        extrakw...,
+                    ) |> push_h
+                end
+
                 # shape outline (and potentially solid fill)
                 mpl.patches.PathPatch(
                     path;
@@ -809,7 +825,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     facecolor = _py_color(fc, has_fs ? 0 : fa),
                     linewidth = _py_scale(plt, :lines, get_linewidth(series, i)),
                     linestyle = _py_linestyle(st, ls),
-                    fill = !has_fs,
+                    fill = !has_fs && corners ≡ nothing,
                     zorder,
                     label,
                 ) |>

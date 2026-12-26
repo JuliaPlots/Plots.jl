@@ -3280,6 +3280,30 @@ end
     end
 end
 
+@testset "a shape takes a value for each corner in `fill_z` (#3044)" begin
+    x, y, v = [0, 1, 1, 0], [0, 0, 1, 1], [1, 2, 3, 6]
+    two = [Shape(x, y), Shape(x .+ 2, y)]
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        img(shape, fill_z) = sprint(show, MIME("image/png"), plot(shape; fill_z, clims = (1, 6)))
+        img(Shape(x, y), [3])  # the first render differs from the next ones
+        @test img(Shape(x, y), v) == img(Shape(x, y), [3])
+        @test img(two, [v; 6 .- v]) == img(two, [3, 3])
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        shaded(shape, fill_z; kw...) = begin
+            pl = plot(shape; fill_z, kw...)
+            sprint(show, MIME("image/png"), pl)
+            [c for c in pl[1].o.collections if occursin("TriMesh", string(c))]
+        end
+        mesh = only(shaded(Shape(x, y), v))
+        @test PythonPlot.pyconvert(Matrix{Int}, mesh._triangulation.triangles) == [0 1 2; 0 2 3]
+        @test length(shaded(two, [v; v])) == 2
+        @test isempty(shaded(Shape(x, y), [3]))
+        @test isempty(shaded(two, [3, 4]))
+        @test isempty(shaded(Shape(x .+ 1, y), v; xscale = :log10))
+    end
+end
+
 @testset "mesh3d with a value for each vertex colors a face by their mean (#3480)" begin
     x, y, z = [0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 2, 2], [0, 0, 1, 1, 0, 0]
     tris = [(1, 2, 3), (2, 4, 3), (3, 4, 5), (4, 6, 5)]

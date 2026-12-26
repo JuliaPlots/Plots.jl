@@ -134,7 +134,8 @@ for comp in (:line, :fill, :marker)
                 s::Symbol = :identity,
             )
             c = series[$Symbol($compcolor)]  # series[:linecolor], series[:fillcolor], series[:markercolor]
-            z = series[$Symbol($comp_z)]  # series[:line_z], series[:fill_z], series[:marker_z]
+            # series[:line_z], series[:fill_z], series[:marker_z]
+            z = $(comp ≡ :fill) ? shape_fill_z(series) : series[$Symbol($comp_z)]
             return if z ≡ nothing
                 isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_cycle(c, i))
             else
@@ -166,6 +167,22 @@ for comp in (:line, :fill, :marker)
 
         $get_compalpha(series, i::Integer = 1) = _cycle(series[$Symbol($compalpha)], i)
     end
+end
+
+# the range and the values of each shape whose `fill_z` has one value per corner, else `nothing`
+function shape_corners(series)
+    series[:seriestype] ≡ :shape && (z = series[:fill_z]) isa AVec || return nothing
+    2length(z) > length(series[:y]) || return nothing  # cheap, as one value per shape is far fewer
+    ranges = collect(iter_segments(series[:x], series[:y]))
+    ends = cumsum(length.(ranges))
+    length(z) == last(ends) != length(ranges) || return nothing
+    return [(r, z[(k - length(r) + 1):k]) for (r, k) in zip(ranges, ends)]
+end
+
+# where a shape takes a single color, it is that of the mean of its corners
+function shape_fill_z(series)
+    corners = shape_corners(series)
+    return corners ≡ nothing ? series[:fill_z] : [sum(v) / length(v) for (_, v) in corners]
 end
 
 get_linewidth(series, i::Integer = 1) = _cycle(series[:linewidth], i)
