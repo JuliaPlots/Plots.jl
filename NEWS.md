@@ -55,6 +55,8 @@
 - `plot!` without data changes the labels, colors, lines, markers and fills of the series already drawn, as
   `plot!(label = ["a" "b"])` or `plot!(linecolor = :red, subplot = 2)`, where it did nothing without a message (#2054,
   #2851)
+- StatsPlots: `raincloud` draws half a `violin`, a narrow `boxplot` and a `dotplot` for each category, where the three
+  had to be layered by hand (#5302)
 - Plotly and PlotlyJS draw a `volume`, where it was unsupported (#3194)
 - `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
   a function, where the type was discarded with a warning (#4434)
@@ -63,8 +65,6 @@
   (#5243)
 - `plot!(p1, p2; inset = (1, bbox(...)))` places the plot `p2` as an inset of `p1`, where the plots were put side by
   side and `inset` did nothing (#4066)
-- StatsPlots: `raincloud` draws half a `violin`, a narrow `boxplot` and a `dotplot` for each category, where the three
-  had to be layered by hand (#5302)
 - StatsPlots: `boxplot` takes two quantiles as `whisker_range`, as `whisker_range = (0.05, 0.95)`, for the ends of the
   whiskers, where it only took a multiple of the interquartile range (#5415)
 - StatsPlots: `covellipse` takes a 2d `MvNormal`, as `covellipse(MvNormal(μ, Σ))`, where it only took `μ` and `Σ`
@@ -273,8 +273,6 @@
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
   and surfaces and wireframes on flipped axes with a log scale, where only the tick labels reversed. A `surface` on a
   flipped z axis keeps the colors of its values, where the gradient ran the other way
-- StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
-  a primary series anyway (#5302)
 - StatsPlots: the plot button and the bins slider of `dataviewer` draw the chosen plot, where the button threw an
   `UndefVarError` for `cdensity`, and errors for the column names as axis labels and legend entries (#5400)
 - GR and PythonPlot backends: a plot with `marker_z` and a legend draws with a `twinx`, where the legend threw an
@@ -443,6 +441,8 @@
   `MethodError` or `ArgumentError`
 - `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
+- StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
+  a primary series anyway (#5302)
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
