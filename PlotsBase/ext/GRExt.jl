@@ -3251,14 +3251,14 @@ function gr_draw_heatmap(series, x, y, z, clims)
         # Note that drawimage draws uniformly spaced data correctly
         # even on log scales, where it is visually non-uniform.
         _z, colors = if (scale = sp[:colorbar_scale]) ≡ :identity
-            z, plot_color.(get(fillgrad, z, clims), cell_alpha)
+            # `get` of the whole matrix boxes the color of each cell
+            z, plot_color.(get.(Ref(fillgrad), z, Ref(clims)), cell_alpha)
         elseif scale ∈ _log_scales
             z_log, z_normalized = gr_z_normalized_log_scaled(scale, z, clims)
             z_log, plot_color.(map(z -> get(fillgrad, z), z_normalized), cell_alpha)
         end
-        for i in eachindex(colors)
-            isnan(_z[i]) && (colors[i] = set_RGBA_alpha(0, colors[i]))
-        end
+        # broadcast, as a loop over the untyped `_z` and `colors` allocates for each cell
+        colors .= ifelse.(isnan.(_z), set_RGBA_alpha.(0, colors), colors)
         GR.drawimage(first(x), last(x), last(y), first(y), w, h, gr_color.(colors))
     else
         if any(<(1), something(series[:fillalpha], 1))
@@ -3271,9 +3271,7 @@ function gr_draw_heatmap(series, x, y, z, clims)
         end
         rgba = map(x -> round(Int32, 1_000 + 255x), z_normalized)
         bg_rgba = gr_getcolorind(plot_color(sp[:background_color_inside]))
-        for i in eachindex(rgba)
-            isnan(_z[i]) && (rgba[i] = bg_rgba)
-        end
+        rgba .= ifelse.(isnan.(_z), bg_rgba, rgba)
         if ispolar(series)
             rmin, rmax = gr_y_axislims(sp)
             GR.setwindow(rmin - rmax, rmax - rmin, rmin - rmax, rmax - rmin)  # square ar

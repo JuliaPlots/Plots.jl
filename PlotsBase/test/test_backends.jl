@@ -441,6 +441,23 @@ end
     end
 end
 
+@testset "GR allocates little for each heatmap cell" begin
+    with(:gr) do
+        draw(pl) = show(devnull, MIME("image/png"), pl)
+        # allocations per cell added from 50x50 to 100x100 cells
+        function per_cell(x)
+            a, b = map((50, 100)) do n
+                pl = heatmap(x(n), 1:n, rand(n, n))
+                draw(pl)
+                @allocations draw(pl)
+            end
+            return (b - a) / (100^2 - 50^2)
+        end
+        @test per_cell(n -> 1:n) < 6  # 2 of which are from `PlotUtils`
+        @test per_cell(n -> (1:n) .^ 2) < 2
+    end
+end
+
 @testset "GR draws contour lines with their linealpha (#2228)" begin
     with(:gr) do
         x = range(-3, 3, length = 30)
