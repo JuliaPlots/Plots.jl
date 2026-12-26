@@ -218,8 +218,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- `colorbar_ticks` given as Unitful quantities, as `colorbar_ticks = [150u"cm", 3u"m"]`, are converted to the unit of
-  the colorbar, where they threw a `MethodError`
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
@@ -242,6 +240,8 @@
   them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
+  no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
@@ -439,6 +439,8 @@
   interpolated along it, where they threw a `BoundsError`
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
+- `colorbar_ticks` given as Unitful quantities, as `colorbar_ticks = [150u"cm", 3u"m"]`, are converted to the unit of
+  the colorbar, where they threw a `MethodError`
 - A `subplot` given by a row and column outside the layout, as `subplot = (2, 3)`, says the size of the layout, where
   it threw a `BoundsError`
 - A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
