@@ -602,6 +602,8 @@
   that differ only by their marker size can be told apart in the legend (#2655)
 - GR and PythonPlot backends: a matrix `alpha` applies to a `heatmap` with `interpolate = true`, shaded between the
   centers of the cells like the colors, where it was ignored
+- GR backend: a heatmap on a log axis or with unevenly spaced cells takes a `fillalpha` below 1, as a number or a
+  matrix, where the alpha was ignored with a warning
 - Ticks of a categorical axis can be given as its categories, as `xticks = names[1:4:end]` or with labels of their own
   as `xticks = (names[1:4:end], labels)`, and go at their positions, where numbers had to be given, which fall half a
   step off the categories (#3548)
