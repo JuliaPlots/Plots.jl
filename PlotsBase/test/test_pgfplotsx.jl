@@ -165,6 +165,32 @@ with(:pgfplotsx) do
         @test leg["anchor"] == "north"
     end
 
+    @testset "Outer right legend has room of its own" begin
+        function room(; kw...)
+            pl = plot(rand(10, 4); layout = 4, label = "a very long legend label here", kw...)
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.rightpad(pl[1]) / PlotsBase.px
+        end
+        for legend in (:outerright, :outertopright, :outerbottomright, (1.05, 0.5), (0, :outer))
+            # a long label gets a third of the subplot, the rest is left to the axis
+            @test room(; legend) ≈ 100
+        end
+        for legend in (:topright, :outerleft, (180, :outer), (45, :inner))
+            @test room(; legend) == 0
+        end
+        @test 20 < room(; legend = :outerright, label = "data") < 50
+        @test room(; legend = :outerright, label = "") == 0
+        # the axis keeps a part of a small subplot
+        @test room(; legend = :outerright, size = (300, 200)) ≈ 50
+        # also in columns of other widths, where pgfplots would fail on a negative one
+        for layout in (@layout([a; b c d]), @layout([a{0.2w} b]), @layout([[a b c] d; e f]))
+            pl = plot(rand(10, 6); layout, legend = :outerright, label = "a very long legend label here")
+            tex = sprint(show, MIME("application/x-tex"), pl)
+            widths = [parse(Float64, m[1]) for m in eachmatch(r" width=\{(-?[\d.]+)mm\}", tex)]
+            @test length(widths) == length(pl.subplots) && all(≥(30), widths)
+        end
+    end
+
     @testset "Surface with NaN" begin
         opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
         @test opts["unbounded coords"] == "jump"

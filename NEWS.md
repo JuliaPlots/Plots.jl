@@ -218,8 +218,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- GR backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest or
-  largest positive value instead, where the colorbar was linear and a `heatmap` of data with zeros threw
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
@@ -242,6 +240,8 @@
   them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
+  no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
   one size and could stop short of the axis limits
 - An object that can be called, as `(::MyFun)(x) = sin(x)`, is plotted as a function, where it errored with "Cannot
@@ -320,6 +320,8 @@
   curvilinear grid, where it threw a `MethodError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
+- GR backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest or
+  largest positive value instead, where the colorbar was linear and a `heatmap` of data with zeros threw
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
@@ -514,6 +516,8 @@
 - GR backend: `yflip = true` puts the upper radial limit of a polar plot at its center, where it was ignored
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
+- PGFPlotsX backend: an outer legend on the right has room of its own, where it covered or was cut off by the next
+  subplot of a layout
 - PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
   `colorbar`, and takes `colorbar_width` and `colorbar_height`, where it was at one place in the figure, over other
   subplots and the colorbars of other polar plots
