@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Features
+- PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
+  while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
   error over the values with the same `x`, also per `group`. `centertype` and `errortype` take any function, as
   `errortype = iqr`, where a `y` with repeated `x` was drawn value by value, without an error band (#5523)
@@ -209,8 +211,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- The inset of `lens!` draws a series with `permute` as the parent plot does, where `x` and `y` were swapped back, so
-  that the bars of a permuted `bar` or a `gantt` were missing or upright
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
@@ -289,6 +289,8 @@
 - Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
 - GR fades the colorbar of a `line_z` series by its `linealpha` and that of a `marker_z` series by its `markeralpha`,
   where both took the `fillalpha`, as of a line with a faint `fillrange`
+- The inset of `lens!` draws a series with `permute` as the parent plot does, where `x` and `y` were swapped back, so
+  that the bars of a permuted `bar` or a `gantt` were missing or upright
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
 - GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
@@ -343,6 +345,10 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
+  circle with `ylims` and ignored the lower limit
+- PythonPlot backend: a contour with a single level, as `levels = [2]`, gets a colorbar over the color limits with a
+  line at the level, where it failed with an `IndexError`
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
@@ -359,6 +365,12 @@
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
   densities at the edges took them too
+- PythonPlot backend: the colorbar of a 3D plot stands clear of an outer legend on the right, as with
+  `legend = :outerright`, where the two were drawn over each other
+- GR backend: the colorbar title moves beyond large or long colorbar tick labels, where it was drawn over them
+- GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
+  their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
+  filled contour stay transparent (#4940)
 - StatsPlots: `marginalkde` draws the density of `y` along the right edge, where it showed as a vertical line
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
@@ -539,6 +551,8 @@
   `bar(["a", "b"], [1, 2])`, where the width of the bars widened the gap
 - A grid size with a `:`, as `layout = (2, :)`, takes as many columns or rows as the series need, where it threw a
   `MethodError` unless whole plots were put in the layout
+- PythonPlot backend: with `colorbar_scale = :log10`, shapes, `fillrange` areas and `mesh3d` faces colored by `fill_z`
+  match the colorbar, as do the legend keys of these and of `line_z` lines, where they were colored on a linear scale
 - GR backend: a legend with `legend_font_rotation` fits its rotated labels in its box, each centered in its row, and
   pads the box by a line of the font, where the labels ran out of the box and a tall box out of the plot (#3938)
 - GR backend: a marker whose fill color has another alpha than its stroke, as `markercolor = :transparent` or

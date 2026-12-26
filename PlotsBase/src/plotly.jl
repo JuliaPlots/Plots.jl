@@ -376,7 +376,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :title => (guide = PlotsBase.get_guide(axis)) isa AbstractString ? guide : string(guide),
         :showgrid => axis[:grid],
         :gridcolor =>
-            rgba_string(plot_color(axis[:foreground_color_grid], axis[:gridalpha])),
+            rgba_string(PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:gridalpha])),
         :gridwidth => lines * axis[:gridlinewidth],
         :zeroline => framestyle ≡ :zerolines,
         :zerolinecolor => rgba_string(axis[:foreground_color_axis]),
@@ -442,7 +442,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
                     :ticks => ax[:ticks],
                     :showgrid => axis[:minorgrid],
                     :gridcolor => rgba_string(
-                        plot_color(axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
+                        PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha]),
                     ),
                     :gridwidth => lines * axis[:minorgridlinewidth],
                 )
