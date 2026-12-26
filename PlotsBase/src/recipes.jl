@@ -346,7 +346,10 @@ end
 # the contour lines at the height of their level, for a backend without 3d contours
 @recipe function f(::Type{Val{:contour3d}}, x, y, z)  # COV_EXCL_LINE
     xs, ys, zs = Float64[], Float64[], Float64[]
-    for cl in Contour.levels(Contour.contours(x, y, handle_surface(z), plotattributes[:levels]))
+    zm = handle_surface(z)
+    # Contour.jl would take its levels from an extremum which is `NaN`
+    (n = plotattributes[:levels]) isa Integer && (n = Contour.contourlevels(ignorenan_extrema(zm), n))
+    for cl in Contour.levels(Contour.contours(x, y, zm, n))
         for line in Contour.lines(cl)
             lx, ly = Contour.coordinates(line)
             isempty(xs) || (push!(xs, NaN); push!(ys, NaN); push!(zs, NaN))
