@@ -606,17 +606,12 @@ end
 
 function gr_polar_angle_ticks(sp)
     xaxis = sp[:xaxis]
-    # degrees every 45°, unless the angle ticks are given or turned off
-    return if xaxis[:ticks] isa Union{AVec, Tuple} || !has_ticks(xaxis)
-        θ, labels = get_ticks(sp, xaxis, update = false)
-        # a full turn lands on the first tick again
-        keep = unique(i -> round.(Int, 1.0e6 .* sincos(θ[i])), eachindex(θ))
-        θ[keep], [_cycle(labels, i) for i in keep], gr_text
+    θ, labels = get_ticks(sp, xaxis, update = false)
+    # GR draws the degree sign as a superscript
+    return if xaxis[:ticks] isa Tuple || xaxis[:formatter] isa Function
+        θ, labels, gr_text
     else
-        degrees = 0:45:315
-        f = xaxis[:formatter]
-        labels, text = f isa Function ? (f.(deg2rad.(degrees)), gr_text) : (string.(degrees, "^o"), GR.textext)
-        deg2rad.(degrees), labels, text
+        θ, replace.(labels, "°" => "^o"), GR.textext
     end
 end
 

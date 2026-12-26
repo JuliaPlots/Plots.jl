@@ -344,17 +344,28 @@ function _decimate!(kw)
     letters = get(kw, :permute, default(:permute)) ≡ :none ? (:x, :y) : (:y, :x)
     xshown, yshown = map(l -> _shown(kw[:subplot][get_attr_symbol(l, :axis)]), letters)
     inds = st ≡ :line ? sortperm(x) : eachindex(x)
-    keep = _decimate_indices(x, y, inds, n, v -> isfinite(v) && xshown(v), v -> isfinite(v) && yshown(v))
+    edges = _chunk_edges(view(x, inds), n, kw[:subplot][get_attr_symbol(letters[1], :axis)][:scale])
+    keep = _decimate_indices(x, y, inds, edges, v -> isfinite(v) && xshown(v), v -> isfinite(v) && yshown(v))
     kw[:x], kw[:y] = x[keep], y[keep]
     return
 end
 
-# `inds` is cut in `n` chunks, and those where a gap starts or ends, which keeps every gap
-function _decimate_indices(x, y, inds, n, xok, yok)
+# where `n` chunks of `v` end, of equal length, or of equal width on a log axis for sorted values
+function _chunk_edges(v, n, scale)
+    if scale in _log_scales && issorted(v) && (i = findfirst(>(0), v)) ≢ nothing
+        f, invf = RecipesPipeline.scale_func(scale), RecipesPipeline.inverse_scale_func(scale)
+        lo, hi = f(v[i]), f(v[findlast(isfinite, v)])
+        return [0; [searchsortedlast(v, invf(lo + c * (hi - lo) / n)) for c in 1:(n - 1)]; length(v)]
+    end
+    return [div(c * length(v), n) for c in 0:n]
+end
+
+# `inds` is cut at `edges`, and those chunks where a gap starts or ends, which keeps every gap
+function _decimate_indices(x, y, inds, edges, xok, yok)
     isgap(i) = !(xok(x[i]) && yok(y[i]))
     keep = Int[]
-    for c in 1:n
-        chunk = view(inds, (div((c - 1) * length(inds), n) + 1):div(c * length(inds), n))
+    for c in 1:(length(edges) - 1)
+        chunk = view(inds, (edges[c] + 1):edges[c + 1])
         a = firstindex(chunk)
         while a ≤ lastindex(chunk)
             gap = isgap(chunk[a])
