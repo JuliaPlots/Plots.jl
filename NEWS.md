@@ -211,8 +211,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PythonPlot backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest
-  or largest positive value instead, where it threw `Invalid vmin or vmax`
+- PythonPlot backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the
+  smallest or largest positive value instead, where it threw `Invalid vmin or vmax`
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
