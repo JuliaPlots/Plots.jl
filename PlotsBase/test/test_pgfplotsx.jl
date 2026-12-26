@@ -424,6 +424,8 @@ with(:pgfplotsx) do
         tex = sprint(show, MIME("application/x-tex"), pl)
         @test occursin("y coord trafo", tex)
         @test !occursin("ymode", tex)
+        tex = sprint(show, MIME("application/x-tex"), plot(pl; ylims = (1, 100), yflip = true))
+        @test occursin("ymin={100", tex) && occursin("($(log(100)))-(\\pgfmathresult)", tex)
         for lims in ((-1, 100), (0, 100))
             pl = plot(Θ, exp.(Θ), proj = :polar, yscale = :log10, ylims = lims)
             tex = sprint(show, MIME("application/x-tex"), pl)
@@ -1198,6 +1200,11 @@ end
         @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
         @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
         @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
+        # a flipped one has the upper limit at the center, and leaves the angles alone
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5), yflip = true)
+        @test !haskey(opts, "y dir")
+        @test (opts["ymin"], opts["ymax"]) == (5, 2)
+        @test opts["y coord trafo/.code"] == opts["y coord inv trafo/.code"] == "\\pgfmathparse{(5)-(#1)}"
         # a circle in the middle of the plot area, which takes a layout to have a size
         polar(size) = only(get_pgf_axes(first(create_plot(r, r; proj = :polar, size)))).options
         wide, tall, square = polar((600, 300)), polar((300, 600)), polar((300, 300))
