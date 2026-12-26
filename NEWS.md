@@ -217,6 +217,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- GR, Plotly and UnicodePlots backends: `contour3d` takes matrices `x` and `y`, as for a sheared grid, where it threw a
+  `MethodError` or `ArgumentError`
 - GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
   no line was drawn and Plotly threw a `BoundsError`
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
