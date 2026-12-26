@@ -430,6 +430,8 @@
   where it showed `1000` (#2717)
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
   clipping, which a resized window can lose (#2816)
+- A `subplot` given by a row and column outside the layout, as `subplot = (2, 3)`, says the size of the layout, where
+  it threw a `BoundsError`
 - A function plotted with `ylims` is sampled finely where it is within reach of the limits, as `plot(x -> x^-6,
   ylims = (0, 10))`, where the values near the pole left the visible curve with a few long segments (#4893)
 - PlotlyJS backend: precompiles building the plot and the json output as well as the html, so the first `savefig` of

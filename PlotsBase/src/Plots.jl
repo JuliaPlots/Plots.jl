@@ -198,6 +198,9 @@ function Commons.get_subplot(plt::Plot, (i, j)::NTuple{2, Integer})
     while layout isa GridLayout && any(is_plot_text, layout.grid)
         layout = layout.grid[findfirst(!is_plot_text, layout.grid)]
     end
+    checkbounds(Bool, layout.grid, i, j) || throw(
+        ArgumentError("the layout is $(join(size(layout), '×')), it has no cell in row $i and column $j"),
+    )
     sp = PlotsBase.unwrap_cell(layout[i, j])
     sp isa Subplot || throw(ArgumentError("the layout has no single subplot in row $i and column $j"))
     return sp
