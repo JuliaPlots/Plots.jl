@@ -24,6 +24,9 @@
 - PythonPlot and PGFPlotsX backends: `contour_labels` takes a function from a level to its text, or a vector with a
   text per level, as `contour_labels = l -> "$(round(Int, 100l))%"`, where the labels were the values of the levels.
   The other backends keep the values, with a warning (#4531)
+- StatsPlots: `cornerplot` takes `density = true` for densities instead of the histograms, `quantiles` to mark them,
+  and `seriestype` as `:density`, `:histogram2d` or a tuple such as `(:scatter, :density)` for the panels of a pair,
+  where these panels were always scatter plots and the edges histograms (#5491, #5442)
 - A dendrogram, `plot(hc::Hclust)`, colors the branches by cluster when given a number of clusters `k` or a height
   `h` to cut the tree at, as in Clustering's `cutree` (#5434)
 - `size = :auto` grows the figure until each subplot has a plot area of at least 40mm by 30mm, and
@@ -171,6 +174,9 @@
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
+- `decimate = n` draws a large `heatmap` in at most `n` cells per side, each in the value of its block of cells farthest
+  from the median of `z`, or in the value `f` gives for the block with `decimate = (n, f)`, as `(500, maximum)`, so
+  that narrow peaks stay, where every cell was drawn and which of them showed was left to the backend (#702)
 - GR and PythonPlot draw the error bars of a series across its legend key, in their color and width (#2360)
 - A subplot and its twins at the same `legend_position` share one legend with the series of all of them, on GR and
   PythonPlot, where each drew its own, the twin's over the other one or on the other side (#2417). An outer legend
@@ -211,8 +217,6 @@
   colorbar standing for it (#4187)
 
 ### Fixed
-- PGFPlotsX backend: an outer legend on the right has room of its own, where it covered or was cut off by the next
-  subplot of a layout
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
@@ -279,6 +283,7 @@
 - The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
   `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- PythonPlot backend: `contourf` and `contour3d` draw a single level given as `levels = [2]`, where matplotlib threw
 - A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
   `ArgumentError` (#4046)
 - IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
@@ -291,6 +296,8 @@
 - Gaston draws an inset in its bbox within the plot area of its parent, where it was drawn over the whole figure
 - GR fades the colorbar of a `line_z` series by its `linealpha` and that of a `marker_z` series by its `markeralpha`,
   where both took the `fillalpha`, as of a line with a faint `fillrange`
+- The inset of `lens!` draws a series with `permute` as the parent plot does, where `x` and `y` were swapped back, so
+  that the bars of a permuted `bar` or a `gantt` were missing or upright
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
   where the last color was left out and the others were stretched over its place
 - GR backend: a `surface` or `wireframe` standing at a constant `x` or `y` is drawn, as is a translucent one or a
@@ -304,6 +311,7 @@
   curvilinear grid, where it threw a `MethodError`
 - Plotly and PlotlyJS apply the axis settings on polar plots: limits, ticks and their labels, tick fonts, grid, `flip`
   and `showaxis`, where they were written to keys plotly does not read.
+- PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
 - GR backend: a polar plot draws the angle ticks given by `xticks` and labels them with `xformatter`, where it always
@@ -319,6 +327,8 @@
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
   ignored unless `colorbar_ticks` were given.
+- `lens!` takes categories as the ends of the region it magnifies, as `lens!(["b", "d"], [1.5, 3])`, where these threw,
+  and its inset labels a categorical axis with the categories, where it showed numbers
 - Plotly backends: `:ln` and `:log2` axes are drawn as log axes labelled in their base, where the data stayed on a
   linear axis with limits taken in the log scale, which showed only a corner of it (#316).
 - PGFPlotsX backend: `mesh3d` takes a `palette`, its faces colored from it as on GR, where it threw
@@ -333,6 +343,8 @@
 - GR backend: pdf, eps and ps files have the size asked for, at 100 pixels to the inch as with PythonPlot, so that
   `size = (8cm, 5cm)` gives a page of 8 by 5 cm. pdf and eps files were 1.39 times larger, 600 by 400 points at the
   default size, now 432 by 288, and ps files tiny (#3788)
+- A `heatmap` with descending `x` or `y`, as `4:-1:1`, draws each value at its own coordinate, where it was blank or
+  drawn in the wrong cells
 - The x axis of a `volume` spans its extents, where it also took in the indices `1:size(v, 1)` (#3194)
 - A `volume` takes any 3d array, as `plot(reshape(1:24, 2, 3, 4); seriestype = :volume)`, where one that is not an
   `Array` threw a `MethodError`
@@ -345,6 +357,8 @@
 - A `seriestype` which needs a recipe, given to plots as in `histogram(h1, h2)` or `bar(h1, h2)` with plots `h1` and
   `h2`, throws an error pointing to `plot`, where the combined plot was blank (#2171)
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
+- GraphRecipes: the boxes of the nodes and edge labels of a computed layout grow with the axis limits, so names stay
+  inside them with `axis_buffer = 1.0`, where the text spilled out (#5333)
 - GR backend: a polar `heatmap` stays within its radial limits, with the lower one at the center, where it spilled past the
   circle with `ylims` and ignored the lower limit
 - PythonPlot backend: a contour with a single level, as `levels = [2]`, gets a colorbar over the color limits with a
@@ -361,6 +375,9 @@
   PGFPlotsX failed on these and PythonPlot on contours
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
+- The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`
+  divide the circle into `n` equal angles, where PythonPlot labelled radians, with 0 and 2π on top of each other, GR
+  ignored a count and printed given angles in radians, and PlotlyJS and PGFPlotsX put counted ticks at odd angles
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
@@ -381,10 +398,13 @@
 - `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- Plotly and PlotlyJS fill shapes and paths on polar plots, so that `fill_z` shows, where they were left unfilled
 - StatsPlots: `groupedbar` with a `group` keeps the error bars of a matrix `y` with their bars when `yerror` is a matrix
   of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
   `:scientific` set how they are written, where they were always written by matplotlib (#1595)
+- PythonPlot backend: the colorbar spans a plot with a numeric `aspect_ratio`, where it was as long as with
+  `aspect_ratio = :equal`, taller than a wide plot and far from a narrow one
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
   colored by log z while the colorbar was linear
 - GR backend: the temporary file of an output is removed when drawing it throws, where it was left behind (#3513)
@@ -394,9 +414,13 @@
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
   in its categories, matching the other backends, where both used the default gradient
+- GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
+  was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
 - PGFPlotsX backend: the radial axis of a polar plot starts at its lower limit, as in the other backends, where the
   center stayed at radius 0 and a lower limit above 0 cut a hole (#1244)
+- UnicodePlots draws `plot_title`, `plot_xlabel` and `plot_ylabel` as text next to a grid of subplots, where
+  `plot_xlabel` or `plot_ylabel` threw about a nested layout and `plot_title` came with an empty frame
 - `formatter = :si` tick labels use the next prefix when a value rounds up to 1000, as `1k` for `999.99999999`,
   where it showed `1000` (#2717)
 - GR backend: a heatmap draws only the cells within the axis limits, where it drew the whole image and relied on
@@ -446,6 +470,8 @@
   `:std`, where it threw an `ArgumentError`
 - `length(plot)` and `plot[end]` count the subplots that hold data, and `subplot = i` or the cycling of series over
   subplots skips the one showing the `plot_title`, where a series could land in it (#4612)
+- Plotly and PlotlyJS backends: an outer legend has room of its own on its side of the subplot, where it was drawn
+  over the title, the x guide or the next subplot
 - PythonPlot and PGFPlotsX backends: with limits on one axis only, `steppre`, `stepmid` and `steppost` series fit the
   other axis to the steps inside them, as on GR, where it was fitted to all of the data
 - PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
@@ -462,6 +488,8 @@
 - `dotplot` skips NaN and `missing` values, as `boxplot` and `violin` do, where it threw an error
 - Gaston backend: `contour_labels = true` puts a few small labels along each level, where the labels of all levels
   piled up in one spot
+- PGFPlotsX backend: an outer legend on the right has room of its own, where it covered or was cut off by the next
+  subplot of a layout
 - PythonPlot backend: the colorbar of a polar plot goes next to its circle and is as long as it, on the side given by
   `colorbar`, and takes `colorbar_width` and `colorbar_height`, where it was at one place in the figure, over other
   subplots and the colorbars of other polar plots

@@ -1208,6 +1208,11 @@ end
         @test opts["y coord trafo/.code"] == "\\pgfmathparse{#1-(2)}"
         @test opts["y coord inv trafo/.code"] == "\\pgfmathparse{#1+(2)}"
         @test !haskey(axis_options(r, r; proj = :polar, ylims = (0, 5)), "y coord trafo/.code")
+        # a flipped one has the upper limit at the center, and leaves the angles alone
+        opts = axis_options(r, r .+ 2; proj = :polar, ylims = (2, 5), yflip = true)
+        @test !haskey(opts, "y dir")
+        @test (opts["ymin"], opts["ymax"]) == (5, 2)
+        @test opts["y coord trafo/.code"] == opts["y coord inv trafo/.code"] == "\\pgfmathparse{(5)-(#1)}"
         # a circle in the middle of the plot area, which takes a layout to have a size
         polar(size) = only(get_pgf_axes(first(create_plot(r, r; proj = :polar, size)))).options
         wide, tall, square = polar((600, 300)), polar((300, 600)), polar((300, 300))
