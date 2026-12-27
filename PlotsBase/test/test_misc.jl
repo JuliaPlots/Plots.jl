@@ -221,6 +221,8 @@ end
     @test values(plot(y; lw = [1 2 3 4]), :linewidth) == [1, 2, 3]
 
     @test values(plot(y; lw = cycle([1 2])), :linewidth) == [1, 2, 1]
+    faceted = plot(1:6; facet = [1, 1, 1, 2, 2, 2], group = [1, 2, 3, 1, 2, 3], lw = cycle([1 2]))
+    @test values(faceted, :linewidth) == [1, 2, 1, 1, 2, 1]
     @test values(scatter(y; shape = cycle([:circle :rect])), :markershape) == [:circle, :rect, :circle]
     @test values(plot(y; label = cycle(["a" "b"])), :label) == ["a", "b", "a"]
     @test values(scatter(y; ms = cycle([4 6; 5 7])), :markersize) == cycle.([[4, 5], [6, 7], [4, 5]])
@@ -281,8 +283,10 @@ end
         @test_throws ArgumentError plot(y; layout = 3)
         pl = plot(y[:, 1:2]; layout = 2)
         @test plot!(twinx(), 1:3) isa Plot
-        default(title = cycle(["a" "b"]))
-        @test titles(plot(y; layout = 3)) == ["a", "b", "a"]
+        default(title = cycle(["a" "b"]), xguide = cycle(["x" "y"]))
+        pl = plot(y; layout = 3)
+        @test titles(pl) == ["a", "b", "a"]
+        @test [sp[:xaxis][:guide] for sp in pl.subplots] == ["x", "y", "x"]
     finally
         PlotsBase.reset_defaults()
     end
