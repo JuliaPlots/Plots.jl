@@ -111,7 +111,7 @@ end
         @test GRExt.gr_colorbar_colors(pl[1][1], (1, 100)) == [1_000, 1_085, 1_170, 1_255]
         # github.com/JuliaPlots/Plots.jl/issues/5043
         fn = tempname() * ".png"
-        png(contourf(1:10, 1:10, z; clims = (20, 80), axis = false, grid = false, colorbar = false), fn)
+        png(contourf(1:10, 1:10, z; c = :inferno, clims = (20, 80), axis = false, grid = false, colorbar = false), fn)
         px = load(fn)[end ÷ 2, end ÷ 8]
         @test all(f -> f(px) < 0.1, (red, green, blue))
     end
@@ -122,7 +122,7 @@ end
     z = repeat(range(-2, 0.5, length = 10)', 10)
     with(:gr) do
         fn = tempname() * ".png"
-        png(contourf(1:10, 1:10, z; levels = -1:0.2:1, clims = (-2, 1), axis = false, grid = false, colorbar = false), fn)
+        png(contourf(1:10, 1:10, z; c = :inferno, levels = -1:0.2:1, clims = (-2, 1), axis = false, grid = false, colorbar = false), fn)
         px = load(fn)[end ÷ 2, end ÷ 8]
         @test all(f -> f(px) < 0.1, (red, green, blue))
     end

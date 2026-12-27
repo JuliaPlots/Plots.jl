@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `typst()`, a backend which writes [Typst](https://typst.app) code and compiles it to pdf, svg or png, with `import Typst_jll`.
+  It draws lines, scatter plots, shapes, heatmaps, contours and colorbars, not yet polar or 3D plots.
+  `savefig("plot.typ")` saves the code (#6566)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
@@ -260,8 +263,12 @@
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
+- `using PlotsBase` and `using Plots` load faster, as `Pkg` is only loaded when `set_default_backend!` or
+  `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
+  call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -272,6 +279,9 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
+  the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
+  (#6571)
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
@@ -343,6 +353,9 @@
   inside it and over the angle labels
 - The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
   `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
+- GR backend: `svg` and `pdf` output is faster for plots with many markers or many subplots, where the colors and
+  sizes were set again for each marker and the ticks of each axis, the unused z axis too, were computed three times
+  as often as needed (#6571)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - PythonPlot backend: `contourf` and `contour3d` draw a single level given as `levels = [2]`, where matplotlib threw
 - PythonPlot backend: `contour3d` draws with `fill = true`, of a constant `z` and with `levels` outside the data, where
@@ -572,6 +585,8 @@
 - GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
   their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
   (#5333)
+- GraphRecipes: a node named with a font, as `names = [text("a", :red), "b"]`, is as wide as its text, where it covered
+  the other ones
 - GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
   off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
@@ -1331,6 +1346,9 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- The default colors changed with PlotUtils.jl 2.0, to the palette `:seaborn_colorblind` and the gradient `:haline`. The
+  old ones are the palette `:plots_v1` and the gradient `:inferno`,
+  `theme(:default; palette = :plots_v1, colorgradient = :inferno)` sets both
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
   `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)

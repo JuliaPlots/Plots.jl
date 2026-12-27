@@ -209,7 +209,7 @@ Draw violin plots of `y` for each value of `x`, with the violins of each `group`
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 groupedviolin(repeat(["a", "b"], outer = 100), randn(200), group = repeat(["g1", "g2"], inner = 100))
 ```
 """

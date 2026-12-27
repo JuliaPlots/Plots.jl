@@ -21,7 +21,7 @@ _display(::Plot{NoneBackend}) =
 const _backendSymbol = Dict{DataType, Symbol}(NoneBackend => :none)
 const _backendType = Dict{Symbol, DataType}(:none => NoneBackend)
 const _extensionModule = Dict{Symbol, Module}()
-const _backend_packages = (unicodeplots = :UnicodePlots, pythonplot = :PythonPlot, pgfplotsx = :PGFPlotsX, plotlyjs = :PlotlyJS, gaston = :Gaston, plotly = nothing, none = nothing, hdf5 = :HDF5, gr = :GR)
+const _backend_packages = (unicodeplots = :UnicodePlots, pythonplot = :PythonPlot, pgfplotsx = :PGFPlotsX, plotlyjs = :PlotlyJS, gaston = :Gaston, plotly = nothing, none = nothing, hdf5 = :HDF5, gr = :GR, typst = :Typst_jll)
 const _supported_backends = keys(_backend_packages)
 const _initialized_backends = Set([:none])
 
@@ -35,6 +35,12 @@ register_extension(mod::Module) = _extensionModule[nameof(mod)] = mod
 
 "the registered extension module named `name`, or `nothing` if it is not loaded"
 extension(name::Symbol) = get(_extensionModule, name, nothing)
+
+# `Pkg` is loaded on first use, as it takes a noticeable part of the load time
+function _with_pkg(f)
+    Pkg = Base.require(Base.PkgId(Base.UUID("44cfe95a-1eb2-52ea-b672-e2afdf69b78f"), "Pkg"))
+    return Base.invokelatest(f, Pkg)
+end
 
 function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = true)
     name = Symbol(lowercase(string(pkg)))
@@ -54,7 +60,7 @@ function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = tru
     version = if (pkg_id = Base.identify_package(pkg_str)) ≡ nothing
         nothing
     else
-        get(Pkg.dependencies(), pkg_id.uuid, (; version = nothing)).version
+        _with_pkg(Pkg -> get(Pkg.dependencies(), pkg_id.uuid, (; version = nothing)).version)
     end
     version ≡ nothing && @maxlog_warn "package `$pkg_str` is not installed."
     return version

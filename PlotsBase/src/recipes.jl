@@ -1752,6 +1752,8 @@ end
 
 # the `:image` backends span the extrema of x and y, so pixel centers become edges
 image_edges(v, n) = length(v) == n ? heatmap_edges(v) : v
+# a heatmap takes no two ends for more cells
+image_span(v, n) = length(v) == 2 && n ≠ 2 ? range(first(v), last(v), n + 1) : v
 
 # images - grays
 @recipe function f(x::AVec, y::AVec, mat::AMat{T}) where {T <: Gray}  # COV_EXCL_LINE
@@ -1764,7 +1766,7 @@ image_edges(v, n) = length(v) == n ? heatmap_edges(v) : v
         yflip --> true
         colorbar --> false
         fillcolor --> cgrad([:black, :white])
-        SliceIt, x, y, Surface(convert(Matrix{Float64}, mat))
+        SliceIt, image_span(x, size(mat, 2)), image_span(y, size(mat, 1)), Surface(convert(Matrix{Float64}, mat))
     end
 end
 
@@ -1779,7 +1781,7 @@ end
         yflip --> true
         colorbar --> false
         z, plotattributes[:fillcolor] = replace_image_with_heatmap(mat)
-        SliceIt, x, y, Surface(z)
+        SliceIt, image_span(x, size(mat, 2)), image_span(y, size(mat, 1)), Surface(z)
     end
 end
 

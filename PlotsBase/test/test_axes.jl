@@ -78,6 +78,69 @@ end
     @test isempty(plot(1, axis = nothing)[1][:yaxis][:ticks])
 end
 
+@testset "an attribute given with the axis letter wins over the one without" begin
+    for (both, key) in (
+            ((grid = false, ygrid = true), :grid),
+            ((minorgrid = true, yminorgrid = false), :minorgrid),
+            ((grid = :dash, ygridstyle = :dot), :gridstyle),
+            ((flip = true, yflip = false), :flip),
+            ((limits_modifiers = :round, ylimits_modifiers = :none), :limits_modifiers),
+            ((lims = (0, 10), ylims = (0, 5)), :lims),
+            ((ticks = [1, 2], yticks = [2, 3]), :ticks),
+            ((guide = "a", yguide = "b"), :guide),
+            ((rotation = 10, yrotation = 20), :rotation),
+            ((gridalpha = 0.5, ygridalpha = 0.9), :gridalpha),
+            ((tickfontsize = 5, ytickfontsize = 20), :tick_font_size),
+            ((tickfont = font(5), ytickfontsize = 20), :tick_font_size),
+            ((guidefont = font(5), yguidefontsize = 20), :guide_font_size),
+            ((axis = :flip, yflip = false), :flip),
+            ((axis = "a", yguide = "b"), :guide),
+            ((axis = ((0, 10),), ylims = (0, 5)), :lims),
+            ((tickfont = font(5), yaxis = font(20)), :tick_font_size),
+            ((showaxis = false, yshowaxis = true), :showaxis),
+            ((flip = false, yaxis = :flip), :flip),
+            ((axis = (flip = true,), yflip = false), :flip),
+            ((flip = false, yaxis = (flip = true,)), :flip),
+        )
+        (k, v), (yk, yv) = pairs(both)
+        common, lettered = NamedTuple{(k,)}((v,)), NamedTuple{(yk,)}((yv,))
+        value(pl, letter, i = 1) = pl[i][Symbol(letter, :axis)][key]
+        x, y = value(plot(1:3; common...), :x), value(plot(1:3; lettered...), :y)
+        xy(pl, i = 1) = (value(pl, :x, i), value(pl, :y, i))
+
+        @testset "$k, $yk" begin
+            for kw in (merge(common, lettered), merge(lettered, common))
+                @test xy(plot(1:3; kw...)) == (x, y)
+                @test xy(plot!(plot(1:3); kw...)) == (x, y)
+                @test xy(plot!(plot(1:3), 1:3; kw...)) == (x, y)
+
+                pl = plot(1:3; layout = 2, subplot = 2, kw...)
+                @test xy(pl, 2) == (x, y)
+
+                default(; kw...)
+                @test xy(plot(1:3)) == (x, y)
+                default()
+
+                PlotsBase.with(; kw...) do
+                    @test xy(plot(1:3)) == (x, y)
+                end
+            end
+
+            # between calls the last one wins
+            pl = plot(1:3; lettered...)
+            plot!(pl; common...)
+            @test value(pl, :y) == value(plot(1:3; common...), :y)
+        end
+    end
+
+    @testset "a row per subplot" begin
+        pl = plot([1 2; 3 4]; layout = 2, grid = false, ygrid = [true false])
+        @test [(sp[:xaxis][:grid], sp[:yaxis][:grid]) for sp in pl.subplots] == [(false, true), (false, false)]
+        pl = plot([1 2; 3 4]; layout = 2, grid = [false true], ygrid = true)
+        @test [(sp[:xaxis][:grid], sp[:yaxis][:grid]) for sp in pl.subplots] == [(false, true), (true, true)]
+    end
+end
+
 @testset "Categorical ticks" begin
     p1 = plot('A':'M', 1:13)
     p2 = plot('A':'Z', 1:26)
