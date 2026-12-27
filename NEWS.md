@@ -184,6 +184,8 @@
 - The `plotly`/`plotlyjs` colorbar now also honors `colorbar_ticks`, `colorbar_formatter` and the colorbar title / tick fonts
 - `scaling` scales `fonts`, `lines` and `markers` on their own, as `scaling = (lines = 1.2, markers = 1.2)`, on top of
   `thickness_scaling`, where that could only scale everything together (#2811)
+- The plotly html output loads Plotly and MathJax as modules, once per page, where every plot fetched RequireJS first.
+  `include_mathjax = "cdn"` loads MathJax 3, and `PLOTSBASE_HOST_DEPENDENCY_LOCAL` puts Plotly into the html (#5172)
 - PythonPlot and PlotlyJS backends: `gui(plt; wait = true)` returns once the window is closed, so that a script can
   wait for it, where `gui` returned at once. The other backends warn (#4920)
 - The colorbar font attributes are now spelled with underscores, like the other font families:
