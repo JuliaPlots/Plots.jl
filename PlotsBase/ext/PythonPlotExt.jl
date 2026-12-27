@@ -803,10 +803,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                 inds = [segment.attr_index for segment in group]
                 (
                     [first(segment.range) for segment in group],
-                    map(size_of, inds),
+                    Float64[size_of(i) for i in inds],
                     numpy.asarray(stack(facecolor_of, inds; dims = 1)),
                     numpy.asarray(stack(edgecolor_of, inds; dims = 1)),
-                    map(linewidth_of, inds),
+                    Float64[linewidth_of(i) for i in inds],
                 )
             end
             args = x[rng], y[rng]

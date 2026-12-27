@@ -482,6 +482,7 @@ end
         @test length(dots.get_sizes()) == 30
         @test size(PythonPlot.pyconvert(Matrix{Float64}, dots.get_facecolors())) == (30, 4)
         @test length(handles(scatter(1:6; markershape = [:circle, :circle, :rect]))) == 4
+        @test length(handles(scatter(1:4; markersize = Real[3, 4.5, 3, 4.5]))) == 1
     end
 end
 
