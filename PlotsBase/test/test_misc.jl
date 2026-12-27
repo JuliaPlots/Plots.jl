@@ -545,6 +545,59 @@ with(:gr) do
     end
 end
 
+@testset "`@plot` takes labels and guides from the arguments (#1072)" begin
+    guides(pl) = map(l -> pl[1][Symbol(l, :axis)][:guide], (:x, :y))
+    labels(pl) = unique(s[:label] for s in pl[1].series_list)
+    t = range(0, 1, 5)
+    position, velocity = t .^ 2, 2t
+    Y = [position velocity]
+
+    pl = @plot plot(position)
+    @test guides(pl) == ("", "") && labels(pl) == ["position"]
+    pl = @plot plot(t, 2 .* position)
+    @test guides(pl) == ("t", "2 .* position") && labels(pl) == ["2 .* position"]
+    for pl in (@plot(plot(t, [position velocity])), @plot(scatter(t, [position, velocity])))
+        @test guides(pl) == ("t", "") && labels(pl) == ["position", "velocity"]
+    end
+    @test labels(@plot plot(t, Y)) == ["Y[:, 1]", "Y[:, 2]"]
+
+    # functions, whose ranges are not labelled
+    @test labels(@plot plot(sin, 0, 1)) == ["sin"]
+    @test labels(@plot plot([sin, cos], 0, 1)) == ["sin", "cos"]
+    for pl in (@plot(plot(t, sin)), @plot(plot(sin, t)))
+        @test guides(pl) == ("t", "sin") && labels(pl) == ["sin"]
+    end
+    @test labels(@plot plot(t, u -> u^2)) == ["u->u ^ 2"]
+
+    # keywords take precedence
+    kw = (; lab = "splatted")
+    pl = @plot plot(t, position, xlabel = "time"; kw...)
+    @test guides(pl) == ("time", "position") && labels(pl) == ["splatted"]
+    @test guides(@plot plot(t, position; xaxis = ("time", :identity))) == ("time", "position")
+    @test guides(@plot plot(t, position; xaxis = :identity)) == ("t", "position")
+    @test labels(@plot plot(t, position; group = [1, 1, 2, 2, 2])) == ["1", "2"]
+
+    # `plot!` only adds labels
+    pl = @plot plot(t, position)
+    @plot plot!(t, velocity)
+    @plot scatter!(pl, t, 3 .* t)
+    @test guides(pl) == ("t", "position") && labels(pl) == ["position", "velocity", "3 .* t"]
+
+    pl = @plot plot3d(t, position, velocity)
+    @test (guides(pl)..., pl[1][:zaxis][:guide]) == ("t", "position", "velocity")
+    z = [i + j for i in 1:2, j in 1:3]
+    @test labels(@plot heatmap(z)) == ["z"]
+    pl = plot()
+    @plot contour!(pl, z)
+    @test labels(pl) == ["z"]
+
+    # calls which are left as they are
+    args = (t, position)
+    @test guides(@plot plot(args...)) == ("", "")
+    @test length((@plot plot(pl, pl)).subplots) == 2
+    @test_throws ArgumentError macroexpand(PlotsBase, :(@plot t))
+end
+
 @testset "@df" begin
     t = (a = [1.0, 2, 3], b = [4.0, 5, 6], var"a b" = [7.0, 8, 9])
     labels(pl) = [s[:label] for s in pl.series_list]

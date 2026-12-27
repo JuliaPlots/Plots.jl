@@ -126,6 +126,19 @@ iris = dataset("datasets", "iris")
 )
 ```
 
+## Labels from expressions
+
+`@plot` in front of a plotting call takes the series labels and axis guides from the expressions of its
+arguments, which helps with a first look at some data. Keywords of the call take precedence, and a call with `!`, such
+as `plot!`, only gets labels.
+
+```julia
+time = range(0, 2, 100)
+position, velocity = time .^ 2, 2 .* time
+@plot plot(time, position)             # guides "time" and "position"
+@plot plot(time, [position velocity])  # labels "position" and "velocity"
+```
+
 ## Long data
 
 `heatmap(x, y, z)` also takes three vectors with a value of `z` per row, such as the columns of a table. The cells are

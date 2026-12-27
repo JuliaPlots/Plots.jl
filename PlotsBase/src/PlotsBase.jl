@@ -70,6 +70,7 @@ export
     protect,
     plot,
     plot!,
+    @plot,
     attr!,
     @df,
 
@@ -187,6 +188,7 @@ include("examples.jl")
 include("plotattr.jl")
 include("output.jl")
 include("shorthands.jl")
+include("autolabel.jl")
 include("backends.jl")
 include("web.jl")
 include("plotly.jl")
