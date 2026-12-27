@@ -66,7 +66,8 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test w ≈ 2h
     end
 
-    @testset "output" begin
+    # compiling downloads Lilaq
+    is_pkgeval() || @testset "output" begin
         pl = plot(1:3; size = (300, 200), dpi = 100)
         png = PlotsBase.png(pl, tempname())
         @test size(FileIO.load(png)) == (200, 300)

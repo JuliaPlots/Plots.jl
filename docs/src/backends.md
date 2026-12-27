@@ -63,6 +63,7 @@ My favorites: `GR` for speed, `Plotly(JS)` for interactivity, `UnicodePlots` for
 | 3D plots                  | `GR, PythonPlot`, `Plotly(JS)`, `UnicodePlots`, `Gaston` |
 | a GUI window              | `GR, PythonPlot`, `PlotlyJS`, `Gaston`                   |
 | a small footprint         | `UnicodePlots`, `Plotly`                                 |
+| a Typst document          | `Typst`                                                  |
 | backend stability         | `PythonPlot`, `Gaston`                                   |
 | plot+data -> `.hdf5` file | `HDF5`                                                   |
 
