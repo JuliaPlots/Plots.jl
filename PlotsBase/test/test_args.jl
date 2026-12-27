@@ -408,6 +408,7 @@ end
 @testset "`line_z` and `fill_z` give at most one value per point (#4596)" begin
     @test_throws "`line_z` has 4 values for 3 points" plot(1:3; line_z = 1:4)
     @test_throws "`fill_z` has 4 values for 3 points" bar(1:3; fill_z = 1:4)
+    @test plot(Shape(Float64[], Float64[]); fill_z = [1]) isa Plot
     # per point, or per segment or shape
     @test plot(1:3; line_z = 1:3)[1][1][:line_z] == 1:3
     @test plot(1:3; line_z = 1:2)[1][1][:line_z] == 1:2
