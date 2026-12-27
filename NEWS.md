@@ -107,6 +107,8 @@
   marker, with tiny circles. PythonPlot draws the `:pixel` marker at the size of a pixel, where it was a square of
   `markersize` with a stroke (#2859)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
+- `facet = column` draws one subplot per value of `column`, titled by it and with linked axes, while `group` splits
+  the series within each, where `group` and `layout` handed the series to the subplots in turn (#839)
 - `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
   as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
   conversion (#2717)

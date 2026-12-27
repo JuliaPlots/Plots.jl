@@ -132,3 +132,64 @@ group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
         )
     end
 end
+
+"One subplot per group of `panels`, each split further by `group`"
+struct FacetBy
+    panels::GroupBy
+    group::Union{Nothing, GroupBy}
+end
+
+@recipe function f(facet::FacetBy, args...)  # COV_EXCL_LINE
+    plt = plotattributes[:plot_object]
+    panels, group = facet.panels, facet.group
+    len = sum(length, panels.group_indices)
+    group ≡ nothing || sum(length, group.group_indices) == len ||
+        throw(ArgumentError("`facet` and `group` differ in length"))
+    gridded = get(plotattributes, :seriestype, :path) in (:heatmap, :contour, :contourf, :surface, :wireframe, :image)
+    gridded && any(a -> a isa Union{AbstractMatrix, AbstractSurface, Function}, args) &&
+        throw(ArgumentError("`facet` splits `x`, `y` and `z` given point by point, not a grid of values"))
+    all(a -> !(a isa Union{AVec, AbstractMatrix}) || size(a, 1) == len, args) ||
+        throw(ArgumentError("`facet` has $len values, the data do not"))
+    group_as_matrix(args[1]) && throw(ArgumentError("`facet` does not work with this series type"))
+
+    labels = string.(panels.group_labels)
+    subplots, retitle = facet_subplots(plt, labels)
+    layout --> length(labels)
+    link --> :all
+    retitle && (title --> reshape(labels, 1, :))
+    # one color scale, so that the panels compare
+    mz = get(plotattributes, :marker_z, nothing)
+    if mz isa AVec && !isempty(v for v in skipmissing(mz) if isfinite(v))
+        clims --> extrema(v for v in skipmissing(mz) if isfinite(v))
+    end
+
+    groups = group ≡ nothing ? [1:len] : group.group_indices
+    # the columns of a matrix keep their own colors
+    by_group = group ≢ nothing && !any(a -> a isa AbstractMatrix, args)
+    for (i, panel) in enumerate(panels.group_indices)
+        in_panel = Set(panel)
+        for (j, members) in enumerate(groups)
+            indices = filter(in(in_panel), members)
+            isempty(indices) && continue
+            @series begin
+                subplot := subplots[i]
+                if group ≢ nothing
+                    label --> string(group.group_labels[j])
+                end
+                idxfilter := indices
+                for (key, val) in plotattributes
+                    if splittable_attribute(plt, key, val, len)
+                        :($key) := split_attribute(plt, key, val, indices)
+                    elseif by_group && val isa AbstractMatrix && size(val, 1) == 1 &&
+                            !is_subplot_attribute(plt, key) && !is_axis_attribute(plt, key)
+                        # a row holds a value per group, whichever groups this panel has
+                        :($key) := val[mod1(j, end)]
+                    end
+                end
+                # a group looks the same in every panel, also where others are missing
+                by_group && (seriescolor --> j)
+                args
+            end
+        end
+    end
+end

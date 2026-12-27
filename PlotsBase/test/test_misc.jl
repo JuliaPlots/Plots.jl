@@ -253,6 +253,57 @@ end
     @test plot(b, d, group = (c, a), layout = (1, 3)) isa PlotsBase.Plot
 end
 
+@testset "facet" begin
+    x, y = 1:8, collect(10.0:10:80)
+    f = ["a", "a", "a", "a", "b", "b", "b", "c"]
+    g = ["u", "v", "u", "v", "v", "v", "v", "u"]
+    data(pl) = [(s[:subplot][:subplot_index], s[:label], s[:y]) for s in pl.series_list]
+
+    pl = plot(x, y; facet = f)
+    @test length(pl.subplots) == 3
+    @test [sp[:title] for sp in pl.subplots] == ["a", "b", "c"]
+    @test [s[:y] for s in pl.series_list] == [y[1:4], y[5:7], y[8:8]]
+    @test allequal(sp[:yaxis][:lims] for sp in pl.subplots) && pl[:link] ≡ :all
+    @test allequal(s[:seriescolor] for s in pl.series_list)
+
+    pl = plot(x, y; facet = f, group = g, label = ["U" "V"], markershape = [:circle :square])
+    @test data(pl) == [(1, "U", y[[1, 3]]), (1, "V", y[[2, 4]]), (2, "V", y[5:7]), (3, "U", y[8:8])]
+    u1, v1, v2, u3 = pl.series_list
+    @test u1[:seriescolor] == u3[:seriescolor] != v1[:seriescolor] == v2[:seriescolor]
+    @test [s[:markershape] for s in pl.series_list] == [:circle, :rect, :rect, :circle]
+
+    pl = scatter(x, y; facet = f, marker_z = y, layout = (1, 3), title = "all", link = :none)
+    @test [s[:marker_z] for s in pl.series_list] == [y[1:4], y[5:7], y[8:8]]
+    @test all(sp -> sp[:clims] == (10, 80) && sp[:title] == "all", pl.subplots)
+    @test pl[:link] ≡ :none && size(pl.layout) == (1, 3)
+
+    pl = plot(x, [y -y]; facet = f)
+    @test [s[:subplot][:subplot_index] for s in pl.series_list] == [1, 1, 2, 2, 3, 3]
+
+    pl = plot(x, y; facet = (; f, g))
+    @test pl[2][:title] == "f = a, g = v" && length(pl.subplots) == 4
+
+    @df (; x, y, f, g) plot!(pl, :x, :y; facet = (; f = :f, g = :g))
+    @test length(pl.series_list) == 8
+
+    # a value goes to the subplot it titles, or in order into subplots without titles
+    pl = plot(x, y; facet = f)
+    plot!(pl, x[5:8], y[5:8]; facet = f[5:8])
+    @test [sp[:title] for sp in pl.subplots] == ["a", "b", "c"]
+    @test [s[:subplot][:subplot_index] for s in pl.series_list] == [1, 2, 3, 2, 3]
+    @test_throws ArgumentError plot!(pl, x, y; facet = fill("d", 8))
+    @test length(plot!(plot(layout = 3), x, y; facet = f).series_list) == 3
+    @test_throws ArgumentError plot!(plot(1:3), x, y; facet = f)
+
+    @test length(plot(x, y; facet = nothing).series_list) == 1
+    @test_throws ArgumentError heatmap(rand(8, 2); facet = f)
+    @test_throws ArgumentError heatmap(x, y, +; facet = f)
+    @test_throws ArgumentError plot(rand(4, 2); facet = f)
+
+    @test_throws ArgumentError plot(x, y; facet = f[1:4])
+    @test_throws ArgumentError plot(x, y; facet = f, group = g[1:4])
+end
+
 @testset "skipissing" begin
     @test plot(skipmissing(1:5)) isa PlotsBase.Plot
 end

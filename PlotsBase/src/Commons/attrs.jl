@@ -308,6 +308,7 @@ const _series_defaults = KW(
     :bins => :auto,        # number of bins for hists
     :smooth => false,     # regression line?
     :group => nothing,   # groupby vector
+    :facet => nothing,   # one subplot per value
     :x => nothing,
     :y => nothing,
     :z => nothing,   # depth for contour, surface, etc
@@ -685,6 +686,7 @@ const _base_supported_attrs = [
     :foreground_color,
     :foreground_color_subplot,
     :group,
+    :facet,
     :seriestype,
     :seriescolor,
     :seriesalpha,

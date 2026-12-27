@@ -63,6 +63,21 @@ subplots needs.
 
 ---
 
+### One subplot per value
+`facet` takes a value per point, as `group` does, and draws one subplot for each, titled by it and with linked axes.
+`group` splits the series within each subplot and keeps its color across them.
+```@example layouts
+x = repeat(1:10, 6)
+y = cumsum(randn(60))
+site = repeat(["north", "south", "west"], inner = 20)
+year = repeat([2020, 2021], inner = 10, outer = 3)
+plot(x, y; facet = site, group = year)
+```
+`layout` arranges the subplots, as `layout = (1, 3)`, and `link` sets which axes are shared. With several variables, as
+`facet = (site, year)`, there is one subplot per combination. With `@df`, columns are given as `facet = :site`.
+
+---
+
 ### Advanced layouts
 The `@layout` macro is the easiest way to define complex layouts, using Julia's [multidimensional Array construction](https://docs.julialang.org/en/v1/manual/arrays/#man-array-concatenation) as the basis for a custom layout syntax.  Precise sizing can be achieved with curly brackets, otherwise the free space is equally split between the **plot areas** of subplots.
 

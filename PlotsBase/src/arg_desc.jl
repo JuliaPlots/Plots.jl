@@ -32,6 +32,7 @@ const _arg_desc = KW(
     ),
     :smooth => (Union{Bool, Function}, "`true` adds a linear regression line, fitted on the scales of the axes. A function `(x, y) -> f` draws the curve of `f` over the range of the data instead, as `smooth = (x, y) -> (m = loess(x, y); t -> predict(m, t))` with Loess.jl. It gets the finite data as numbers (dates too), and `f` is called with one `x` at a time."),
     :group => (AVec, "Data is split into a separate series, one for each unique value in `group`."),
+    :facet => (AVec, "Data is split into a separate subplot, one for each unique value in `facet`, titled by the value and with linked axes. `group` splits the series within each subplot."),
     :x => (Any, "Input data (first dimension)."),
     :y => (Any, "Input data (second dimension)."),
     :z => (Any, "Input data (third dimension). May be wrapped by a `Surface` for surface and heatmap types."),

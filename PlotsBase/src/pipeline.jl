@@ -38,6 +38,21 @@ RecipesPipeline.groupedvec2mat(x_ind, x, val::SeriesAnnotations, groupby) = perm
     end,
 )
 
+# on a plot which has subplots already, a value goes to the one it titles
+function RecipesPipeline.facet_subplots(plt::Plot, labels)
+    plt.init || return eachindex(labels), true
+    titles = [is_plot_text(sp) ? nothing : sp[:title] for sp in plt.subplots]
+    found = indexin(labels, titles)
+    all(!isnothing, found) && return Int.(found), false
+    n = count(!isnothing, titles)
+    all(t -> t ≡ nothing || isempty(t), titles) || throw(
+        ArgumentError("`facet` values $(labels[isnothing.(found)]) do not title a subplot of the plot"),
+    )
+    length(labels) ≤ n ||
+        throw(ArgumentError("`facet` has $(length(labels)) values, but the plot has only $n subplot(s)"))
+    return eachindex(labels), true
+end
+
 ## Preprocessing attributes
 function RecipesPipeline.preprocess_axis_attrs!(plt::Plot, plotattributes, letter)
     # Fix letter for seriestypes that are x only but data gets passed as y
