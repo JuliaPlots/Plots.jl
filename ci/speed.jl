@@ -12,7 +12,7 @@ if get(ARGS, 1, "") == "--child"
     report("first plot", @elapsed p = plot(x))
     report("first png", @elapsed png(p, png_file))
 
-    function repeated(name, f; samples = 20, allocs = true)
+    function repeated(name, f; samples, allocs = true)
         f()
         GC.gc()
         stats = [@timed(f()) for _ in 1:samples]
@@ -38,7 +38,7 @@ if get(ARGS, 1, "") == "--child"
             "2x2 layout" => () -> plot(plot(line), scatter(a, b), histogram(values), heatmap(z); layout = (2, 2)),
         )
         for (name, f) in cases
-            repeated("plot: $name", f)
+            repeated("plot: $name", f; samples = 200)
             # two builds of the same code can differ by one copy of the image, so no allocations
             repeated("png: $name", topng(f); samples = 5, allocs = false)
         end
@@ -127,7 +127,7 @@ function main(base_dir, pr_dir, rounds = "3")
         """
         println(report)
         summary = get(ENV, "GITHUB_STEP_SUMMARY", "")
-        isempty(summary) || write(summary, report)
+        isempty(summary) || open(io -> write(io, report), summary, "a")
         @info "done" setup_time measure_time
     end
     return

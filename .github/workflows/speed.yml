@@ -25,7 +25,7 @@ jobs:
       (github.event.action != 'labeled' || github.event.label.name == 'performance'))
     name: compare with base
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
