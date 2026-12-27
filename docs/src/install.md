@@ -7,8 +7,11 @@ Pkg.add("Plots")  # ≡ `PlotsBase` + `GR` backend
 
 Pkg.add(["PlotsBase", "PythonPlot"])  # `PlotsBase` + `PythonPlot` backend, which avoids installing the `GR` backend
 
-# if you want the latest features:
-Pkg.pkg"add Plots#v2"
+# if you want the latest features, take all the packages of the repository from `v2`:
+Pkg.add([
+    Pkg.PackageSpec(; url = "https://github.com/JuliaPlots/Plots.jl", rev = "v2", subdir) for
+    subdir in ("RecipesBase", "RecipesPipeline", "PlotThemes", "PlotsBase", "Plots")
+])
 ```
 
 The GR [backend](@ref backends) is included by default, but you can install additional plotting packages if you need a different backend.
