@@ -1626,7 +1626,7 @@ function PlotsBase.labelfunc(scale::Symbol, backend::GRBackend)
     return label -> replace(texfunc(label), "-" => "−")
 end
 
-function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
+function PlotsBase._update_min_padding!(sp::Subplot{GRBackend}; update_ticks = true)
     unit = gr_unit(sp)
 
     # the margin given by the user, nothing else, so `0mm` leaves no border
@@ -1644,8 +1644,9 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         padding.top[] += sp[:title_gap] + l * unit
     end
 
-    xaxis, yaxis, zaxis = axes = sp[:xaxis], sp[:yaxis], sp[:zaxis]
-    xticks, yticks, zticks = get_ticks.(Ref(sp), axes)
+    xaxis, yaxis, zaxis = sp[:xaxis], sp[:yaxis], sp[:zaxis]
+    xticks, yticks = get_ticks.(Ref(sp), (xaxis, yaxis); update = update_ticks)
+    zticks = gr_is3d(sp) ? get_ticks(sp, zaxis; update = update_ticks) : nothing
 
     if gr_is3d(sp)
         # add margin for x and y ticks
@@ -1860,7 +1861,8 @@ function gr_align_linked!(vp, sp, args...)
 end
 
 function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
-    PlotsBase._update_min_padding!(sp)
+    # measured again for the output drawn now, the ticks change only with the plot area of an aspect ratio
+    PlotsBase._update_min_padding!(sp; update_ticks = any(s -> get_aspect_ratio(s) ≢ :none, sp.plt.subplots))
 
     # the viewports for this subplot and the whole plot
     vp_sp = gr_viewport_from_bbox(sp, bbox(sp), w, h, vp_canvas)
