@@ -637,6 +637,18 @@ end
     end
 end
 
+@testset "`:log` is `:log10` for every scale" begin
+    with(:gr) do
+        scales(pl) = [pl[1][a][:scale] for a in (:xaxis, :yaxis)]
+        @test_nowarn PlotsBase.prepare_output(plot(1:3; xscale = :log, yscale = :none))
+        @test scales(plot(1:3; xscale = :log)) == [:log10, :identity]
+        @test scales(plot(1:3; scale = :log)) == [:log10, :log10]
+        @test scales(plot(1:3; scale = (x = :log,))) == [:log10, :identity]
+        @test scales(plot([1:3 1:3]; layout = 2, yscale = [:log :none])) == [:identity, :log10]
+        @test heatmap([1 10; 100 1000]; colorbar_scale = :log)[1][:colorbar_scale] ≡ :log10
+    end
+end
+
 @testset "an aspect ratio does not widen a log axis to zero or below" begin
     with(:gr) do
         x = [1, 10, 100]
