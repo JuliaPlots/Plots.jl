@@ -3568,4 +3568,24 @@ PlotsBase.closeall(::GRBackend) = GR.emergencyclosegks()
 
 PlotsBase.@precompile_backend GR
 
+# only the first example above is drawn, so draw the common kinds of series as well
+PrecompileTools.@setup_workload begin
+    x = collect(1.0:5.0)
+    z = x .* x'
+    PrecompileTools.@compile_workload begin
+        withenv("GKSwstype" => "nul") do
+            for pl in (
+                    plot(x, [x reverse(x)]; labels = ["a" "b"], ribbon = 0.1, annotations = (2, 2, "a"), plot_title = "a"),
+                    scatter(x, x; marker_z = x),
+                    heatmap(x, x, z),
+                    histogram(x),
+                )
+                show(devnull, MIME"image/png"(), pl)
+            end
+            PlotsBase.closeall()
+        end
+        PlotsBase.CURRENT_PLOT.nullableplot = nothing
+    end
+end
+
 end

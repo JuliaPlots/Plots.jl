@@ -265,6 +265,9 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: the first PNG of a session with a legend, a colorbar, a heatmap or a histogram is drawn in a fraction of
+  the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
+  (#6571)
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
