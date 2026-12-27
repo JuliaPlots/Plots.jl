@@ -143,9 +143,9 @@ function scalefontsizes()
     end
 
     for letter in (:x, :y, :z)
-        keys_initial_fontsizes = keys(Commons._initial_fontsizes)
+        font_keysinitial_fontsizes = keys(Commons._initial_fontsizes)
         for k in keys(Commons._initial_ax_fontsizes)
-            if k in keys_initial_fontsizes
+            if k in font_keysinitial_fontsizes
                 f = default(get_attr_symbol(letter, k))
                 factor = f / Commons._initial_fontsizes[k]
                 scalefontsize(get_attr_symbol(letter, k), 1.0 / factor)
@@ -156,6 +156,24 @@ function scalefontsizes()
 end
 
 resetfontsizes() = scalefontsizes()
+
+# `fontsize` is the size of the axis guides, with the other fonts in the same proportion to it as by default.
+# A recipe may have a keyword of that name, as `graphplot`, so it is not an attribute: it is read once recipes have run
+function _split_fontsize!(plotattributes)
+    size = pop!(plotattributes, :fontsize, nothing)
+    size ≡ nothing && return plotattributes
+    sizes = map(x -> x isa Commons.AbsoluteLength ? Commons.to_points(x) : x, size isa AbstractArray ? size : [size])
+    base = default(:xguide_font_size)
+    font_keys = [
+        collect(keys(Commons._initial_plt_fontsizes)); collect(keys(Commons._initial_sp_fontsizes))
+        [get_attr_symbol(l, k) for l in (:x, :y, :z) for k in keys(Commons._initial_ax_fontsizes)]
+    ]
+    scaled = Dict(k => round.(Int, default(k) .* sizes ./ base) for k in font_keys)
+    for (k, v) in scaled
+        get!(plotattributes, k, size isa AbstractArray ? v : only(v))
+    end
+    return plotattributes
+end
 
 "Wrap a string with font info"
 struct PlotText

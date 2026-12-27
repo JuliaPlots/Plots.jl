@@ -468,6 +468,11 @@ end
 
 # TODO: Should some of this logic be moved to RecipesPipeline ?
 function _plot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
+    # a recipe has taken its own `fontsize` out of its series
+    if isempty(kw_list) || any(kw -> haskey(kw, :fontsize), kw_list)
+        Fonts._split_fontsize!(plotattributes)
+        foreach(kw -> delete!(kw, :fontsize), kw_list)
+    end
     # merge in anything meant for the Plot
     for kw in kw_list, (k, v) in kw
         haskey(_plot_defaults, k) && (plotattributes[k] = pop!(kw, k))

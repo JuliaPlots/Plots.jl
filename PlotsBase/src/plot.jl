@@ -124,6 +124,8 @@ function plot!(
     plotattributes = KW(kw)
     PlotsBase.Commons.preprocess_attributes!(plotattributes)
 
+    Fonts._split_fontsize!(plotattributes)
+
     # build our plot vector from the args
     plts = Plot[plt1]
     plt2 isa PlaceHolder || push!(plts, plt2)

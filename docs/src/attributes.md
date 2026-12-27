@@ -177,6 +177,9 @@ This is a collection of some notable arguments that are not well-known:
 scatter(y; thickness_scaling = 2)  # increases fontsizes and linewidth by factor 2, good for presentations and posters
 # if your backend does not support this, use the function `scalefontsizes(2)` that scales  the default fontsizes.
 
+# the size of the axis guides, with the other fonts in proportion to it; sizes given on their own win
+scatter(y; fontsize = 16, titlefontsize = 18)
+
 # scale `fonts`, `lines` and `markers` on their own, on top of `thickness_scaling`
 scatter(y; scaling = (fonts = 1.2, lines = 2, markers = 1.5))
 

@@ -818,6 +818,7 @@ function default(; reset = true, check = true, kw...)
     (reset && isempty(kw)) && reset_defaults()
     kw = KW(kw)
     preprocess_attributes!(kw)
+    PlotsBase.Fonts._split_fontsize!(kw)
     for (k, v) in kw
         check || !ismissing(default(k)) ? default(k, v) : (_recipe_defaults[k] = v)
     end
