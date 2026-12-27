@@ -9,9 +9,9 @@ on:
     types: [published, released]
   pull_request:
 
-concurrency:  # on `v2` a run finishes, and only the one of the newest merge waits for it
-  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || format('push-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:

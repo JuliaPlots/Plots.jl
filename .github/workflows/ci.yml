@@ -6,9 +6,9 @@ on:
   push:
     branches: [v2]
 
-concurrency:  # on `v2` a run finishes, and only the one of the newest merge waits for it
-  group: ${{ github.workflow }}-${{ github.head_ref || format('push-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
 
 # needed to allow julia-actions/cache to delete old caches that it has created
 permissions:
