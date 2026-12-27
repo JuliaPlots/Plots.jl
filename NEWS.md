@@ -325,6 +325,7 @@
   that the bars of a permuted `bar` or a `gantt` were missing or upright
 - GR backend: an inset which reaches outside the figure, as one in data coordinates beyond the limits, is left out with
   a warning, where it was drawn over the other subplots
+- PGFPlotsX backend: a `surface` takes its colors and the limits of its colorbar from `fill_z`, where it ignored it
 - The inset of `lens!` on a plot with units has no guides, as on other plots, where the units were written over the
   parent
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
