@@ -31,7 +31,7 @@ leaves it more often than that. Weighted data is not supported then.
 
 # Example
 ```julia
-using StatsPlots, Distributions
+using Plots, StatsPlots, Distributions
 ecdfplot(randn(100))
 ecdfplot(randn(100), Normal(); difference = true)
 ```

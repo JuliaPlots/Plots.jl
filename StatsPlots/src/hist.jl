@@ -60,7 +60,7 @@ julia> density(randn(100), bandwidth = 10, trim = true)  # a curve without extre
 
 # Example
 ```julia-repl
-julia> using StatsPlots
+julia> using Plots, StatsPlots
 julia> density(randn(100_000))
 ```
 """
@@ -129,7 +129,7 @@ Make an equal area histogram: the bin edges are the quantiles of `x`, so every b
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 ea_histogram(randn(1000), bins = 20)
 ```
 """
@@ -160,7 +160,7 @@ Make a histogram of `y` split by `group`, drawn as grouped bars. The bin edges a
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 groupedhist(randn(200), group = repeat(["a", "b"], 100), bar_position = :stack)
 ```
 """

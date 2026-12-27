@@ -105,8 +105,7 @@ With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the boundin
 
 ```@example layouts_2
 # boxplot is defined in StatsPlots
-using PlotsBase  # hide
-using StatsPlots
+using Plots, StatsPlots
 gr(leg = false, bg = :lightgrey)
 
 # Create a filled contour and boxplot side by side.

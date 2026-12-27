@@ -22,7 +22,7 @@ With `group`, a single color or a vector with one color per row as `markercolor`
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 cornerplot(randn(100, 3))
 cornerplot(randn(100, 3), compact = true)
 cornerplot(randn(1000, 3), seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84])

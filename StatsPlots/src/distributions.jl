@@ -117,7 +117,7 @@ Plot the quantiles of `y` against the quantiles of `x`. Each argument can be a d
 
 # Example
 ```julia
-using StatsPlots, Distributions
+using Plots, StatsPlots, Distributions
 qqplot(randn(100), randn(100))
 qqplot(Normal, randn(100))
 ```
@@ -134,7 +134,7 @@ Plot the quantiles of `y` against the quantiles of a normal distribution fitted 
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 qqnorm(randn(100))
 ```
 """
