@@ -1,7 +1,8 @@
 # [Upgrading from Plots 1.x to 2.0](@id upgrading)
 
 Most scripts need only small changes. Plots 2.0 requires Julia 1.12 or newer. The sections below are ordered by how
-many scripts they affect, and [News](news.md) has the full list of changes.
+many scripts they affect, and [News](news.md) has the full list of changes. See [Installation](install.md) for how to
+add Plots and the backend packages.
 
 ## Backends are loaded with `import`
 
@@ -36,7 +37,7 @@ You can also store a [default backend](@ref default-backend) once, after which `
 
 ## Series have no label by default
 
-Series are no longer labelled `y1`, `y2`, ..., so a plot without labels has an empty legend:
+Series are no longer labelled `y1`, `y2`, ..., so a plot without labels has no legend:
 
 ```julia
 plot(rand(10, 2))                        # 1.x: legend with y1 and y2
@@ -48,7 +49,7 @@ Use `default(label = :auto)` to get the old behaviour in a whole script.
 
 ## Attributes
 
-These are ignored by 2.0, mostly with a warning, and the plot is drawn without them:
+These are ignored by 2.0 with a warning, shown once per session, and the plot is drawn without them:
 
 | 1.x                  | 2.0                                                      |
 | :------------------- | :------------------------------------------------------- |
@@ -106,17 +107,15 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 ## StatsPlots
 
 `density`, `boxplot` and `violin` come from StatsPlots, as before, so add `using Plots, StatsPlots` if you get an
-`UndefVarError`. Two calls give a different plot without any message:
+`UndefVarError`. Two calls now give a different plot:
 
 ```julia
-boxplot(g, y; orientation = :h)    # 1.x: horizontal
+boxplot(g, y; orientation = :h)    # 1.x: horizontal, 2.0 warns and draws it upright
 boxplot(g, y; permute = (:x, :y))  # 2.0
 
 density(a, b)   # 1.x: the density of b
 density(b)      # 2.0, as density(a, b) now draws 2D contours
 ```
-
-`histogram` ignores `orientation = :h` silently as well.
 
 ## Animations
 
