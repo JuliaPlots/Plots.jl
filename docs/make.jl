@@ -1042,7 +1042,7 @@ function main(args)
                     break
                 catch err
                     @warn err
-                    println("retrying `deploydocs(...)` in $i min"
+                    println("retrying `deploydocs(...)` in $i min")
                     sleep(60i)
                 end
             end
