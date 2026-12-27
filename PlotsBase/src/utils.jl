@@ -612,7 +612,7 @@ _font_points(v::AbstractArray) = map(_font_points, v)
 const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
 
 _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
-const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
+const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize, :weight)
 
 # a `Char`, `Symbol` or `CategoricalValue`, unlike a number, which is drawn as it is
 _is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText})
@@ -765,6 +765,18 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             end
         end
     end
+    # validate the limits modifiers once here, so `axis_limits` only resolves `:auto`
+    for (letter, k) in (
+            ("", :limits_modifiers),
+            (:x, :xlimits_modifiers),
+            (:y, :ylimits_modifiers),
+            (:z, :zlimits_modifiers),
+        )
+        haskey(plotattributes, k) && (
+            plotattributes[k] = Axes.normalize_limits_modifiers(letter, plotattributes[k])
+        )
+    end
+
     # handle axes args
     for k in Commons._axis_attrs
         if haskey(plotattributes, k) && k ≢ :link
@@ -776,14 +788,6 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
                 end
             end
         end
-    end
-
-    # validate the limits modifiers once here, so `axis_limits` only resolves `:auto`
-    for letter in (:x, :y, :z)
-        k = get_attr_symbol(letter, :limits_modifiers)
-        haskey(plotattributes, k) && (
-            plotattributes[k] = Axes.normalize_limits_modifiers(letter, plotattributes[k])
-        )
     end
 
     # fonts
@@ -808,6 +812,11 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
     for (k, v) in plotattributes
         v isa Union{AbsoluteLength, AbstractArray{<:AbsoluteLength}} && endswith(string(k), "font_size") &&
             (plotattributes[k] = _font_points(v))
+    end
+
+    for (k, v) in plotattributes
+        (k ∈ (:font_weight, :font_weight_subplot) || endswith(string(k), "font_weight")) || continue
+        foreach(w -> w ≡ :match || Commons.check_font_weight(w), v isa AbstractArray ? v : (v,))
     end
 
     # handle line args

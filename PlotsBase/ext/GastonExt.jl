@@ -56,6 +56,7 @@ const _gaston_attrs = PlotsBase.merge_with_base_supported(
         :tick_font,
         :guide_font,
         :legendfont,
+        setdiff(Commons._font_weight_attrs, (:colorbar_title_font_weight,))...,  # no colorbar title
         :grid,
         :legend,
         # :colorbar, :colorbar_title,
@@ -727,7 +728,7 @@ function gaston_parse_axes_attrs(
         push!(
             settings,
             "set colorbox",
-            "set cbtics border offset 0 $(gaston_font(colorbartitlefont(sp); align = false, scale = PlotsBase.get_category_scaling(sp, :fonts)))",  # centered labels cover the bar
+            "set cbtics border offset 0 $(gaston_font(font(colorbartitlefont(sp); weight = sp[:colorbar_tick_font_weight]); align = false, scale = PlotsBase.get_category_scaling(sp, :fonts)))",  # centered labels cover the bar
         )
         cticks = sp[:colorbar_ticks]
         # gnuplot places them itself on a log scale it has to draw linear, and on a range which `get_clims` leaves empty
@@ -840,8 +841,12 @@ function gaston_set_legend!(settings, sp, any_label)
         push!(settings, "set key $pos box lw $(PlotsBase.get_category_scaling(sp, :lines)) opaque noautotitle")
         push!(settings, "set key $(gaston_font(legendfont(sp), rot = false, align = false, scale = PlotsBase.get_category_scaling(sp, :fonts)))")
         if sp[:legend_title] ≢ nothing
-            # NOTE: cannot use legendtitlefont(sp) as it will override legendfont
-            push!(settings, "set key title '$(sp[:legend_title])'")
+            # the title takes the font of the terminal, which is set again only for a weight of its own
+            terminal = plottitlefont(sp.plt)
+            weight = legendtitlefont(sp).weight
+            own = weight ≡ terminal.weight ? "" :
+                gaston_font(font(terminal; weight); rot = false, align = false, color = false)
+            push!(settings, "set key title '$(sp[:legend_title])' $own")
         end
     else
         push!(settings, "set key off")
@@ -890,7 +895,8 @@ end
 gaston_lw(sp) = (w = PlotsBase.get_category_scaling(sp, :lines)) == 1 ? "" : " lw $w"
 
 function gaston_font(f; rot = true, align = true, color = true, scale = 1)
-    font = "font '$(f.family),$(round(Int, scale * f.pointsize))'"
+    family = f.weight ≡ :bold ? "$(f.family):Bold" : f.family
+    font = "font '$family,$(round(Int, scale * f.pointsize))'"
     align && (font *= " $(gaston_halign(f.halign))")
     rot && (font *= " rotate by $(f.rotation)")
     color && (font *= " textcolor $(gaston_color(f.color))")
