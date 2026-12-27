@@ -1318,10 +1318,11 @@
 ## Breaking changes
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
-  `using Plots.Colors`, or write `Plots.Colors.red` (#3626)
-- `KW`, `Font`, `PlotText`, `coords`, `backend_object`, `test_examples`, `AbstractBackend` and `AbstractLayout`
-  are not exported any more, write `Plots.KW` and so on. Neither are `plotarea`, `plots_heatmap`, `is_horizontal`,
-  `Fonts`, `RecipeData` and the deprecated `set_theme`, which stay in `PlotsBase` (#3626)
+  `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)
+- `KW`, `coords`, `backend_object`, `test_examples`, `AbstractBackend` and `AbstractLayout` are not exported any
+  more, write `Plots.KW` and so on. Neither are `plotarea`, `plots_heatmap`, `RecipeData`, `Surface`, `Formatted`,
+  `Segments`, `rotate`, `translate`, `center` and the deprecated `set_theme`, which stay in `PlotsBase`.
+  `BezierCurve` is `PlotsBase.BezierCurves.BezierCurve`, `wrap` is now `protect`, and `GR` needs `import GR` (#3626)
 - A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
   shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
   attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)
@@ -1353,7 +1354,7 @@
   The underscored magic names `title_font`, `plot_title_font`, `tick_font` and `guide_font`
   were silently ignored before and now work
 - `lims` takes limits only: `:auto`, or a two-element tuple or vector. `xlims = :round` and
-  `xlims = :symmetric` are now `xlimits_modifiers = (round = true,)` and `(symmetric = true,)`,
+  `xlims = :symmetric` are now `xlimits_modifiers = (round = true,)` and `(symmetric = true, widen = true)`,
   which also compose with `:widen` (#3556)
 - The `widen` axis attribute is replaced by `limits_modifiers`, which composes. It takes a named tuple
   of modifiers applied left to right, as in `xlimits_modifiers = (symmetric = true, widen = 1.2)`;
@@ -1361,15 +1362,15 @@
   nothing. The default `:auto` behaves as `widen = :auto` did (#3556)
 - `minorticks` now counts minor ticks, not minor intervals, matching its name and its documentation.
   `minorticks = n` draws `n` ticks between two major ticks, where it used to draw `n - 1`.
-  Passing `n + 1` where you passed `n` restores the old spacing; `:auto` and `true` are unchanged.
+  Passing `n - 1` where you passed `n` restores the old spacing.
   The `dao` and `ggplot2` themes were adjusted so they still look the same (#4532)
 - Reading a colorbar font attribute back by its old name now throws, as it already does for the legend fonts:
   use `sp[:colorbar_title_font_size]` rather than `sp[:colorbar_titlefontsize]`.
   The old names remain aliases on the input side, so passing them to `plot` keeps working.
 - StatsPlots: `boxplot`, `density`, `cdensity` and `dendrogram` lie on their side with `permute = (:x, :y)`, as any
   series does, where they read `orientation`, which v2 removed
-- The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 2
-  is cut in halves and one of 10 in two, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
+- The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 10
+  is cut in two and one of 2 in four, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
   and 2. Pass `minorticks = 4` for the old spacing (#5874)
 - StatsPlots: `groupedhist` with `group` normalizes each group on its own, as `histogram` does, so with `normalize = true`
   each group has area 1, where the bars of all groups together summed to 1 whatever the bin width. `normalize = :pdf`,
@@ -1398,11 +1399,9 @@
 - backends are extensions now so the backend code must be explicitly loaded using `import` with the backend package, e.g.
     ```julia
     using Plots
-    import GR # loads backend code
+    import PythonPlot # loads backend code, `using Plots` already loads GR
 
     ```
-- Types are no longer part of the Plots API this affects
-  - `Shape`, which is now `shape`
 - The default `label` is now `:none`, use `:auto` to restore the previous behaviour
 - UnitfulExt changes:
   - The `P_str` macro is no longer provided as API. The intended goal was simply to not put
