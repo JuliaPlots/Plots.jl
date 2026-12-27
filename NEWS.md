@@ -1311,6 +1311,9 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
+  brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
+  `using Plots.Colors`, or write `Plots.Colors.red` (#3626)
 - A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
   shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
   attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)

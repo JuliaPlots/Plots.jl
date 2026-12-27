@@ -635,7 +635,7 @@ end
     @test pl[3][1][:markercolor] == pal(1)
     @test pl[4][1][:linecolor] == red
     @test pl[4][1][:fillcolor] == pal(1)
-    @test pl[5][1][:linecolor] isa ColorGradient
+    @test pl[5][1][:linecolor] isa PlotsBase.ColorGradient
     @test plot(p1, p2; palette = :Dark2, linecolor = :red)[1][1][:linecolor] == :red
 
     pl = plot!(p1, p2; palette = :Dark2)
