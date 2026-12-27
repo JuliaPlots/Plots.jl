@@ -1303,6 +1303,23 @@ end
     end
 end
 
+@testset "GR takes the width of the legend lines from `legend_linewidth` (#2655)" begin
+    with(:gr) do
+        # the stroke widths of the red polylines, the one of the series first
+        function widths(; kw...)
+            svg = sprint(show, MIME("image/svg+xml"), plot(1:2; label = "a", color = :red, kw...))
+            return [parse(Float64, m[1]) for m in eachmatch(r"stroke:#ff0000;[^\"]*stroke-width:([\d.]+)", svg)]
+        end
+        w = widths(linewidth = 6, legend_linewidth = 6)
+        @test length(w) == 2 && allequal(w)
+        @test !allequal(widths(linewidth = 1, legend_linewidth = 6))
+        @test last(widths(linewidth = 1, legend_linewidth = 6)) ≈ first(w)
+        @test length(widths(legend_linewidth = 0)) == 1
+        @test allequal(widths(linewidth = 6, legend_linewidth = :series))
+        @test last(widths(linewidth = 6)) < first(w)  # capped by default
+    end
+end
+
 @testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
     with(:gr) do
         pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
@@ -2783,6 +2800,18 @@ end
         @test all(key(legend_markersize = 20) .≈ (20, 2))  # a size given keeps the stroke of the series
         @test all(key(legend_markersize = :series) .≈ (4, 2))
         @test all(key() .≈ (0.8 * 8, 2 * 0.8 * 8 / 4))  # from the legend font by default
+    end
+end
+
+@testset "PythonPlot takes the width of the legend lines from `legend_linewidth` (#2655)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function widths(; kw...)
+            pl = plot([1:2 2:3 3:4]; linewidth = [5 0 2], seriestype = [:path :scatter :shape], label = ["a" "b" "c"], kw...)
+            PlotsBase.prepare_output(pl)
+            return [PythonPlot.pyconvert(Float64, h.get_linewidth()) for h in pl[1].o.get_legend().legend_handles]
+        end
+        @test widths(legend_linewidth = 3) ≈ [3, 0, 3]  # none for a series without a line
+        @test widths() ≈ [1, 0, 2]
     end
 end
 

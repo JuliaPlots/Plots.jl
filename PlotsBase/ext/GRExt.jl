@@ -137,6 +137,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :legend_column,
         :legend_order,
         :legend_markersize,
+        :legend_linewidth,
         :legend_rotation,
         :legend_font,
         :legend_title,
@@ -1943,7 +1944,8 @@ function gr_add_legend(sp, leg, viewport_area)
             ls = get_linestyle(series)
             la = get_linealpha(series)
             # GR scales the dashes with the width and rounds their ends, so a thicker key of a dashed line looks solid
-            clamped_lw = (lfps / 8) * clamp(lw, min_lw, ls ≡ :solid ? max_lw : min(max_lw, 2))
+            auto_lw = (lfps / 8) * clamp(lw, min_lw, ls ≡ :solid ? max_lw : min(max_lw, 2))
+            clamped_lw = PlotsBase.legend_linewidth(sp, series, auto_lw)
             gr_set_line(clamped_lw, ls, lc, sp)  # see github.com/JuliaPlots/Plots.jl/issues/3003
             _debug[] && gr_legend_bbox(xpos, ypos, leg)
             kx = xpos - leg.space - 0.5leg.span
@@ -1958,7 +1960,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 gr_polyline(x, y, GR.fillarea)
                 gr_set_transparency(lc, la)
                 gr_set_line(clamped_lw, ls, lc, sp)
-                st ≡ :shape && lw > 0 && gr_polyline(x, y)
+                st ≡ :shape && lw > 0 && clamped_lw > 0 && gr_polyline(x, y)
             end
 
             max_markersize = Inf
@@ -1966,7 +1968,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 max_markersize = leg.base_markersize
                 gr_set_transparency(lc, la)
                 filled = series[:fillrange] ≢ nothing && series[:ribbon] ≡ nothing
-                lw > 0 && GR.polyline(key([-hl, hl], filled ? [ht, ht] : [0, 0])...)
+                lw > 0 && clamped_lw > 0 && GR.polyline(key([-hl, hl], filled ? [ht, ht] : [0, 0])...)
             end
 
             # the error bars cross the key under the marker, with caps as on the plot

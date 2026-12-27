@@ -8,6 +8,7 @@
     column = 1
     order = :normal
     markersize = :auto
+    linewidth = :auto
     rotation = 0
 end :match = (
     :legend_font_family,
@@ -51,6 +52,14 @@ legend_markersize(sp, series) = if (s = sp[:legend_markersize]) ≡ :auto
     0.8sp[:legend_font_size]
 else
     s ≡ :series ? first(series[:markersize]) : s
+end
+
+# the width of the line in the legend key of a series, `auto` being that of the backend. A series without a line gets none
+legend_linewidth(sp, series, auto) = if (w = sp[:legend_linewidth]) ≡ :auto
+    auto
+else
+    lw = get_linewidth(series)
+    w ≡ :series ? lw : lw > 0 ? w : 0
 end
 
 legend_angle(leg::Real) = (leg, :inner)
