@@ -24,10 +24,15 @@ jobs:
   tagbot:
     if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # `Plots` comes last, to stay the latest release
+      matrix:
+        package: [RecipesBase, RecipesPipeline, PlotThemes, PlotsBase, StatsPlots, GraphRecipes, Plots]
     steps:
       - uses: JuliaRegistries/TagBot@v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           ssh: ${{ secrets.TAGBOT_KEY }}
           branch: v2
-          subdir: Plots
+          subdir: ${{ matrix.package }}
