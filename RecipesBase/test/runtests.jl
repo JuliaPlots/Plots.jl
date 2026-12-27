@@ -243,11 +243,13 @@ struct T11 end
         forced11 := 1
         plain11 --> 2
         flagged11 --> 3, :force
+        key = :forced11
+        :($key) := 4  # a computed key is only assigned
         []
     end
 
     d = RB.apply_recipe(KW(), T11())[1].plotattributes
-    @test d == KW(:forced11 => 1, :other11 => 1, :plain11 => 2, :flagged11 => 3)
+    @test d == KW(:forced11 => 4, :other11 => 1, :plain11 => 2, :flagged11 => 3)
 end
 
 struct T10 end
@@ -307,9 +309,8 @@ end
         # `$` already means interpolation inside a quote, so none of these are ours.
         # the arrow itself is still rewritten, but the quoted key survives verbatim:
         # this is the `RecipesPipeline` grouping idiom for a key computed at run time
-        forced = walk(":(\$key) := split_attribute(plt, key, val, idx)").args[end]
-        @test forced.args[2:end] ==
-            Meta.parse("f(plotattributes, :(\$key), split_attribute(plt, key, val, idx))").args[2:end]
+        @test walk(":(\$key) := split_attribute(plt, key, val, idx)") ==
+            Meta.parse("begin\nplotattributes[:(\$key)] = split_attribute(plt, key, val, idx)\nend")
         @test unchanged("ex = :(y = \$val)")
         @test unchanged("ex = quote z = \$val end")
         @test unchanged("ex = :(f(\$(g(u))))")

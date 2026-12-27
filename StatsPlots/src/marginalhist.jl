@@ -58,10 +58,10 @@ marginalhist(randn(1000), randn(1000))
 
     # these are common to both marginal histograms
     aspect_ratio := :auto
-    ticks := nothing
+    ticks --> nothing
     xguide := ""
     yguide := ""
-    foreground_color_border := nothing
+    foreground_color_border --> nothing
     fillcolor --> PlotsBase.fg_color(plotattributes)
     linecolor --> PlotsBase.fg_color(plotattributes)
 

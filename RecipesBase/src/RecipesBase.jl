@@ -270,8 +270,10 @@ function _node!(e::Expr, quoted::Bool, dollars::Bool, arrows::Bool)
         end
 
         set_expr = if force
-            # forced override user settings
-            :($RecipesBase.force_attribute!(plotattributes, $k, $v))
+            # forced override user settings. A computed key is only assigned: it comes up in loops over
+            # `plotattributes`, to which `force_attribute!` could add keys
+            k isa QuoteNode ? :($RecipesBase.force_attribute!(plotattributes, $k, $v)) :
+                :(plotattributes[$k] = $v)
         else
             # if the user has set this keyword, use theirs
             :($RecipesBase.is_explicit(plotattributes, $k) || (plotattributes[$k] = $v))

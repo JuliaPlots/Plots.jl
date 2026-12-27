@@ -93,7 +93,7 @@ marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
     end
 
     aspect_ratio := :auto
-    ticks := nothing
+    ticks --> nothing
     xguide := ""
     yguide := ""
     grouped && (label := "")

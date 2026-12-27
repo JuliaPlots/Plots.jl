@@ -91,11 +91,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
     # some defaults
     legend := false
-    foreground_color_border := nothing
+    foreground_color_border --> nothing
     margin --> 1mm
     title_font --> font(11)
     grid --> true
-    ticks := nothing
+    ticks --> nothing
     xformatter := x -> ""
     yformatter := y -> ""
     # a diagonal panel shares its x axis with its column, but keeps its own y axis
@@ -218,7 +218,10 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             panel_types = i < j ? upper : types
             for st in panel_types
                 @series begin
-                    ticks := :auto
+                    # over the `ticks` above, which the letters win over
+                    xticks --> :auto
+                    yticks --> :auto
+                    zticks --> :auto
                     if i == N
                         xformatter := :auto
                         xguide := _cycle(labs, j)

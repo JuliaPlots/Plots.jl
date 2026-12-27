@@ -141,7 +141,7 @@ end
     end
 end
 
-struct Forced end
+struct Forced{K} end
 struct ForcedSeries end
 struct ForcedOuter end
 struct ForcedInner end
@@ -149,8 +149,12 @@ struct ForcedType
     v::Int
 end
 
-RecipesBase.@recipe f(::Forced, key, value) = (identity(key) := value; 1:3)
-RecipesBase.@recipe f(::Forced, key, value, ::Val{:default}) = (identity(key) --> value; 1:3)
+# `:=` only forces a key written out
+for k in (:ticks, :lims, :rotation, :scale, :mirror, :guide, :flip), key in (k, Symbol(:y, k))
+    @eval RecipesBase.@recipe f(::Forced{$(QuoteNode(key))}, value) = ($key := value; 1:3)
+    @eval RecipesBase.@recipe f(::Forced{$(QuoteNode(key))}, value, ::Val{:default}) = ($key --> value; 1:3)
+end
+RecipesBase.@recipe f(::Forced{:lim}, value) = (lim := value; 1:3)
 RecipesBase.@recipe function f(::ForcedSeries)
     RecipesBase.@series begin
         ticks := [1, 2]
@@ -177,20 +181,20 @@ end
         lk = Symbol(:y, key)
         ys(pl) = pl[1][:yaxis][key]
         for k in (key, lk)
-            @test ys(plot(Forced(), key, value; k => given)) == value
-            @test ys(plot(Forced(), key, value, Val(:default); k => given)) == given
+            @test ys(plot(Forced{key}(), value; k => given)) == value
+            @test ys(plot(Forced{key}(), value, Val(:default); k => given)) == given
         end
         # a lettered one forced by a recipe stays lettered
-        pl = plot(Forced(), lk, value; key => given)
+        pl = plot(Forced{lk}(), value; key => given)
         @test ys(pl) == value && pl[1][:xaxis][key] == given
     end
 
     @test plot(ForcedSeries(); yticks = [3])[1][:yaxis][:ticks] == [1, 2]
     @test plot(ForcedOuter(); yticks = [3])[1][:yaxis][:ticks] == [1, 2]
-    @test plot(Forced(), :lim, (0, 9); ylims = (0, 5))[1][:yaxis][:lims] == (0, 9)
-    pl = plot(Forced(), :ticks, (x = [1], y = [2]); yticks = [3])
+    @test plot(Forced{:lim}(), (0, 9); ylims = (0, 5))[1][:yaxis][:lims] == (0, 9)
+    pl = plot(Forced{:ticks}(), (x = [1], y = [2]); yticks = [3])
     @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [2]]
-    pl = plot(Forced(), :ticks, (x = [1],); yticks = [3])
+    pl = plot(Forced{:ticks}(), (x = [1],); yticks = [3])
     @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [3]]
     # grouping splits what is given, it does not force it
     pl = plot(1:3, 1:3; group = [1, 1, 2], ticks = [1, 2, 3], yticks = [0, 1, 2])

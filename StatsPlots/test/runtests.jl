@@ -387,6 +387,25 @@ end
     end
 end
 
+@testset "ticks and border color of the user reach every panel" begin
+    x, red = randn(StableRNG(1), 100), PlotsBase.plot_color(:red)
+    yticks(p) = [sp[:yaxis][:ticks] for sp in p.subplots]
+    border(p) = [sp[:yaxis][:foreground_color_border] for sp in p.subplots]
+    for f in (marginalhist, marginalscatter, marginalkde)
+        @test all(==([0]), yticks(f(x, x; ticks = [0])))
+        # the third panel may be permuted, so only the other two are sure to take `yticks`
+        @test all(==([0]), yticks(f(x, x; yticks = [0]))[1:2])
+        @test nothing in yticks(f(x, x))
+    end
+    @test all(==(red), border(marginalhist(x, x; foreground_color_border = :red)))
+    M = randn(StableRNG(1), 100, 3)
+    for f in (cornerplot, corrplot)
+        @test all(==([0]), yticks(f(M; ticks = [0])))
+        @test all(==(red), border(f(M; foreground_color_border = :red)))
+    end
+    @test Set(yticks(cornerplot(M))) == Set([nothing, :auto])
+end
+
 @testset "given limits are not those of the marginal counts" begin
     x, y = 1:100, 1:100
     with(:gr) do

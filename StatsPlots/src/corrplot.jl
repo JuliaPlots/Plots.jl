@@ -84,7 +84,7 @@ end
     end
     colorbar := :none
     legend := false
-    foreground_color_border := nothing
+    foreground_color_border --> nothing
     margin --> 1mm
     title_font := font(11)
     linecolor --> PlotsBase.fg_color(plotattributes)
@@ -165,7 +165,7 @@ end
             colorbar := cbar
             colorbar_ticks --> -1:0.5:1
             framestyle := :none
-            ticks := nothing
+            ticks --> nothing
             [NaN], [NaN]
         end
     end
