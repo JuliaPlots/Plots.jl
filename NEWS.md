@@ -532,6 +532,9 @@
   a `MethodError` for `supported_styles` and the like, and the error for a series type it cannot draw names
   `is_seriestype_supported`, and `markershape = :auto` or `linestyle = :auto` warn where no marker or style is
   supported, where they threw a `DivideError` (#4440)
+- A shape takes a value for each corner in `fill_z`, as `plot(Shape(x, y); fill_z = v)`, which PythonPlot shades
+  between the corners over triangles from the first one on linear axes and which is colored by their mean elsewhere,
+  where the first value colored the whole shape (#3044)
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
 - `contour` and `contourf` of data with no finite value draw an empty plot, where GR and PGFPlotsX threw
