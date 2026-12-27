@@ -12,15 +12,13 @@ end
 
 @testset "Plotly standalone" begin
     @test PlotsBase._plotly_local_file_path[] ≡ nothing
-    temp = PlotsBase._use_local_dependencies[]
+    @test startswith(PlotsBase.Plotly.plotly_url(), "https://")
     withenv("PLOTSBASE_HOST_DEPENDENCY_LOCAL" => true) do
         PlotsBase._plots_plotly_defaults()
-        @test PlotsBase._plotly_local_file_path[] isa String
         @test isfile(PlotsBase._plotly_local_file_path[])
-        @test PlotsBase._use_local_dependencies[] = true
+        @test startswith(PlotsBase.Plotly.plotly_url(), "data:text/javascript;base64,")
     end
     PlotsBase._plotly_local_file_path[] = nothing
-    PlotsBase._use_local_dependencies[] = temp
 end
 
 @testset "NoFail" begin

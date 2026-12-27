@@ -62,6 +62,8 @@ add_aliases(:plot_title, :suptitle, :subplot_grid_title, :sgtitle, :plot_grid_ti
 # fonts
 add_aliases(:font_family, :fontfamily)
 add_aliases(:font_family_subplot, :fontfamily_subplot)
+add_aliases(:font_weight, :fontweight)
+add_aliases(:font_weight_subplot, :fontweight_subplot)
 # keep the compact spellings working
 for (canonical, compact) in (
         (:title_font, :titlefont),
@@ -89,6 +91,7 @@ end
 add_aliases(:annotation_font, :annotationfont)
 add_aliases(:annotation_font_family, :annotationfontfamily)
 add_aliases(:annotation_font_size, :annotationfontsize)
+add_aliases(:annotation_font_weight, :annotationfontweight)
 for part in (:halign, :valign, :rotation, :color)
     add_aliases(Symbol(:annotation_font_, part), Symbol(:annotation, part))
 end

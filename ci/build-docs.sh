@@ -80,7 +80,5 @@ build_documenter_docs() {
   export PLOTDOCS_ANSICOLOR=true
   # export PLOTDOCS_PACKAGES='UnicodePlots'
   # export PLOTDOCS_EXAMPLES=1
-    julia_project docs/make.jl all || {
-      julia_project docs/make.jl deploy
-    }
+  julia_project docs/make.jl all
 }

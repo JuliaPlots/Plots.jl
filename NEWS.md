@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `typst()`, a backend which writes [Typst](https://typst.app) code and compiles it to pdf, svg or png, with `import Typst_jll`.
+  It draws lines, scatter plots, shapes, heatmaps, contours and colorbars, not yet polar or 3D plots.
+  `savefig("plot.typ")` saves the code (#6566)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
@@ -50,6 +53,9 @@
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
 - `@layout` takes a layout made earlier with `$`, as `@layout [a; $l]`, where that was a syntax error (#3280)
+- Fonts have a weight: `fontweight = :bold`, or `titlefontweight`, `guidefontweight`, `tickfontweight`,
+  `legendfontweight`, `annotationfontweight`... for one part, and `text("a", :bold)`, where only GR took a bold font,
+  in the family name. Formulas stay regular on GR and PythonPlot (#4131)
 - `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
   so that those of each row do (#1564)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
@@ -184,6 +190,8 @@
 - The `plotly`/`plotlyjs` colorbar now also honors `colorbar_ticks`, `colorbar_formatter` and the colorbar title / tick fonts
 - `scaling` scales `fonts`, `lines` and `markers` on their own, as `scaling = (lines = 1.2, markers = 1.2)`, on top of
   `thickness_scaling`, where that could only scale everything together (#2811)
+- The plotly html output loads Plotly and MathJax as modules, once per page, where every plot fetched RequireJS first.
+  `include_mathjax = "cdn"` loads MathJax 3, and `PLOTSBASE_HOST_DEPENDENCY_LOCAL` puts Plotly into the html (#5172)
 - PythonPlot and PlotlyJS backends: `gui(plt; wait = true)` returns once the window is closed, so that a script can
   wait for it, where `gui` returned at once. The other backends warn (#4920)
 - The colorbar font attributes are now spelled with underscores, like the other font families:
@@ -261,6 +269,8 @@
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
+- `using Plots` starts with GR when `PLOTSBASE_DEFAULT_BACKEND=gr` and another default backend is stored in the
+  preferences, where no backend was loaded
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
@@ -273,6 +283,8 @@
   them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
+  for all of them (#4131)
 - GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
   no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
@@ -290,6 +302,9 @@
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
   printed `String is too long in routine TEXT` (#2318)
+- `limits_modifiers` without an axis letter works as `xlimits_modifiers` and the others do, as with
+  `limits_modifiers = (widen = false,)`, where the axes were still widened and a misspelled name such as `wdien` was
+  applied as `symmetric`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
   drawing the result threw a `MethodError` (#4066)
@@ -1316,7 +1331,11 @@
 ## Breaking changes
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
-  `using Plots.Colors`, or write `Plots.Colors.red` (#3626)
+  `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)
+- `KW`, `coords`, `backend_object`, `test_examples`, `AbstractBackend`, `AbstractLayout` and `GR` are not exported
+  any more, write `Plots.KW` and so on. Neither are `plotarea`, `plots_heatmap`, `RecipeData`, `Surface`, `Formatted`,
+  `Segments`, `rotate`, `translate`, `center` and the deprecated `set_theme`, which stay in `PlotsBase`.
+  `BezierCurve` is `PlotsBase.BezierCurves.BezierCurve` and `wrap` is now `protect` (#3626)
 - A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
   shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
   attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)
@@ -1348,7 +1367,7 @@
   The underscored magic names `title_font`, `plot_title_font`, `tick_font` and `guide_font`
   were silently ignored before and now work
 - `lims` takes limits only: `:auto`, or a two-element tuple or vector. `xlims = :round` and
-  `xlims = :symmetric` are now `xlimits_modifiers = (round = true,)` and `(symmetric = true,)`,
+  `xlims = :symmetric` are now `xlimits_modifiers = (round = true,)` and `(symmetric = true, widen = true)`,
   which also compose with `:widen` (#3556)
 - The `widen` axis attribute is replaced by `limits_modifiers`, which composes. It takes a named tuple
   of modifiers applied left to right, as in `xlimits_modifiers = (symmetric = true, widen = 1.2)`;
@@ -1356,15 +1375,15 @@
   nothing. The default `:auto` behaves as `widen = :auto` did (#3556)
 - `minorticks` now counts minor ticks, not minor intervals, matching its name and its documentation.
   `minorticks = n` draws `n` ticks between two major ticks, where it used to draw `n - 1`.
-  Passing `n + 1` where you passed `n` restores the old spacing; `:auto` and `true` are unchanged.
+  Passing `n - 1` where you passed `n` restores the old spacing.
   The `dao` and `ggplot2` themes were adjusted so they still look the same (#4532)
 - Reading a colorbar font attribute back by its old name now throws, as it already does for the legend fonts:
   use `sp[:colorbar_title_font_size]` rather than `sp[:colorbar_titlefontsize]`.
   The old names remain aliases on the input side, so passing them to `plot` keeps working.
 - StatsPlots: `boxplot`, `density`, `cdensity` and `dendrogram` lie on their side with `permute = (:x, :y)`, as any
   series does, where they read `orientation`, which v2 removed
-- The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 2
-  is cut in halves and one of 10 in two, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
+- The automatic minor steps (`minorticks = :auto` or `true`) are 1 or 5 times a power of 10, so a major step of 1 or 10
+  is cut in two and one of 2 in four, where it was always cut in 5 and the minor ticks fell on multiples of 0.2, 0.4
   and 2. Pass `minorticks = 4` for the old spacing (#5874)
 - StatsPlots: `groupedhist` with `group` normalizes each group on its own, as `histogram` does, so with `normalize = true`
   each group has area 1, where the bars of all groups together summed to 1 whatever the bin width. `normalize = :pdf`,
@@ -1393,11 +1412,9 @@
 - backends are extensions now so the backend code must be explicitly loaded using `import` with the backend package, e.g.
     ```julia
     using Plots
-    import GR # loads backend code
+    import PythonPlot # loads backend code, `using Plots` already loads GR
 
     ```
-- Types are no longer part of the Plots API this affects
-  - `Shape`, which is now `shape`
 - The default `label` is now `:none`, use `:auto` to restore the previous behaviour
 - UnitfulExt changes:
   - The `P_str` macro is no longer provided as API. The intended goal was simply to not put

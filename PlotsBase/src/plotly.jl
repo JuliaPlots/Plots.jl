@@ -7,6 +7,7 @@ import RecipesPipeline: RecipesPipeline, datetimeformatter, dateformatter, timef
 import Statistics
 import Dates
 import UUIDs
+import Base64
 import JSON
 
 using PlotUtils
@@ -68,6 +69,7 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :fillalpha,
         :font_family,
         :font_family_subplot,
+        Commons._font_weight_attrs...,
         :bins,
         :title,
         :titlelocation,
@@ -244,11 +246,15 @@ else
     default_style
 end
 
-plotly_font(font::Font, color = font.color; scale = 1) = KW(
-    :family => font.family,
-    :size => round(Int, 1.4font.pointsize * scale),
-    :color => rgba_string(color),
-)
+function plotly_font(font::Font, color = font.color; scale = 1)
+    attrs = KW(
+        :family => font.family,
+        :size => round(Int, 1.4font.pointsize * scale),
+        :color => rgba_string(color),
+    )
+    font.weight ≡ :bold && (attrs[:weight] = "bold")
+    return attrs
+end
 
 plotly_annotation_dict(x, y, val; xref = "paper", yref = "paper", scale = 1) =
     KW(:text => val, :xref => xref, :x => x, :yref => yref, :y => y, :showarrow => false)
@@ -1745,35 +1751,18 @@ plotly_series_json(plt::Plot) = JSON.json(plotly_series(plt), 4)
 html_head(plt::Plot{PlotlyBackend}) = plotly_html_head(plt)
 html_body(plt::Plot{PlotlyBackend}) = plotly_html_body(plt)
 
-plotly_url() =
-if PlotsBase._use_local_dependencies[]
-    "file:///$(PlotsBase._plotly_local_file_path[])"
+plotly_url() = if (fn = PlotsBase._plotly_local_file_path[]) ≡ nothing
+    PlotsBase._plotly_cdn_url
 else
-    "https://cdn.plot.ly/$(PlotsBase._plotly_min_js_filename)"
+    # a page can not import a `file://` url
+    "data:text/javascript;base64,$(Base64.base64encode(read(fn)))"
 end
 
+const _mathjax_cdn_url = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg-full.js"
+
 function plotly_html_head(plt::Plot)
-    plotly = plotly_url()
-
-    include_mathjax = get(plt[:extra_plot_kwargs], :include_mathjax, "")
-
-    mathjax_file = if include_mathjax != "cdn"
-        "file://" * include_mathjax
-    else
-        "https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-MML-AM_CHTML"
-    end
-
-    mathjax_head = if isempty(include_mathjax)
-        ""
-    else
-        "<script src=\"$mathjax_file\"></script>\n\t\t"
-    end
-
-    return if PlotsBase.isijulia()
-        mathjax_head  # COV_EXCL_LINE
-    else
-        "$mathjax_head<script src=$(repr(plotly))></script>"
-    end
+    file = get(plt[:extra_plot_kwargs], :include_mathjax, "")
+    return file in ("", "cdn") ? "" : "<script src=\"file://$file\"></script>"
 end
 
 function plotly_html_body(plt, style = nothing)
@@ -1784,41 +1773,27 @@ function plotly_html_body(plt, style = nothing)
         style = "width:$width;height:$(h)px;"
     end
 
-    requirejs_prefix = requirejs_suffix = ""
-    # COV_EXCL_START
-    if PlotsBase.isijulia()
-        # require.js adds .js automatically
-        plotly_no_ext = plotly_url() |> splitext |> first
-
-        requirejs_prefix = """
-            requirejs.config({
-                paths: {
-                    plotly: '$(plotly_no_ext)'
-                }
-            });
-            require(['plotly'], function (Plotly) {
-        """
-        requirejs_suffix = "});"
-    end
-    # COV_EXCL_STOP
-
     unique_tag = "id_$(replace(string(UUIDs.uuid4()), '-' => '_'))"
+    mathjax = get(plt[:extra_plot_kwargs], :include_mathjax, "") == "cdn" ?
+        "if (window.MathJax == null) await import('$_mathjax_cdn_url')" : ""
 
+    # the plots of a page load the libraries one after the other, since these are globals.
+    # with an AMD loader on the page, as in classic Jupyter, plotly registers there instead of defining a global
     return """
         <div id=\"$unique_tag\" style=\"$style\"></div>
-        <script>
-        ;(()=> {
-        function plots_jl_plotly_$unique_tag() {
-            $requirejs_prefix
-            $(js_body(plt, unique_tag; responsive))
-            $requirejs_suffix
-        }
-        let plotlyloader = window.document.createElement("script")
-        let src="https://requirejs.org/docs/release/$(PlotsBase._requirejs_version)/minified/require.js"
-        plotlyloader.addEventListener("load", plots_jl_plotly_$unique_tag);
-        plotlyloader.src = src
-        document.querySelector("#$unique_tag").appendChild(plotlyloader)
-        })()
+        <script type="module">
+        window.plotsjl_loading = (window.plotsjl_loading ?? Promise.resolve()).catch(() => {}).then(async () => {
+            $mathjax
+            if (window.Plotly == null) {
+                const url = '$(plotly_url())'
+                if (window.define?.amd && window.requirejs)
+                    window.Plotly = await new Promise((resolve, reject) => window.requirejs([url], resolve, reject))
+                else
+                    await import(url)
+            }
+        })
+        await window.plotsjl_loading
+        $(js_body(plt, unique_tag; responsive))
         </script>
     """
 end

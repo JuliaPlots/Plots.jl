@@ -4,11 +4,11 @@ Pkg.status(; outdated = true, mode = Pkg.PKGMODE_MANIFEST)
 const TEST_PACKAGES = let val = get(
         ENV,
         "PLOTSBASE_TEST_PACKAGES",
-        "GR,UnicodePlots,PythonPlot,PGFPlotsX,PlotlyJS,Gaston",
+        "GR,UnicodePlots,PythonPlot,PGFPlotsX,PlotlyJS,Gaston,Typst_jll",
     )
     Symbol.(strip.(split(val, ",")))
 end
-const TEST_BACKENDS = NamedTuple(p => Symbol(lowercase(string(p))) for p in TEST_PACKAGES)
+const TEST_BACKENDS = NamedTuple(p => Symbol(lowercase(chopsuffix(string(p), "_jll"))) for p in TEST_PACKAGES)
 
 get!(ENV, "MPLBACKEND", "agg")
 get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
@@ -24,7 +24,7 @@ for pkg in TEST_PACKAGES
 end
 
 import Unitful: m, s, cm, DimensionError
-import PlotsBase: SEED, Plot, with
+import PlotsBase: SEED, KW, Plot, coords, plots_heatmap, with
 import SentinelArrays: ChainedVector
 import GeometryBasics
 import OffsetArrays
@@ -119,6 +119,7 @@ else
         "hdf5plots",
         "pgfplotsx",
         "plotly",
+        "typst",
         "animations",
         "output",
         "reference",

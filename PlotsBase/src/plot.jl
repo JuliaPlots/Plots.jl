@@ -139,9 +139,12 @@ function plot!(
         )
     end
 
+    # read before they are taken out: these win over the fonts of the plots
+    given = [k for k in (:font_family, :font_weight) if haskey(plotattributes, k)]
+
     # a second plot given with `inset` goes into the first one, rather than beside it
     if n == 2 && (inset = pop!(plotattributes, :inset_subplots, nothing)) ≢ nothing
-        return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes)
+        return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes, given)
     end
 
     haskey(plotattributes, :subplot) && throw(
@@ -213,6 +216,7 @@ function plot!(
         _initialize_subplot(plt, sp)
         serieslist = series_list(sp)
         union!(plt.inset_subplots, sp.plt.inset_subplots)  # the subplots of one plot bring the same insets
+        _keep_fonts!(sp, plt, given)
         sp.plt = plt
         sp.attr[:subplot_index] = idx
         for series in serieslist
@@ -246,7 +250,7 @@ function plot!(
 end
 
 # move the subplot of `src`, with its series and twins, into `plt` as an inset
-function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW)
+function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW, given)
     sps = filter(sp -> !(sp in src.inset_subplots || is_plot_text(sp)), src.subplots)
     length(sps) == 1 ||
         throw(ArgumentError("only a plot with one subplot can be an inset, got $(length(sps))"))
@@ -260,6 +264,7 @@ function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW)
     pop!(plt.inset_subplots)
     moved = [sp; filter(s -> s.parent ≡ sp, src.inset_subplots)]
     for s in moved
+        _keep_fonts!(s, plt, given)
         s.plt = plt
         push!(plt.subplots, s)
         s.attr[:subplot_index] = length(plt.subplots)
@@ -285,6 +290,14 @@ function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW)
     current(plt)
     _do_plot_show(plt, get(plotattributes, :show, default(:show)))
     return plt
+end
+
+# a subplot moved into another plot keeps the font family and weight it took from its own
+function _keep_fonts!(sp, plt, given)
+    for (k, k_sp) in ((:font_family, :font_family_subplot), (:font_weight, :font_weight_subplot))
+        k ∉ given && sp.attr[k_sp] ≡ :match && sp.plt[k] != plt[k] && (sp.attr[k_sp] = sp.plt[k])
+    end
+    return nothing
 end
 
 # this adds to the current plot, or creates a new plot if none are current
