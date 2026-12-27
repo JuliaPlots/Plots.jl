@@ -238,6 +238,18 @@ end
     end
 end
 
+@testset "the environment variable selects GR over a stored default" begin
+    mktempdir() do dir
+        # a stacked environment, so that no preferences of the user are changed
+        write(joinpath(dir, "Project.toml"), "[extras]\nPlotsBase = \"$(Base.PkgId(PlotsBase).uuid)\"\n")
+        write(joinpath(dir, "LocalPreferences.toml"), "[PlotsBase]\ndefault_backend = \"unicodeplots\"\n")
+        script = """using Plots; exit(Plots.PlotsBase.DEFAULT_BACKEND == "unicodeplots" && Plots.PlotsBase.backend_name() ≡ :gr ? 0 : 1)"""
+        cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $script`
+        load_path = join(("@", dir, "@stdlib"), Sys.iswindows() ? ';' : ':')
+        @test success(addenv(cmd, "JULIA_LOAD_PATH" => load_path, "PLOTSBASE_DEFAULT_BACKEND" => "gr"))
+    end
+end
+
 @testset "lengths and types are reachable from Plots" begin
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
