@@ -99,6 +99,13 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 | `Formatted`, `cvec`, `optimize_ticks`, ...      | `Plots.PlotsBase.cvec` etc.                        |
 | `BezierCurve`                                   | `PlotsBase.BezierCurves.BezierCurve`               |
 | `KW`, `backend_object`, `coords`                | `Plots.KW` etc.                                    |
+| `curve_points`, `shape_coords`                  | `Plots.coords`                                     |
+| `aliases`                                       | `PlotsBase.Commons.aliases`                        |
+| `iter_segments`                                 | `PlotsBase.DataSeries.iter_segments`               |
+| `scalefontsize`                                 | `PlotsBase.Fonts.scalefontsize`                    |
+| `png`                                           | `savefig` or `Plots.png`                           |
+| `gif`, `mp4`, `mov`, `webm`                     | `animate`, or `Plots.gif` etc.                     |
+| `@gif`, `frame`, `Animation`                    | `@animate`, or `Plots.@gif` etc.                   |
 | `wrap(x)`                                       | `protect(x)`                                       |
 | `P"time (s)"`                                   | `"time (s)"` and `unitformat = :nounit`            |
 
@@ -119,12 +126,24 @@ density(b)      # 2.0, as density(a, b) now draws 2D contours
 
 ## Animations
 
-`gif` only writes `.gif` files:
+`animate` saves an animation in the format given by the extension of the file, and replaces the functions which are
+no longer exported:
 
 ```julia
-gif(anim, "movie.mp4") # 1.x
-mp4(anim, "movie.mp4") # 2.0
+gif(anim, "movie.mp4")               # 1.x
+animate(anim, "movie.mp4")           # 2.0
+
+gif(anim, "a.gif")                   # 1.x
+animate(anim, "a.gif")               # 2.0
+
+@gif for i in 1:10 plot(1:i) end     # 1.x
+animate(@animate for i in 1:10 plot(1:i) end)  # 2.0
+
+png(p, "a")                          # 1.x
+savefig(p, "a.png")                  # 2.0
 ```
+
+`Plots.gif` only writes `.gif` files.
 
 ## Output that looks different
 

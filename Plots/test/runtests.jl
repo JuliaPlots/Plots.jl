@@ -179,7 +179,7 @@ end
             @test filesize(fn) > 0
         end
         savefig(joinpath(dir, "current.png"))
-        png(pl, joinpath(dir, "b"))
+        Plots.png(pl, joinpath(dir, "b"))
         @test isfile(joinpath(dir, "current.png")) && isfile(joinpath(dir, "b.png"))
     end
 end
@@ -188,14 +188,19 @@ end
     anim = @animate for i in 1:3
         plot(1:i)
     end
-    @test anim isa Animation && length(anim.frames) == 3
-    manual = Animation()
-    frame(manual, plot(1:2))
+    @test anim isa Plots.Animation && length(anim.frames) == 3
+    manual = Plots.Animation()
+    Plots.frame(manual, plot(1:2))
     @test length(manual.frames) == 1
     mktempdir() do dir
         fn = joinpath(dir, "a.gif")
-        gif(anim, fn; fps = 2, show_msg = false)
+        animate(anim, fn; fps = 2, show_msg = false)
         @test filesize(fn) > 0
+        fn = joinpath(dir, "b.gif")
+        Plots.@gif for i in 1:3
+            plot(1:i)
+        end
+        @test Plots.gif(anim, fn; show_msg = false).filename == fn
     end
 end
 
@@ -265,6 +270,15 @@ end
     end
     @test sort(exported) == [Symbol("@colorant_str"), :RGB, :RGBA, :cgrad, :palette, :plot_color]
     @test Plots.Colors.red(colorant"red") == 1
+end
+
+@testset "file formats and animation savers are not exported (#3626)" begin
+    formats = (:png, :svg, :svgz, :pdf, :ps, :eps, :tex, :json, :html, :txt)
+    savers = (:gif, :mp4, :mov, :webm, :apng, :frame, :Animation, Symbol("@gif"), Symbol("@apng"))
+    for name in (formats..., savers...)
+        @test name ∉ names(Plots) && getfield(Plots, name) ≡ getfield(PlotsBase, name)
+    end
+    @test all(∈(names(Plots)), (:savefig, :animate, Symbol("@animate")))
 end
 
 @testset "internals are not exported (#3626)" begin

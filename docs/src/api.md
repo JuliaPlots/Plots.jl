@@ -40,13 +40,13 @@ Pages   = ["shorthands.jl"]
 ### Animations
 ```@docs
 animate
-frame
-gif
-mov
-mp4
-webm
 @animate
-@gif
+Plots.frame
+Plots.gif
+Plots.mov
+Plots.mp4
+Plots.webm
+Plots.@gif
 ```
 
 ### Retriever

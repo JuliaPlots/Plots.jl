@@ -7,6 +7,8 @@ Reexport.@reexport using PlotsBase
 import PlotsBase: Plot, Subplot, Series, Axis, Colors, KW, Font, PlotText, coords, backend_object, test_examples
 import PlotsBase: AbstractBackend, AbstractLayout, Surface, Segments
 import PlotsBase.Shapes: partialcircle, from_polar, center, rotate, rotate!, scale, scale!, translate, translate!
+import PlotsBase: png, svg, svgz, pdf, ps, eps, tex, json, html, txt, apng, mov, webm
+import PlotsBase: gif, mp4, frame, Animation, @gif, @apng
 
 module PlotMeasures
     import PlotsBase: mm, cm, inch, pt, px, pct, w, h, BBox, BoundingBox
