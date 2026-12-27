@@ -58,7 +58,7 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test count("lq.path(", src) == 5
         # too many for a polygon each, so they are sampled onto an image
         src = code(heatmap(cumsum(1:60), cumsum(1:60), rand(60, 60)))
-        @test occursin("width: 1000, height: 1000", src) && !occursin("lq.path(", src)
+        @test occursin("width: 500, height: 500", src) && !occursin("lq.path(", src)
         # a curvilinear grid
         X, Y = [i * cos(j / 6) for j in 1:3, i in 1:4], [i * sin(j / 6) for j in 1:3, i in 1:4]
         @test count("lq.path(", code(heatmap(X, Y, X .+ Y))) == 12
