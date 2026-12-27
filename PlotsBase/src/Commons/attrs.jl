@@ -354,6 +354,7 @@ const _plot_defaults = KW(
     :plot_title_font_size => 16,
     :plot_titlelocation => :center,           # also :left or :right
     :plot_title_font_family => :match,
+    :plot_title_font_weight => :match,
     :plot_title_font_halign => :hcenter,
     :plot_title_font_valign => :vcenter,
     :plot_title_font_rotation => 0.0,
@@ -363,6 +364,7 @@ const _plot_defaults = KW(
     :plot_xlabelindex => 0,
     :plot_xlabel_font_size => 14,
     :plot_xlabel_font_family => :match,
+    :plot_xlabel_font_weight => :match,
     :plot_xlabel_font_halign => :hcenter,
     :plot_xlabel_font_valign => :vcenter,
     :plot_xlabel_font_rotation => 0.0,
@@ -372,6 +374,7 @@ const _plot_defaults = KW(
     :plot_ylabelindex => 0,
     :plot_ylabel_font_size => 14,
     :plot_ylabel_font_family => :match,
+    :plot_ylabel_font_weight => :match,
     :plot_ylabel_font_halign => :hcenter,
     :plot_ylabel_font_valign => :vcenter,
     :plot_ylabel_font_rotation => 90.0,
@@ -381,6 +384,7 @@ const _plot_defaults = KW(
     :background_color_outside => :match,            # background outside grid,
     :foreground_color => :auto,             # default for all foregrounds, and title color,
     :font_family => "sans-serif",
+    :font_weight => :normal,
     :size => (600, 400),
     :pos => (0, 0),
     :window_title => "Plots.jl",
@@ -405,7 +409,9 @@ const _subplot_defaults = KW(
     :title => "",
     :titlelocation => :center,           # also :left or :right
     :font_family_subplot => :match,
+    :font_weight_subplot => :match,
     :title_font_family => :match,
+    :title_font_weight => :match,
     :title_font_size => 14,
     :title_font_halign => :hcenter,
     :title_font_valign => :vcenter,
@@ -423,6 +429,7 @@ const _subplot_defaults = KW(
     :colorbar_font_family => :match,
     :colorbar_ticks => :auto,
     :colorbar_tick_font_family => :match,
+    :colorbar_tick_font_weight => :match,
     :colorbar_tick_font_size => 8,
     :colorbar_tick_font_halign => :hcenter,
     :colorbar_tick_font_valign => :vcenter,
@@ -441,6 +448,7 @@ const _subplot_defaults = KW(
     :colorbar_extend => :auto,
     :annotations => [],                # annotation tuples... list of (x,y,annotation)
     :annotation_font_family => :match,
+    :annotation_font_weight => :match,
     :annotation_font_size => 14,
     :annotation_font_halign => :hcenter,
     :annotation_font_valign => :vcenter,
@@ -461,6 +469,7 @@ const _subplot_defaults = KW(
     :colorbar_title_font_size => 10,
     :colorbar_title_location => :center,           # also :left or :right
     :colorbar_title_font_family => :match,
+    :colorbar_title_font_weight => :match,
     :colorbar_title_font_halign => :hcenter,
     :colorbar_title_font_valign => :vcenter,
     :colorbar_title_font_rotation => 0.0,
@@ -480,12 +489,14 @@ const _axis_defaults = KW(
     :flip => false,
     :link => [],
     :tick_font_family => :match,
+    :tick_font_weight => :match,
     :tick_font_size => 8,
     :tick_font_halign => :hcenter,
     :tick_font_valign => :vcenter,
     :tick_font_rotation => 0.0,
     :tick_font_color => :match,
     :guide_font_family => :match,
+    :guide_font_weight => :match,
     :guide_font_size => 11,
     :guide_font_halign => :hcenter,
     :guide_font_valign => :vcenter,
@@ -589,7 +600,7 @@ const _magic_series_attrs = [:line, :marker, :fill]
 const _all_magic_attrs =
     Set(union(_magic_axis_attrs, _magic_series_attrs, _magic_subplot_attrs))
 
-const _font_parts = (:family, :size, :halign, :valign, :rotation, :color)
+const _font_parts = (:family, :size, :halign, :valign, :rotation, :color, :weight)
 _font_components(name) = [Symbol(name, :_, part) for part in _font_parts]
 # what each magic attribute sets, so `getattr` can read it back and a named tuple can set it
 const _magic_components = Dict{Symbol, Vector{Symbol}}(
@@ -678,6 +689,23 @@ const _initial_ax_fontsizes = Dict(
 
 const _initial_fontsizes =
     merge(_initial_plt_fontsizes, _initial_sp_fontsizes, _initial_ax_fontsizes)
+
+# for the backends which draw bold text to add to what they support
+const _font_weight_attrs = [
+    :font_weight,
+    :font_weight_subplot,
+    :title_font_weight,
+    :legend_font_weight,
+    :legend_title_font_weight,
+    :tick_font_weight,
+    :guide_font_weight,
+    :colorbar_title_font_weight,
+    :colorbar_tick_font_weight,
+    :annotation_font_weight,
+    :plot_title_font_weight,
+    :plot_xlabel_font_weight,
+    :plot_ylabel_font_weight,
+]
 
 const _base_supported_attrs = [
     :color_palette,
@@ -1057,6 +1085,9 @@ end
     T = typeof(arg)
     fontname = Symbol(fontname, :_)
     if T <: PlotsBase.Font
+        if arg.weight ≢ :match  # none was asked for
+            Symbol(fontname, :weight) --> arg.weight
+        end
         Symbol(fontname, :family) --> arg.family
         Symbol(fontname, :size) --> arg.pointsize
         Symbol(fontname, :halign) --> arg.halign
@@ -1070,6 +1101,8 @@ end
         Symbol(fontname, :halign) --> arg
     elseif arg ∈ _valigns
         Symbol(fontname, :valign) --> arg
+    elseif arg ∈ _font_weights
+        Symbol(fontname, :weight) --> arg
     elseif T <: Colorant
         Symbol(fontname, :color) --> arg
     elseif T <: Symbol || T <: AbstractString
@@ -1175,27 +1208,36 @@ const _match_map = Dict(
     :right_margin => :margin,
     :bottom_margin => :margin,
     :title_font_family => :font_family_subplot,
+    :title_font_weight => :font_weight_subplot,
     :title_font_color => :foreground_color_subplot,
     :legend_font_family => :font_family_subplot,
+    :legend_font_weight => :font_weight_subplot,
     :legend_font_color => :foreground_color_subplot,
     :legend_title_font_family => :font_family_subplot,
+    :legend_title_font_weight => :font_weight_subplot,
     :legend_title_font_color => :foreground_color_subplot,
     :colorbar_font_family => :font_family_subplot,
     :colorbar_title_font_family => :font_family_subplot,
+    :colorbar_title_font_weight => :font_weight_subplot,
     :colorbar_title_font_color => :foreground_color_subplot,
     :colorbar_tick_font_family => :font_family_subplot,
+    :colorbar_tick_font_weight => :font_weight_subplot,
     :colorbar_tick_font_color => :foreground_color_subplot,
     :colorbar_border_color => :foreground_color_subplot,
     :colorbar_tick_color => :foreground_color_subplot,
     :plot_title_font_family => :font_family,
+    :plot_title_font_weight => :font_weight,
     :plot_title_font_color => :foreground_color,
     :plot_xlabel_font_family => :font_family,
+    :plot_xlabel_font_weight => :font_weight,
     :plot_xlabel_font_color => :foreground_color,
     :plot_ylabel_font_family => :font_family,
+    :plot_ylabel_font_weight => :font_weight,
     :plot_ylabel_font_color => :foreground_color,
     :tick_font_color => :foreground_color_text,
     :guide_font_color => :foreground_color_guide,
     :annotation_font_family => :font_family_subplot,
+    :annotation_font_weight => :font_weight_subplot,
     :annotation_font_color => :foreground_color_subplot,
 )
 
@@ -1210,8 +1252,11 @@ const _match_map2 = Dict(
     :foreground_color_guide => :foreground_color_subplot,
     :foreground_color_text => :foreground_color_subplot,
     :font_family_subplot => :font_family,
+    :font_weight_subplot => :font_weight,
     :tick_font_family => :font_family_subplot,
+    :tick_font_weight => :font_weight_subplot,
     :guide_font_family => :font_family_subplot,
+    :guide_font_weight => :font_weight_subplot,
 )
 
 # -----------------------------------------------------------------------------

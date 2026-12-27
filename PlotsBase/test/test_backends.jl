@@ -1139,6 +1139,58 @@ end
     end
 end
 
+@testset "bold text on GR (#4131)" begin
+    with(:gr) do
+        png_data(; kw...) = sprint(show, MIME("image/png"), plot(1:2; title = "a", kw...))
+        @test png_data(titlefontweight = :bold) != png_data()
+        # Helvetica has no `α`, which the regular sans-serif draws
+        alpha(; kw...) = png_data(; title = "α", kw...)
+        @test alpha(titlefontweight = :bold) == alpha()
+        # nor does a formula lose characters
+        for title in ("α 10^{3}", "ж \\alpha")
+            @test png_data(; title, titlefontweight = :bold) == png_data(; title)
+        end
+        @test png_data(title = "10^{3}", titlefontweight = :bold) != png_data(title = "10^{3}")
+        cbar(label) = sprint(
+            show, MIME("image/png"),
+            heatmap([1 2; 3 4]; colorbar_ticks = ([2], [label]), colorbar_tickfontweight = :bold),
+        )
+        @test cbar("α") != cbar(" ")
+        @test_logs (:warn, r"no bold") match_mode = :any png_data(titlefontweight = :bold, titlefontfamily = "computer modern")
+    end
+end
+
+haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (#4131)" begin
+    with(:pythonplot) do
+        pl = plot(1:2; fontweight = :bold)
+        show(devnull, MIME("image/png"), pl)
+        label = first(pl[1].o.get_xticklabels())
+        @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
+        pl = plot(1:2; fontweight = :bold, label = "l", legendtitle = "lt", annotations = [(1, 1, "a")])
+        show(devnull, MIME("image/png"), pl)
+        weight(t) = string(t.get_fontweight())
+        legend = pl[1].o.get_legend()
+        @test weight(legend.get_title()) == weight(first(legend.get_texts())) == weight(first(pl[1].o.texts)) == "bold"
+        # two formulas in one label are left as they are
+        pl = plot(1:2; xticks = ([1, 2], ["\$a\$ and \$b\$", "x"]), tickfontweight = :bold)
+        show(devnull, MIME("image/png"), pl)
+        @test string(first(pl[1].o.get_xticklabels()).get_text()) == "\$a\$ and \$b\$"
+        # without a weight, the rcParams hold
+        rc = Base.get_extension(PlotsBase, :PythonPlotExt).PythonPlot.matplotlib.rcParams
+        keys = ("font.weight", "axes.labelweight")
+        old = [rc[k] for k in keys]
+        foreach(k -> rc[k] = "bold", keys)
+        try
+            pl = plot(1:2; guide = "g")
+            show(devnull, MIME("image/png"), pl)
+            @test string(pl[1].o.xaxis.label.get_fontweight()) == "bold"
+            @test string(first(pl[1].o.get_xticklabels()).get_fontweight()) == "bold"
+        finally
+            foreach((k, v) -> rc[k] = v, keys, old)
+        end
+    end
+end
+
 @testset "GR keeps an evenly spaced heatmap in place on flipped axes" begin
     with(:gr) do
         fn = tempname() * ".png"

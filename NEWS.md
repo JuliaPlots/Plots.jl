@@ -50,6 +50,9 @@
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
 - `@layout` takes a layout made earlier with `$`, as `@layout [a; $l]`, where that was a syntax error (#3280)
+- Fonts have a weight: `fontweight = :bold`, or `titlefontweight`, `guidefontweight`, `tickfontweight`,
+  `legendfontweight`, `annotationfontweight`... for one part, and `text("a", :bold)`, where only GR took a bold font,
+  in the family name. Formulas stay regular on GR and PythonPlot (#4131)
 - `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
   so that those of each row do (#1564)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
@@ -277,6 +280,8 @@
   them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
+  for all of them (#4131)
 - GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
   no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
