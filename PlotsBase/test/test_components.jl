@@ -404,6 +404,39 @@ end
     end
 end
 
+@testset "`fontsize` scales all fonts (#4131)" begin
+    sizes(pl, i = 1) = (
+        pl[i][:title_font_size], pl[i][:xaxis][:guide_font_size], pl[i][:yaxis][:tick_font_size], pl[i][:legend_font_size],
+    )
+    initial = sizes(plot(1:2))
+    twice = 2 .* initial
+    n = 2default(:xguidefontsize)
+    @test sizes(plot(1:2; fontsize = n)) == sizes(plot(; fontsize = n)) == twice
+    @test sizes(plot(1:2; fontsize = PlotsBase.pt * n)) == twice
+    @test sizes(plot(1:2; fontsize = n, titlefontsize = 9)) == (9, twice[2:end]...)
+    @test sizes(plot(1:2; fontsize = n, tickfont = (3, :red))) == (twice[1:2]..., 3, twice[4])
+    @test sizes(plot!(plot(1:2); fontsize = n)) == sizes(plot!(plot(1:2), 2:3; fontsize = n)) == twice
+
+    pl = plot([1:2 2:3]; layout = 2, fontsize = [n ÷ 2 n])
+    @test sizes(pl, 1) == initial && sizes(pl, 2) == twice
+    pl = plot([1:2 2:3]; layout = 2, subplot = 2, fontsize = n)
+    @test sizes(pl, 1) == initial && sizes(pl, 2) == twice
+    pl = plot(plot(1:2), plot(1:2); fontsize = n, plot_title = "t")
+    @test sizes(pl, 1) == sizes(pl, 2) == twice
+    @test pl[:plot_title_font_size] == 2default(:plot_title_font_size)
+
+    @test with(() -> sizes(plot(1:2)); fontsize = n) == twice
+    default(; fontsize = n)
+    @test sizes(plot(1:2)) == twice
+    default(; fontsize = n ÷ 2)
+    @test sizes(plot(1:2)) == initial
+
+    # a recipe keeps a keyword of that name to itself
+    RecipesBase.@recipe f(::Val{:own_fontsize}; fontsize = 7) = (title --> string(fontsize); 1:2)
+    pl = plot(Val(:own_fontsize); fontsize = n)
+    @test pl[1][:title] == string(n) && sizes(pl) == initial
+end
+
 @testset "Series Annotations" begin
     get_xs = Shapes.get_xs
     get_ys = Shapes.get_ys

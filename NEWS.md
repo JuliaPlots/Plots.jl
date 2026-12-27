@@ -101,6 +101,8 @@
   with `0` for none. The caps take the color of the bars, where they took the marker color (#2156)
 - The plotly html output fills the width of its page or cell with `extra_plot_kwargs = Dict(:responsive => true)`,
   keeping the height of `size`, where it had the width of `size` in pixels (#4775)
+- `fontsize = 16`, as a plot attribute, in `default` or in `with`, sets the size of the axis guides and scales the
+  other fonts with it, where each font had to be set on its own (#4131)
 - `interpolate = true` colors a heatmap linearly between the centers of its cells, the outer values running out to its
   edges, on GR, PythonPlot, PGFPlotsX and Plotly, also on log axes (#2857)
 - `fmt` takes several formats in IJulia, as `fmt = (:svg, :pdf)` to show the svg and keep a pdf in the notebook for

@@ -928,6 +928,7 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
 
     # `grid` stands for the per axis `xgrid`, `ygrid`..., which are the ones to save and restore
     preprocess_attributes!(new_defs)
+    Fonts._split_fontsize!(new_defs)
     old_defs = KW(k => default(k) for k in keys(new_defs))
 
     # now set all those defaults
