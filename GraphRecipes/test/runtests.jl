@@ -487,6 +487,19 @@ end
     end
 end
 
+@testset "names with a font" begin
+    widths(names) = map(
+        s -> -(-(extrema(filter(!isnan, s[:x]))...)),
+        filter(
+            s -> s[:seriestype] ≡ :shape,
+            graphplot([0 1; 1 0]; x = [0, 1], y = [0, 0], nodeshape = :rect, names).series_list,
+        ),
+    )
+    plain = widths(["ab", "b"])
+    @test widths([text("ab", :red), text("b")]) == plain
+    @test widths([("ab", :red), ("b", 8)]) == plain
+end
+
 @testset "graph inputs and self edges on circles" begin
     @test GraphRecipes.get_source_destiny_weight([0 1; 2 0]) == ([1, 2], [2, 1], [1, 2])
     @test GraphRecipes.get_adjacency_list([0 1; 1 0]) == [[2], Int[]]  # one edge, undirected
