@@ -129,7 +129,7 @@ const _typst_scales = [:identity, :ln, :log2, :log10]
 PlotsBase.is_marker_supported(::TypstBackend, ::Shape) = true  # COV_EXCL_LINE
 
 # ---------------------------------------------------------------------------------
-# Typst source, see github.com/lilaq-project/lilaq for the package which draws the axes
+# Typst source
 
 const LILAQ_VERSION = v"0.7.0"
 const TIPTOE_VERSION = v"0.4.0"  # the arrow heads, as Lilaq uses them
@@ -212,6 +212,63 @@ ty_place(io, x, y, w, h, align, code) = println(
 )
 
 # ---------------------------------------------------------------------------------
+# drawing in data coordinates, all that depends on Lilaq (github.com/lilaq-project/lilaq):
+# another package has to provide the same functions, and its imports in `PREAMBLE`
+
+draw_line(io, x, y, stroke, tail, head) = println(
+    io,
+    "  lq.plot($(ty_nums(x)), $(ty_nums(y)), mark: none, stroke: $stroke",
+    head ? ", tip: tiptoe.stealth" : "", tail ? ", toe: tiptoe.stealth" : "", "),",
+)
+
+draw_polygon(io, x, y, fill, stroke) = println(
+    io,
+    "  lq.path($(join(("($(ty_num(a)), $(ty_num(b)))" for (a, b) in zip(x, y)), ", ")), closed: true, fill: $fill, stroke: $stroke),",
+)
+
+draw_band(io, x, lo, hi, fill) =
+    println(io, "  lq.fill-between($(ty_nums(x)), $(ty_nums(lo)), y2: $(ty_nums(hi)), fill: $fill),")
+
+draw_markers(io, x, y, mark) =
+    println(io, "  lq.plot($(ty_nums(x)), $(ty_nums(y)), stroke: none, mark: $mark, clip: false),")
+
+# `align` is the side of the text which touches the point
+draw_text(io, x, y, align, text) = println(io, "  lq.place($(ty_num(x)), $(ty_num(y)), align: $align, $text),")
+
+"lines across the plot area at the values `vals` of an axis"
+draw_rules(io, letter, vals, stroke) =
+    println(io, "  lq.$(letter ≡ :x ? "vlines" : "hlines")($(join(map(ty_num, vals), ", ")), z-index: 0, stroke: $stroke),")
+
+function draw_axis(io, letter, axis)
+    println(io, "  $(letter)lim: ($(ty_num(axis.lims[1])), $(ty_num(axis.lims[2]))), $(letter)scale: \"$(axis.log ? "log" : "linear")\",")
+    axis.visible || return println(io, "  $(letter)axis: none,")
+    options = ["position: $(axis.position)", "stroke: $(axis.stroke)"]
+    push!(options, "mirror: " * (axis.opposite ≡ :ticks ? "(ticks: true)" : axis.opposite ≡ :line ? "(ticks: false)" : "false"))
+    if isempty(axis.ticks)
+        push!(options, "ticks: none", "subticks: none")
+    else
+        list = ty_array("($(ty_num(v)), $label)" for (v, label) in axis.ticks)
+        push!(options, "ticks: $list.map(t => (t.at(0), $(axis.ticklabel)))")
+        push!(options, isempty(axis.minorticks) ? "subticks: none" : "locate-subticks: (..) => (ticks: $(ty_nums(axis.minorticks)))")
+    end
+    axis.guide ≡ nothing || push!(options, "label: lq.label(kind: \"$letter\", pad: 0.4em, $(axis.guide))")
+    return println(io, "  $(letter)axis: ($(join(options, ", "))),")
+end
+
+"draw the axes with the plot area `(x, y, w, h)` in mm, and what `f` draws in them"
+function draw_axes(f, io, (x, y, w, h), fill, tick_direction, xaxis, yaxis)
+    println(io, "#place(top + left, dx: $(ty_mm(x)), dy: $(ty_mm(y)), {")
+    inset, outset = (in = (4, 0), out = (0, 4), none = (0, 0))[tick_direction]
+    println(io, "  show: lq.set-tick(inset: $(inset)pt, outset: $(outset)pt)")
+    println(io, "  lq.diagram(")
+    println(io, "  width: $(ty_mm(w)), height: $(ty_mm(h)), bounds: \"data-area\", margin: 0%, grid: none, legend: none, fill: $fill,")
+    draw_axis(io, :x, xaxis)
+    draw_axis(io, :y, yaxis)
+    f()
+    return println(io, "  )\n})")
+end
+
+# ---------------------------------------------------------------------------------
 # series
 
 line_stroke(sp, series, i, clims) = ty_stroke(
@@ -269,12 +326,7 @@ function add_series!(io, sp, series)
     if st ≡ :shape
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
-            corners = join(("($(ty_num(x[j])), $(ty_num(y[j])))" for j in rng), ", ")
-            println(
-                io,
-                "  lq.path($corners, closed: true, fill: $(ty_color(fill_color(series, i, clims))), ",
-                "stroke: $(line_stroke(sp, series, i, clims))),",
-            )
+            draw_polygon(io, x[rng], y[rng], ty_color(fill_color(series, i, clims)), line_stroke(sp, series, i, clims))
         end
     elseif st in (:path, :straightline)
         add_path!(io, sp, series, x, y, clims)
@@ -293,38 +345,31 @@ function add_path!(io, sp, series, x, y, clims)
             i, rng = segment.attr_index, segment.range
             length(rng) > 1 || continue
             # a log axis has no place for a bound of zero
-            bound(v) = ty_nums(clamp(_cycle(v, j), ymin, ymax) for j in rng)
-            println(
-                io,
-                "  lq.fill-between($(ty_nums(x[rng])), $(bound(lo)), y2: $(bound(hi)), ",
-                "fill: $(ty_color(fill_color(series, i, clims)))),",
-            )
+            bound(v) = [clamp(_cycle(v, j), ymin, ymax) for j in rng]
+            draw_band(io, x[rng], bound(lo), bound(hi), ty_color(fill_color(series, i, clims)))
         end
     end
     for segment in PlotsBase.DataSeries.join_segments(series, segments, clims)
         i, rng = segment.attr_index, segment.range
         length(rng) > 1 || continue
         (stroke = line_stroke(sp, series, i, clims)) == "none" && continue
-        println(io, "  lq.plot($(ty_nums(x[rng])), $(ty_nums(y[rng])), mark: none, stroke: $stroke$(arrow_code(series, x, y, rng))),")
+        draw_line(io, x[rng], y[rng], stroke, arrow_ends(series, x, y, rng)...)
     end
     return
 end
 
-# the heads go at the ends of the line, not of each of the segments with a color of their own
-function arrow_code(series, x, y, rng)
-    (arrow = series[:arrow]) isa Arrow || return ""
+# whether the line has a head at its start and at its end, not at those of each of the segments with a color of their own
+function arrow_ends(series, x, y, rng)
+    (arrow = series[:arrow]) isa Arrow || return false, false
     breaks(j) = !checkbounds(Bool, x, j) || isnan(x[j]) || isnan(y[j])
-    head = arrow.side in (:head, :both) && breaks(last(rng) + 1) ? ", tip: tiptoe.stealth" : ""
-    tail = arrow.side in (:tail, :both) && breaks(first(rng) - 1) ? ", toe: tiptoe.stealth" : ""
-    return head * tail
+    return arrow.side in (:tail, :both) && breaks(first(rng) - 1), arrow.side in (:head, :both) && breaks(last(rng) + 1)
 end
 
 function add_markers!(io, sp, series, x, y, clims)
     # neighbors which look alike share a call
     mark, js = nothing, Int[]
     function flush()
-        mark ≡ nothing || isempty(js) ||
-            println(io, "  lq.plot($(ty_nums(x[js])), $(ty_nums(y[js])), stroke: none, mark: $mark, clip: false),")
+        mark ≡ nothing || isempty(js) || draw_markers(io, x[js], y[js], mark)
         return empty!(js)
     end
     (xmin, xmax), (ymin, ymax) = axis_limits(sp, :x), axis_limits(sp, :y)
@@ -337,17 +382,14 @@ function add_markers!(io, sp, series, x, y, clims)
     return flush()
 end
 
-ty_annotation(io, sp, x, y, str, font) = println(
-    io,
-    "  lq.place($(ty_num(x)), $(ty_num(y)), align: $(ty_annotation_align(font)), ",
-    ty_rotate(ty_text(str, font, get_category_scaling(sp, :fonts)), font.rotation), "),",
+add_annotation!(io, sp, x, y, str, font) = draw_text(
+    io, x, y, "$(ty_halign(font.halign)) + $(ty_valign(font.valign))",
+    ty_rotate(ty_text(str, font, get_category_scaling(sp, :fonts)), font.rotation),
 )
-# `align` is the side of the text which touches the point
-ty_annotation_align(font) = "$(ty_halign(font.halign)) + $(ty_valign(font.valign))"
 
 add_series_annotations!(io, sp, series, x, y) =
     for (xi, yi, str, font) in EachAnn(series[:series_annotations], x, y)
-    ty_annotation(io, sp, xi, yi, str, font)
+    add_annotation!(io, sp, xi, yi, str, font)
 end
 
 # ---------------------------------------------------------------------------------
@@ -355,49 +397,39 @@ end
 
 const _bare_frames = :none, :grid, :zerolines
 
-function axis_code(sp, letter)
+# what `draw_axis` needs to know of an axis
+function axis_info(sp, letter)
     axis = sp[get_attr_symbol(letter, :axis)]
-    frame = sp[:framestyle]
-    (frame ≡ :none || !axis[:showaxis]) && return "none"
-    x = letter ≡ :x
-    side, other = x ? ("bottom", "top") : ("left", "right")
-    axis[:mirror] && ((side, other) = (other, side))
-    stroke = frame in _bare_frames ? "none" : ty_stroke(plot_color(axis[:foreground_color_axis]), get_scaling(sp, :lines))
-    options = ["position: $(frame ≡ :origin ? "0.0" : side)", "stroke: $stroke"]
-    push!(options, "mirror: " * (frame ≡ :box ? "(ticks: true)" : frame ≡ :semi ? "(ticks: false)" : "false"))
-
+    frame, fonts = sp[:framestyle], get_category_scaling(sp, :fonts)
+    lims = axis_limits(sp, letter)
+    sides = letter ≡ :x ? ("bottom", "top") : ("left", "right")
     ticks = PlotsBase.get_ticks(sp, axis)
-    if ticks isa Tuple && !isempty(first(ticks))
-        vals, labels = ticks
-        keep = findall(v -> !(frame ≡ :origin && iszero(v)), vals)
-        list = ty_array("($(ty_num(vals[i])), $(ty_text(labels[i])))" for i in keep if i ≤ length(labels))
-        label = ty_rotate("text($(ty_font(tickfont(axis), get_category_scaling(sp, :fonts))), t.at(1))", axis[:rotation])
-        push!(options, "ticks: $list.map(t => (t.at(0), $label))")
-        minor = get_minor_ticks(sp, axis, ticks)
-        push!(
-            options,
-            minor ≡ nothing || isempty(minor) ? "subticks: none" : "locate-subticks: (..) => (ticks: $(ty_nums(minor)))",
-        )
-    else
-        push!(options, "ticks: none", "subticks: none")
-    end
+    vals, labels = ticks isa Tuple ? ticks : ([], [])
+    minor = isempty(vals) ? nothing : get_minor_ticks(sp, axis, ticks)
     guide = PlotsBase.get_guide(axis)
-    isempty(guide) ||
-        push!(options, "label: lq.label(kind: \"$letter\", pad: 0.4em, $(ty_text(guide, guidefont(axis), get_category_scaling(sp, :fonts))))")
-    return "($(join(options, ", ")))"
+    return (;
+        lims = axis[:flip] ? reverse(lims) : lims,
+        # the ticks are given, so the base of a logarithm makes no difference
+        log = axis[:scale] in PlotsBase.Commons._log_scales,
+        visible = frame ≢ :none && axis[:showaxis],
+        position = frame ≡ :origin ? "0.0" : sides[axis[:mirror] ? 2 : 1],
+        stroke = frame in _bare_frames ? "none" : ty_stroke(plot_color(axis[:foreground_color_axis]), get_scaling(sp, :lines)),
+        opposite = frame ≡ :box ? :ticks : frame ≡ :semi ? :line : :none,
+        ticks = [(v, ty_text(label)) for (v, label) in zip(vals, labels) if !(frame ≡ :origin && iszero(v))],
+        ticklabel = ty_rotate("text($(ty_font(tickfont(axis), fonts)), t.at(1))", axis[:rotation]),
+        minorticks = something(minor, []),
+        guide = isempty(guide) ? nothing : ty_text(guide, guidefont(axis), fonts),
+    )
 end
 
 function add_grid!(io, sp, letter)
     axis = sp[get_attr_symbol(letter, :axis)]
     sp[:framestyle] ≡ :none && return
-    lines = letter ≡ :x ? "vlines" : "hlines"
     ticks = PlotsBase.get_ticks(sp, axis)
     ticks isa Tuple || return
     scale = get_scaling(sp, :lines)
-    draw(vals, c, α, w, style) = isempty(vals) || println(
-        io,
-        "  lq.$lines($(join(map(ty_num, vals), ", ")), z-index: 0, stroke: $(ty_stroke(plot_color(c, α), w * scale, style))),",
-    )
+    draw(vals, c, α, w, style) =
+        isempty(vals) || draw_rules(io, letter, vals, ty_stroke(plot_color(c, α), w * scale, style))
     if axis[:minorgrid] && (minor = get_minor_ticks(sp, axis, ticks)) ≢ nothing
         draw(minor, axis[:foreground_color_minor_grid], axis[:minorgridalpha], axis[:minorgridlinewidth], axis[:minorgridstyle])
     end
@@ -427,30 +459,17 @@ function data_area(sp)
     return x + (w - w2) / 2, y + (h - h2) / 2, w2, h2
 end
 
-function add_axes!(io, sp, (x, y, w, h))
-    print(io, "#place(top + left, dx: $(ty_mm(x)), dy: $(ty_mm(y)), {\n")
-    inset, outset = (in = (4, 0), out = (0, 4), none = (0, 0))[sp[:xaxis][:tick_direction]]
-    println(io, "  show: lq.set-tick(inset: $(inset)pt, outset: $(outset)pt)")
-    println(io, "  lq.diagram(")
-    println(io, "  width: $(ty_mm(w)), height: $(ty_mm(h)), bounds: \"data-area\", margin: 0%, grid: none, legend: none,")
+function add_axes!(io, sp, area)
     bg = plot_color(sp[:background_color_inside])
-    println(io, "  fill: $(alpha(bg) == 0 ? "none" : ty_color(bg)),")
-    for letter in (:x, :y)
-        axis = sp[get_attr_symbol(letter, :axis)]
-        lims = axis_limits(sp, letter)
-        axis[:flip] && (lims = reverse(lims))
-        # the ticks are given, so the base of a logarithm makes no difference
-        scale = axis[:scale] in PlotsBase.Commons._log_scales ? "log" : "linear"
-        println(io, "  $(letter)lim: ($(ty_num(lims[1])), $(ty_num(lims[2]))), $(letter)scale: \"$scale\",")
-        println(io, "  $(letter)axis: $(axis_code(sp, letter)),")
+    fill = alpha(bg) == 0 ? "none" : ty_color(bg)
+    return draw_axes(io, area, fill, sp[:xaxis][:tick_direction], axis_info(sp, :x), axis_info(sp, :y)) do
+        foreach(letter -> add_grid!(io, sp, letter), (:x, :y))
+        foreach(series -> add_series!(io, sp, series), series_list(sp))
+        for ann in sp[:annotations]
+            xi, yi, val = locate_annotation(sp, ann...)
+            add_annotation!(io, sp, xi, yi, val.str, val.font)
+        end
     end
-    foreach(letter -> add_grid!(io, sp, letter), (:x, :y))
-    foreach(series -> add_series!(io, sp, series), series_list(sp))
-    for ann in sp[:annotations]
-        xi, yi, val = locate_annotation(sp, ann...)
-        ty_annotation(io, sp, xi, yi, val.str, val.font)
-    end
-    return println(io, "  )\n})")
 end
 
 # ---------------------------------------------------------------------------------
