@@ -42,6 +42,4 @@ function write_temp_html(plt::AbstractPlot)
     return filename
 end
 
-# COV_EXCL_START
 standalone_html_window(plt::AbstractPlot) = open_browser_window(write_temp_html(plt))
-# COV_EXCL_STOP
