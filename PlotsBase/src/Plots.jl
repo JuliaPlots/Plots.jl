@@ -211,7 +211,7 @@ Commons.get_ticks(plt::Plot, s::Symbol) = map(sp -> get_ticks(sp, s), plt.subplo
 
 get_subplot_index(plt::Plot, sp::Subplot) = findfirst(x -> x ≡ sp, plt.subplots)
 RecipesPipeline.preprocess_attributes!(::Plot, plotattributes::AKW) =
-    Commons.preprocess_attributes!(plotattributes)
+    Commons.preprocess_attributes!(plotattributes; recipe = true)
 
 plottitlefont(plt::Plot) = font(;
     family = plt[:plot_title_font_family],
