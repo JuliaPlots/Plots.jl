@@ -1,6 +1,6 @@
 name = "PlotsBase"
 uuid = "c52230a3-c5da-43a3-9e85-260fcdfdc737"
-version = "0.1.0"
+version = "1.0.0"
 
 [deps]
 Base64 = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
@@ -99,7 +99,7 @@ NaNMath = "1"
 PGFPlotsX = "1"
 Pkg = "1"
 PlotThemes = "4"
-PlotUtils = "1.5.2"
+PlotUtils = "2"
 PlotlyJS = "0.18.16"
 PlotlyKaleido = "2.2"
 PrecompileTools = "1"
