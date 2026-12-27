@@ -219,7 +219,7 @@ end
 end
 
 @testset "examples" begin
-    @test test_examples(:gr, 1; disp = false) isa PlotsBase.Plot
+    @test Plots.test_examples(:gr, 1; disp = false) isa PlotsBase.Plot
 end
 
 @testset "recipes" begin
@@ -252,4 +252,10 @@ end
     end
     @test sort(exported) == [Symbol("@colorant_str"), :RGB, :RGBA, :cgrad, :palette, :plot_color]
     @test Plots.Colors.red(colorant"red") == 1
+end
+
+@testset "internals are not exported (#3626)" begin
+    for name in (:KW, :PlotText, :coords, :backend_object, :test_examples, :AbstractLayout)
+        @test name ∉ names(Plots) && isdefined(Plots, name)
+    end
 end

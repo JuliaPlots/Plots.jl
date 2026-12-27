@@ -3,7 +3,6 @@ module Fonts
 using ..Commons
 using ..Colors
 
-# keep in mind: these will be reexported and are public API
 export Font, PlotText, font, scalefontsizes, resetfontsizes, text, is_horizontal
 
 mutable struct Font

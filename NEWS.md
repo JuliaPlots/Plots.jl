@@ -1312,6 +1312,9 @@
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
   `using Plots.Colors`, or write `Plots.Colors.red` (#3626)
+- `KW`, `Font`, `PlotText`, `coords`, `backend_object`, `test_examples`, `AbstractBackend` and `AbstractLayout`
+  are not exported any more, write `Plots.KW` and so on. Neither are `plotarea`, `plots_heatmap`, `is_horizontal`,
+  `Fonts`, `RecipeData` and the deprecated `set_theme`, which stay in `PlotsBase` (#3626)
 - A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
   shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
   attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)
