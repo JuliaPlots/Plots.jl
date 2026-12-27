@@ -38,25 +38,25 @@ The standard plotting commands
 plot(args...; plotattributes...)
 plot!(args...; plotattributes...)
 ```
-and shorthands like `scatter` or `bar` call the core internal plotting function `Plots._plot!`.
+and shorthands like `scatter` or `bar` call the core internal plotting function `PlotsBase._plot!`.
 ```julia
-Plots._plot!(plt::Plot, plotattributes::AbstractDict{Symbol, Any}, args::Tuple)
+PlotsBase._plot!(plt::Plot, plotattributes::AbstractDict{Symbol, Any}, args::Tuple)
 ```
 
-In the following we will go through the major steps of the preprocessing pipeline implemented in `Plots._plot!`.
+In the following we will go through the major steps of the preprocessing pipeline implemented in `PlotsBase._plot!`.
 
 #### Preprocess `plotattributes`
-Before `Plots._plot!` is called and after each recipe is applied, `preprocessArgs!`  preprocesses the `plotattributes` Dict.
+Before `PlotsBase._plot!` is called and after each recipe is applied, `preprocess_attributes!` preprocesses the `plotattributes` Dict.
 It replaces aliases, expands magic arguments, and converts some attribute types.
 - `lc = nothing` is replaced by `linecolor = RGBA(0, 0, 0, 0)`.
 - `marker = (:red, :circle, 8)` expands to `markercolor = :red`, `markershape = :circle` and `markersize = 8`.
 
 #### Process User Recipes
 
-In the first step, `_process_userrecipe` is called.
+In the first step, `_process_userrecipes!` is called.
 
 ```julia
-kw_list = _process_userrecipes(plt, plotattributes, args)
+kw_list = _process_userrecipes!(plt, plotattributes, args)
 ```
 It converts the user-provided `plotattributes` to a vector of `RecipeData`.
 It recursively applies `RecipesBase.apply_recipe` on the fields of the first element of the `RecipeData` vector and prepends the resulting `RecipeData` vector to it.

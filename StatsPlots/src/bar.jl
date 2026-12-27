@@ -13,7 +13,7 @@ With `group`, the values in `y` are split into one column per group.
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 groupedbar(rand(5, 3), bar_position = :stack)
 groupedbar(["a", "b", "c"], rand(3, 2), spacing = 0.1)
 ```
