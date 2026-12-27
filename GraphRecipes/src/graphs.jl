@@ -357,7 +357,9 @@ more details.
         remove_aliases!(arg, plotattributes, graph_aliases)
     end
     # only an `Array` is spread over the nodes
-    node_z isa AbstractArray && (node_z = collect(node_z))
+    if node_z isa AbstractArray
+        node_z = collect(node_z)
+    end
     # The above process will remove all marker properties from the plotattributes
     # dictionary. To ensure consistency between markers and nodes, we replace all marker
     # properties with the corresponding node property.
