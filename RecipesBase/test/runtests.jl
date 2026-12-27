@@ -234,6 +234,19 @@ end
     end
 end  # @testset "@recipe"
 
+struct T10 end
+
+@testset "a stored default of a recipe keyword" begin
+    RB.set_recipe_default!(d::KW, k::Symbol) = (k ≡ :stored10 && get!(d, k, 3); nothing)
+
+    RB.@recipe f(::T10; stored10::Int = 1, other10 = 2) = [stored10, other10]
+    RB.@recipe f(::T10, ::Int; stored10) = [stored10]
+
+    @test RB.apply_recipe(KW(), T10())[1].args == ([3, 2],)
+    @test RB.apply_recipe(KW(:stored10 => 4), T10())[1].args == ([4, 2],)
+    @test RB.apply_recipe(KW(), T10(), 1)[1].args == ([3],)
+end
+
 @testset "attribute reads" begin
     # `plotattributes` is only bound inside a recipe, so exercise the rewriter directly
     walk(str) = (ex = Meta.parse("begin\n$str\nend"); RB.process_recipe_body!(ex); ex)

@@ -741,6 +741,14 @@ is_axis_attr_noletter(k) = k in _all_axis_attrs
 RecipesBase.is_key_supported(k::Symbol) = PlotsBase.is_attr_supported(k)
 RecipesBase.canonical_key(k::Symbol) = get(_keyAliases, k, k)
 
+# keywords of recipes, set by `default(; check = false)`
+const _recipe_defaults = KW()
+
+function RecipesBase.set_recipe_default!(plotattributes::AbstractDict{Symbol, Any}, k::Symbol)
+    haskey(_recipe_defaults, k) && get!(plotattributes, k, _recipe_defaults[k])
+    return nothing
+end
+
 # -----------------------------------------------------------------------------
 include("aliases.jl")
 # -----------------------------------------------------------------------------
@@ -762,6 +770,9 @@ end
 `default(key, value)` sets the current default value for that key.
 
 `default(; kw...)` will set the current default value for each key/value pair.
+
+A keyword which is not an attribute errors, to catch typos. `default(; check = false, kw...)` stores it instead, as the
+value of that keyword for every recipe which declares it, until `default()` or a call to `theme`.
 
 `default(plotattributes, key)` returns the key from plotattributes if it exists, otherwise `default(key)`.
 
@@ -801,12 +812,12 @@ function default(k::Symbol, v)
     return k in _suppress_warnings || error("Unknown key: ", k)
 end
 
-function default(; reset = true, kw...)
+function default(; reset = true, check = true, kw...)
     (reset && isempty(kw)) && reset_defaults()
     kw = KW(kw)
     preprocess_attributes!(kw)
     for (k, v) in kw
-        default(k, v)
+        check || !ismissing(default(k)) ? default(k, v) : (_recipe_defaults[k] = v)
     end
     return
 end
@@ -814,6 +825,7 @@ end
 default(plotattributes::AKW, k::Symbol) = get(plotattributes, k, default(k))
 
 function reset_defaults()
+    empty!(_recipe_defaults)
     foreach(merge!, _all_defaults, _initial_defaults)
     merge!(_axis_defaults, _initial_axis_defaults)
     PlotsBase.Fonts.resetfontsizes()
