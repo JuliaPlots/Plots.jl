@@ -23,5 +23,5 @@ jobs:
     - uses: codespell-project/actions-codespell@v2
       if: ${{ !cancelled() && github.event_name == 'pull_request' }}  # also when `runic` fails
       with:
-        ignore_words_list: nd,nax,namin,namax,linez,ist
+        ignore_words_list: nd,nax,namin,namax,linez,ist,indexin,inout
         only_warn: 0
