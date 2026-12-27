@@ -281,6 +281,9 @@
   both were left out
 - Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left
   them out and the others took them as cartesian coordinates
+- PythonPlot draws the markers of a series with `marker_z` or a vector of sizes or colors with one `scatter` call, where
+  a call for each point took 200 s for 10^4 points (now 0.3 s). PGFPlotsX converts polar angles and shapes once per
+  series, where it did so for each segment (10^4 polar points with `marker_z`: 0.53 s and 875 MB, now 0.23 s and 92 MB).
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
