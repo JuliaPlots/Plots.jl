@@ -47,7 +47,7 @@ Let's make this plot more presentable with the following attributes:
 
 1. The number of levels can be changed with `levels`.
 2. Besides the title and axes labels, we can also add contour labels via the attribute `contour_labels`, which has the alias `clabels`. We'll use the LaTeXStrings.jl package to write the function expression in the title. (To install this package, type `]` and then `add LaTeXStrings` into the REPL.)
-3. The colormap can be changed using `seriescolor`, which has the alias `color`, or even `c`. The default colormap is `:inferno`, from matplotlib. A full list of colormaps can be found in the ColorSchemes section of the manual.
+3. The colormap can be changed using `seriescolor`, which has the alias `color`, or even `c`. The default colormap is `:haline`, from matplotlib. A full list of colormaps can be found in the ColorSchemes section of the manual.
 4. The colorbar location can be changed with the attribute `colorbar`, alias `cbar`. We can remove it by setting `cbar=false`.
 5. The widths of the isocontours can be changed using `linewidth`, or `lw`.
 
