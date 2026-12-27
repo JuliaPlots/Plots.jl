@@ -148,3 +148,13 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
           files: lcov.info
+
+      - name: compare the speed with the base
+        if: ${{ github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.version == '1' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          # compile into a depot of its own, to keep the builds out of the cache
+          export JULIA_DEPOT_PATH="$RUNNER_TEMP/depot:$HOME/.julia:"
+          julia --color=yes ci/speed.jl "$RUNNER_TEMP/base" .
