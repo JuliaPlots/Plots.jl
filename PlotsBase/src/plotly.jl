@@ -1444,9 +1444,9 @@ function plotly_merge_points(traces)
     n = map(t -> length(t[first(data)]), traces)
     per_point(f) = (v = map(f, traces); allequal(v) ? first(v) : reduce(vcat, fill.(v, n)))
     merged = copy(first(traces))
-    foreach(k -> haskey(merged, k) && (merged[k] = reduce(vcat, (t[k] for t in traces))), data)
+    foreach(k -> haskey(merged, k) && (merged[k] = reduce(vcat, [t[k] for t in traces])), data)
     haskey(merged, :text) &&
-        (merged[:text] = reduce(vcat, (t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m) for (t, m) in zip(traces, n))))
+        (merged[:text] = reduce(vcat, [t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m) for (t, m) in zip(traces, n)]))
     merged[:marker] = merge(
         merged[:marker],
         KW(
@@ -1743,7 +1743,7 @@ function plotly_series(plt::Plot)
 end
 
 # get json string for a list of dictionaries, each representing the series params
-plotly_series_json(plt::Plot) = JSON.json(plotly_series(plt), 4)
+plotly_series_json(plt::Plot) = JSON.json(plotly_series(plt))
 
 # ----------------------------------------------------------------
 
@@ -1805,11 +1805,12 @@ function js_body(plt::Plot, unique_tag; responsive = false)
         delete!(layout, :width)
         config = ", {responsive: true}"
     end
-    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(JSON.json(layout, 4))$config);"
+    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(JSON.json(layout))$config);"
 end
 
+# one `write`, since `JSON.print` to a file is slow with its many small ones
 plotly_show_js(io::IO, plot::Plot) =
-    JSON.print(io, Dict(:data => plotly_series(plot), :layout => plotly_layout(plot)))
+    write(io, JSON.json(Dict(:data => plotly_series(plot), :layout => plotly_layout(plot))))
 
 # ----------------------------------------------------------------
 
