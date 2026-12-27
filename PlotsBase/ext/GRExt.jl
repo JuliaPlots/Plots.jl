@@ -1861,8 +1861,10 @@ function gr_align_linked!(vp, sp, args...)
 end
 
 function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
-    # measured again for the output drawn now, the ticks change only with the plot area of an aspect ratio
-    PlotsBase._update_min_padding!(sp; update_ticks = any(s -> get_aspect_ratio(s) ≢ :none, sp.plt.subplots))
+    # measured again for the output drawn now, but the ticks of `prepare_output` hold, except with an aspect ratio,
+    # which fits the limits to the plot area, and for insets, not all of which it measures
+    update_ticks = sp ∈ sp.plt.inset_subplots || any(s -> get_aspect_ratio(s) ≢ :none, sp.plt.subplots)
+    PlotsBase._update_min_padding!(sp; update_ticks)
 
     # the viewports for this subplot and the whole plot
     vp_sp = gr_viewport_from_bbox(sp, bbox(sp), w, h, vp_canvas)
