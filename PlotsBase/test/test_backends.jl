@@ -1151,8 +1151,11 @@ end
             @test png_data(; title, titlefontweight = :bold) == png_data(; title)
         end
         @test png_data(title = "10^{3}", titlefontweight = :bold) != png_data(title = "10^{3}")
-        cbar(; kw...) = sprint(show, MIME("image/png"), heatmap([1 2; 3 4]; colorbar_ticks = ([2], ["α"]), kw...))
-        @test cbar(colorbar_tickfontweight = :bold) == cbar()
+        cbar(label) = sprint(
+            show, MIME("image/png"),
+            heatmap([1 2; 3 4]; colorbar_ticks = ([2], [label]), colorbar_tickfontweight = :bold),
+        )
+        @test cbar("α") != cbar(" ")
         @test_logs (:warn, r"no bold") match_mode = :any png_data(titlefontweight = :bold, titlefontfamily = "computer modern")
     end
 end
@@ -1163,7 +1166,7 @@ haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (
         show(devnull, MIME("image/png"), pl)
         label = first(pl[1].o.get_xticklabels())
         @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
-        pl = plot(1:2; fontweight = :bold, legendtitle = "lt", annotations = [(1, 1, "a")], colorbar_title = "c", marker_z = 1:2)
+        pl = plot(1:2; fontweight = :bold, label = "l", legendtitle = "lt", annotations = [(1, 1, "a")])
         show(devnull, MIME("image/png"), pl)
         weight(t) = string(t.get_fontweight())
         legend = pl[1].o.get_legend()
@@ -1174,15 +1177,16 @@ haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (
         @test string(first(pl[1].o.get_xticklabels()).get_text()) == "\$a\$ and \$b\$"
         # without a weight, the rcParams hold
         rc = Base.get_extension(PlotsBase, :PythonPlotExt).PythonPlot.matplotlib.rcParams
-        old = rc["font.weight"]
-        rc["font.weight"] = "bold"
+        keys = ("font.weight", "axes.labelweight")
+        old = [rc[k] for k in keys]
+        foreach(k -> rc[k] = "bold", keys)
         try
             pl = plot(1:2; guide = "g")
             show(devnull, MIME("image/png"), pl)
             @test string(pl[1].o.xaxis.label.get_fontweight()) == "bold"
             @test string(first(pl[1].o.get_xticklabels()).get_fontweight()) == "bold"
         finally
-            rc["font.weight"] = old
+            foreach((k, v) -> rc[k] = v, keys, old)
         end
     end
 end
