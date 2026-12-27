@@ -390,6 +390,20 @@ end
         pl = plot(1:5, limits_modifiers = :symmetric)
         @test PlotsBase.xlims(pl) == PlotsBase.ylims(pl) == (-5, 5)
 
+        # the letterless name is validated like the lettered ones
+        for spec in ((widen = false,), :round, (:round, :symmetric), :none, (widen = 1.5,))
+            shared = plot([0.3, 9.7]; limits_modifiers = spec)
+            lettered = plot([0.3, 9.7]; xlimits_modifiers = spec, ylimits_modifiers = spec)
+            for axis in (:xaxis, :yaxis)
+                @test shared[1][axis][:limits_modifiers] == lettered[1][axis][:limits_modifiers]
+            end
+            @test PlotsBase.xlims(shared) == PlotsBase.xlims(lettered)
+            @test PlotsBase.ylims(shared) == PlotsBase.ylims(lettered)
+        end
+        @test_logs (:warn, r"Invalid limits modifier") match_mode = :any xl(
+            limits_modifiers = (typo = true,),
+        )
+
         # a row gives each subplot its own
         for kw in ((; ylimits_modifiers = [:symmetric :none]), (; limits_modifiers = [:symmetric :none]))
             pl = plot([1 2; 3 1; 2 3]; layout = 2, kw...)
