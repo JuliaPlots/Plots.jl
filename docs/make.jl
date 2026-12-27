@@ -353,7 +353,7 @@ function example_markdown(attribute, gallery)
     return " Examples: $(join(links, ", "))"
 end
 
-function make_attr_df(ktype::Symbol, defs::KW)
+function make_attr_df(ktype::Symbol, defs::PlotsBase.KW)
     n = length(defs)
     df = DataFrames.DataFrame(
         Attribute = fill("", n),

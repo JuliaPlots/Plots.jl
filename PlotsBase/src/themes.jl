@@ -35,7 +35,7 @@ function _theme(s::Symbol, defaults::AKW; kw...)
     return
 end
 
-@deprecate set_theme(s) theme(s)
+@deprecate set_theme(s) theme(s) false
 
 """
     showtheme(theme[, colorblind])

@@ -34,7 +34,7 @@ import JSON
 import Pkg
 import Zlib_jll
 
-Reexport.@reexport using RecipesBase
+using RecipesBase
 Reexport.@reexport using PlotThemes
 using PlotUtils
 
@@ -61,10 +61,15 @@ import RecipesPipeline:
     is3d
 
 export
+    RecipesBase,
+    AbstractPlot,
+    @recipe,
+    @series,
+    @userplot,
+    @shorthands,
+    @layout,
     grid,
     bbox,
-    plotarea,
-    KW,
 
     theme,
     protect,
@@ -102,7 +107,6 @@ export
     backend,
     backends,
     backend_name,
-    backend_object,
 
     text,
     font,
@@ -129,9 +133,6 @@ export
     @gif,
     Animation,
 
-    test_examples,
-    coords,
-
     plotattr,
     getattr,
     scalefontsizes,
@@ -147,7 +148,7 @@ Commons.@generic_functions attr attr! annotate!
 include("DF.jl")
 using .DF
 include("Fonts.jl")
-Reexport.@reexport using .Fonts
+using .Fonts
 include("Ticks.jl")
 using .Ticks
 include("DataSeries.jl")

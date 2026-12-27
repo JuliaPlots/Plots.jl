@@ -24,7 +24,7 @@ for pkg in TEST_PACKAGES
 end
 
 import Unitful: m, s, cm, DimensionError
-import PlotsBase: SEED, Plot, with
+import PlotsBase: SEED, KW, Plot, coords, plots_heatmap, with
 import SentinelArrays: ChainedVector
 import GeometryBasics
 import OffsetArrays
