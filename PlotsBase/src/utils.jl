@@ -648,7 +648,7 @@ function _split_plottext!(plotattributes::AKW)
 end
 
 "Handle all preprocessing of args... break out colors/sizes/etc and replace aliases."
-function Commons.preprocess_attributes!(plotattributes::AKW)
+function Commons.preprocess_attributes!(plotattributes::AKW; recipe = false)
     Commons.replaceAliases!(plotattributes, Commons._keyAliases)
     _split_plottext!(plotattributes)
 
@@ -682,13 +682,17 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
         end
     end
 
+    # what a magic attribute without a letter sets does not replace what is given with one,
+    # except in a recipe, where `grid := false` has to
+    common = recipe ? plotattributes : KW()
+
     # handle axis args common to all axis
     args = wraptuple(RecipesPipeline.pop_kw!(plotattributes, :axis, ()))
     showarg = wraptuple(RecipesPipeline.pop_kw!(plotattributes, :showaxis, ()))
     showarg = map(a -> a isa AbstractString ? Symbol(a) : a, showarg)  # a string would be taken for a guide
     for arg in wraptuple((args..., showarg...))
         for letter in (:x, :y, :z)
-            process_axis_arg!(plotattributes, arg, letter)
+            process_axis_arg!(common, arg, letter)
         end
     end
     # handle axis args
@@ -709,7 +713,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
     args = RecipesPipeline.pop_kw!(plotattributes, :grid, ())
     for arg in wraptuple(args)
         for letter in (:x, :y, :z)
-            processGridArg!(plotattributes, arg, letter)
+            processGridArg!(common, arg, letter)
         end
     end
     # handle individual axes grid args
@@ -724,7 +728,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
     args = RecipesPipeline.pop_kw!(plotattributes, :minorgrid, ())
     for arg in wraptuple(args)
         for letter in (:x, :y, :z)
-            Commons.process_minor_grid_attr!(plotattributes, arg, letter)
+            Commons.process_minor_grid_attr!(common, arg, letter)
         end
     end
     # handle individual axes grid args
@@ -741,7 +745,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
         for arg in wraptuple(args)
             for letter in (:x, :y, :z)
                 Commons.process_font_attr!(
-                    plotattributes,
+                    common,
                     get_attr_symbol(letter, fontname),
                     arg,
                 )
@@ -765,6 +769,10 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             end
         end
     end
+    recipe || for (k, v) in common
+        get!(plotattributes, k, v)
+    end
+
     # handle axes args
     for k in Commons._axis_attrs
         if haskey(plotattributes, k) && k ≢ :link
