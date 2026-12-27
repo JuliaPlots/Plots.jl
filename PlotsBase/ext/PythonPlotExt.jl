@@ -1971,7 +1971,7 @@ _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, val) =
     sp.o.annotate(PlotsBase.tex_rows(val), xy = (x, y), annotation_clip = false, zorder = 999)
 
 _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, val::PlotText) = sp.o.annotate(
-    PlotsBase.tex_rows(val.str),
+    PlotsBase.tex_rows(val.str);
     xy = (x, y),
     size = _py_scale(sp.plt, :fonts, val.font.pointsize),
     horizontalalignment = val.font.halign ≡ :hcenter ? "center" : string(val.font.halign),
@@ -2198,7 +2198,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
     if sp[:legend_title] ≢ nothing
         leg.set_title(PlotsBase.tex_rows(string(sp[:legend_title])))
         PythonPlot.setp(
-            leg.get_title(),
+            leg.get_title();
             color = _py_color(sp[:legend_title_font_color]),
             family = sp[:legend_title_font_family],
             _py_weight(sp[:legend_title_font_weight])...,
@@ -2208,7 +2208,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
 
     for txt in leg.get_texts()
         PythonPlot.setp(
-            txt,
+            txt;
             color = _py_color(sp[:legend_font_color]),
             family = sp[:legend_font_family],
             _py_weight(sp[:legend_font_weight])...,

@@ -1163,6 +1163,11 @@ haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (
         show(devnull, MIME("image/png"), pl)
         label = first(pl[1].o.get_xticklabels())
         @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
+        pl = plot(1:2; fontweight = :bold, legendtitle = "lt", annotations = [(1, 1, "a")], colorbar_title = "c", marker_z = 1:2)
+        show(devnull, MIME("image/png"), pl)
+        weight(t) = string(t.get_fontweight())
+        legend = pl[1].o.get_legend()
+        @test weight(legend.get_title()) == weight(first(legend.get_texts())) == weight(first(pl[1].o.texts)) == "bold"
         # two formulas in one label are left as they are
         pl = plot(1:2; xticks = ([1, 2], ["\$a\$ and \$b\$", "x"]), tickfontweight = :bold)
         show(devnull, MIME("image/png"), pl)
