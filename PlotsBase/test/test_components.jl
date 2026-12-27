@@ -501,6 +501,26 @@ end
     @test_throws ArgumentError default(; legendfontweight = :heavy)
 end
 
+@testset "combined plots keep their font family and weight (#4131)" begin
+    fonts(pl) = [
+        (sp[:title_font_weight], sp[:yaxis][:tick_font_weight], sp[:legend_font_family], sp[:yaxis][:guide_font_family])
+            for sp in pl.subplots
+    ]
+    plain, set = (:normal, :normal, "sans-serif", "sans-serif"), (:bold, :bold, "times", "times")
+    a, b = plot(1:2), plot(1:2; fontweight = :bold, fontfamily = "times")
+
+    @test fonts(plot(a, b)) == fonts(plot(a, b; layout = (2, 1), link = :x)) == [plain, set]
+    @test fonts(plot(b, a)) == [set, plain]
+    @test fonts(plot(a, b; inset = (1, bbox(0.5, 0.5, 0.4, 0.4)))) == [plain, set]
+    pl = plot(a, b)
+    @test fonts(plot(pl, a)) == [plain, set, plain]
+    plot!(pl, 2:3; subplot = 2)
+    @test fonts(pl) == [plain, set]
+    # the combining call wins
+    @test fonts(plot(a, b; fontweight = :normal, fontfamily = "sans-serif")) == [plain, plain]
+    @test fonts(plot(a, b; fontweight = :bold, fontfamily = "times")) == [set, set]
+end
+
 @testset "Series Annotations" begin
     get_xs = Shapes.get_xs
     get_ys = Shapes.get_ys

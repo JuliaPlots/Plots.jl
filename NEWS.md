@@ -278,6 +278,8 @@
   them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
+  for all of them (#4131)
 - GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
   no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
