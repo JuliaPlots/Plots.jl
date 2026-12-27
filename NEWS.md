@@ -328,6 +328,9 @@
   inside it and over the angle labels
 - The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
   `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
+- GR backend: `svg` and `pdf` output is faster for plots with many markers or many subplots, where the colors and
+  sizes were set again for each marker and the ticks of each axis, the unused z axis too, were computed three times
+  as often as needed
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - PythonPlot backend: `contourf` and `contour3d` draw a single level given as `levels = [2]`, where matplotlib threw
 - PythonPlot backend: `contour3d` draws with `fill = true`, of a constant `z` and with `levels` outside the data, where
