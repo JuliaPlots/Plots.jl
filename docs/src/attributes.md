@@ -180,7 +180,9 @@ scatter(y; thickness_scaling = 2)  # increases fontsizes and linewidth by factor
 # the size of the axis guides, with the other fonts in proportion to it; sizes given on their own win
 scatter(y; fontsize = 16, titlefontsize = 18)
 
-# bold text, everywhere or per part (`titlefontweight`, `tickfontweight`...); also `text("label", :bold)`
+# bold text, all of it or per part (`titlefontweight`, `tickfontweight`...); also `text("label", :bold)`
+# formulas stay regular on GR and PythonPlot, GR draws text with characters outside its bold fonts in the regular
+# font, and `series_annotations` ignore `fontweight` as they do `fontfamily`
 scatter(y; fontweight = :bold, tickfontweight = :normal)
 
 # scale `fonts`, `lines` and `markers` on their own, on top of `thickness_scaling`

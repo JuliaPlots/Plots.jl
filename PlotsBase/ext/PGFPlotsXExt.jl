@@ -35,6 +35,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :annotation_font_size,
         :annotation_font_family,
         :annotation_font_color,
+        Commons._font_weight_attrs...,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,

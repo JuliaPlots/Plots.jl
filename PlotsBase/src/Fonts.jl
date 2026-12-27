@@ -12,10 +12,10 @@ mutable struct Font
     valign::Symbol
     rotation::Float64
     color::Union{Colorant, Symbol}  # `:match` takes the color of the context the font is used in
-    weight::Symbol
+    weight::Symbol  # `:match` when none is asked for, which draws as `:normal`
 end
 Font(family, pointsize, halign, valign, rotation, color) =
-    Font(family, pointsize, halign, valign, rotation, color, :normal)
+    Font(family, pointsize, halign, valign, rotation, color, :match)
 
 """
     font(args...)
@@ -44,7 +44,7 @@ function font(args...; kw...)
     valign = :vcenter
     rotation = 0
     color = :match
-    weight = :normal
+    weight = :match
 
     for arg in args
         T = typeof(arg)

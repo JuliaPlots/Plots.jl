@@ -447,6 +447,10 @@ end
 # Catch-all (default behaviour for `struct`s):
 _read(T::Type, grp::Group) = _readstructgeneric(T, grp)
 
+# a file written before fonts had a weight holds none
+_read(::Type{Font}, grp::Group) =
+    Font((_read_typed(grp, String(f)) for f in fieldnames(Font) if haskey(grp, String(f)))...)
+
 function _read(::Type{Array}, grp::Group) # Array{Any}
     sz = _read_size_attrs(Array, grp)
     tuple(0) == sz && return []

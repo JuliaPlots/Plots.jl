@@ -1085,7 +1085,7 @@ end
     T = typeof(arg)
     fontname = Symbol(fontname, :_)
     if T <: PlotsBase.Font
-        if arg.weight ≢ :normal  # as for the fields of a `PlotText`
+        if arg.weight ≢ :match  # none was asked for
             Symbol(fontname, :weight) --> arg.weight
         end
         Symbol(fontname, :family) --> arg.family

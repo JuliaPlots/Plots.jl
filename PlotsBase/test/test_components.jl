@@ -449,10 +449,10 @@ end
     )
     normal, bold = ntuple(_ -> :normal, 8), ntuple(_ -> :bold, 8)
 
-    @test font().weight ≡ font(8).weight ≡ :normal
+    @test font().weight ≡ font(8).weight ≡ :match
     @test font(:bold).weight ≡ font(8, :red; weight = :bold).weight ≡ text("a", :bold).font.weight ≡ :bold
     @test font(font(:bold), 9).weight ≡ PlotsBase.Fonts.match_color(font(:bold), :red).weight ≡ :bold
-    @test PlotsBase.Font("serif", 8, :left, :top, 0.0, :match).weight ≡ :normal
+    @test PlotsBase.Font("serif", 8, :left, :top, 0.0, :match).weight ≡ :match
     @test_throws ArgumentError font(weight = :heavy)
 
     @test weights(plot(1:2)) == normal
@@ -477,6 +477,12 @@ end
     for k in (:titlefont, :guidefont, :tickfont, :legendfont)
         @test count(==(:bold), weights(plot(1:2; (k => :bold,)...))) == 1
     end
+    # an explicit `:normal` wins, in each of the ways to give a font
+    with(; fontweight = :bold) do
+        for kw in ((; titlefont = font(14; weight = :normal)), (; titlefont = (14, :normal)), (; title = text("a", :normal)))
+            @test PlotsBase.titlefont(plot(1:2; kw...)[1]).weight ≡ :normal
+        end
+    end
     pl = plot(1:2; title = text("a", :bold), yguide = text("y", :bold))
     @test PlotsBase.titlefont(pl[1]).weight ≡ PlotsBase.guidefont(pl[1][:yaxis]).weight ≡ :bold
     pl = plot(1:2; ytickfontweight = :bold)
@@ -487,7 +493,7 @@ end
     @test PlotsBase.titlefont(pl[1]).weight ≡ :normal
 
     pl = plot(1:2; annotationfontweight = :bold, annotations = [(1, 1, "a"), (2, 2, text("b"))])
-    @test [last(a).font.weight for a in pl[1][:annotations]] == [:bold, :normal]
+    @test [last(a).font.weight for a in pl[1][:annotations]] == [:bold, :match]
 
     @test_throws ArgumentError plot(1:2; fontweight = :heavy)
     @test_throws ArgumentError plot(1:2; titlefontweight = "bold")

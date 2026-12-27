@@ -1211,7 +1211,10 @@ function _py_native_formatter(axis::Axis)
 end
 
 # mathtext, which the tick labels are, takes no weight from the font
-_py_bold_math(s) = replace(string(s), r"^\$(.*)\$$" => s"$\\mathbf{\1}$")
+_py_bold_math(s) = replace(string(s), r"^\$((?:[^\$\\]|\\.)*)\$$" => s"$\\mathbf{\1}$")  # a single formula only
+
+# only a bold weight is passed, so that the one of the rcParams holds otherwise
+_py_weight(w) = w ≡ :bold ? (; fontweight = "bold") : (;)
 
 function _py_set_ticks(sp, ax, ticks, letter, weight)
     ticks ≡ :auto && return
@@ -1351,7 +1354,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     fontsize = _py_scale(plt, :fonts, sp[:title_font_size]),
                     family = sp[:title_font_family],
                     math_fontfamily = _py_get_matching_math_font(sp[:title_font_family]),
-                    fontweight = string(sp[:title_font_weight]),
+                    _py_weight(sp[:title_font_weight])...,
                     color = _py_color(sp[:title_font_color]),
                     clip_on = false,
                 )
@@ -1369,7 +1372,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 func.set_text(PlotsBase.tex_rows(string(title)))
                 func.set_fontsize(_py_scale(plt, :fonts, sp[:title_font_size]))
                 func.set_family(sp[:title_font_family])
-                func.set_fontweight(string(sp[:title_font_weight]))
+                sp[:title_font_weight] ≡ :bold && func.set_fontweight("bold")
                 func.set_math_fontfamily(_py_get_matching_math_font(sp[:title_font_family]))
                 func.set_color(_py_color(sp[:title_font_color]))
             end
@@ -1486,7 +1489,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 PlotsBase.tex_rows(sp[:colorbar_title]);
                 size = _py_scale(plt, :fonts, sp[:colorbar_title_font_size]),
                 family = sp[:colorbar_title_font_family],
-                fontweight = string(sp[:colorbar_title_font_weight]),
+                _py_weight(sp[:colorbar_title_font_weight])...,
                 math_fontfamily = _py_get_matching_math_font(sp[:colorbar_title_font_family]),
                 color = _py_color(sp[:colorbar_title_font_color]),
             )
@@ -1519,7 +1522,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             for lab in cbar_axis.get_ticklabels()
                 lab.set_fontsize(_py_scale(plt, :fonts, sp[:colorbar_tick_font_size]))
                 lab.set_family(sp[:colorbar_tick_font_family])
-                lab.set_fontweight(string(sp[:colorbar_tick_font_weight]))
+                sp[:colorbar_tick_font_weight] ≡ :bold && lab.set_fontweight("bold")
                 lab.set_math_fontfamily(
                     _py_get_matching_math_font(sp[:colorbar_tick_font_family]),
                 )
@@ -1670,8 +1673,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                     "size" => _py_scale(plt, :fonts, axis[:tick_font_size]),
                     "rotation" => axis[:rotation],
                     "family" => axis[:tick_font_family],
-                    "fontweight" => string(axis[:tick_font_weight]),
                 )
+                axis[:tick_font_weight] ≡ :bold && (fontProperties["fontweight"] = "bold")
                 positions = getproperty(ax, get_axis(letter, :ticks))()
                 pyaxis.set_major_locator(mpl.ticker.FixedLocator(positions))
                 kw = if RecipesPipeline.is3d(sp)
@@ -1696,7 +1699,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             getproperty(ax, set_axis(letter, :label))(PlotsBase.tex_rows(PlotsBase.get_guide(axis)))
             pyaxis.label.set_fontsize(_py_scale(plt, :fonts, axis[:guide_font_size]))
             pyaxis.label.set_family(axis[:guide_font_family])
-            pyaxis.label.set_fontweight(string(axis[:guide_font_weight]))
+            axis[:guide_font_weight] ≡ :bold && pyaxis.label.set_fontweight("bold")
             pyaxis.label.set_math_fontfamily(
                 _py_get_matching_math_font(axis[:guide_font_family]),
             )
@@ -1976,7 +1979,7 @@ _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, val::PlotText) = sp.o.
     color = _py_color(val.font.color),
     rotation = val.font.rotation,
     family = val.font.family,
-    fontweight = string(val.font.weight),
+    _py_weight(val.font.weight)...,
     annotation_clip = false,
     zorder = 999,
 )
@@ -1992,7 +1995,7 @@ _py_add_annotations(sp::Subplot{PythonPlotBackend}, x, y, z, val::PlotText) = sp
     color = _py_color(val.font.color),
     rotation = val.font.rotation,
     family = val.font.family,
-    fontweight = string(val.font.weight),
+    _py_weight(val.font.weight)...,
     zorder = 999,
 )
 
@@ -2198,7 +2201,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             leg.get_title(),
             color = _py_color(sp[:legend_title_font_color]),
             family = sp[:legend_title_font_family],
-            fontweight = string(sp[:legend_title_font_weight]),
+            _py_weight(sp[:legend_title_font_weight])...,
             fontsize = _py_scale(plt, :fonts, sp[:legend_title_font_size]),
         )
     end
@@ -2208,7 +2211,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             txt,
             color = _py_color(sp[:legend_font_color]),
             family = sp[:legend_font_family],
-            fontweight = string(sp[:legend_font_weight]),
+            _py_weight(sp[:legend_font_weight])...,
             fontsize = _py_scale(plt, :fonts, sp[:legend_font_size]),
         )
     end

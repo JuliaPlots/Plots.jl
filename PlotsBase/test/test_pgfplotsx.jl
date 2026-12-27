@@ -191,7 +191,7 @@ with(:pgfplotsx) do
     @test occursin("documentclass", PlotsBase.pgfx_preamble())
 
     @testset "Bold text (#4131)" begin
-        tex(; kw...) = last(create_plot(1:2; title = "t", kw...))
+        tex(; kw...) = String(last(create_plot(1:2; title = "t", kw...)))
         @test !occursin("bfseries", tex())
         @test occursin("\\bfseries\\boldmath", tex(titlefontweight = :bold))
     end

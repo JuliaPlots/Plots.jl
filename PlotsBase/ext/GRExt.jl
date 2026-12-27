@@ -549,10 +549,11 @@ const gr_bold_substitute = Ref(false)
 # Helvetica has few glyphs beyond Latin, such as no `α`
 gr_lacks_glyph(s) = any(c -> c > 'ſ' && c ∉ "−–\u2014‘’“”…•€™μΔ≤∞√", s)
 
-function gr_formula_outline(f, s)
+function gr_formula_outline(f, s; textext = false)
     id, prec = gr_font_prec[]
-    regular = gr_bold_substitute[] && gr_lacks_glyph(s)
-    (switch = regular || gr_needs_outline(s, prec)) && GR.settextfontprec(regular ? GR.FONT_DEJAVUSANS : id, 3)
+    # `textext` draws nothing of a command such as `\alpha` in Helvetica
+    regular = gr_bold_substitute[] && (gr_lacks_glyph(s) || (textext && '\\' in s))
+    (switch = regular || (!textext && gr_needs_outline(s, prec))) && GR.settextfontprec(regular ? GR.FONT_DEJAVUSANS : id, 3)
     ret = f()
     switch && GR.settextfontprec(id, prec)
     return ret
@@ -573,7 +574,7 @@ gr_inqtext(x, y, s::AbstractString) =
     s = gr_cut_lines(PlotsBase.tex_rows(s))
     coords =
     if gr_is_textext(s)
-        GR.inqtextext(x, y, gr_brace_scripts(s))
+        gr_formula_outline(() -> GR.inqtextext(x, y, gr_brace_scripts(s)), s; textext = true)
     else
         gr_formula_outline(() -> GR.inqtext(x, y, s), s)
     end
@@ -589,7 +590,7 @@ gr_text(x, y, s::AbstractString) =
 if x isa Real && y isa Real && isfinite(x) && isfinite(y)
     s = gr_cut_lines(PlotsBase.tex_rows(s))
     if gr_is_textext(s)
-        GR.textext(x, y, gr_brace_scripts(s))
+        gr_formula_outline(() -> GR.textext(x, y, gr_brace_scripts(s)), s; textext = true)
     else
         gr_formula_outline(() -> GR.text(x, y, s), s)
     end
@@ -1334,7 +1335,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             if !isempty(ticks_vals)
                 ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
                 # `GR.drawaxis` draws the dollars of math text and fails on its commands
-                mathtext = any(l -> occursin('\\', l) || occursin(r"\$[^\$]+\$", l), ticks_labels)
+                mathtext = any(l -> occursin('\\', l) || occursin(r"\$[^\$]+\$", l), ticks_labels) ||
+                    (colorbartickfont(sp).weight ≡ :bold && any(gr_lacks_glyph, ticks_labels))  # `gr_text` keeps them
                 tick_labels = [
                     GR.GRTickLabel(cv, mathtext ? "" : string(dv), 0) for
                         (cv, dv) in zip(ticks_vals, ticks_labels)

@@ -1146,6 +1146,13 @@ end
         # Helvetica has no `α`, which the regular sans-serif draws
         alpha(; kw...) = png_data(; title = "α", kw...)
         @test alpha(titlefontweight = :bold) == alpha()
+        # nor does a formula lose characters
+        for title in ("α 10^{3}", "ж \\alpha")
+            @test png_data(; title, titlefontweight = :bold) == png_data(; title)
+        end
+        @test png_data(title = "10^{3}", titlefontweight = :bold) != png_data(title = "10^{3}")
+        cbar(; kw...) = sprint(show, MIME("image/png"), heatmap([1 2; 3 4]; colorbar_ticks = ([2], ["α"]), kw...))
+        @test cbar(colorbar_tickfontweight = :bold) == cbar()
         @test_logs (:warn, r"no bold") match_mode = :any png_data(titlefontweight = :bold, titlefontfamily = "computer modern")
     end
 end
@@ -1156,6 +1163,22 @@ haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (
         show(devnull, MIME("image/png"), pl)
         label = first(pl[1].o.get_xticklabels())
         @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
+        # two formulas in one label are left as they are
+        pl = plot(1:2; xticks = ([1, 2], ["\$a\$ and \$b\$", "x"]), tickfontweight = :bold)
+        show(devnull, MIME("image/png"), pl)
+        @test string(first(pl[1].o.get_xticklabels()).get_text()) == "\$a\$ and \$b\$"
+        # without a weight, the rcParams hold
+        rc = Base.get_extension(PlotsBase, :PythonPlotExt).PythonPlot.matplotlib.rcParams
+        old = rc["font.weight"]
+        rc["font.weight"] = "bold"
+        try
+            pl = plot(1:2; guide = "g")
+            show(devnull, MIME("image/png"), pl)
+            @test string(pl[1].o.xaxis.label.get_fontweight()) == "bold"
+            @test string(first(pl[1].o.get_xticklabels()).get_fontweight()) == "bold"
+        finally
+            rc["font.weight"] = old
+        end
     end
 end
 
