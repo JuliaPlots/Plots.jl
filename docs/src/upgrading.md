@@ -137,7 +137,6 @@ mp4(anim, "movie.mp4") # 2.0
 ## Less common
 
 - `lims = :round` is now `limits_modifiers = :round`.
-- Unexported functions such as `pdf`, `svg` and `html` are now `PlotsBase.pdf` and so on, not `Plots.pdf`.
 - With Unitful, `unitformat = :none`, `nothing` or `false` leave the unit out of the guide, use `:space` for the old
   `guide unit`.
 - `legend = :horizontal` is an error, use `legend_column = -1` for a legend in one row.
