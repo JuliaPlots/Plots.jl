@@ -85,7 +85,7 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
             @test padding(side)[k] > padding(false)[k]
         end
         # a band of color for each level of a filled contour
-        @test count("#rect(", code(contourf(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; levels = [2, 4]))) == 4
+        @test count(", rect(width: ", code(contourf(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; levels = [2, 4]))) == 4
     end
 
     @testset "legend" begin
