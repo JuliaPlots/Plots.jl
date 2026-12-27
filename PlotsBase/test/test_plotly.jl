@@ -773,23 +773,19 @@ Sys.isunix() && with(:plotly) do
         end
     end
 
-    @testset "Hover, json and local plotly.js" begin
+    @testset "Hover and json" begin
         @test only(PlotsBase.plotly_series(plot(1:3; hover = :none)))[:hoverinfo] == "none"
         @test PlotsBase.plotly_layout(plot(1:3; hover = false))[:hovermode] == "none"
         json = JSON.parse(sprint(show, MIME("application/vnd.plotly.v1+json"), plot(1:3)))
         @test json["data"][1]["y"] == [1, 2, 3]
-        old = PlotsBase._use_local_dependencies[]
-        PlotsBase._use_local_dependencies[] = true
-        @test startswith(PlotsBase.Plotly.plotly_url(), "file:///")
-        PlotsBase._use_local_dependencies[] = old
     end
 
-    @testset "Requirejs" begin
-        pl = plot(sin, 0, 2pi)
-        io = PipeBuffer()
-        show(io, MIME("text/html"), pl)
-        html = read(io, String)
-        # FIXME: how can we write a test checking that the html correctly draw a plotly plot ?
+    @testset "Loading of the libraries" begin
+        html(; kw...) = sprint(show, MIME("text/html"), plot(1:3; kw...))
+        @test occursin("const url = '$(PlotsBase._plotly_cdn_url)'", html())
+        @test !occursin("mathjax", html())
+        @test occursin("await import('https://cdn.jsdelivr.net/npm/mathjax", html(extra_plot_kwargs = Dict(:include_mathjax => "cdn")))
+        @test occursin("<script src=\"file:///a/MathJax.js\">", html(extra_plot_kwargs = Dict(:include_mathjax => "/a/MathJax.js")))
     end
 end
 
