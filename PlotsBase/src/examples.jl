@@ -441,7 +441,7 @@ const _examples = PlotExample[
                 rand(100),
                 layout = @layout([a b; c]),
                 group = group,
-                linetype = [:bar :scatter :steppre],
+                linetype = RecipesBase.cycle([:bar :scatter :steppre]),
                 linecolor = :match,
             )
         end,
@@ -471,7 +471,7 @@ const _examples = PlotExample[
                 layout = @layout([a b; c]),
                 title = ["A" "B" "C"],
                 titlelocation = :left,
-                left_margin = [(20, :mm) (0, :mm)],
+                left_margin = RecipesBase.cycle([(20, :mm) (0, :mm)]),
                 bottom_margin = (10, :px),
                 xrotation = 60,
             )

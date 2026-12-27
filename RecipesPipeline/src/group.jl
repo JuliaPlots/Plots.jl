@@ -183,6 +183,11 @@ end
                     elseif by_group && val isa AbstractMatrix && size(val, 1) == 1 &&
                             !is_subplot_attribute(plt, key) && !is_axis_attribute(plt, key)
                         # a row holds a value per group, whichever groups this panel has
+                        1 < size(val, 2) < length(groups) && throw(
+                            ArgumentError(
+                                "`$key` has $(size(val, 2)) columns for $(length(groups)) groups, give one column for each or `cycle(...)` to start over",
+                            ),
+                        )
                         :($key) := val[mod1(j, end)]
                     end
                 end

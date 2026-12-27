@@ -211,7 +211,8 @@ function _update_series!(plt::Plot, plotattributes::AKW)
     isempty(attrs) && shape ≡ nothing && return nothing
     sps = s ≡ :auto ? plt.subplots : map(i -> get_subplot(plt, i), vcat(s))
     targets = filter(series -> series[:subplot] in sps, plt.series_list)
-    many = count(series -> series[:primary], targets) > 1
+    n = count(series -> series[:primary], targets)
+    foreach(((k, v),) -> _check_columns(k, v, n, "series"), pairs(attrs))
     i = 0
     for series in targets
         primary = series[:primary]
@@ -219,7 +220,7 @@ function _update_series!(plt::Plot, plotattributes::AKW)
         new = KW(k => slice_arg(v, max(i, 1)) for (k, v) in attrs)
         # one label per series, as in a call with data
         lab = get(new, :label, nothing)
-        (lab isa RecipesBase.CyclingAttribute || many && lab isa AVec) && (new[:label] = _getvalue(lab, max(i, 1)))
+        (lab isa RecipesBase.CyclingAttribute || n > 1 && lab isa AVec) && (new[:label] = _getvalue(lab, max(i, 1)))
         _update_series!(series, new, shape)
         _series_added(plt, series)  # for a backend which keeps what it has drawn
     end
@@ -305,9 +306,26 @@ function slice_arg(v::AMat, idx::Int)
 end
 slice_arg(wrapper::InputWrapper, idx) = wrapper.obj
 slice_arg(v::NTuple{2, Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}}, idx::Int) = slice_arg(v[1], idx), slice_arg(v[2], idx)
-slice_arg(v::RecipesBase.CyclingAttribute{<:AMat}, idx::Int) = RecipesBase.cycle(slice_arg(v.value, idx))
+function slice_arg(v::RecipesBase.CyclingAttribute{<:AMat}, idx::Int)
+    x = slice_arg(v.value, idx)
+    return x isa AbstractArray ? RecipesBase.cycle(x) : x  # a single value goes to all points anyway
+end
 slice_arg(v::RecipesBase.CyclingAttribute, idx) = v
 slice_arg(v, idx) = v
+
+# a row or a matrix with several columns does not start over, unlike `cycle(v)`
+function _check_columns(k::Symbol, v::AMat, n::Int, what::String, i::Int = n)
+    ncols = size(v, 2)
+    1 < ncols < i && throw(
+        ArgumentError(
+            "`$k` has $ncols columns for $n $what, give one column for each or `cycle(...)` to start over",
+        ),
+    )
+    return nothing
+end
+_check_columns(k::Symbol, v::NTuple{2, Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}}, args...) =
+    foreach(x -> _check_columns(k, x, args...), v)
+_check_columns(k::Symbol, v, args...) = nothing
 
 """
 given an argument key `k`, extract the argument value for this index,
@@ -333,6 +351,7 @@ function _slice_series_attrs!(
         plt::Plot,
         sp::Subplot,
         commandIndex::Int,
+        nseries::Int = 0,  # of the call, to check the columns of attributes
     )
     z = get(plotattributes, :z, nothing)
     z isa Surface && (z = z.surf)
@@ -342,14 +361,10 @@ function _slice_series_attrs!(
                 size(plotattributes[k]) == size(z)
             continue  # one alpha per cell
         end
-        # a ribbon matrix of several columns gives each series its own, without cycling
-        # (CyclingAttribute ribbons are still sliced via slice_arg dispatch)
-        if k ≡ :ribbon && (v = get(plotattributes, k, nothing)) isa AMat && size(v, 2) > 1
-            m, n = axes(v)
-            plotattributes[k] = size(v, 1) == 1 ? v[first(m), n[commandIndex]] : v[:, n[commandIndex]]
-        elseif haskey(plotattributes, k)
+        _check_columns(k, get(plotattributes, k, _series_defaults[k]), nseries, "series")
+        if haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
-        elseif (v = _series_defaults[k]) isa AMat  # a row given to `default`
+        elseif (v = _series_defaults[k]) isa Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
         end
     end
@@ -627,7 +642,7 @@ _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize, :weight)
 
 # a `Char`, `Symbol` or `CategoricalValue`, unlike a number, which is drawn as it is
-_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText})
+_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText, RecipesBase.CyclingAttribute{<:AMat}})
 
 # such a title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
 # defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute

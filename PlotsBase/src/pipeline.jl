@@ -708,7 +708,9 @@ function RecipesPipeline.slice_series_attributes!(plt::Plot, kw_list, kw)
     sp::Subplot = kw[:subplot]
     # in series attributes given as vector with one element per series,
     # select the value for current series
-    _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw))
+    # the series made for another one, as error bars, do not count
+    nseries = count(k -> slice_arg(get(k, :primary, true), series_idx(kw_list, k)) ≢ false, kw_list)
+    _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw), nseries)
     # a vector of labels gives each series of the call its own, but for a single series, which PGFPlotsX labels by segment
     lab = get(kw, :label, nothing)
     if lab isa RecipesBase.CyclingAttribute || lab isa AVec && count(k -> get(k, :primary, true), kw_list) > 1

@@ -1738,8 +1738,12 @@ end
     seriestype --> :shape
     # one series of the shapes, apart by NaN, where a row or a column of an attribute gives each shape its value
     for attr in union(_segmenting_array_attributes, _segmenting_vector_attributes)
-        if (v = get(plotattributes, attr, nothing)) isa AMat && size(v, 1) == 1
-            plotattributes[attr] = vec(v)
+        v = get(plotattributes, attr, nothing)
+        if v isa AMat && size(v, 1) == 1
+            _check_columns(attr, v, length(shapes), "shapes")
+            plotattributes[attr] = length(v) == 1 ? only(v) : vec(v)
+        elseif v isa RecipesBase.CyclingAttribute{<:AMat} && size(v.value, 1) == 1
+            plotattributes[attr] = RecipesBase.cycle(vec(v.value))
         end
     end
     x, y = coords(shapes)
