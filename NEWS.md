@@ -261,6 +261,8 @@
   a `plots1` colormap of its own there (#2741)
 - an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
   call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
+- `:=` in a recipe forces an axis attribute given without the axis letter, as `ticks := [1, 2]`, where a `ticks` or
+  `yticks` of the user won over it
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
