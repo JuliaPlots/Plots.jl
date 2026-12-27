@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------------------
 # Dot Plot (strip plot, beeswarm)
 
-@recipe function f(::Type{Val{:dotplot}}, x, y, z; mode = :density, side = :both)
+@recipe function f(::Type{Val{:dotplot}}, x, y, z; mode = :density, side = :both, xshift = 0.0)
     # if only y is provided, then x will be UnitRange 1:size(y, 2)
     if typeof(x) <: AbstractRange
         if step(x) == first(x) == 1
@@ -26,7 +26,7 @@
         groupy = y[filter(i -> _cycle(x, i) == grouplabel, 1:length(y))]
         groupy = filter(!isnan, collect(skipmissing(groupy)))
 
-        center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1]
+        center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1] + xshift
         halfwidth = 0.5_cycle(barwidth, i)
 
         offsets = getoffsets(halfwidth, groupy)
@@ -59,6 +59,7 @@ Draw a dot plot (strip plot) of the values `y`, one column of points per distinc
 - `mode = :density`: how points are spread horizontally. `:density` follows the shape of the violin of each group, `:uniform` spreads them randomly across the width, any other value puts them on the center line.
 - `side = :both`: `:left` or `:right` puts the points on one side of the center, any other value uses both sides.
 - `bar_width`: width of the column of points (0.8 by default).
+- `xshift = 0`: moves the columns along `x`.
 
 # Example
 ```julia

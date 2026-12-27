@@ -998,6 +998,56 @@ end
     end
 end
 
+@testset "raincloud" begin
+    with(:gr) do
+        x, y = repeat(["a", "b"], outer = 20), randn(StableRNG(1337), 40)
+        shapes(pl) = filter(s -> s[:seriestype] ≡ :shape && any(isfinite, s[:x]), pl.series_list)
+        dots(pl) = filter(s -> s[:seriestype] ≡ :scatter, pl.series_list)
+        for (side, sgn) in ((:right, 1), (:left, -1))
+            pl = raincloud(x, y; side)
+            violins, box = shapes(pl)
+            d = only(dots(pl))
+            @test length(d[:y]) == 40
+            centers = repeat([0.5, 1.5], inner = 20)  # the dots come category by category
+            @test all(sgn .* (d[:x] .- centers) .≤ 0) && all(abs.(d[:x] .- centers) .≤ 0.3)
+            @test collect(extrema(filter(isfinite, violins[:x]))) ≈ (sgn > 0 ? [0.5, 1.9] : [0.1, 1.5])
+            @test collect(extrema(filter(isfinite, box[:x]))) ≈ [0.425, 1.575]
+            # one color and one legend entry for the three
+            @test count(s -> s[:primary], pl.series_list) == 1
+            @test allequal(s[:fillcolor] for s in pl.series_list)
+
+            pl = raincloud(x, y; side, box_bar_width = 0.1, dot_bar_width = 0.2, boxshift = 0.1, dotshift = 0.2)
+            moved, box = shapes(pl)
+            @test isequal(moved[:x], violins[:x])
+            @test collect(extrema(filter(isfinite, box[:x]))) ≈ [0.45, 1.55] .- 0.1sgn
+            @test all(0.2 .≤ sgn .* (centers .- only(dots(pl))[:x]) .≤ 0.3)
+        end
+
+        # the keywords of one part do not reach the backend with the others
+        pl = raincloud(x, y; notch = true, whisker_width = :match, outliers = true, mode = :density, trim = false, show_median = true)
+        @test all(s -> isempty(s[:extra_kwargs]), pl.series_list)
+
+        @test raincloud(x, y)[1][1][:linewidth] == 0
+        @test raincloud(x, y; show_median = true)[1][1][:linewidth] == 1
+
+        # without `x` each column is a category
+        pl = raincloud([y y])
+        @test length(dots(pl)) == 2
+        for (i, d) in enumerate(dots(pl))
+            @test all(i - 0.3 .≤ d[:x] .≤ i) && d[:y] == y
+        end
+
+        s, sp = raincloud(x, y; mode = :none)[1], raincloud(x, y; mode = :none, permute = (:x, :y))[1]
+        @test all(i -> isequal(sp[i][:x], s[i][:y]) && isequal(sp[i][:y], s[i][:x]), eachindex(s.series_list))
+
+        pl = @df DataFrame(; x, y, g = repeat(["g1", "g2"], inner = 20)) raincloud(:x, :y; group = :g)
+        @test [length(d[:y]) for d in dots(pl)] == [20, 20]
+        @test unique(s[:label] for s in pl.series_list if !isempty(s[:label])) == ["g1", "g2"]
+        @test allunique(d[:markercolor] for d in dots(pl))
+        @test allequal(s[:fillcolor] for s in pl.series_list[1:(end ÷ 2)])
+    end
+end
+
 @testset "groupedboxplot / groupeddotplot" begin
     with(:gr) do
         g = ["g1", "g2", "g1", "g2"]

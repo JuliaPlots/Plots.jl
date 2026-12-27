@@ -182,7 +182,6 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
         if plotattributes[:linecolor] == plotattributes[:fillcolor]
             plotattributes[:linecolor] = plotattributes[:markerstrokecolor]
         end
-        primary := true
         seriestype := :shape
         x := xsegs.pts
         y := ysegs.pts
