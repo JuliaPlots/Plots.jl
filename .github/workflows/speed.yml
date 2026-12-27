@@ -1,0 +1,51 @@
+name: speed
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: ref to compare with
+        default: v2
+  pull_request:
+    types: [opened, reopened, synchronize, labeled]
+
+# adding another label must not cancel a running comparison, so such runs get a group of their own
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}-${{ github.event.action == 'labeled' && github.event.label.name != 'performance' && github.run_id || '' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'performance') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'performance'))
+    name: compare with base
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # a pull request is checked out merged into its base, its first parent
+
+      - name: check out the base
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]; then
+            git fetch --depth=1 origin "$BASE"
+            base=FETCH_HEAD
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+
+      # no `julia-actions/cache`: it would compete with the caches of `ci` and needs write access
+      - name: compare
+        run: julia --color=yes ci/speed.jl "$RUNNER_TEMP/base" .
