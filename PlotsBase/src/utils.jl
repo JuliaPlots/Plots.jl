@@ -606,6 +606,9 @@ _for_axis(v::NamedTuple, letter) = haskey(v, letter) ? Some(v[letter]) : nothing
 _for_axis(v::AbstractArray, letter) =
     all(nt -> haskey(nt, letter), v) ? Some(map(nt -> nt[letter], v)) : nothing
 
+# a named type, `isa` with `{<:T}` written in place builds the type again on every call
+const _Lengths = Union{AbsoluteLength, AbstractArray{<:AbsoluteLength}}
+
 _font_points(m::AbsoluteLength) = round(Int, Commons.to_points(m))
 _font_points(v::AbstractArray) = map(_font_points, v)
 
@@ -810,7 +813,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
 
     # a font size in lengths, as `10pt` or `4mm`, is turned into points
     for (k, v) in plotattributes
-        v isa Union{AbsoluteLength, AbstractArray{<:AbsoluteLength}} && endswith(string(k), "font_size") &&
+        v isa _Lengths && endswith(string(k), "font_size") &&
             (plotattributes[k] = _font_points(v))
     end
 

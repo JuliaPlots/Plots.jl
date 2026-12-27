@@ -145,7 +145,7 @@ macro precompile_backend(backend_package)
                             end
                             @debug $i
                             $(PlotsBase._examples[i].exprs)
-                            $i == 1 || return  # trigger display only for one example
+                            $(i in PlotsBase._drawn_examples) || return
                             fn = tempname($scratch_dir)
                             pl = current()
                             show(devnull, pl)
