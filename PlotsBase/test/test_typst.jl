@@ -56,9 +56,17 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         src = code(heatmap([1, 2, 4], [1, 2], [1 2 3; 4 NaN 6]))
         @test !occursin("lq.colormesh", src)
         @test count("lq.path(", src) == 5
+        # too many for a polygon each, so they are sampled onto an image
+        src = code(heatmap(cumsum(1:60), cumsum(1:60), rand(60, 60)))
+        @test occursin("width: 1000, height: 1000", src) && !occursin("lq.path(", src)
+        # a curvilinear grid
+        X, Y = [i * cos(j / 6) for j in 1:3, i in 1:4], [i * sin(j / 6) for j in 1:3, i in 1:4]
+        @test count("lq.path(", code(heatmap(X, Y, X .+ Y))) == 12
         # evenly spaced on a log axis
         @test occursin("lq.colormesh", code(heatmap([1, 10, 100], [1, 2], rand(2, 3); xscale = :log10)))
         @test occursin("lq.colormesh", code(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+        # an image between two ends of each axis
+        @test occursin("lq.colormesh((-3.0, 3.0), (0.0, 1.0)", code(plot([-3, 3], [0, 1], fill(RGB(1, 0, 0), 4, 6))))
     end
 
     @testset "contour" begin

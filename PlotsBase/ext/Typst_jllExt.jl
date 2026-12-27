@@ -114,6 +114,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :minorgridstyle,
         :minorticks,
         :mirror,
+        :normalize,
         :orientation,
         :overwrite_figure,
         :plot_title,
@@ -421,7 +422,7 @@ function add_heatmap!(io, sp, series, clims)
     if xe isa AbstractVector
         even = is_even(xe, xscale) && is_even(ye, yscale)
         # a polygon for each of many cells takes long to compile, so they are sampled onto an image
-        if even || length(colors) > 2500
+        if even || length(colors) > 1000
             even || (colors = colors[pixel_cells(ye, yscale), pixel_cells(xe, xscale)])
             return draw_image(io, (first(xe), last(xe)), (first(ye), last(ye)), colors)
         end
@@ -533,11 +534,13 @@ function add_contour!(io, sp, series, clims)
     end
     filled = isfilledcontour(series)
     filled && add_bands!(io, sp, series, grid, clims)
+    # as `GR`, which draws no line at the upper edge of the last band
+    top = filled ? last(band_edges(series, clims)) : Inf
     levels = collect(contour_levels(series, clims))
     texts = DataSeries.contour_label_texts(series, levels)
     for (k, level) in enumerate(levels)
         lines = contour_lines(grid..., level)
-        if (stroke = level_stroke(sp, series, level, clims)) ≢ "none"
+        if level < top && (stroke = level_stroke(sp, series, level, clims)) ≢ "none"
             foreach(((x, y),) -> draw_line(io, x, y, stroke, false, false), lines)
         end
         DataSeries.has_contour_labels(series) &&
