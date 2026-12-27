@@ -3460,7 +3460,7 @@ end
         img(shape, fill_z) = sprint(show, MIME("image/png"), plot(shape; fill_z, clims = (1, 6)))
         img(Shape(x, y), [3])  # the first render differs from the next ones
         @test img(Shape(x, y), v) == img(Shape(x, y), [3])
-        @test img(two, [v; 6 .- v]) == img(two, [3, 3])
+        @test img(two, [v; reverse(v)]) == img(two, [3, 3])
     end
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         shaded(shape, fill_z; kw...) = begin
