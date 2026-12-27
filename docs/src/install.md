@@ -1,4 +1,6 @@
 ### Install
+Coming from Plots 1.x? See [Upgrading from 1.x to 2.0](@ref upgrading).
+
 First, add the package:
 
 ```julia
@@ -52,7 +54,7 @@ Pkg.add("GraphRecipes")
 
 ### Initialize
 ```julia
-using Plots  # or StatsPlots
+using Plots  # or `using Plots, StatsPlots`
 # using GraphRecipes  # if you wish to use GraphRecipes package too
 
 # or alternatively
