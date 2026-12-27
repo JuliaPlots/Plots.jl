@@ -38,13 +38,13 @@ savefig(plot_ref, filename_string)  # save the fig referenced by plot_ref as fil
 `with(PlotsBase.SAVEFIG_OVERWRITE => false) do ... end` makes that the default within the block.
 `Preferences.set_preferences!(PlotsBase, "savefig_overwrite" => false)` makes it the default everywhere, after a restart.
 
-In addition, `Plots` exports the convenience function `png(filename::AbstractString)`.
-Other functions such as `PlotsBase.pdf` or `PlotsBase.svg` remain unexported, since they might conflict with exports from other packages.
+In addition, there are convenience functions such as `Plots.png`, `Plots.pdf` and `Plots.svg`.
+They are not exported, since they might conflict with exports from other packages.
 In this case the string fn containing the filename does not need a file extension.
 
 ```julia
-png(filename_string)  # save the current fig as png with filename filename_string (such as "output.png")
-png(plot_ref, filename_string)  # save the fig referenced by plot_ref as png with filename filename_string (such as "output.png")
+Plots.png(filename_string)  # save the current fig as png with filename filename_string (such as "output.png")
+Plots.png(plot_ref, filename_string)  # save the fig referenced by plot_ref as png with filename filename_string (such as "output.png")
 ```
 
 #### Size and resolution
@@ -77,4 +77,4 @@ A simple table showing which format is supported by which backend
 | `tex`    | `pythonplot`, `pgfplotsx`                                             |
 | `text`   | `unicodeplots`, `hdf5`                                                |
 
-Supported file formats can be written to an `IO` stream via, for example, `png(myplot, pipebuffer::IO)`, so the image file can be passed via a PipeBuffer to other functions, eg. `Cairo.read_from_png(pipebuffer::IO)`.
+Supported file formats can be written to an `IO` stream via, for example, `Plots.png(myplot, pipebuffer::IO)`, so the image file can be passed via a PipeBuffer to other functions, eg. `Cairo.read_from_png(pipebuffer::IO)`.

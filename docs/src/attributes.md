@@ -119,9 +119,10 @@ The same holds for `yticks`, `zticks` and `colorbar_ticks`.
 In an animation whose limits grow, `steady = true` keeps the tick step from jumping back and forth in most cases,
 alone or together with the numbers above. It has no effect on log scales, dates and the angles of polar plots:
 ```julia
-@gif for h in 10:60
+anim = @animate for h in 10:60
     plot(range(0, h, 50); yticks = (steady = true,))
 end
+animate(anim)
 ```
 
 ##### `line`

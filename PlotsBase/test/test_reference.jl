@@ -55,7 +55,7 @@ function image_comparison_tests(
     end
     @debug imports exprs
 
-    func = fn -> Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(png($fn))))
+    func = fn -> Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(PlotsBase.png($fn))))
     return test_images(
         VisualTest(func, reffn),
         newfn = newfn,

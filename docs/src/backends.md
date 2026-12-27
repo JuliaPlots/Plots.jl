@@ -172,7 +172,7 @@ In order to save a `Plotly` figure in a format different than `html` (e.g. `pdf`
 
 ```@example backends
 plotlyjs(); backendplot(n = 2)  #hide
-png("backends_plotlyjs.png")  #hide
+savefig("backends_plotlyjs.png")  #hide
 ```
 ![](backends_plotlyjs.png)
 

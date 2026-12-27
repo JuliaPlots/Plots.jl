@@ -90,12 +90,12 @@ savefig("myplot.png")      # saves the CURRENT_PLOT as a .png
 savefig(p, "myplot.pdf")   # saves the plot from p as a .pdf vector graphic
 ```
 
-There also exist convenience functions `png`, `Plots.pdf` and other
+There also exist convenience functions `Plots.png`, `Plots.pdf` and other
 unexported helpers. With these, the extension is omitted from the filename.
 The following is equivalent to the above code:
 
 ```julia
-png("myplot")
+Plots.png("myplot")
 Plots.pdf(p, "myplot")
 ```
 
@@ -314,7 +314,7 @@ plot!(legend=:bottomleft)
 title!("Sine with noise, plotted with Plotly")
 xlabel!("x")
 ylabel!("y")
-png("plotlyjs_tutorial")  #hide
+savefig("plotlyjs_tutorial.png")  #hide
 ```
 ![](plotlyjs_tutorial.png)
 

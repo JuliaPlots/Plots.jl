@@ -99,7 +99,6 @@ export
     zlims,
 
     savefig,
-    png,
     gui,
     inline,
     closeall,
@@ -123,15 +122,8 @@ export
     palette,
     plot_color,
 
-    frame,
-    gif,
-    mov,
-    mp4,
-    webm,
     animate,
     @animate,
-    @gif,
-    Animation,
 
     plotattr,
     getattr,

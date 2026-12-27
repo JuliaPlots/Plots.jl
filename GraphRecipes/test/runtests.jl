@@ -11,6 +11,7 @@ using Graphs
 using Multigraphs
 using SimpleWeightedGraphs
 using Plots
+import Plots: png  # called by `@plottest`
 using Test
 using Gtk  # for popup
 

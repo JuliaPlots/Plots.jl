@@ -10,7 +10,7 @@ if get(ARGS, 1, "") == "--child"
     const x = rand(10)
     const png_file = tempname() * ".png"
     report("first plot", @elapsed p = plot(x))
-    report("first png", @elapsed png(p, png_file))
+    report("first png", @elapsed Plots.png(p, png_file))
 
     function repeated(name, f; samples, allocs = true)
         f()
