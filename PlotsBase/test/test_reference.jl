@@ -68,7 +68,7 @@ function image_comparison_tests(
     @debug imports exprs
 
     func = function (fn)
-        Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(png($fn))))
+        Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(PlotsBase.png($fn))))
         return flatten_png(fn)
     end
     return test_images(

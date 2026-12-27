@@ -148,6 +148,8 @@
 - `theta_offset` turns a polar plot: it is the angle, in radians counterclockwise from the right, at which the zero
   angle lies, so `theta_offset = π / 2` puts it at the top (#4223), and `xflip = true` runs the angles clockwise
   (#3396). Supported by the `gr`, `pythonplot` and `plotly`/`plotlyjs` backends
+- `animate(anim, file)` saves an `Animation` in the format given by the extension of `file`: gif, mp4, mov, webm or
+  an animated png, and so does `animate(itr, file)` for an iterator, which only made gifs (#3626)
 - `gif`, `mp4` and the other animation savers return an `AnimationFile`, named for any format, and `AnimatedGif` is a
   deprecated alias of it (#3862)
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
@@ -1354,6 +1356,9 @@
   any more, write `Plots.KW` and so on. Neither are `plotarea`, `plots_heatmap`, `RecipeData`, `Surface`, `Formatted`,
   `Segments`, `rotate`, `translate`, `center` and the deprecated `set_theme`, which stay in `PlotsBase`.
   `BezierCurve` is `PlotsBase.BezierCurves.BezierCurve` and `wrap` is now `protect` (#3626)
+- `png`, `gif`, `mov`, `mp4`, `webm`, `frame`, `Animation` and `@gif` are not exported any more: save plots with
+  `savefig` and animations with `animate`, or write `Plots.gif`, `Plots.@gif` and so on. `Plots` now defines these, and
+  `Plots.pdf`, `Plots.svg` and the other file formats (#3626)
 - A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
   shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
   attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)
@@ -1366,9 +1371,8 @@
   cut and a shorter one threw a `BoundsError` when drawing (#4077)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
-- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
-  so `gif(anim, "x.mp4")` points to `mp4`, where it gave an mp4 many players could not show, and `"x.png"` to `apng`,
-  where ffmpeg failed (#3764, #3982)
+- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, pointing to `animate`, where
+  `gif(anim, "x.mp4")` gave an mp4 many players could not show, and `"x.png"` failed in ffmpeg (#3764, #3982)
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
   above and below of their own (#3942). The default is 3mm, which is what GR drew, so plots without a margin
   look the same there, and the backends agree on what a margin is
