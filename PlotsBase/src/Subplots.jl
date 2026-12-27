@@ -111,6 +111,7 @@ colorbartitlefont(sp::Subplot) = font(;
     halign = sp[:colorbar_title_font_halign],
     rotation = sp[:colorbar_title_font_rotation],
     color = sp[:colorbar_title_font_color],
+    weight = sp[:colorbar_title_font_weight],
 )
 
 colorbartickfont(sp::Subplot) = font(;
@@ -120,6 +121,7 @@ colorbartickfont(sp::Subplot) = font(;
     halign = sp[:colorbar_tick_font_halign],
     rotation = sp[:colorbar_tick_font_rotation],
     color = sp[:colorbar_tick_font_color],
+    weight = sp[:colorbar_tick_font_weight],
 )
 
 titlefont(sp::Subplot) = font(;
@@ -129,6 +131,7 @@ titlefont(sp::Subplot) = font(;
     halign = sp[:title_font_halign],
     rotation = sp[:title_font_rotation],
     color = sp[:title_font_color],
+    weight = sp[:title_font_weight],
 )
 
 legendfont(sp::Subplot) = font(;
@@ -138,6 +141,7 @@ legendfont(sp::Subplot) = font(;
     halign = sp[:legend_font_halign],
     rotation = sp[:legend_font_rotation],
     color = sp[:legend_font_color],
+    weight = sp[:legend_font_weight],
 )
 
 legendtitlefont(sp::Subplot) = font(;
@@ -147,6 +151,7 @@ legendtitlefont(sp::Subplot) = font(;
     halign = sp[:legend_title_font_halign],
     rotation = sp[:legend_title_font_rotation],
     color = sp[:legend_title_font_color],
+    weight = sp[:legend_title_font_weight],
 )
 
 function _update_subplot_periphery(sp::Subplot, anns::AVec)
@@ -318,8 +323,8 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
             for letter in (:x, :y)
                 data = plotattributes[letter]
                 edges = if data isa RecipesPipeline.Surface  # a curvilinear grid
-                    PlotsBase.backend_name(sp.plt.backend) in (:gr, :pythonplot) ||
-                        "only the gr and pythonplot backends draw heatmaps with `x` and `y` as matrices" |>
+                    PlotsBase.backend_name(sp.plt.backend) in (:gr, :pythonplot, :typst) ||
+                        "only the gr, pythonplot and typst backends draw heatmaps with `x` and `y` as matrices" |>
                         ArgumentError |>
                         throw
                     PlotsBase.heatmap_corners(data.surf, scale(letter), size(z.surf))

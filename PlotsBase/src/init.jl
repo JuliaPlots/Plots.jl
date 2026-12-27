@@ -145,7 +145,7 @@ macro precompile_backend(backend_package)
                             end
                             @debug $i
                             $(PlotsBase._examples[i].exprs)
-                            $i == 1 || return  # trigger display only for one example
+                            $(i in PlotsBase._drawn_examples) || return
                             fn = tempname($scratch_dir)
                             pl = current()
                             show(devnull, pl)
@@ -160,6 +160,11 @@ macro precompile_backend(backend_package)
                                 pgfx = Base.UUID("8314cec4-20b6-5062-9cdb-752b83310925")
                                 Base.require(Base.PkgId(Base.uuid5(pgfx, "ColorsExt"), "ColorsExt"))
                                 show(PipeBuffer(), MIME"application/x-tex"(), pl)
+                                return
+                            end
+                            if backend_name() ≡ :typst
+                                # compiling it would download a Typst package
+                                show(devnull, MIME"text/vnd.typst"(), pl)
                                 return
                             end
                             if backend_name() ≡ :unicodeplots

@@ -78,6 +78,16 @@ tex(fn) = tex(current(), fn)
 tex(plt::Plot, io::IO) = show(io, MIME("application/x-tex"), plt)
 tex(io::IO) = tex(current(), io)
 
+function typ(plt::Plot, fn)
+    fn = addExtension(fn, "typ")
+    open(io -> show(io, MIME("text/vnd.typst"), plt), fn, "w")
+    return fn
+end
+typ(fn) = typ(current(), fn)
+
+typ(plt::Plot, io::IO) = show(io, MIME("text/vnd.typst"), plt)
+typ(io::IO) = typ(current(), io)
+
 function json(plt::Plot, fn)
     fn = addExtension(fn, "json")
     open(io -> show(io, MIME("application/vnd.plotly.v1+json"), plt), fn, "w")
@@ -134,6 +144,7 @@ const _savemap = Dict(
     "ps" => ps,
     "eps" => eps,
     "tex" => tex,
+    "typ" => typ,
     "json" => json,
     "html" => html,
     "tikz" => tex,
@@ -305,6 +316,7 @@ for mime in (
         "application/eps",
         "image/svg+xml",
         "text/latex",
+        "text/vnd.typst",
         "image/png",
         "image/eps",
         "text/html",

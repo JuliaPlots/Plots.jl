@@ -80,16 +80,5 @@ build_documenter_docs() {
   export PLOTDOCS_ANSICOLOR=true
   # export PLOTDOCS_PACKAGES='UnicodePlots'
   # export PLOTDOCS_EXAMPLES=1
-  julia_project docs/make.jl all || {
-    max_retries=3; count=0
-    until julia_project docs/make.jl make deploy; do
-      ((count++))
-      if [ $count -ge $max_retries ]; then
-          echo "Command failed after $max_retries attempts."
-          exit 1
-      fi
-      echo "Attempt $count failed. Retrying in $count minutes ..."
-      sleep ${count}m
-    done
-  }
+  julia_project docs/make.jl all
 }

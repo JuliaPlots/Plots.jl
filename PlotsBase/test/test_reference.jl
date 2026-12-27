@@ -13,20 +13,31 @@ const PLOTSBASE_IMG_TOL =
 
 Base.eval(TESTS_MODULE, :(using Random, StableRNGs, PlotsBase))
 
+# compared in addition to GR, set by one CI job only since rendering takes time
+const REFERENCE_BACKENDS = Symbol.(split(get(ENV, "PLOTSBASE_REFERENCE_BACKENDS", ""), ",", keepempty = false))
+
 assets_path(args...) = normpath(@__DIR__, "..", "..", "assets", "PlotsBase", args...)
 
 function reference_file(backend, version, i)
     # NOTE: keep ref[...].png naming consistent with `PlotDocs`
-    refdir = assets_path(string(backend)) |> mkpath
+    refdir = assets_path(string(backend))
+    versions = isdir(refdir) ? readdir(refdir) : String[]
     fn = PlotsBase.ref_name(i) * ".png"
     reffn = assets_path(string(backend), string(version), fn)
-    for ver in sort(VersionNumber.(readdir(refdir)), rev = true)
+    for ver in sort(VersionNumber.(versions), rev = true)
         if (tmpfn = assets_path(string(backend), string(ver), fn)) |> isfile
             reffn = tmpfn
             break
         end
     end
     return reffn
+end
+
+# `VisualRegressionTests` can't compare images with an alpha channel, which `matplotlib` always writes
+function flatten_png(fn)
+    img = load(fn)
+    eltype(img) <: TransparentColor || return
+    return save(fn, map(c -> weighted_color_mean(alpha(c), color(c), colorant"white"), img))
 end
 
 function image_comparison_tests(
@@ -55,7 +66,10 @@ function image_comparison_tests(
     end
     @debug imports exprs
 
-    func = fn -> Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(png($fn))))
+    func = function (fn)
+        Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(png($fn))))
+        return flatten_png(fn)
+    end
     return test_images(
         VisualTest(func, reffn),
         newfn = newfn,
@@ -63,6 +77,15 @@ function image_comparison_tests(
         sigma = sigma,
         tol = tol,
     )
+end
+
+# keep a rendered image which differs from its reference, laid out as in `assets`
+function save_rendered(result)
+    out = get(ENV, "PLOTSBASE_REFERENCE_OUTPUT", "")
+    isempty(out) && return
+    fn = joinpath(out, relpath(result.refFilename, assets_path()))
+    mkpath(dirname(fn))
+    return cp(result.testFilename, fn, force = true)
 end
 
 function image_comparison_facts(
@@ -74,13 +97,18 @@ function image_comparison_facts(
         sigma = [1, 1],     # number of pixels to "blur"
         tol = 1.0e-2,         # acceptable error (percent)
     )
+    # without any reference images the examples only render, so that the first ones can be taken from CI
+    has_references = isdir(assets_path(string(pkg)))
     for i in setdiff(1:length(PlotsBase._examples), skip)
         if only ≡ nothing || i in only
             test = image_comparison_tests(pkg, i; debug, sigma, tol)
+            success(test) || save_rendered(test)
             if i ∈ broken
                 @test_broken success(test)
             elseif is_auto()
                 nothing
+            elseif !has_references
+                @test_skip success(test)
             else
                 @test success(test)
             end
@@ -105,16 +133,16 @@ with(:pgfplotsx) do
 end
 =#
 
-@testset "GR - reference images" begin
-    with(:gr) do
+@testset "$pkg - reference images" for pkg in [:gr; REFERENCE_BACKENDS]
+    with(pkg) do
         # NOTE: use `ENV["VISUAL_REGRESSION_TESTS_AUTO"] = true;` to automatically replace reference images
-        @test backend() == PlotsBase.backend_instance(:gr)
-        @test backend_name() ≡ :gr
+        @test backend() == PlotsBase.backend_instance(pkg)
+        @test backend_name() ≡ pkg
         image_comparison_facts(
-            :gr,
+            pkg,
             tol = PLOTSBASE_IMG_TOL,
-            skip = vcat(PlotsBase._backend_skips[:gr], skipped_examples),
-            broken = broken_examples,
+            skip = vcat(PlotsBase._backend_skips[pkg], pkg ≡ :gr ? skipped_examples : Int[]),
+            broken = pkg ≡ :gr ? broken_examples : Int[],
         )
     end
 end

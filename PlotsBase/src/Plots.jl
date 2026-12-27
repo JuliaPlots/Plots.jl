@@ -220,6 +220,7 @@ plottitlefont(plt::Plot) = font(;
     halign = plt[:plot_title_font_halign],
     rotation = plt[:plot_title_font_rotation],
     color = plt[:plot_title_font_color],
+    weight = plt[:plot_title_font_weight],
 )
 
 _update_plot_object(plt::Plot) = nothing

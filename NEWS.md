@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `typst()`, a backend which writes [Typst](https://typst.app) code and compiles it to pdf, svg or png, with `import Typst_jll`.
+  It draws lines, scatter plots, shapes, heatmaps, contours and colorbars, not yet polar or 3D plots.
+  `savefig("plot.typ")` saves the code (#6566)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
@@ -50,6 +53,9 @@
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
   `UnicodePlots`, when it is installed, and activates the backend, where the package had to be imported first (#6299)
 - `@layout` takes a layout made earlier with `$`, as `@layout [a; $l]`, where that was a syntax error (#3280)
+- Fonts have a weight: `fontweight = :bold`, or `titlefontweight`, `guidefontweight`, `tickfontweight`,
+  `legendfontweight`, `annotationfontweight`... for one part, and `text("a", :bold)`, where only GR took a bold font,
+  in the family name. Formulas stay regular on GR and PythonPlot (#4131)
 - `histogram2d` and `histogram3d` take `normalize = :y`, so that the bins of each column sum to 1, and `normalize = :x`,
   so that those of each row do (#1564)
 - StatsPlots: `marginalkde` takes a `group`, with contours and densities in one color and one legend entry per group,
@@ -273,6 +279,9 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
+  the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
+  (#6571)
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
@@ -281,6 +290,8 @@
   them out and the others took them as cartesian coordinates
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
+- Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
+  for all of them (#4131)
 - GR, Plotly and UnicodePlots backends: `contour3d` with `NaN` values in `z` draws its lines, with gaps there, where
   no line was drawn and Plotly threw a `BoundsError`
 - PGFPlotsX backend: the cells of a `heatmap` with unevenly spaced `x` or `y` have their own sizes, where they had
@@ -298,6 +309,9 @@
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
   printed `String is too long in routine TEXT` (#2318)
+- `limits_modifiers` without an axis letter works as `xlimits_modifiers` and the others do, as with
+  `limits_modifiers = (widen = false,)`, where the axes were still widened and a misspelled name such as `wdien` was
+  applied as `symmetric`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
   drawing the result threw a `MethodError` (#4066)
@@ -334,6 +348,9 @@
   inside it and over the angle labels
 - The autoscale button of the plotly backends, and `ticks = :native`, keep to the data of a plot with `hline`, `vline`,
   `hspan`, `vspan` or `abline!`, where they zoomed out to the far ends of those (#2404)
+- GR backend: `svg` and `pdf` output is faster for plots with many markers or many subplots, where the colors and
+  sizes were set again for each marker and the ticks of each axis, the unused z axis too, were computed three times
+  as often as needed (#6571)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - PythonPlot backend: `contourf` and `contour3d` draw a single level given as `levels = [2]`, where matplotlib threw
 - PythonPlot backend: `contour3d` draws with `fill = true`, of a constant `z` and with `levels` outside the data, where

@@ -1325,6 +1325,7 @@ const _examples = PlotExample[
 
 # Some constants for PlotDocs and PlotReferenceImages
 _animation_examples = [02, 31]
+_drawn_examples = [01, 04, 15, 28]  # drawn when precompiling a backend, the other ones are only created
 _backend_skips = Dict(
     :none => Int[],
     :hdf5 => Int[47, 70],
@@ -1377,6 +1378,19 @@ _backend_skips = Dict(
         49,  # TODO: support polar
         60,  # :perspective projection unsupported
         63,  # FXIME: twin axes misalignment
+    ],
+    :typst => [
+        24,  # 3d, as 45, 47, 50, 52, 55, 60 and 70
+        27,  # polar, as 49
+        45,
+        47,
+        49,
+        50,
+        52,
+        55,
+        60,
+        62,  # fillstyle unsupported
+        70,
     ],
 )
 _backend_skips[:plotly] = _backend_skips[:plotlyjs]
