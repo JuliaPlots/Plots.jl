@@ -206,6 +206,16 @@ end
     pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
     @test only(pl[1][:annotations])[1:3] == (1, 2, 3)
     @test only(pl[1][:annotations])[4].str == "Hej"
+
+    # a single text goes to all the points
+    strs(pl) = [a[end].str for a in pl[1][:annotations]]
+    pl = plot(1:3)
+    annotate!(pl, 1:3, 1:3, "a")
+    @test strs(pl) == ["a", "a", "a"]
+    @test strs(plot(1:3; annotations = (1:3, 1:3, PlotsBase.text("b", 8)))) == ["b", "b", "b"]
+    @test strs(plot(1:3, 1:3, 1:3; annotations = (1:3, 1:3, 1:3, "c"))) == ["c", "c", "c"]
+    @test_throws BoundsError annotate!(plot(1:3), 1:3, 1:3, ["a", "b"])
+    @test_throws BoundsError annotate!(plot(1:3), 1:3, 1:3, ["a"])
     pl = plot(1:3; annotations = (1, 2, 3, 12))
     @test only(pl[1][:annotations])[3].str == "3"
 
