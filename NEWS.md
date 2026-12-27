@@ -123,6 +123,8 @@
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
   PythonPlot drew it (#3031)
 - StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)
+- `@plot plot(x, y)` takes the series labels and axis guides from the expressions of the arguments, as
+  `@plot plot(time, [position velocity])`, where they had to be written out as keywords (#1072)
 - `surface`, `contour`, `contourf`, `heatmap` and `wireframe` take a function of two variables without a grid, as
   `surface(f)` over the current limits (-5 to 5 for a new plot) or `surface(f, xmin, xmax, ymin, ymax)` (#3946)
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
