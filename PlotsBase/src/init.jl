@@ -104,11 +104,13 @@ function diagnostics(io::IO = stdout)
     else
         pkg_name = string(PlotsBase.backend_package_name(be))
         @info "selected `PlotsBase` backend: $pkg_name, from $origin"
-        Pkg.status(
-            ["PlotsBase", "RecipesBase", "RecipesPipeline", pkg_name];
-            mode = Pkg.PKGMODE_MANIFEST,
-            io,
-        )
+        _with_pkg() do Pkg
+            Pkg.status(
+                ["PlotsBase", "RecipesBase", "RecipesPipeline", pkg_name];
+                mode = Pkg.PKGMODE_MANIFEST,
+                io,
+            )
+        end
     end
     return nothing
 end
