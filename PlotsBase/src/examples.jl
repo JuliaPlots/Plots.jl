@@ -1378,6 +1378,19 @@ _backend_skips = Dict(
         60,  # :perspective projection unsupported
         63,  # FXIME: twin axes misalignment
     ],
+    :typst => [
+        24,  # 3d, as 45, 47, 50, 52, 55, 60 and 70
+        27,  # polar, as 49
+        45,
+        47,
+        49,
+        50,
+        52,
+        55,
+        60,
+        62,  # fillstyle unsupported
+        70,
+    ],
 )
 _backend_skips[:plotly] = _backend_skips[:plotlyjs]
 # 25 and 30 require StatsPlots, which doesn't support Plots v2 yet

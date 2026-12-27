@@ -63,6 +63,7 @@ My favorites: `GR` for speed, `Plotly(JS)` for interactivity, `UnicodePlots` for
 | 3D plots                  | `GR, PythonPlot`, `Plotly(JS)`, `UnicodePlots`, `Gaston` |
 | a GUI window              | `GR, PythonPlot`, `PlotlyJS`, `Gaston`                   |
 | a small footprint         | `UnicodePlots`, `Plotly`                                 |
+| a Typst document          | `Typst`                                                  |
 | backend stability         | `PythonPlot`, `Gaston`                                   |
 | plot+data -> `.hdf5` file | `HDF5`                                                   |
 
@@ -476,6 +477,24 @@ plot!(p, 2:3, 2:3, c = :red)
 ```@example backends
 gaston(); backendplot()  #hide
 ```
+
+## [Typst](https://typst.app)
+Writes [Typst](https://typst.app) code, whose axes are drawn by the [Lilaq](https://lilaq.org) package, and compiles it to `pdf`, `svg` or `png`:
+
+```julia
+import Typst_jll
+using Plots
+typst()
+
+plot(sin, 0, 2π)
+savefig("sine.pdf")
+savefig("sine.typ")  # the code, to edit it or to include it in a document
+```
+
+Typst downloads Lilaq the first time a plot is compiled, and works offline afterwards.
+
+This backend is new: it draws lines, scatter plots, shapes such as bars and histograms, ribbons, error bars, arrows, insets, twin axes, heatmaps,
+contours and colorbars, while polar and 3D plots are not implemented yet.
 
 ## [HDF5](https://github.com/JuliaIO/HDF5.jl) (HDF5-Plots)
 Write plot + data to a *single* `HDF5` file using a human-readable structure that can easily be reverse-engineered.

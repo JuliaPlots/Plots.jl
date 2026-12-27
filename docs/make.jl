@@ -1025,7 +1025,7 @@ function main(args)
         @info "deploydocs"
         repo = "JuliaPlots/Plots.jl"
         @time "deploydocs" withenv("GITHUB_REPOSITORY" => repo) do
-            for i in 1:6
+            for i in 1:6  # failsafe for spurious network failures
                 try
                     deploydocs(;
                         root = @__DIR__,
@@ -1042,7 +1042,8 @@ function main(args)
                     break
                 catch err
                     @warn err
-                    sleep(20i)
+                    println("retrying `deploydocs(...)` in $i min")
+                    sleep(60i)
                 end
             end
         end

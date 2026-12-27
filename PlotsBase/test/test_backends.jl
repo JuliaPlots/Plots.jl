@@ -20,7 +20,7 @@ end
         ext, concrete = PlotsBase.get_backend_module(pkg)
         @test ext ≡ PlotsBase.extension(Symbol(pkg, :Ext))
         @test nameof(ext) ≡ Symbol(pkg, :Ext)
-        @test concrete ≡ typeof(PlotsBase.backend_instance(Symbol(lowercase(string(pkg)))))
+        @test concrete ≡ typeof(PlotsBase.backend_instance(TEST_BACKENDS[pkg]))
     end
     # a non backend extension registers itself the same way
     @test nameof(PlotsBase.extension(:UnitfulExt)) ≡ :UnitfulExt
@@ -167,7 +167,9 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     end
     !(Sys.islinux() && is_latest("release")) && continue
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
-    PlotsBase.test_examples(be; skip, callback, disp = is_ci(), strict = true)  # `ci` display for coverage
+    with(be) do  # later tests use the default backend
+        PlotsBase.test_examples(be; skip, callback, disp = is_ci(), strict = true)  # `ci` display for coverage
+    end
     closeall()
 end
 

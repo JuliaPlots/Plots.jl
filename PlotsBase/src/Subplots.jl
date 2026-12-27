@@ -323,8 +323,8 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
             for letter in (:x, :y)
                 data = plotattributes[letter]
                 edges = if data isa RecipesPipeline.Surface  # a curvilinear grid
-                    PlotsBase.backend_name(sp.plt.backend) in (:gr, :pythonplot) ||
-                        "only the gr and pythonplot backends draw heatmaps with `x` and `y` as matrices" |>
+                    PlotsBase.backend_name(sp.plt.backend) in (:gr, :pythonplot, :typst) ||
+                        "only the gr, pythonplot and typst backends draw heatmaps with `x` and `y` as matrices" |>
                         ArgumentError |>
                         throw
                     PlotsBase.heatmap_corners(data.surf, scale(letter), size(z.surf))
