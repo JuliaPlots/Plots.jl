@@ -9,16 +9,13 @@ on:
     types: [published, released]
   pull_request:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || github.run_id }}
-  cancel-in-progress: true
+concurrency:  # on `v2` a run finishes, and only the one of the newest merge waits for it
+  group: ${{ github.workflow }}-${{ github.head_ref && github.ref || format('push-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'documentation') }}
-    concurrency:  # every merge into `v2` runs, but one after the other
-      group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
-      queue: max
     permissions:
       actions: write
       contents: write

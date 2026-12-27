@@ -182,6 +182,8 @@
   given, `Date`s, `DateTime`s, `Time`s or periods, where the formatter of their type replaced it (#4817). The
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
+- `ticks = (steady = true,)`, alone or with the numbers of ticks, keeps the tick step from jumping back and forth in most
+  animations whose limits grow, as from 10 to 5 and back around `ylims = (0, 35)` (#4136)
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 - `decimate = n` draws a large `heatmap` in at most `n` cells per side, each in the value of its block of cells farthest
   from the median of `z`, or in the value `f` gives for the block with `decimate = (n, f)`, as `(500, maximum)`, so
@@ -204,8 +206,6 @@
   of each task, where it took a permuted `bar` with `fillrange` (#4381)
 - TAB after `plot(` or `plot!(` in the REPL also lists the signatures of the recipes defined with `@recipe`, narrowed
   by the arguments already typed, where only the methods of `plot` were listed (#4433)
-- `ticks = (steady = true,)`, alone or with the numbers of ticks, keeps the tick step from jumping back and forth in most
-  animations whose limits grow, as from 10 to 5 and back around `ylims = (0, 35)` (#4136)
 - `ticks = (min = 4, max = 8, ideal = 6)`, with any of these, and `ticks = (exact = 7,)` set the number of ticks within
   the limits, as do `xticks`, `yticks`, `zticks` and `colorbar_ticks`, where only `ticks = n` asked for a number (#4632)
 - StatsPlots: `cornerplot` takes `diagonal = true` to put the histograms or densities on the diagonal, and `upper` for
@@ -327,6 +327,7 @@
   that the bars of a permuted `bar` or a `gantt` were missing or upright
 - GR backend: an inset which reaches outside the figure, as one in data coordinates beyond the limits, is left out with
   a warning, where it was drawn over the other subplots
+- PGFPlotsX backend: a `surface` takes its colors and the limits of its colorbar from `fill_z`, where it ignored it
 - The inset of `lens!` on a plot with units has no guides, as on other plots, where the units were written over the
   parent
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,

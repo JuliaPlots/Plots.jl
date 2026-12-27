@@ -297,6 +297,8 @@ function pgfx_preamble(pgfx_plot::Plot{PGFPlotsXBackend})
     return preamble
 end
 
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PGFPlotsXBackend, zsize, wsize) = wsize == zsize  # COV_EXCL_LINE
+
 function surface_to_vecs(x::AVec, y::AVec, s::Union{AMat, Surface})
     a = Array(s)
     xn = Vector{eltype(x)}(undef, length(a))
@@ -427,7 +429,8 @@ function pgfx_colorbar_limits(sp)
     if isnan(cmin) || isnan(cmax)
         zmin, zmax = Inf, -Inf
         for series in series_list(sp)
-            (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
+            z = series[PlotsBase.Colorbars._colored_by_fill_z(series) ? :fill_z : :z]
+            (hascolorbar(series) && z ≢ nothing) || continue
             for v in Iterators.map(sf, handle_surface(z))
                 isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
             end
@@ -1020,10 +1023,13 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         "opacity" => something(get_fillalpha(series), 1.0),
         "unbounded coords" => "jump",  # a NaN dropped from the mesh breaks it
     )
-    table = if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
-        # `surf` colors by the z coordinate, which has to be replaced by scaled meta data
+    sf = pgfx_colorbar_scale_func(series[:subplot])
+    by_fill_z = PlotsBase.Colorbars._colored_by_fill_z(series)
+    table = if by_fill_z || sf ≢ identity
+        # `surf` colors by the z coordinate, which has to be replaced by meta data
+        meta = by_fill_z ? surface_to_vecs(opt[:x], opt[:y], series[:fill_z])[3] : z
         push!(series_opt, "point meta" => "\\thisrow{meta}")
-        Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
+        Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, meta)])
     else
         # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
         series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")
