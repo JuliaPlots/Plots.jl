@@ -163,8 +163,8 @@ end
     @test default(:titlefontsize) == fs
 
     @test plot(1:2; color = :red)[1][1][:linecolor] == RGBA(1, 0, 0, 1)
-    @test cgrad(:viridis) isa ColorGradient
-    @test palette(:tab10) isa ColorPalette
+    @test cgrad(:viridis) isa PlotsBase.ColorGradient
+    @test palette(:tab10) isa PlotsBase.ColorPalette
     @test scatter(1:2; marker = (Shape([0, 1, 1], [0, 0, 1]), 5, stroke(2, :blue))) isa PlotsBase.Plot
     @test getattr(plot(1:2; label = "a"), :label) == "a"
     @test_nowarn redirect_stdout(() -> plotattr("linewidth"), devnull)
@@ -242,4 +242,14 @@ end
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
     @test :mm ∉ names(Plots)
+end
+
+@testset "few color names are exported (#3626)" begin
+    exported = filter(names(Plots)) do name
+        isdefined(PlotsBase.PlotUtils, name) &&
+            getfield(PlotsBase.PlotUtils, name) ≡ getfield(Plots, name) &&
+            name ∈ names(PlotsBase.PlotUtils)
+    end
+    @test sort(exported) == [Symbol("@colorant_str"), :RGB, :RGBA, :cgrad, :palette, :plot_color]
+    @test Plots.Colors.red(colorant"red") == 1
 end

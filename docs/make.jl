@@ -2,6 +2,7 @@
 import Pkg
 
 using RecipesBase, RecipesPipeline, PlotsBase, Plots
+using PlotsBase.PlotUtils
 using DemoCards, Literate, Documenter
 
 import OrderedCollections
