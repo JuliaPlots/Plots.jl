@@ -43,7 +43,7 @@ end
     @test filesize(PlotsBase.apng(anim, show_msg = false).filename) > 10_000
     # github.com/JuliaPlots/Plots.jl/issues/3764, github.com/JuliaPlots/Plots.jl/issues/3982
     @test_throws "for .mp4 use `mp4`" gif(anim, tempname() * ".mp4")
-    @test_throws "for .png use `apng`" gif(anim, tempname() * ".png")
+    @test_throws "for .png use `PlotsBase.apng`" gif(anim, tempname() * ".png")
 
     @gif for i in 1:n
         circleplot(x, y, i, line_z = 1:n, cbar = false, framestyle = :zerolines)

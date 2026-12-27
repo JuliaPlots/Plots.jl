@@ -97,7 +97,7 @@ file_extension(fn) = Base.Filesystem.splitext(fn)[2][2:end]
 
 """
     gif(animation[, filename]; fps=20, loop=0, variable_palette=false, verbose=false, show_msg=true)
-Creates an animated .gif-file from an `Animation` object. Other formats are made by `mp4`, `mov`, `webm` and `apng`.
+Creates an animated .gif-file from an `Animation` object. Other formats are made by `mp4`, `mov`, `webm` and `PlotsBase.apng`.
 
 - `fps`: frames per second
 - `loop`: how many times the animation repeats, `0` for ever and `-1` to play it once
@@ -107,7 +107,7 @@ Creates an animated .gif-file from an `Animation` object. Other formats are made
 """
 function gif(anim::Animation, fn = giffn(anim.dir); kw...)
     if (ext = lowercase(file_extension(fn))) != "gif"
-        f = get((mp4 = "mp4", mov = "mov", webm = "webm", png = "apng", apng = "apng"), Symbol(ext), nothing)
+        f = get((mp4 = "mp4", mov = "mov", webm = "webm", png = "PlotsBase.apng", apng = "PlotsBase.apng"), Symbol(ext), nothing)
         throw(ArgumentError("`gif` makes a .gif file" * (f ≡ nothing ? ", not .$ext" : ", for .$ext use `$f`")))
     end
     return build_animation(anim, fn; kw...)
