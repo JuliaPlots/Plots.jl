@@ -793,6 +793,7 @@ function main(args)
             pages,
             "Getting Started" => [
                 "Installation" => "install.md",
+                "Upgrading from 1.x" => "upgrading.md",
                 "Basics" => "basics.md",
                 "Tutorial" => "tutorial.md",
                 "Series Types" => [
