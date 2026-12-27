@@ -45,10 +45,10 @@ jobs:
             os: windows-latest
           - version: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'macOS') && 'min-minor' || 'none' }}
             os: macos-latest
-        # include:
-          # - os: ubuntu-latest
-          #   experimental: true
-          #   version: 'pre'  # upcoming julia version (`alpha`, `beta` or `rc`)
+        include: ${{ fromJSON(
+          (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'pre'))
+          && '[{"os":"ubuntu-latest", "experimental":true, "version":"pre"}]' || '[]'
+          ) }}
 
     steps:
       - uses: actions/checkout@v7
