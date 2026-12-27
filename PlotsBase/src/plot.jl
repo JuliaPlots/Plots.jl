@@ -59,6 +59,8 @@ function Base.show(io::IO, plt::Plot)
     return
 end
 
+getplot(plt::Plot) = plt
+
 # ---------------------------------------------------------
 
 """

@@ -398,6 +398,8 @@ end
     @test RecipesBase.cycle([1 2 3])[5] == 2
     @test_throws BoundsError C._getvalue([1, 2], 3)
     @test C._getvalues(0, 1:3) == [0, 0, 0]
+    cl = PlotsBase.palette([:red, :green])
+    @test C._getattr(PlotsBase.KW(:c => cl), :c, 3) == cl[1]
 end
 
 @testset "Commons turns palettes into gradients" begin
