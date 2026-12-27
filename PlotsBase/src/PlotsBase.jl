@@ -36,7 +36,7 @@ import Zlib_jll
 
 Reexport.@reexport using RecipesBase
 Reexport.@reexport using PlotThemes
-Reexport.@reexport using PlotUtils
+using PlotUtils
 
 import RecipesBase: plot, plot!, animate, is_explicit, grid
 import RecipesPipeline:
@@ -110,7 +110,13 @@ export
     OHLC,
     arrow,
     Shape,
+
+    RGB,
+    RGBA,
+    @colorant_str,
     cgrad,
+    palette,
+    plot_color,
 
     frame,
     gif,

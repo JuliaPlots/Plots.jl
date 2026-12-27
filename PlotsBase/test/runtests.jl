@@ -39,6 +39,7 @@ using VisualRegressionTests
 using RecipesPipeline
 using FilePathsBase
 using LaTeXStrings
+using Colors
 using RecipesBase
 using Preferences
 using TestImages

@@ -3,8 +3,8 @@ module Plots
 import Reexport
 Reexport.@reexport using PlotsBase
 
-# not exported, but reachable as `Plots.mm` or `Plots.Plot`
-import PlotsBase: Plot, Subplot, Series, Axis
+# not exported, but reachable as `Plots.mm`, `Plots.Plot` or `Plots.Colors`
+import PlotsBase: Plot, Subplot, Series, Axis, Colors
 
 module PlotMeasures
     import PlotsBase: mm, cm, inch, pt, px, pct, w, h, BBox, BoundingBox

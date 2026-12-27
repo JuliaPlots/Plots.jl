@@ -276,9 +276,9 @@ end
         y = rand(StableRNG(1337), 10, 100, 3) .* collect(1:2:20)
         c = palette(:default)
         e = errorline(x, y)
-        @test colordiff(c[1], e[1][1][:linecolor]) == 0.0
-        @test colordiff(c[2], e[1][2][:linecolor]) == 0.0
-        @test colordiff(c[3], e[1][3][:linecolor]) == 0.0
+        @test PlotsBase.Colors.colordiff(c[1], e[1][1][:linecolor]) == 0.0
+        @test PlotsBase.Colors.colordiff(c[2], e[1][2][:linecolor]) == 0.0
+        @test PlotsBase.Colors.colordiff(c[3], e[1][3][:linecolor]) == 0.0
     end
 
     @testset "options" begin
