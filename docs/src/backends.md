@@ -83,10 +83,13 @@ After restarting `Julia`, `using Plots` starts with `UnicodePlots`. The choice i
 
 `PlotsBase.diagnostics()` shows the selected backend, and where the choice comes from.
 
-To clear the stored choice and go back to `GR` after a restart, call it without a backend:
+To clear the stored choice and go back to `GR` after a restart, use either of these:
 
 ```julia
 PlotsBase.set_default_backend!()
+
+using Plots.PlotsBase.Preferences
+delete_preferences!(PlotsBase, "default_backend"; force = true)
 ```
 
 To wipe out all the preferences of `Plots`, remove the `[PlotsBase]` section from `LocalPreferences.toml`.
