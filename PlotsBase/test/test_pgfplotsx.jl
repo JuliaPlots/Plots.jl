@@ -917,7 +917,7 @@ with(:pgfplotsx) do
             rand(100),
             layout = @layout([a b; c]),
             group = group,
-            linetype = [:bar :scatter :steppre],
+            linetype = cycle([:bar :scatter :steppre]),
             linecolor = :match,
         )
         axis_contents = first(get_pgf_axes(pl)).contents
