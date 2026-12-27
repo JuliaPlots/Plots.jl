@@ -218,9 +218,9 @@ end
 
 function _warn_colorbar_extend(sp::Subplot)
     plt = sp.plt
-    sp.attr[:colorbar_extend] ∉ (:auto, :neither) && plt[:warn_on_unsupported] &&
-        !PlotsBase.is_attr_supported(plt.backend, :colorbar_extend) &&
+    if sp.attr[:colorbar_extend] ∉ (:auto, :neither) && plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :colorbar_extend)
         @maxlog_warn "Keyword argument colorbar_extend not supported with $(plt.backend)."
+    end
     return nothing
 end
 
