@@ -9,7 +9,7 @@ This is a guide to contributing to Plots and the surrounding ecosystem. Plots is
 - [Choosing a Project](#Choosing-a-Project): Fix bugs, add features, create recipes
 - [Key Design Principles](#Key-Design-Principles): Design goals and considerations
 - [Code Organization](#Code-Organization): Where to look when implementing new features
-- [Git-fu (or... the mechanics of contributing)](#Git-fu-(or...-the-mechanics-of-contributing)): Git (how to commit/push), Github (how to submit a PR), Testing (VisualRegressionTests, Travis)
+- [Git-fu (or... the mechanics of contributing)](#Git-fu-(or...-the-mechanics-of-contributing)): Git (how to commit/push), Github (how to submit a PR), Testing (VisualRegressionTests, GitHub Actions)
 
 When in doubt, use this handy dandy logic designed by a [legendary open source guru](https://github.com/tbreloff)...
 
@@ -21,8 +21,10 @@ When in doubt, use this handy dandy logic designed by a [legendary open source g
 [JuliaPlots](https://github.com/JuliaPlots) is the home for all things Plots. It was founded by [Tom Breloff](https://www.breloff.com), and extended through many contributions from [members](https://github.com/orgs/JuliaPlots/people) and others.  The first step in contributing will be to understand which package(s) are appropriate destinations for your code.
 
 
+Plots, PlotsBase, RecipesBase, RecipesPipeline, PlotThemes, StatsPlots and GraphRecipes are all directories of the [Plots.jl](https://github.com/JuliaPlots/Plots.jl) repository, while PlotUtils has its own.
+
 ### Plots
-This is the core package for:
+`Plots` loads `PlotsBase` and `GR`. `PlotsBase` is the core package for:
 
 - Definitions of `plot`/`plot!`
 - The [core processing pipeline](@ref pipeline)
@@ -33,13 +35,13 @@ This is the core package for:
 - Generic types: Plot, Subplot, Axis, Series, ...
 - Conveniences: `getindex`/`setindex`, `push!`/`append!`, `unzip`, `cycle`, ...
 
-This package depends on RecipesBase, PlotUtils, and PlotThemes.  When contributing new functionality/features, you should make best efforts to find a more appropriate home (StatsPlots, PlotUtils, etc) than contributing to core Plots. In general, the push has been to reduce the size and scope of Plots, when possible, and move features to other packages.
+`PlotsBase` depends on RecipesBase, RecipesPipeline, PlotUtils, and PlotThemes.  When contributing new functionality/features, you should make best efforts to find a more appropriate home (StatsPlots, PlotUtils, etc) than contributing to core Plots. In general, the push has been to reduce the size and scope of Plots, when possible, and move features to other packages.
 
 ### Backends
-Backend code (such as code linking Plots with GR) lives in the `Plots/src/backends` directory. As such, backend code should be contributed to core Plots. GR and Plotly are the only backends installed by default. All other backend code is loaded conditionally using [Requires.jl](https://github.com/JuliaPackaging/Requires.jl) in `Plots/src/init.jl`.
+Backend code (such as code linking Plots with GR) lives in the `PlotsBase/ext` directory, as package extensions which are loaded with the backend package. GR is installed with `Plots`, and the `plotly` backend is part of `PlotsBase`.
 
 ### PlotDocs
-PlotDocs is the home of this documentation. The documentation is built using [Documenter.jl](https://github.com/JuliaDocs/Documenter.jl).
+The sources of this documentation are in the `docs` directory. It is built using [Documenter.jl](https://github.com/JuliaDocs/Documenter.jl) and deployed to [PlotDocs.jl](https://github.com/JuliaPlots/PlotDocs.jl).
 
 ### RecipesBase
 Seldom updated, but essential. This is the package that you would depend on to create third-party recipes. It contains the bare minimum to define new recipes.
@@ -58,7 +60,7 @@ Visual themes (i.e. attribute defaults) such as "dark", "orange", etc.
 An extension of Plots: Statistical plotting and tabular data.  Complex histograms and densities, correlation plots, and support for DataFrames.  Anything related to stats or special handling for table-like data should live here.
 
 ### GraphRecipes
-An extension of StatsPlots: Graphs, maps, and more.
+An extension of Plots: Graphs, maps, and more.
 
 ---
 
@@ -67,13 +69,13 @@ For people new to Plots, the first step should be to read (and reread) the docum
 
 ### Beginner Project Ideas
 - **Create a new recipe**: Preferably something you care about.  Maybe you want custom overlays of heatmaps and scatters?  Maybe you have an input format that isn't currently supported?  Make a recipe for it so you can just `plot(thing)`.
-- **Fix bugs**: There are many "bugs" which are specific to one backend, or incorrectly implement features that are infrequently used.  Some ideas can be found in the [issues marked easy](https://github.com/JuliaPlots/Plots.jl/issues?q=is%3Aissue+is%3Aopen+label%3A%22easy+-+up+for+grabs%22).
+- **Fix bugs**: There are many "bugs" which are specific to one backend, or incorrectly implement features that are infrequently used.  Some ideas can be found in the [good first issues](https://github.com/JuliaPlots/Plots.jl/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 - **Add recipes to external packages**: By depending on RecipesBase, a package can define a recipe for their custom types.  Submit a PR to a package you care about that adds a recipe for that package.  For example, see [this PR to add OHLC plots for TimeSeries.jl](https://github.com/JuliaStats/TimeSeries.jl/pull/303).
 
 ### Intermediate Project Ideas
 
 - **Improve your favorite backend**: There are many missing features and other improvements that can be made to individual backends.  Most issues specific to a backend have a [special tag](https://github.com/JuliaPlots/Plots.jl/issues?q=is%3Aissue+is%3Aopen+label%3APlotly).
-- **Help with documentation**: This could come in the form of improved descriptions, additional examples, or full tutorials.  Please contribute improvements to [PlotDocs](https://github.com/JuliaPlots/PlotDocs.jl).
+- **Help with documentation**: This could come in the form of improved descriptions, additional examples, or full tutorials.  Please contribute improvements to the [`docs` directory](https://github.com/JuliaPlots/Plots.jl/tree/v2/docs).
 - **Expand StatsPlots functionality**:  qqplot, DataStreams, or anything else you can think of.
 
 ### Advanced Project Ideas
@@ -138,15 +140,16 @@ This simple example outlines a common theme when developing Plots (or really any
 ---
 
 ## Code Organization
-Generally speaking, similar functionality is kept within the same file.  Within the `src` directory, much of the files should be self explanatory (for example, you'll find animation methods/macros in the `animation.jl` file), but some could use a summary of contents:
+Generally speaking, similar functionality is kept within the same file.  Within the `PlotsBase/src` directory, much of the files should be self explanatory (for example, you'll find animation methods/macros in the `animation.jl` file), but some could use a summary of contents:
 
-- `Plots.jl`: imports, exports, shorthands, and initialization
-- `args.jl`: defaults, aliases, and attribute processing
-- `components.jl`: shapes, fonts, and other assorted goodies
+- `PlotsBase.jl`: imports and exports
+- `Commons/attrs.jl`: defaults, aliases, and attribute processing
+- `Shapes.jl`, `Fonts.jl`, `Annotations.jl`, ...: shapes, fonts, and other assorted goodies
 - `pipeline.jl`: code which builds the plots and subplots through recursive application of recipes
 - `recipes.jl`: primarily core series recipes
-- `series.jl`: core input data handling and processing
-- `utils.jl`: lots of functionality that didn't have a home... `getindex`/`setindex!` for `Plot`/`Subplot`/`Axis`/`Series`, `push!`/`append!` for adding data to a series, `cycle`/`unzip` and similar utility functions, `Segments`/`SegmentsIterator`, etc.
+- `Plots.jl`: the `Plot` type, including its `getindex`/`setindex!` and `push!`
+- `DataSeries.jl`: the `Series` type and adding data to it (core input data handling is in `RecipesPipeline/src`)
+- `utils.jl`: lots of functionality that didn't have a home, such as `Segments`
 
 These files should probably be reorganized, but until then...
 
@@ -201,8 +204,8 @@ Many people have trouble with Git.  More have trouble with Github.  I think much
 Here are some guidelines for the development workflow (Note: Even if you've made 20 PRs to Plots in the past, please read this as it may be different than past guidelines):
 
 - **Commit to a branch that belongs to you.**  Typically that means you should give your branches names that are unique to you, and that might include information on the feature you're developing.  For example, I might choose to `git checkout -b tb-fonts` when starting work on fonts.
-- **Open a PR against the development branch (can be `master` or `v2`), where `v2` is the "bleeding edge".
-- **Only merge others changes when absolutely necessary.** You should prefer to use `git rebase origin/master` instead of `git merge origin/master`.  A rebase replays your recent commits on top of the most recent `master`, avoiding complicated and messy merge commits and generally avoiding confusion.  If you follow the first rule, then you likely won't get yourself in trouble.  Rebase horror stories generally result when many people are working on the same branch.  I find [this resource](https://git-scm.com/book/en/v2/Git-Branching-Rebasing) is great for understanding the important parts of `git rebase`.
+- **Open a PR against `v2`**, the default branch (`master` holds Plots v1).
+- **Only merge others changes when absolutely necessary.** You should prefer to use `git rebase origin/v2` instead of `git merge origin/v2`.  A rebase replays your recent commits on top of the most recent `v2`, avoiding complicated and messy merge commits and generally avoiding confusion.  If you follow the first rule, then you likely won't get yourself in trouble.  Rebase horror stories generally result when many people are working on the same branch.  I find [this resource](https://git-scm.com/book/en/v2/Git-Branching-Rebasing) is great for understanding the important parts of `git rebase`.
 
 ---
 
@@ -213,12 +216,13 @@ My suggestions for a smooth development workflow:
 Navigate to the repo site (https://github.com/JuliaPlots/Plots.jl) and click the "Fork" button.  You might get a choice of which account or organization to place the fork.  I'll assume going forward that you forked to Github username `user123`.
 
 #### Set up the git remote
-Navigate to the local repo.
-Note: I'm assuming that you do development in your Julia directory, and using Mac/Linux.
+Clone the repo and navigate to it.
+Note: I'm assuming that you are using Mac/Linux.
 Adjust as needed.
 
 ```bash
-cd ~/.julia/v0.5/Plots
+git clone https://github.com/JuliaPlots/Plots.jl.git
+cd Plots.jl
 git remote add forked git@github.com:user123/Plots.jl.git
 ```
 
@@ -229,25 +233,25 @@ If you're just starting work on a new feature:
 
 ```bash
 git fetch origin
-git checkout master
-git merge --ff-only origin/master
+git checkout v2
+git merge --ff-only origin/v2
 git checkout -b user123-myfeature
 git push -u forked user123-myfeature
 ```
 
-The first three lines are meant to ensure you start from the main repo's master branch.  The `--ff-only` flag ensures you will only "fast forward" to newer commits, and avoids creating a new merge commit when you didn't mean to.  The `git checkout` line both creates a new branch (the `-b`) pointing to the current commit and makes that branch current.  The `git push` line adds this branch to your Github fork, and sets up the local branch to "track" (`-u`) the remote branch for subsequent `git push` and `git pull` calls.
+The first three lines are meant to ensure you start from the main repo's `v2` branch.  The `--ff-only` flag ensures you will only "fast forward" to newer commits, and avoids creating a new merge commit when you didn't mean to.  The `git checkout` line both creates a new branch (the `-b`) pointing to the current commit and makes that branch current.  The `git push` line adds this branch to your Github fork, and sets up the local branch to "track" (`-u`) the remote branch for subsequent `git push` and `git pull` calls.
 
 #### or... Reuse an old branch
-If you have an ongoing development branch (say, `user123-dev`) which you'd prefer to use (and which has previously been merged into master!) then you can get that up to date with:
+If you have an ongoing development branch (say, `user123-dev`) which you'd prefer to use (and which has previously been merged into `v2`!) then you can get that up to date with:
 
 ```bash
 git fetch origin
 git checkout user123-dev
-git merge --ff-only origin/master
+git merge --ff-only origin/v2
 git push forked user123-dev
 ```
 
-We update our local copy of origin, checkout the dev branch, then attempt to "fast-forward" to the current master.  If successful, we push the branch back to our forked repo.
+We update our local copy of origin, checkout the dev branch, then attempt to "fast-forward" to the current `v2`.  If successful, we push the branch back to our forked repo.
 
 #### Write code, and format
 Power up your favorite editor (maybe [Juno](https://junolab.org)?) and make some code changes to the repo.
@@ -275,26 +279,26 @@ One can also run the `pre-commit` checks manually using `pre-commit run --all-fi
 #### Submit a PR
 You're almost there!  Browse to your fork (https://github.com/user123/Plots.jl).  Most likely there will be a section just above the code that asks if you'd like to create a PR from the `user123-dev` branch.  If not, you can click the "New pull request" button.
 
-Make sure the "base" branch is JuliaPlots `master` and the "compare" branch is `user123-dev`.  Add an informative title and description, and link to relevant issues or discussions, then click "Create pull request".  You may get some questions about it, and possibly suggestions of how to fix it to be "merge-ready".  Then hopefully it gets merged... thanks for the contribution!!
+Make sure the "base" branch is JuliaPlots `v2` and the "compare" branch is `user123-dev`.  Add an informative title and description, and link to relevant issues or discussions, then click "Create pull request".  You may get some questions about it, and possibly suggestions of how to fix it to be "merge-ready".  Then hopefully it gets merged... thanks for the contribution!!
 
 #### Cleanup
-After all of this, you will likely want to go back to using `master` (or possibly using a tagged release, once your feature is tagged).  To clean up:
+After all of this, you will likely want to go back to using `v2` (or possibly using a tagged release, once your feature is tagged).  To clean up:
 
 ```bash
 git fetch origin
-git checkout master
-git merge --ff-only origin/master
+git checkout v2
+git merge --ff-only origin/v2
 git branch -d user123-dev
 ```
 
-This catches your local master branch up to the remote master branch, then deletes the dev branch.  If you want to return to tagged releases, run `Pkg.free("Plots")` from the Julia REPL.
+This catches your local `v2` branch up to the remote `v2` branch, then deletes the dev branch.  If you want to return to tagged releases, run `Pkg.free("Plots")` from the Julia REPL.
 
 ---
 
 ### Tags
 New tags should represent "stable releases"... those that you are happy to distribute to end-users.  Effort should be made to ensure tests pass before creating a new tag, and ideally new tests would be added which test your new functionality.  This is, of course, a much trickier problem for visualization libraries as compared to other software.  See the [testing section](#testing) below.
 
-Only JuliaPlots members may create a new tag.  To create a new tag, we'll create a new release on Github and use [attobot](https://github.com/attobot/attobot) to generate the PR to METADATA.  Create a new release at https://github.com/JuliaPlots/Plots.jl/releases/new (of course replacing the repo name with the package you're tagging).
+Only JuliaPlots members may release a new version.  A release is registered in the General registry by commenting `@JuliaRegistrator register subdir=Plots` on the release commit (use the directory of the package being released).  For `Plots`, [TagBot](https://github.com/JuliaRegistries/TagBot) then creates the tag and the GitHub release.
 
 The version number (vMAJOR.MINOR.PATCH) should be incremented using [semver](https://semver.org/), which generally means that breaking changes should increment the major number, backwards compatible changes should increment the minor number, and bug fixes should increment the patch number.  For "v0.x.y" versions, this requirement is relaxed.  The minor version can be incremented for breaking changes.
 
@@ -314,24 +318,25 @@ $ julia --project=RecipesBase -e 'using Pkg; Pkg.test()'
 ```
 
 #### VisualRegressionTests
-Testing in Plots is done with the help of [VisualRegressionTests](https://github.com/JuliaPlots/VisualRegressionTests.jl).  Reference images are stored in [PlotReferenceImages](https://github.com/JuliaPlots/PlotReferenceImages.jl). Sometimes the reference images need to be updated (if features change, or if the underlying backend changes).  VisualRegressionTests makes it somewhat painless to update the reference images:
+Testing in Plots is done with the help of [VisualRegressionTests](https://github.com/JuliaPlots/VisualRegressionTests.jl).  Reference images are tracked in this repository, in `assets/PlotsBase/<backend>/<PlotsBase version>`, and `PlotsBase/test/test_reference.jl` compares the `GR` examples against them.  Sometimes they need to be updated (if features change, or if the underlying backend changes).
 
-From the Julia REPL, run `Pkg.test(name="Plots")`.  This will try to plot the tests, and then compare the results to the stored reference images.  If the test output is sufficiently different than the reference output (using Tim Holy's excellent algorithm for the comparison), then a GTK window will pop up with a side-by-side comparison.  You can choose to replace the reference image, or not, depending on whether a real error was discovered.
+The `PlotsBase` tests shown above include this comparison.  When an image differs too much from its reference, a GTK window pops up with a side-by-side comparison, and you can choose whether to replace the reference image.  Setting `CI=true` disables the window and uses the larger tolerance of CI (`PLOTSBASE_IMG_TOL` sets another one).
 
-After the reference images have been updated, navigate to PlotReferenceImages and push the changes to Github:
+To replace all differing images at once, and add the missing ones, run:
 
 ```bash
-cd ~/.julia/v0.5/PlotReferenceImages
-git add Plots/*
-git commit -am "a useful message"
-git push
+cd Plots.jl/PlotsBase
+CI=true VISUAL_REGRESSION_TESTS_AUTO=true PLOTSBASE_TEST_PACKAGES=GR julia --project=. -e 'using Pkg; Pkg.test()'
 ```
 
-If there are mis-matches due to bugs, **don't update the reference image**.
+This only runs the reference image tests, and they don't fail on differences.  Look at the changed images, and commit them in the same PR as the code change.
+
+If there are mismatches due to bugs, **don't update the reference image**.
 
 #### CI
-On a `git push` the tests will be run automatically as part of our continuous integration setup.
-This runs the same tests as above, downloading and comparing to the reference images, though with a larger tolerance for differences.
-When these error, it may be due to timeouts, stale reference images, or a host of other reasons.
+GitHub Actions runs the tests on pull requests and on pushes to `v2`.
+This runs the same tests as above, comparing to the tracked reference images with a larger tolerance for differences.
+In a pull request, the jobs for the minimal Julia version on Windows and macOS need the `windows` or `macOS` label, the docs are only built with the `documentation` label, and `skip ci` skips the tests.
+When the tests error, it may be due to timeouts, stale reference images, or a host of other reasons.
 Check the logs to determine the reason.
 If the tests are broken because of a new commit, consider rolling back.
