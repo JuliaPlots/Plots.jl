@@ -8,15 +8,6 @@ import Base64
 const IJulia =
     Base.require(Base.PkgId(Base.UUID("7073ff75-c697-5162-941a-fcdaad2a7d2a"), "IJulia"))
 
-function _init_ijulia_plotting()
-    # IJulia is more stable with local file
-    PlotsBase._use_local_plotlyjs[] =
-        PlotsBase._plotly_local_file_path[] ≡ nothing ? false :
-        isfile(PlotsBase._plotly_local_file_path[])
-
-    return ENV["MPLBACKEND"] = "Agg"
-end
-
 const _ijulia_mimes = (
     txt = "text/plain",
     png = "image/png",
@@ -44,7 +35,9 @@ end
 IJulia.display_dict(plt::Plot) = _ijulia_display_dict(plt)
 
 # `inited` is `false` during precompilation
-__init__() = IJulia.inited && _init_ijulia_plotting()
+__init__() = if IJulia.inited
+    ENV["MPLBACKEND"] = "Agg"
+end
 
 # IJulia only... inline display
 function PlotsBase.inline(plt::Plot = PlotsBase.current())
