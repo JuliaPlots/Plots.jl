@@ -11,7 +11,7 @@
 
 ### Original author: Thomas Breloff (@tbreloff), maintained by the JuliaPlots members
 
-This package is a drop-in replacement for Plots.jl that contains many statistical recipes for concepts and types introduced in the JuliaStats organization.
+This package extends Plots.jl with many statistical recipes for concepts and types introduced in the JuliaStats organization.
 
 - Types:
     - DataFrames
@@ -37,8 +37,8 @@ It is thus slightly less lightweight, but has more functionality.
 Initialize:
 
 ```julia
-#]add StatsPlots # install the package if it isn't installed
-using StatsPlots # no need for `using Plots` as that is reexported here
+#]add Plots StatsPlots # install the packages if they aren't installed
+using Plots, StatsPlots # `using Plots` loads the GR backend
 gr(size=(400,300))
 ```
 
@@ -71,7 +71,7 @@ s = :b
 
 In case of ambiguity, symbols not referring to `DataFrame` columns must be escaped by `^()`:
 ```julia
-df[:red] = rand(10)
+df[!, :red] = rand(10)
 @df df plot(:a, [:b :c], colour = ^([:red :blue]))
 ```
 
@@ -240,7 +240,7 @@ Asymmetric violin or dot plots can be created using the `side` keyword (`:both` 
 
 ```julia
 singers_moscow = deepcopy(singers)
-singers_moscow[:Height] = singers_moscow[:Height] .+ 5
+singers_moscow[!, :Height] = singers_moscow[!, :Height] .+ 5
 @df singers violin(string.(:VoicePart), :Height, side=:right, linewidth=0, label="Scala")
 @df singers_moscow violin!(string.(:VoicePart), :Height, side=:left, linewidth=0, label="Moscow")
 @df singers dotplot!(string.(:VoicePart), :Height, side=:right, marker=(:black,stroke(0)), label="")

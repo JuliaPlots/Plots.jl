@@ -9,7 +9,7 @@ Draw a scatter plot of `x` and `y`, with the points of each variable projected o
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 marginalscatter(randn(1000), randn(1000))
 ```
 """

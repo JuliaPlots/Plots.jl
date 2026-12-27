@@ -155,6 +155,11 @@ function control_point(xi, xj, yi, yj, dist_from_mid)
     return (xmid + dist_from_mid * cos(theta), ymid + dist_from_mid * sin(theta))
 end
 
+# the characters of a name, which can be given with a font as `text("a", :red)` or `("a", :red)`
+name_string(name) = string(name)
+name_string(name::PlotsBase.PlotText) = string(name.str)
+name_string(name::Tuple) = name_string(first(name))
+
 # rough width of a glyph, in widths of a digit
 glyph_width(c) =
     textwidth(c) == 2 ? 1.8 :
@@ -164,7 +169,7 @@ glyph_width(c) =
 label_length(line) = max(length(line), sum(glyph_width, line; init = 0.0))
 
 function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0.096)
-    str = string(annotation[3])
+    str = name_string(annotation[3])
     position = annotation[1:2]
     # an `:auto` side is only fitted when the plot is drawn, after the recipe
     given = get(p, :size, (600, 400))

@@ -18,6 +18,6 @@ projects = ["test"]
 
 [compat]
 GR = "0.73.26"
-PlotsBase = "0.1"
+PlotsBase = "1"
 Reexport = "1"
 julia = "1.12"
