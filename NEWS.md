@@ -1329,6 +1329,10 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- Values no longer start over on their own: a vector needs one value per point or series, and a row or a matrix of
+  several columns one column per series or, for subplot and axis attributes, per subplot, where the shorter one was
+  cycled. Wrap it as `cycle(v)`, from `using Plots.PlotsBase: cycle`, to start over. A single value, a row or vector
+  of one included for rows, still goes to all, also a single text given to `annotate!` for several points (#5195)
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
   `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)

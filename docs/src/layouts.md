@@ -83,13 +83,14 @@ The `@layout` macro is the easiest way to define complex layouts, using Julia's 
 
 The symbols themselves (`a` and `b` in the example below) can be any valid identifier and don't have any special meaning:
 ```@example layouts
+using Plots.PlotsBase: cycle
 l = @layout [
     a{0.3w} [grid(3,3)
              b{0.2h}  ]
 ]
 plot(
     rand(10, 11);
-    layout = l, legend = false, seriestype = [:bar :scatter :path],
+    layout = l, legend = false, seriestype = cycle([:bar :scatter :path]),
     title = ["($i)" for j in 1:1, i in 1:11], titleloc = :right, title_font = font(8)
 )
 ```

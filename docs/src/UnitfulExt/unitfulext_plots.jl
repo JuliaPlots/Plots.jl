@@ -153,7 +153,7 @@ plot!(zeros(n), zeros(n), z, w = 5)
 # ## Groups and Subplots
 
 group = rand(map((i -> "group $(i)"), 1:4), 100)
-plot(rand(100) * u"km", layout = @layout([a b;c]), group = group, linetype = [:bar :scatter :steppre], linecolor = :match)
+plot(rand(100) * u"km", layout = @layout([a b;c]), group = group, linetype = Plots.PlotsBase.cycle([:bar :scatter :steppre]), linecolor = :match)
 
 # ## Heatmap, categorical axes, and aspect_ratio
 
