@@ -36,7 +36,7 @@ function prepare_graph_inputs(method::Symbol, inputs...; display_n = nothing)
     elseif input_type ≡ :sourcedestiny
         get_source_destiny_weight(inputs...)
     elseif input_type ≡ :adjlist
-        (get_adjacency_list(inputs...),)
+        (display_n ≡ nothing ? get_adjacency_list(inputs...) : get_adjacency_list(inputs..., display_n),)
     end
 end
 
@@ -125,14 +125,14 @@ get_adjacency_matrix(
 
 # -----------------------------------------------------
 
-get_adjacency_list(mat::AbstractMatrix) = get_adjacency_list(get_source_destiny_weight(mat))
+get_adjacency_list(mat::AbstractMatrix) = get_adjacency_list(get_source_destiny_weight(mat)...)
 
 function get_adjacency_list(
         source::AbstractVector{Int},
         destiny::AbstractVector{Int},
         weights::AbstractVector,
+        n = infer_size_from(source, destiny),
     )
-    n = infer_size_from(source, destiny)
     adjlist = [Int[] for i in 1:n]
     for (s, d) in zip(source, destiny)
         push!(adjlist[s], d)
@@ -150,24 +150,6 @@ function make_symmetric(A::AbstractMatrix)
         A[i, j] = A[j, i] = A[i, j] + A[j, i]
     end
     return A
-end
-
-function compute_laplacian(adjmat::AbstractMatrix, node_weights::AbstractVector)
-    n, m = size(adjmat)
-    @assert n == m == length(node_weights)
-
-    # scale the edge values by the product of node_weights, so that "heavier" nodes also form
-    # stronger connections
-    adjmat = adjmat .* sqrt(node_weights * node_weights')
-
-    # D is a diagonal matrix with the degrees (total weights for that node) on the diagonal
-    deg = vec(sum(adjmat; dims = 1)) - diag(adjmat)
-    D = diagm(0 => deg)
-
-    # Laplacian (L = D - adjmat)
-    L = eltype(adjmat)[i == j ? deg[i] : -adjmat[i, j] for i in 1:n, j in 1:n]
-
-    return L, D
 end
 
 import Graphs
@@ -189,7 +171,7 @@ function estimate_distance(adjmat::AbstractMatrix)
             cnt += 1
         end
     end
-    avg = cnt > 0 ? tot / cnt : 1.0
+    avg = tot > 0 ? tot / cnt : 1.0  # without edges only the zero diagonal is finite
     for (i, d) in enumerate(dists)
         if d > 1.0e10
             dists[i] = 3avg
@@ -207,7 +189,9 @@ function get_source_destiny_weight(g::Graphs.AbstractGraph)
         push!(source, Graphs.src(e))
         push!(destiny, Graphs.dst(e))
     end
-    return get_source_destiny_weight(source, destiny)
+    w = Graphs.weights(g)
+    weights = [float(w[s, d]) for (s, d) in zip(source, destiny)]
+    return get_source_destiny_weight(source, destiny, weights)
 end
 
 get_adjacency_matrix(g::Graphs.AbstractGraph) = adjacency_matrix(g)
@@ -258,10 +242,10 @@ const graph_aliases = Dict(
     graphplot(g; kwargs...)
 
 Visualize the graph `g`, where `g` represents a graph via a matrix or a
-`Graphs.graph`.
+`Graphs.graph`. The weight `w` of an edge `s -> d` of a graph is `Graphs.weights(g)[s, d]`.
 ## Keyword arguments
 ```
-dim = 2
+dim = 2  # 3 when z is given
 free_dims = nothing
 T = Float64
 curves = true
@@ -269,6 +253,7 @@ curvature_scalar = 0.05
 root = :top
 node_weights = nothing
 names = []
+fit_names = true  # size each node to fit its name, else all nodes have size `nodesize`
 fontsize = 7
 nodeshape = :hexagon
 nodesize = 0.1
@@ -300,6 +285,10 @@ edgestyle = :solid
 trim = false
 ```
 
+`edgecolor`, `edgewidth`, `edgestyle` and `edge_z` take a single value, a vector or row matrix with one value per
+edge (in the order of `Graphs.edges`, by source then destination for a matrix `g`), an `n × n` matrix whose `[s, d]`
+entry belongs to the edge `s -> d`, an `(s, d) => value` dictionary, or a function `(s, d, w) -> value`.
+
 See the [documentation](https://docs.juliaplots.org/stable/GraphRecipes/introduction/) for
 more details.
 """
@@ -307,7 +296,7 @@ more details.
 
 @recipe function f(
         g::GraphPlot;
-        dim = 2,
+        dim = nothing,
         free_dims = nothing,
         T = Float64,
         curves = true,
@@ -315,6 +304,7 @@ more details.
         root = :top,
         node_weights = nothing,
         names = [],
+        fit_names = true,
         fontsize = 7,
         nodeshape = :hexagon,
         nodesize = 0.1,
@@ -410,6 +400,7 @@ more details.
         plotattributes[:markershape] = :circle
     end
 
+    dim = something(dim, isnothing(z) ? 2 : 3)
     @assert dim in (2, 3)
     is3d = dim == 3
     adj_mat = get_adjacency_matrix(g.args...)
@@ -424,11 +415,7 @@ more details.
     end
 
     source, destiny, weights = get_source_destiny_weight(g.args...)
-    if !(eltype(source) <: Integer)
-        names = unique(sort(vcat(source, destiny)))
-        source = Int[findfirst(names, si) for si in source]
-        destiny = Int[findfirst(names, di) for di in destiny]
-    end
+    names = map(s -> isnothing(s) || ismissing(s) ? "" : s, names)
     n = infer_size_from(source, destiny)
     display_n = trim ? n : nr  # number of displayed nodes
     n_edges = length(source)
@@ -467,9 +454,13 @@ more details.
     # Since we do nodehapes manually, they only work with aspect_ratio=1.
     # TODO: rescale the nodeshapes based on the ranges of x,y,z.
     aspect_ratio --> 1
+    user_lims = haskey.(Ref(plotattributes), (:xlims, :ylims))
     if length(axis_buffer) == 1
         axis_buffer = fill(axis_buffer, dim)
     end
+
+    user_lims = haskey(plotattributes, :xlims), haskey(plotattributes, :ylims)
+    computed_layout = false
 
     # center and rescale to the widest of all dimensions
     if method ≡ :arcdiagram
@@ -477,24 +468,15 @@ more details.
         xlims --> xl
         ylims --> yl
         aspect_ratio --> :equal
-    elseif all(axis_buffer .< 0) # equal axes
-        ahw = 1.2 * 0.5 * maximum(v -> maximum(v) - minimum(v), xyz)
-        xcenter = mean(extrema(x))
-        #xlims --> (xcenter-ahw, xcenter+ahw)
-        ycenter = mean(extrema(y))
-        #ylims --> (ycenter-ahw, ycenter+ahw)
-        if is3d
-            zcenter = mean(extrema(z))
-            #zlims --> (zcenter-ahw, zcenter+ahw)
-        end
-    else
+    elseif !all(axis_buffer .< 0)  # negative buffers leave the limits alone
         xlims = ignorenan_extrema(x)
-        if method != :chorddiagram && numnothing > 0
+        computed_layout = method != :chorddiagram && numnothing > 0
+        if computed_layout
             x .-= mean(x)
-            x /= (xlims[2] - xlims[1])
+            x /= _width(xlims)
             y .-= mean(y)
             ylims = ignorenan_extrema(y)
-            y /= (ylims[2] - ylims[1])
+            y /= _width(ylims)
         end
         xlims --> extrema_plus_buffer(x, axis_buffer[1])
         ylims --> extrema_plus_buffer(y, axis_buffer[2])
@@ -502,11 +484,13 @@ more details.
             if method != :chorddiagram && numnothing > 0
                 zlims = ignorenan_extrema(z)
                 z .-= mean(z)
-                z /= (zlims[2] - zlims[1])
+                z /= _width(zlims)
             end
             zlims --> extrema_plus_buffer(z, axis_buffer[3])
         end
     end
+    # boxes follow the limits of a computed layout only, `nodesize` is relative to positions which were given
+    box_attributes = computed_layout ? plotattributes : filter(!in((:xlims, :ylims)) ∘ first, plotattributes)
     xyz = is3d ? (x, y, z) : (x, y)
     # Get the coordinates for the edges of the nodes.
     node_vec_vec_xy = []
@@ -522,14 +506,14 @@ more details.
             node_weight =
                 isnothing(node_weights) ? 1 :
                 (10 + 100node_weights[i] / sum(node_weights)) / 50
-            xextent, yextent = if isempty(names)
+            xextent, yextent = if isempty(names) || !fit_names
                 [
                     x[i] .+ [-0.5nodesize * node_weight, 0.5nodesize * node_weight],
                     y[i] .+ [-0.5nodesize * node_weight, 0.5nodesize * node_weight],
                 ]
             else
                 annotation_extent(
-                    plotattributes,
+                    box_attributes,
                     (
                         x[i],
                         y[i],
@@ -580,7 +564,7 @@ more details.
                 push!(node_vec_vec_xy, nodeshape[node_number](x[i], y[i], nodewidth))
             else
                 error(
-                    "Unknown nodeshape: $(nodeshape[node_number]). Choose from :circle, ellipse, :hexagon, :rect or :rectangle or or a custom shape. Custom shapes can be passed as a function customshape such that customshape(x, y, nodeheight, nodewidth) -> nodeperimeter/ customshape(x, y, nodescale) -> nodeperimeter. nodeperimeter must be an array of 2-tuples, where each tuple is a corner of your custom shape, centered at (x, y) and with height nodeheight, width nodewidth or only a nodescale for symmetrically scaling shapes.",
+                    "Unknown nodeshape: $(nodeshape[node_number]). Choose from :circle, ellipse, :hexagon, :rect or :rectangle or a custom shape. Custom shapes can be passed as a function customshape such that customshape(x, y, nodewidth, nodeheight) -> nodeperimeter/ customshape(x, y, nodescale) -> nodeperimeter. nodeperimeter must be an array of 2-tuples, where each tuple is a corner of your custom shape, centered at (x, y) and with height nodeheight, width nodewidth or only a nodescale for symmetrically scaling shapes.",
                 )
             end
         end
@@ -610,7 +594,7 @@ more details.
     segment_colors = get(plotattributes, :linecolor, nothing)
     edge_label_array = Vector{Tuple}()
     edge_label_box_vertices_array = Vector{Array}()
-    if !isa(edgelabel, Dict) && !isnothing(edgelabel)
+    if !isa(edgelabel, AbstractDict) && !isnothing(edgelabel)
         tmp = Dict()
         if length(size(edgelabel)) < 2
             matrix_size = round(Int, sqrt(length(edgelabel)))
@@ -626,8 +610,8 @@ more details.
     # If the edgelabel dictionary is full of length two tuples, then make all of the
     # tuples length three with last element 1. (i.e. a multigraph that has no extra
     # edges).
-    if edgelabel isa Dict
-        edgelabel = convert(Dict{Any, Any}, edgelabel)
+    if edgelabel isa AbstractDict
+        edgelabel = Dict{Any, Any}(edgelabel)
         for key in keys(edgelabel)
             if length(key) == 2
                 edgelabel[(key..., 1)] = edgelabel[key]
@@ -643,6 +627,7 @@ more details.
     end
 
     edges_list = (T[], T[], T[], T[])
+    edge_npoints = Int[]
     # TODO do a proper job of calculating nsegments.
     nsegments = if curves && (method in (:tree, :buchheim))
         4
@@ -655,6 +640,8 @@ more details.
     else
         2
     end
+    # two points would leave nothing of a self edge
+    nloop = curves || method in (:tree, :buchheim, :arcdiagram, :chorddiagram) ? nsegments : 50
 
     for (edge_num, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         edge_has_been_seen[(si, di)] += 1
@@ -685,7 +672,9 @@ more details.
                     nearest_intersection(xpt, ypt, x[di], y[di], node_perimeter_info[di])
             end
         end
-        if curves
+        if si == di && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram)
+            # drawn as a loop below
+        elseif curves
             if method in (:tree, :buchheim)
                 # for trees, shorten should be on one axis only
                 # dist = sqrt((x[di]-x[si])^2 + (y[di]-y[si])^2) * shorten
@@ -706,6 +695,18 @@ more details.
                 append!(xseg, xpts)
                 append!(yseg, ypts)
                 append!(l_wg, [wi for i in 1:length(xpts)])
+                key = (si, di, edge_has_been_seen[(si, di)])
+                if !isnothing(edgelabel) && haskey(edgelabel, key)
+                    q = ((xsi + xdi) / 2, (ysi + ydi) / 2)
+                    push!(edge_label_array, (q..., string(edgelabel[key]), fontsize))
+                    push!(
+                        edge_label_box_vertices_array,
+                        annotation_extent(
+                            box_attributes,
+                            (q..., edgelabel[key], 0.05fontsize),
+                        ),
+                    )
+                end
             elseif method ≡ :arcdiagram
                 r = (xdi - xsi) / 2
                 x₀ = (xdi + xsi) / 2
@@ -766,7 +767,7 @@ more details.
                         )
                         edge_label_box_vertices = (
                             annotation_extent(
-                                plotattributes,
+                                box_attributes,
                                 (
                                     q[1],
                                     q[2],
@@ -793,7 +794,8 @@ more details.
             push!(xseg, xsi, xdi)
             push!(yseg, ysi, ydi)
             is3d && push!(zseg, z[si], z[di])
-            if !isnothing(edgelabel) &&
+            if si != di &&
+                    !isnothing(edgelabel) &&
                     haskey(edgelabel, (si, di, edge_has_been_seen[(si, di)]))
                 q = [(xsi + xdi) / 2, (ysi + ydi) / 2]
 
@@ -808,7 +810,7 @@ more details.
                     )
                     edge_label_box_vertices = (
                         annotation_extent(
-                            plotattributes,
+                            box_attributes,
                             (
                                 q[1],
                                 q[2],
@@ -863,7 +865,7 @@ more details.
                 t = range(0, stop = 1, length = 5)
                 A = hcat(xpts, ypts)
                 itp = scale(interpolate(A, BSpline(Cubic(Natural(OnGrid())))), t, 1:2)
-                tfine = range(0, stop = 1, length = nsegments)
+                tfine = range(0, stop = 1, length = nloop)
                 xpts, ypts = [itp(t, 1) for t in tfine], [itp(t, 2) for t in tfine]
             else
                 _, _, start_point1, start_point2 = nearest_intersection(
@@ -905,7 +907,7 @@ more details.
                 t = range(0, stop = 1, length = 5)
                 A = hcat(xpts, ypts)
                 itp = scale(interpolate(A, BSpline(Cubic(Natural(OnGrid())))), t, 1:2)
-                tfine = range(0, stop = 1, length = nsegments)
+                tfine = range(0, stop = 1, length = nloop)
                 xpts, ypts = [itp(t, 1) for t in tfine], [itp(t, 2) for t in tfine]
             end
             append!(xseg, xpts)
@@ -926,7 +928,7 @@ more details.
                     ),
                 )
                 edge_label_box_vertices = annotation_extent(
-                    plotattributes,
+                    box_attributes,
                     (q..., edgelabel[(si, di, edge_has_been_seen[(si, di)])], 0.05fontsize),
                 )
                 if !any(isnan.(q))
@@ -936,33 +938,44 @@ more details.
         end
         append!(edges_list[1], xseg[.!isnan.(xseg)])
         append!(edges_list[2], yseg[.!isnan.(yseg)])
+        (npoints = count(!isnan, xseg)) > 0 && push!(edge_npoints, npoints)
         is3d && append!(edges_list[3], zseg[.!isnan.(zseg)])
         append!(edges_list[4], l_wg[.!isnan.(l_wg)])
     end
 
+    # several edges between two nodes, and self edges, can reach further than the limits set from the nodes
+    if (curves || any(source .== destiny)) && !is3d && method ∉ (:tree, :buchheim, :arcdiagram, :chorddiagram) &&
+            !all(axis_buffer .< 0)
+        for (key, v, user) in zip((:xlims, :ylims), edges_list, user_lims)
+            (user || isempty(v)) && continue
+            lo, hi = plotattributes[key]
+            vmin, vmax = ignorenan_extrema(v)
+            pad = 0.05 * (hi - lo)
+            plotattributes[key] = (vmin < lo ? vmin - pad : lo, vmax > hi ? vmax + pad : hi)
+        end
+    end
+
     if is3d
+        npts = curves ? 3 : 2
         edges_list = (
-            reshape(edges_list[1], 3, round(Int, length(edges_list[1]) / 3)),
-            reshape(edges_list[2], 3, round(Int, length(edges_list[2]) / 3)),
-            reshape(edges_list[3], 3, round(Int, length(edges_list[3]) / 3)),
+            reshape(edges_list[1], npts, length(edges_list[1]) ÷ npts),
+            reshape(edges_list[2], npts, length(edges_list[2]) ÷ npts),
+            reshape(edges_list[3], npts, length(edges_list[3]) ÷ npts),
         )
     else
-        edges_list = (
-            reshape(
-                edges_list[1],
-                nsegments,
-                round(Int, length(edges_list[1]) / nsegments),
-            ),
-            reshape(
-                edges_list[2],
-                nsegments,
-                round(Int, length(edges_list[2]) / nsegments),
-            ),
-        )
-        edges_list = (
-            [edges_list[1][:, j] for j in 1:size(edges_list[1], 2)],
-            [edges_list[2][:, j] for j in 1:size(edges_list[2], 2)],
-        )
+        # an edge has the points of its curve, which are more for one looping back in a tree
+        stops = cumsum(edge_npoints)
+        edges_list = map(v -> [v[(stop - len + 1):stop] for (stop, len) in zip(stops, edge_npoints)], edges_list[1:2])
+    end
+
+    # widen the limits set above where they would cut a named node, a chord diagram draws none
+    for (d, key) in enumerate((:xlims, :ylims))
+        (user_lims[d] || !haskey(plotattributes, key)) && continue
+        (isempty(names) || isempty(node_vec_vec_xy) || method ≡ :chorddiagram) && continue
+        lo, hi = plotattributes[key]
+        a, b = ignorenan_extrema([point[d] for node in node_vec_vec_xy for point in node])
+        pad = 0.01 * (hi - lo)
+        plotattributes[key] = (a < lo ? a - pad : lo, b > hi ? b + pad : hi)
     end
 
     @series begin
@@ -973,9 +986,7 @@ more details.
         else
             if is3d
                 # TODO make curves work
-                if curves
-                    :curves
-                end
+                curves ? :curves : :path
             else
                 :path
             end
@@ -1132,28 +1143,28 @@ more details.
                 colorbar_entry --> false
                 markersize := 0
                 markeralpha := 0
-                markerstrokesize := 0
+                markerstrokewidth := 0
                 isnothing(edgelabel) || (annotations --> edge_label_array)
             else
                 seriestype := :scatter
                 append!(
                     edge_label_array, (
-                            x[i],
-                            y[i],
-                            names[
-                                ifelse(
-                                    i % length(names) == 0,
-                                    length(names),
-                                    i % length(names),
-                                ),
-                            ],
-                            fontsize,
-                        ) for i in eachindex(x)
+                        x[i],
+                        y[i],
+                        names[
+                            ifelse(
+                                i % length(names) == 0,
+                                length(names),
+                                i % length(names),
+                            ),
+                        ],
+                        fontsize,
+                    ) for i in eachindex(x)
                 )
                 colorbar_entry --> false
                 markersize := 0
                 markeralpha := 0
-                markerstrokesize := 0
+                markerstrokewidth := 0
                 annotations --> edge_label_array
             end
         end
@@ -1161,4 +1172,4 @@ more details.
     xyz
 end
 
-@recipe f(g::AbstractGraph) = GraphPlot(get_source_destiny_weight(get_adjacency_list(g)))
+@recipe f(g::AbstractGraph) = GraphPlot((g,))

@@ -5,6 +5,7 @@ version = "1.0.0"
 [deps]
 AbstractFFTs = "621f4979-c628-5d54-868e-fcf4e3e8185c"
 Clustering = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 Interpolations = "a98d9a8b-a2ab-59e6-89dd-64a1c18fca59"
 KernelDensity = "5ab0869b-81aa-558d-bb23-cbf5423bbe9b"
@@ -22,6 +23,9 @@ PlotsBase = {path = "../PlotsBase"}
 RecipesBase = {path = "../RecipesBase"}
 RecipesPipeline = {path = "../RecipesPipeline"}
 
+[workspace]
+projects = ["test"]
+
 [weakdeps]
 Interact = "c601a237-2ae4-5e1e-952c-7a85b0c7eef1"
 
@@ -31,14 +35,16 @@ InteractExt = "Interact"
 [compat]
 AbstractFFTs = "1"
 Clustering = "0.15"
+Dates = "1"
 Distributions = "0.25"
 Interact = "0.10"
 Interpolations = "0.15 - 0.16"
 KernelDensity = "0.6"
 MultivariateStats = "0.10"
 NaNMath = "1"
+PlotsBase = "0.1"
 RecipesBase = "1"
 RecipesPipeline = "1"
 Reexport = "1"
 StatsBase = "0.34"
-julia = "1.10"
+julia = "1.12"

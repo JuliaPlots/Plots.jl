@@ -266,11 +266,11 @@ const _examples = PlotExample[
             closepct = rand(n)
             y = OHLC[
                 (
-                        openpct[i] * hgt[i] + bot[i],
-                        bot[i] + hgt[i],
-                        bot[i],
-                        closepct[i] * hgt[i] + bot[i],
-                    ) for i in 1:n
+                    openpct[i] * hgt[i] + bot[i],
+                    bot[i] + hgt[i],
+                    bot[i],
+                    closepct[i] * hgt[i] + bot[i],
+                ) for i in 1:n
             ]
             ohlc(y)
         end,
@@ -600,7 +600,7 @@ const _examples = PlotExample[
         "Ribbons",
         """
         Ribbons can be added to lines via the `ribbon` keyword;
-        you can pass a tuple of arrays (upper and lower bounds),
+        you can pass a tuple of arrays (lower and upper bounds, in this order),
         a single Array (for symmetric ribbons), a Function, or a number.
         """,
         quote
@@ -676,10 +676,10 @@ const _examples = PlotExample[
         "Setting defaults and font arguments",
         quote
             default(
-                titlefont = (20, "times"),
+                title_font = (20, "times"),
                 legendfontsize = 18,
-                guidefont = (18, :darkgreen),
-                tickfont = (12, :orange),
+                guide_font = (18, :darkgreen),
+                tick_font = (12, :orange),
                 guide = "x",
                 framestyle = :zerolines,
                 yminorgrid = true,
@@ -933,8 +933,8 @@ const _examples = PlotExample[
                 layout = 4,
                 xguide = "x guide",
                 yguide = "y guide",
-                xguidefonthalign = [:left :right :right :left],
-                yguidefontvalign = [:top :bottom :bottom :top],
+                xguide_font_halign = [:left :right :right :left],
+                yguide_font_valign = [:top :bottom :bottom :top],
                 xguideposition = :top,
                 yguideposition = [:right :left :right :left],
                 ymirror = [false true true false],
@@ -1051,7 +1051,7 @@ const _examples = PlotExample[
         "Annotations at discrete locations",
         quote
             x, y = ["a", "b", "c"], [1, 5, 15]
-            p = scatter(["a", "b"], ["q", "r"], ms = 8, legend = false, tickfontsize = 20)
+            p = scatter(["a", "b"], ["q", "r"], ms = 8, legend = false, tick_font_size = 20)
             annotate!(
                 ["a", "b"],
                 ["r", "q"],
@@ -1162,7 +1162,6 @@ const _examples = PlotExample[
                 sin.(x);
                 xaxis = "common X label",
                 yaxis = "Y label 1",
-                color = :red,
                 title = "twinx",
                 kw...,
             )
@@ -1173,7 +1172,6 @@ const _examples = PlotExample[
                 cos.(x);
                 xaxis = "X label 1",
                 yaxis = "common Y label",
-                color = :red,
                 title = "twiny",
                 kw...,
             )
@@ -1209,8 +1207,7 @@ const _examples = PlotExample[
                 ),
                 legs,
             )
-            w, h = PlotsBase._plot_defaults[:size]
-            with(scalefonts = 0.5, size = (2w, 2h)) do
+            with(scalefonts = 0.5, size = (1200, 800)) do
                 plot(leg_plots()..., leg_plots(legend_column = -1)...; layout = (6, 3))
             end
         end,
@@ -1242,8 +1239,7 @@ const _examples = PlotExample[
                 ),
                 legs,
             )
-            w, h = PlotsBase._plot_defaults[:size]
-            with(scalefonts = 0.5, size = (2w, 2h)) do
+            with(scalefonts = 0.5, size = (1200, 800)) do
                 plot(leg_plots()..., leg_plots(legend_column = -1)...; layout = (6, 3))
             end
         end,
@@ -1259,28 +1255,90 @@ const _examples = PlotExample[
             )
         ),
     ),
+    PlotExample( # 67
+        "Heatmap colorbar ticks",
+        :(using PlotsBase.Commons),
+        quote
+            plot(
+                heatmap(
+                    rand(10, 10);
+                    colorbar_ticks = [0.2, 0.5, 0.8],
+                    colorbar_tick_font_size = 10,
+                    right_margin = 8mm,
+                    title = "ticks",
+                ),
+                heatmap(
+                    rand(10, 10);
+                    colorbar_ticks = ([0.2, 0.5, 0.8], ["low", "mid", "high"]),
+                    colorbar_tick_font_size = 10,
+                    right_margin = 14mm,
+                    title = "labels",
+                ),
+                layout = (1, 2),
+                size = (900, 500),
+            )
+        end,
+    ),
+    PlotExample( # 68
+        "Colorbar styling",
+        "The frame drawn around a colorbar is styled with `colorbar_border_color` and `colorbar_border_width`, its tick marks with `colorbar_tick_color` and `colorbar_tick_line_width`, and its size with `colorbar_width` and `colorbar_height`, both given as a fraction of the plot area. Setting only a color is enough to request the styled element, and each attribute defaults to `:auto`, which keeps the backend default.",
+        quote
+            cbar_heatmap(; kw...) = heatmap(rand(10, 10); ticks = :none, kw...)
+            plot(
+                cbar_heatmap(title = "border color", colorbar_border_color = :red),
+                cbar_heatmap(title = "border width", colorbar_border_width = 3),
+                cbar_heatmap(title = "tick color", colorbar_tick_color = :red),
+                cbar_heatmap(title = "tick width", colorbar_tick_line_width = 3),
+                cbar_heatmap(title = "bar width", colorbar_width = 0.2),
+                cbar_heatmap(title = "bar height", colorbar_height = 0.5),
+                layout = (2, 3),
+                size = (1_200, 700),
+            )
+        end,
+    ),
+    PlotExample( # 69
+        "Legend columns",
+        "`legend_column` sets the number of columns in the legend, which are filled row by row. `-1` puts every entry in one row.",
+        quote
+            plot(
+                (
+                    plot(
+                        rand(5, 5);
+                        label = ["a" "b" "c" "d" "e"],
+                        legend_column = c,
+                        title = "legend_column = $c",
+                    ) for c in (1, 2, 3, -1)
+                )...;
+                layout = 4,
+                size = (1_000, 700),
+            )
+        end,
+    ),
+    PlotExample( # 70
+        "3D histogram",
+        "`histogram3d` draws a two-dimensional histogram as boxes standing on the x-y plane, colored by their height when `color` is a gradient.",
+        quote
+            histogram3d(randn(10_000), randn(10_000), bins = 15, color = :viridis)
+        end,
+    ),
 ]
 
 # Some constants for PlotDocs and PlotReferenceImages
 _animation_examples = [02, 31]
 _backend_skips = Dict(
     :none => Int[],
-    :hdf5 => Int[47],
+    :hdf5 => Int[47, 70],
     :pythonplot => Int[],
     :gr => Int[],
     :plotlyjs => [
         21,
-        24,
         49,
         50,
-        51,
         55,
         56,
         62,
-        63,  # twin axes unsupported
         64,  # legend pos unsupported
         65,  # legend pos unsupported
-        66,  # bar: vector-valued `color` unsupported
     ],
     :pgfplotsx => [
         06,  # images
@@ -1290,6 +1348,7 @@ _backend_skips = Dict(
         51,  # image with custom axes
         56,  # custom bar plot
         62,  # fillstyle unsupported
+        70,  # mesh3d with polygons other than triangles
     ],
     :unicodeplots => [
         05,  # limits issue
@@ -1378,13 +1437,16 @@ function test_examples(
     # prevent leaking variables (esp. functions) directly into Plots namespace
     Base.eval(
         m, quote
-            using Random
-            using PlotsBase
+            # COV_EXCL_START
+            # bound here, since they may not be in the environment of the user
+            const Random, PlotsBase = $Random, $PlotsBase
+            using .Random, .PlotsBase
             PlotsBase.Commons.debug!($debug)
             backend($(QuoteNode(pkgname)))
             rng = $rng
             rng ≡ nothing || Random.seed!(rng, PlotsBase.SEED)
             theme(:default)
+            # COV_EXCL_STOP
         end
     )
     (imp = _examples[i].imports) ≡ nothing || Base.eval(m, imp)

@@ -1,3 +1,18 @@
+"""
+    marginalscatter(x, y; kw...)
+    marginalscatter!(x, y; kw...)
+
+Draw a scatter plot of `x` and `y`, with the points of each variable projected onto the top and right edges. Non-finite points are dropped.
+
+# Keyword arguments
+- `density = false`: draw the marginals as kernel density estimates instead of scatters
+
+# Example
+```julia
+using StatsPlots
+marginalscatter(randn(1000), randn(1000))
+```
+"""
 @shorthands marginalscatter
 
 @recipe function f(::Type{Val{:marginalscatter}}, plt::AbstractPlot; density = false)
@@ -26,6 +41,10 @@
     # main scatter2d
     @series begin
         seriestype := :scatter
+        if density  # these are for the edges, and here they would warn as unused
+            delete!(plotattributes, :bandwidth)
+            delete!(plotattributes, :kernel)
+        end
         right_margin --> 0mm
         top_margin --> 0mm
         subplot := 2
@@ -34,6 +53,7 @@
     end
 
     # these are common to both marginal scatter
+    aspect_ratio := :auto
     ticks := nothing
     xguide := ""
     yguide := ""
@@ -41,32 +61,45 @@
     linecolor --> PlotsBase.fg_color(plotattributes)
 
     if density
+        # the density of each sample, as in `marginalhist`
         trim := true
         seriestype := :density
+        @series begin
+            subplot := 1
+            bottom_margin --> 0mm
+            y := x
+            xlims --> xlims
+            ylims := :auto  # limits given for `y` are not for the density
+        end
+        @series begin
+            permute := (:x, :y)
+            subplot := 3
+            left_margin --> 0mm
+            y := y
+            ylims --> ylims
+            xlims := :auto
+        end
     else
         seriestype := :scatter
-    end
-
-    # upper scatter
-    @series begin
-        subplot := 1
-        bottom_margin --> 0mm
-        showaxis := :x
-        x := x
-        y := ones(y |> size)
-        xlims --> xlims
-        ylims --> (0.95, 1.05)
-    end
-
-    # right scatter
-    @series begin
-        orientation := :h
-        showaxis := :y
-        subplot := 3
-        left_margin --> 0mm
-        # bins := edges2
-        y := y
-        x := ones(x |> size)
+        # upper scatter
+        @series begin
+            subplot := 1
+            bottom_margin --> 0mm
+            showaxis := :x
+            x := x
+            y := ones(y |> size)
+            xlims --> xlims
+            ylims := (0.95, 1.05)
+        end
+        # right scatter
+        @series begin
+            showaxis := :y
+            subplot := 3
+            left_margin --> 0mm
+            y := y
+            x := ones(x |> size)
+            xlims := :auto
+        end
     end
 end
 

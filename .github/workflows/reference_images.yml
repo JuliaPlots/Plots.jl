@@ -11,18 +11,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: "JuliaPlots/PlotReferenceImages.jl"
           token: ${{ secrets.PLOTS_REFIMAGES_TOKEN }}
           path: PlotReferenceImages
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: Plots
       - uses: julia-actions/setup-julia@latest
         with:
           version: 1
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Run Plots tests
         env:
           PLOTSBASE_TEST_PACKAGES: GR
@@ -30,7 +30,7 @@ jobs:
         shell: julia --color=yes --project=Plots {0}
         run: |
           using Pkg
-          Pkg.test("PlotsBase")
+          Pkg.test("Plots")
       - name: Diagnostics
         run: |
           ls
@@ -39,7 +39,7 @@ jobs:
           ls
           git status
       - name: Create pull request
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           title: "Update Plot reference images from branch ${{ github.ref_name}} by the action ${{ github.action }}"
           body: "Review changes thoroughly and only merge when no unwanted changes are present."

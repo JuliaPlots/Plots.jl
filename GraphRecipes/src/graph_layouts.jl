@@ -1,5 +1,5 @@
 # -----------------------------------------------------
-infer_size_from(args...) = maximum(maximum.(args))
+infer_size_from(args...) = maximum(Iterators.flatten(args); init = 0)  # 0 without edges
 
 # see: http://www.research.att.com/export/sites/att_labs/groups/infovis/res/legacy_papers/DBLP-journals-camwa-Koren05.pdf
 # also: http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.3.2055&rep=rep1&type=pdf
@@ -15,13 +15,14 @@ end
 
 function spectral_graph(
         adjmat::AbstractMatrix;
+        dim = 2,
         node_weights::AbstractVector = ones(size(adjmat, 1)),
         kw...,
     )
     positions =
-        NetworkLayout.spectral(adjmat; nodeweights = convert(Vector{Float64}, node_weights))
+        NetworkLayout.spectral(adjmat; dim, nodeweights = convert(Vector{Float64}, node_weights))
 
-    return points(3, positions)
+    return points(dim, positions)
 end
 
 spectral_graph(
@@ -190,7 +191,7 @@ norm_ij(X, i, j) = sqrt(sum(Float64[(v[i] - v[j])^2 for v in X]))
 stress(X, dist, w, i, j) = w[i, j] * (norm_ij(X, i, j) - dist[i, j])^2
 function stress(X, dist, w)
     tot = 0.0
-    for i in 1:size(X, 1), j in 1:(i - 1)
+    for i in eachindex(first(X)), j in 1:(i - 1)  # every pair of nodes, `X` holds one vector per axis
         tot += stress(X, dist, w, i, j)
     end
     return tot
@@ -210,8 +211,9 @@ function by_axis_local_stress_graph(
         maxiter = 1000,
         kw...,
     )
-    adjmat = make_symmetric(adjmat)
     n = length(node_weights)
+    n < 2 && return dim == 2 ? (x, y, nothing) : (x, y, z)  # nothing to place a node against
+    adjmat = make_symmetric(adjmat)
 
     # graph-theoretical distance between node i and j (i.e. shortest path distance)
     # TODO: calculate a real distance
@@ -271,7 +273,8 @@ function buchheim_graph(
         dim = 2,
         kw...,
     )
-    # @show adjlist typeof(adjlist)
+    # NetworkLayout.buchheim fails on a single node
+    length(adjlist) == 1 && return points(dim, [(0.0, 0.0, 0.0)])
     positions =
         NetworkLayout.buchheim(adjlist; nodesize = convert(Vector{Float64}, node_weights))
     return points(dim, positions)
@@ -306,39 +309,21 @@ function tree_graph(
         layers = compute_tree_layers(source, destiny, n)
     end
 
-    # reverse direction?
-    if root in (:top, :right)
-        layers = -layers
-    end
+    # laid out from the top, `graphplot` turns it after `root`
+    layers = -layers
 
     # add noise
     add_noise && (layers += 0.6rand(rng_from_rng_or_seed(rng, nothing), size(layers)...))
 
     # TODO: normalize layers somehow so it's in line with distances
     layers .*= layers_scalar
-    if dim == 2
-        if root in (:top, :bottom)
-            extrakw[:y] = layers
-            extrakw[:free_dims] = if isnothing(positions)
-                [1]
-            else
-                extrakw[:x] = positions
-                Int[]
-            end
-        elseif root in (:left, :right)
-            extrakw[:x] = layers
-            # extrakw[:free_dims] = [2]
-            extrakw[:free_dims] = if isnothing(positions)
-                [2]
-            else
-                extrakw[:y] = positions
-                Int[]
-            end
-        else
-            error("unknown root: $root")
-        end
+    dim == 2 || error("3d not supported")
+    extrakw[:y] = layers
+    extrakw[:free_dims] = if isnothing(positions)
+        [1]
     else
-        error("3d not supported")
+        extrakw[:x] = positions
+        Int[]
     end
 
     # now that we've fixed one dimension, let the stress algo solve for the other(s)

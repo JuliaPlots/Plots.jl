@@ -1,5 +1,11 @@
+using Scratch: @get_scratch!
 using REPL
-import Base64
+
+# use a fixed version of Plotly instead of the latest one for stable dependency
+# see github.com/JuliaPlots/Plots.jl/pull/2779
+const _plotly_version = v"2.35.2"  # must match https://github.com/JuliaPlots/PlotlyJS.jl/blob/master/deps/plotly_cdn_version.jl
+const _plotly_cdn_url = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@$_plotly_version/plotly.min.js"
+const _plotly_local_file_path = Ref{Union{Nothing, String}}(nothing)
 
 _plots_defaults() =
 if isdefined(Main, :PLOTSBASE_DEFAULTS)
@@ -13,8 +19,18 @@ function _plots_theme_defaults()
     return theme(pop!(user_defaults, :theme, :default); user_defaults...)
 end
 
+function _plots_plotly_defaults()
+    if Base.get_bool_env("PLOTSBASE_HOST_DEPENDENCY_LOCAL", false)
+        fn = joinpath(@get_scratch!("plotly"), "plotly-$_plotly_version.min.js")
+        isfile(fn) || Downloads.download(_plotly_cdn_url, fn)
+        _plotly_local_file_path[] = fn
+    end
+    return
+end
+
 function __init__()
     _plots_theme_defaults()
+    _plots_plotly_defaults()
 
     insert!(
         Base.Multimedia.displays,
@@ -25,17 +41,18 @@ function __init__()
         PlotsDisplay(),
     )
 
-    i ->
-    begin
-        while PlotsDisplay() in Base.Multimedia.displays
-            popdisplay(PlotsDisplay())
-        end
-        insert!(
-            Base.Multimedia.displays,
-            findlast(x -> x isa REPL.REPLDisplay, Base.Multimedia.displays) + 1,
-            PlotsDisplay(),
-        )
-    end |> atreplinit
+    atreplinit(
+        i -> begin
+            while PlotsDisplay() in Base.Multimedia.displays
+                popdisplay(PlotsDisplay())
+            end
+            insert!(
+                Base.Multimedia.displays,
+                findlast(x -> x isa REPL.REPLDisplay, Base.Multimedia.displays) + 1,
+                PlotsDisplay(),
+            )
+        end,
+    )
 
     return nothing
 end
@@ -47,11 +64,11 @@ end
 const DEFAULT_BACKEND =
     lowercase(Preferences.load_preference(PlotsBase, "default_backend", "gr"))
 
-function default_backend()
-    # environment variable preempts the `Preferences` based mechanism
-    name = get(ENV, "PLOTSBASE_DEFAULT_BACKEND", DEFAULT_BACKEND) |> lowercase |> Symbol
-    return backend(name)
-end
+# environment variable preempts the `Preferences` based mechanism
+default_backend_name() =
+    get(ENV, "PLOTSBASE_DEFAULT_BACKEND", DEFAULT_BACKEND) |> lowercase |> Symbol
+
+default_backend() = backend(default_backend_name())
 
 function set_default_backend!(
         backend::Union{Nothing, AbstractString, Symbol} = nothing;
@@ -96,11 +113,13 @@ function diagnostics(io::IO = stdout)
     return nothing
 end
 
+# COV_EXCL_START
 macro precompile_backend(backend_package)
     abstract_backend = Symbol(backend_package, :Backend)
     return quote
         PrecompileTools.@setup_workload begin
             using PlotsBase  # for extensions
+            using Base.CoreLogging: NullLogger, current_logger, with_logger
             backend($abstract_backend())
             __init__()  # call extension module init !!
             @debug PlotsBase.backend_package_name()
@@ -131,10 +150,17 @@ macro precompile_backend(backend_package)
                             pl = current()
                             show(devnull, pl)
                             if backend_name() ≡ :plotlyjs
-                                return  # FIXME: precompilation hang
+                                show(PipeBuffer(), MIME"text/html"(), pl)
+                                show(PipeBuffer(), MIME"application/vnd.plotly.v1+json"(), pl)
+                                plotlyjs_syncplot(pl)
+                                return  # image export starts a Kaleido process, which hangs precompilation
                             end
                             if backend_name() ≡ :pgfplotsx
-                                return  # FIXME: `Colors` extension issue for PFPlotsX
+                                # not loaded automatically while precompiling this extension
+                                pgfx = Base.UUID("8314cec4-20b6-5062-9cdb-752b83310925")
+                                Base.require(Base.PkgId(Base.uuid5(pgfx, "ColorsExt"), "ColorsExt"))
+                                show(PipeBuffer(), MIME"application/x-tex"(), pl)
+                                return
                             end
                             if backend_name() ≡ :unicodeplots
                                 savefig(pl, "$fn.txt")
@@ -155,13 +181,19 @@ macro precompile_backend(backend_package)
                     end,
                 )
             end
+            # users only see the warnings of the examples when debugging, e.g. with `JULIA_DEBUG=PlotsBase`
+            logger = haskey(ENV, "JULIA_DEBUG") ? current_logger() : NullLogger()
             PrecompileTools.@compile_workload begin
                 withenv("GKSwstype" => "nul", "MPLBACKEND" => "agg") do
                     eval.(imports)
-                    eval.(examples)
+                    with_logger(() -> eval.(examples), logger)
+                    if backend_name() ≠ :pythonplot  # FIXME: __init__ failure with PythonPlot
+                        PlotsBase.closeall()  # required for `Gaston` not to deadlock for example
+                    end
                     PlotsBase.CURRENT_PLOT.nullableplot = nothing
                 end
             end
         end
     end |> esc
 end
+# COV_EXCL_STOP

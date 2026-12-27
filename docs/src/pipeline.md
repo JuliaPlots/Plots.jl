@@ -28,13 +28,12 @@ plot(
     marker = (10, 0.5, [:none :+ :none]),
     color = [:steelblue :orangered :green],
     fill = 0.5,
-    orientation = [:v :v :h],
     title = "My title",
 )
 ```
 
 In this example, we have an input matrix, and we'd like to plot three series on top of each other, one for each column of data.
-We create a row vector (1x3 matrix) of symbols to assign different visualization types for each series, set the orientation of the histogram, and set
+We create a row vector (1x3 matrix) of symbols to assign different visualization types for each series, and set
 alpha values.
 
 For comparison's sake, this is somewhat similar to the following calls in `PythonPlot`:
@@ -53,7 +52,6 @@ PythonPlot.plot(x, y[:,1], alpha = 0.5, "steelblue", linewidth = 4)
 PythonPlot.scatter(x, y[:,2], alpha = 0.5, marker = "+", s = 100, c="orangered")
 PythonPlot.hist(
     y[:,3],
-    orientation = "horizontal",
     alpha = 0.5,
     density = true,
     bins=30,
@@ -82,7 +80,7 @@ Afterwards, there are some arguments which are simplified and compressed, such a
 Plots will rarely ask you to pre-process your own inputs.  You have a Julia array? Great.  DataFrame? No problem.  Surface function? You got it.
 
 During this step, Plots will translate your input data (within the context of the plot type and other inputs) into a list of sliced and/or expanded representations,
-where each item represents the data for one plot series.  Under the hood, it makes heavy use of [multiple dispatch](https://docs.julialang.org/en/release-0.4/manual/methods/) and [recipes](@ref recipes).
+where each item represents the data for one plot series.  Under the hood, it makes heavy use of [multiple dispatch](https://docs.julialang.org/en/v1/manual/methods/) and [recipes](@ref recipes).
 
 Inputs are recursively processed until a matching recipe is found.  This means you can make modular and hierarchical recipes which are processed just like anything built into Plots.
 

@@ -14,7 +14,6 @@ get!(ENV, "MPLBACKEND", "agg")
 get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
 
 using PlotsBase
-eval(PlotsBase.WEAKDEPS)
 
 # initialize all backends
 for pkg in TEST_PACKAGES
@@ -34,11 +33,13 @@ import FreeType  # for `unicodeplots`
 import LibGit2
 import Aqua
 import JSON
+import Zlib_jll
 
 using VisualRegressionTests
 using RecipesPipeline
 using FilePathsBase
 using LaTeXStrings
+using Colors
 using RecipesBase
 using Preferences
 using TestImages
@@ -47,8 +48,9 @@ using FileIO
 using Dates
 using Test
 
+println('='^20 * " PlotsBase " * '='^20)
+
 const broken_examples = Int[]  # NOTE: unexpected pass is a failure
-Sys.isapple() && push!(broken_examples, 50)  # FIXME: https://github.com/jheinen/GR.jl/issues/550
 
 const skipped_examples = Int[]  # NOTE: won't error, regardless of the test output
 push!(skipped_examples, 62)  # TODO: remove when new GR release is out and lands through CI (compat issues)
@@ -106,12 +108,14 @@ else
         "defaults",
         "dates",
         "axes",
+        "plotattr",
         "layouts",
         "contours",
         "components",
         "shorthands",
         "recipes",
         "unitful",
+        "dynamicquantities",
         "hdf5plots",
         "pgfplotsx",
         "plotly",

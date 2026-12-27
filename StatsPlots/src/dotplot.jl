@@ -1,13 +1,13 @@
 # ---------------------------------------------------------------------------
 # Dot Plot (strip plot, beeswarm)
 
-@recipe function f(::Type{Val{:dotplot}}, x, y, z; mode = :density, side = :both)
+@recipe function f(::Type{Val{:dotplot}}, x, y, z; mode = :density, side = :both, xshift = 0.0)
     # if only y is provided, then x will be UnitRange 1:size(y, 2)
     if typeof(x) <: AbstractRange
         if step(x) == first(x) == 1
-            x = plotattributes[:series_plotindex]
+            x = plotattributes[:series_callindex]
         else
-            x = [getindex(x, plotattributes[:series_plotindex])]
+            x = [getindex(x, plotattributes[:series_callindex])]
         end
     end
 
@@ -24,8 +24,9 @@
     for (i, grouplabel) in enumerate(grouplabels)
         # filter y
         groupy = y[filter(i -> _cycle(x, i) == grouplabel, 1:length(y))]
+        groupy = filter(!isnan, collect(skipmissing(groupy)))
 
-        center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1]
+        center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1] + xshift
         halfwidth = 0.5_cycle(barwidth, i)
 
         offsets = getoffsets(halfwidth, groupy)
@@ -47,6 +48,25 @@
 end
 
 PlotsBase.@deps dotplot scatter
+"""
+    dotplot(x, y; kw...)
+    dotplot!(x, y; kw...)
+    dotplot(y; kw...)
+
+Draw a dot plot (strip plot) of the values `y`, one column of points per distinct value of `x`. The points are scattered horizontally within each column to reduce overlap.
+
+# Keyword arguments
+- `mode = :density`: how points are spread horizontally. `:density` follows the shape of the violin of each group, `:uniform` spreads them randomly across the width, any other value puts them on the center line.
+- `side = :both`: `:left` or `:right` puts the points on one side of the center, any other value uses both sides.
+- `bar_width`: width of the column of points (0.8 by default).
+- `xshift = 0`: moves the columns along `x`.
+
+# Example
+```julia
+using StatsPlots
+dotplot(repeat(["a", "b", "c"], outer = 50), randn(150), side = :right)
+```
+"""
 PlotsBase.@shorthands dotplot
 
 function violinoffsets(maxwidth, y)
@@ -65,6 +85,7 @@ function violinoffsets(maxwidth, y)
     end
 
     violinwidths, violincenters = violin_coords(y)
+    PlotsBase.ignorenan_maximum(violinwidths) > 0 || return zeros(length(y))
     violinwidths = normalizewidths(maxwidth, violinwidths)
     localwidths = getlocalwidths(violinwidths, violincenters, y)
     return offsets = (rand(length(y)) .* 2 .- 1) .* localwidths
@@ -73,6 +94,25 @@ end
 # ------------------------------------------------------------------------------
 # Grouped dotplot
 
+"""
+    groupeddotplot(x, y; kw...)
+    groupeddotplot!(x, y; kw...)
+    groupeddotplot(y; kw...)
+
+Draw `dotplot`s for several groups side by side at each position of `x`. The groups are given by `group`, and `x` and `y` are given as for `groupedbar`.
+
+# Keyword arguments
+- `spacing = 0.1`: fraction of each group's slot left empty between groups, between 0 and 1.
+- `bar_width`: total width of the groups at one position; defaults to 0.8 times the spacing of `x` (0.8 for non-numeric `x`).
+- `mode`, `side`: as for `dotplot`.
+
+# Example
+```julia
+using StatsPlots
+n = 60
+groupeddotplot(repeat(["a", "b", "c"], outer = n), randn(3n), group = repeat(1:2, inner = 3, outer = n ÷ 2))
+```
+"""
 @userplot GroupedDotplot
 
 recipetype(::Val{:groupeddotplot}, args...) = GroupedDotplot(args)

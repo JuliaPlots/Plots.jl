@@ -22,6 +22,8 @@ This package is a drop-in replacement for Plots.jl that contains many statistica
     - [boxplot](https://en.wikipedia.org/wiki/Box_plot)
     - [dotplot](https://en.wikipedia.org/wiki/Dot_plot_(statistics))
     - [violin](https://en.wikipedia.org/wiki/Violin_plot)
+    - raincloud
+    - [gantt](https://en.wikipedia.org/wiki/Gantt_chart)
     - marginalhist
     - corrplot/cornerplot
     - [andrewsplot](https://en.wikipedia.org/wiki/Andrews_plot)
@@ -49,6 +51,8 @@ df = DataFrame(a = 1:10, b = 10 .* rand(10), c = 10 .* rand(10))
 t = table(1:10, rand(10), names = [:a, :b]) # IndexedTable
 @df t scatter(2 .* :b)
 ```
+
+A new plot of single columns, as `@df df scatter(:a, :b)`, has its axes named after them, unless labels are given, e.g. with `xlabel`. This does not apply to `plot!`, to calls with any other kind of argument, to plots with several subplots or to series types whose axes show something else, as `histogram`, `cdensity` or `gantt`.
 
 Inside a `@df` macro call, the `cols` utility function can be used to refer to a range of columns:
 
@@ -161,7 +165,7 @@ marginalkde(x, x+y)
 
 
 ## corrplot and cornerplot
-This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
+This plot type shows the correlation among input variables. The marker color in scatter plots reveal the degree of correlation. Pass the desired colorgradient to `markercolor`, or a single color, as `markercolor = :black`, to color all points alike. With the default gradient positive correlations are blue, neutral are yellow and negative are red. In the 2d-histograms the color gradient show the frequency of points in that bin (as usual controlled by `seriescolor`).
 
 ```julia
 gr(size = (600, 500))
@@ -202,6 +206,22 @@ cornerplot(M, compact=true)
 
 ![](https://user-images.githubusercontent.com/8429802/51600140-9bc02500-1f01-11e9-87e3-746ae4daccbb.png)
 
+
+`density = true` draws densities instead of the histograms and `quantiles` marks quantiles on them. The panels of
+a pair show `seriestype`: `:scatter` (default), `:density`, `:histogram2d` or a tuple of them, and `smooth = false`
+leaves out the regression line.
+
+```julia
+cornerplot(M, seriestype = (:scatter, :density), density = true, quantiles = [0.16, 0.5, 0.84], smooth = false)
+```
+
+`diagonal = true` puts the histograms or densities on the diagonal instead, and `upper` sets what the panels above
+it show:
+
+```julia
+cornerplot(M, diagonal = true, density = true, seriestype = :density, upper = :scatter, markercolor = :black)
+```
+
 ---
 
 ## boxplot, dotplot, and violin
@@ -234,6 +254,17 @@ each time the plot is recreated. `mode = :none` keeps the dots along the center.
 
 ![violin2](https://user-images.githubusercontent.com/16589944/98538618-52ce9180-228b-11eb-83d2-6d7b7c89fd52.png)
 
+`raincloud` draws half a violin, a narrow box plot and a dot plot on the other side for each value of `x`, here turned
+on their side with `permute`:
+
+```julia
+@df singers raincloud(string.(:VoicePart), :Height, permute=(:x, :y), legend=false)
+```
+
+`side = :left` swaps the sides of the violin and the dots, and `bar_width` scales all three. `box_bar_width` and
+`dot_bar_width` set the widths of the box and the dots, `boxshift` and `dotshift` move them away from the violin, and
+other keywords are passed on to `violin`, `boxplot` and `dotplot`.
+
 ---
 
 ## Equal-area histograms
@@ -253,6 +284,21 @@ ea_histogram(a, bins = :scott, fillalpha = 0.4)
 
 ---
 
+## ECDF
+
+`ecdfplot` draws the empirical cumulative distribution function of a sample. Given a distribution as a second argument,
+it also draws its CDF and a pointwise 95% band for samples of this size: at each point, the ECDF of such a sample lies
+in the band with a probability of at least 95%, so the whole curve leaves it more often than that. `difference = true`
+plots the ECDF minus the CDF instead, and `band` sets the probability, or removes the band with `false`.
+
+```julia
+using Distributions
+ecdfplot(rand(Uniform(), 100), Uniform(), difference = true, label = "Uniform(0, 1)")
+ecdfplot!(rand(Beta(1, 1.3), 100), Uniform(), difference = true, band = false, label = "Beta(1, 1.3)")
+```
+
+---
+
 ## AndrewsPlot
 
 AndrewsPlots are a way to visualize structure in high-dimensional data by depicting each
@@ -268,6 +314,19 @@ iris = dataset("datasets", "iris")
 ![iris_andrews_curve](https://user-images.githubusercontent.com/1159782/46241166-c392e800-c368-11e8-93de-125c6eb38b52.png)
 
 ---
+
+## gantt
+
+One horizontal bar from `start` to `stop` for each task, the first one at the top. `start` and `stop` are dates,
+datetimes or numbers, and `stop` can also be the duration of each task. A repeated name adds a bar to its row, and
+`group` colors the bars. `x` keywords, such as `xlabel`, act on the axis of the names, `y` keywords on that of the dates.
+
+```julia
+using StatsPlots, Dates
+tasks = ["design", "build", "test"]
+gantt(tasks, Date.(2021, [1, 4, 9]), Date.(2021, [5, 10, 12]))
+gantt(tasks, Date.(2021, [1, 4, 9]), Month.([4, 6, 3]), group = ["ann", "bob", "ann"])
+```
 
 ## ErrorLine
 The ErrorLine function shows error distributions for lines plots in a variety of styles.
@@ -304,6 +363,15 @@ bar!(dist, func=cdf, alpha=0.3)
 ```
 
 ![](https://cloud.githubusercontent.com/assets/933338/16718720/729b6fea-46f0-11e6-9bff-fdf2541ce305.png)
+
+A mixture is drawn as its components, each scaled by its weight, or as a whole with `components=false`:
+
+```julia
+mix = MixtureModel([Normal(0, 1), Normal(4, 2)], [0.2, 0.8])
+histogram(rand(mix, 10_000), normalize=true, linewidth=0, label="data")
+plot!(mix, linewidth=2)
+plot!(mix, components=false, linewidth=2, label="mixture")
+```
 
 ### Quantile-Quantile plots
 
@@ -364,6 +432,21 @@ iris = dataset("datasets", "iris")
 ```
 ![stack](https://user-images.githubusercontent.com/6033297/77240749-9c585800-6ba6-11ea-85ea-e023341cb246.png)
 
+## Silhouette plots
+
+The silhouette of a point compares its mean distance to its own cluster with that to the nearest other cluster, from
+-1 to 1. A silhouette plot is a `bar` of the `silhouettes` of Clustering, grouped by cluster and sorted within each:
+
+```julia
+using Clustering, Distances, StatsPlots
+X = randn(2, 150) .+ repeat([0 4 0; 0 0 4], inner = (1, 50))  # one point per column
+R = kmeans(X, 3)
+D = pairwise(Euclidean(), X, dims = 2)
+s, a = silhouettes(R, D), assignments(R)
+o = sortperm(collect(zip(a, -s)))  # by cluster, the largest silhouette first
+bar(s[o]; group = a[o], bar_width = 1, linewidth = 0, permute = (:x, :y), xflip = true, legend = :bottomright)
+```
+
 ## Dendrograms
 
 ```julia
@@ -375,6 +458,17 @@ plot(hc)
 ```
 
 ![dendrogram](https://user-images.githubusercontent.com/381464/43355211-855d5aa2-920d-11e8-82d7-2bf1a7aeccb5.png)
+
+The branches can be colored by cluster, cutting the tree into `k` clusters or at the height `h`, as in
+`cutree` of Clustering:
+
+```julia
+plot(hc, k = 3)
+plot(hc, h = 0.5)
+```
+
+The branches of each cluster take a color of the `palette`, and those above the cut keep `linecolor`
+(black by default). A cluster of a single leaf has no branches to color.
 
 The `branchorder=:optimal` option in `hclust()` can be used to minimize
 the distance between neighboring leaves:
@@ -448,7 +542,7 @@ nrows=length(hc_row.order)
 rowlabels=(1:16)[hc_row.order]
 ncols=length(hc_col.order)
 collabels=(1:7)[hc_col.order]
-l = grid(2,2,heights=[0.2,0.8,0.2,0.8],widths=[0.8,0.2,0.8,0.2])
+l = grid(2,2,heights=[0.2,0.8],widths=[0.8,0.2])
 plot(
 	layout = l,
 	plot(hc_col,xticks=false),
@@ -462,7 +556,7 @@ plot(
 		xrotation=90,
 		colorbar=false
 	),
-	plot(hc_row,yticks=false,xrotation=90,orientation=:horizontal,xlim=(0,1))
+	plot(hc_row,xticks=false,yrotation=90,permute=(:x,:y),ylim=(0,1))
 )
 
 ```
@@ -498,8 +592,8 @@ can be plotted as scatter plots.
 using MultivariateStats, RDatasets, StatsPlots
 
 iris = dataset("datasets", "iris")
-X = convert(Matrix, iris[:, 1:4])
-M = fit(MDS, X'; maxoutdim=2)
+X = Matrix(iris[:, 1:4])
+M = fit(MDS, X'; maxoutdim=2, distances=false)
 
 plot(M, group=iris.Species)
 ```
@@ -518,3 +612,5 @@ covellipse([0,2], [2 1; 1 4], n_std=2, aspect_ratio=1, label="cov1")
 covellipse!([1,0], [1 -0.5; -0.5 3], showaxes=true, label="cov2")
 ```
 ![covariance ellipses](https://user-images.githubusercontent.com/4170948/84170978-f0c2f380-aa82-11ea-95de-ce2fe14e16ec.png)
+
+A 2d `MvNormal` from Distributions.jl works too, as `covellipse(MvNormal(μ, Σ))`.

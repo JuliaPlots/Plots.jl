@@ -1,7 +1,5 @@
 # PlotThemes
 
-[![Build Status](https://travis-ci.org/JuliaPlots/PlotThemes.jl.svg?branch=master)](https://travis-ci.org/JuliaPlots/PlotThemes.jl)
-
 #### Primary author: Patrick Kofod Mogensen (@pkofod)
 
 PlotThemes is a package to spice up the plots made with [Plots.jl](https://github.com/JuliaPlots/Plots.jl). To install:
@@ -33,6 +31,8 @@ Currently the following themes are available:
 - `:dracula`
 - `:rose_pine`
 - `:rose_pine_dawn`
+- `:tokyo_night`
+- `:monochrome`
 
 
 When using Plots, a theme can be set using the `theme` function:

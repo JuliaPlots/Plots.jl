@@ -24,11 +24,11 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') && !contains(github.event.pull_request.labels.*.name, 'skip ci') }}
     env:
       JULIA_PROJECT_CMD: julia --project=@. --check-bounds=yes --color=yes
-      JULIA_CONDAPKG_LIBSTDCXX_NG_VERSION : 'ignore'  # handled ourselves in ci/matplotlib.jl
+      JULIA_CONDAPKG_LIBSTDCXX_NG_VERSION: ignore  # handled ourselves in ci/matplotlib.jl
       JULIA_CONDAPKG_BACKEND: MicroMamba
-      MPLBACKEND: agg
       GKS_ENCODING: utf8
-      GKSwstype: nul
+      GKS_WSTYPE: nul
+      MPLBACKEND: agg
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     runs-on: ${{ matrix.os }}
@@ -37,83 +37,103 @@ jobs:
       matrix:
         experimental: [false]
         version:
-          - 'lts'  # minimal declared julia compat in `Project.toml`
+          - 'min-minor'  # minimal declared julia compat in `Project.toml`
           - '1'  # latest stable
-        os: [ubuntu-latest, windows-latest]
-        arch: [x64]
-        include:
-          # NOTE: macos-latest resolves to macos-14 (only aarch64), use macos-13 for x86.
-          - os: macos-latest
-            experimental: false
-            arch: aarch64
-            version: 'lts'
-          - os: macos-latest
-            experimental: false
-            arch: aarch64
-            version: '1'
-          - os: ubuntu-latest
-            experimental: true
-            version: 'pre'  # upcoming julia version (`alpha`, `beta` or `rc`)
+        os: [ubuntu-latest, windows-latest, macos-latest]  # NOTE: macos-latest resolves to macos-14 (only aarch64)
+        exclude:  # in a pull request these need the `windows` or `macOS` label
+          - version: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'windows') && 'min-minor' || 'none' }}
+            os: windows-latest
+          - version: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'macOS') && 'min-minor' || 'none' }}
+            os: macos-latest
+        # include:
+          # - os: ubuntu-latest
+          #   experimental: true
+          #   version: 'pre'  # upcoming julia version (`alpha`, `beta` or `rc`)
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2  # a pull request is checked out merged into `v2`, its first parent
+
+      - name: select the packages to test
+        id: select
+        run: |
+          packages="RecipesBase RecipesPipeline PlotThemes PlotsBase GraphRecipes StatsPlots Plots"
+          coverage=full
+          if [ "$GITHUB_EVENT_NAME" == "pull_request" ]; then
+            # no other package depends on these, so a pull request which changes nothing else only needs their tests
+            changed=$(git diff --name-only HEAD^1 -- ':!NEWS.md' | cut -d/ -f1 | sort -u | xargs)
+            if [[ "$changed" =~ ^((GraphRecipes|StatsPlots|Plots)( |$))+$ ]]; then
+              packages=$changed
+              coverage=partial
+            fi
+          fi
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
+          echo "coverage=$coverage" >> "$GITHUB_OUTPUT"
 
       - name: setup ubuntu dependencies
         if: startsWith(matrix.os, 'ubuntu')
         run: |
           sudo apt-get -y update
-          sudo apt-get -y install g++ gnuplot poppler-utils texlive-{latex-base,latex-extra,luatex}  # LaTeX
+          sudo apt-get -y install g++ poppler-utils texlive-{latex-base,latex-extra,luatex}  # LaTeX
+          sudo apt-get -y install gnuplot libxcb-cursor0  # Gaston
           sudo fc-cache -vr
           echo "LD_PRELOAD=$(g++ --print-file-name=libstdc++.so)" >>$GITHUB_ENV
+          echo "JULIA_GNUPLOT_EXE=gnuplot" >>$GITHUB_ENV
 
-      - uses: julia-actions/setup-julia@latest
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
+          show-versioninfo: true
 
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
 
       - name: dev downstream pkgs and install mpl deps
         env:
           JULIA_PKG_PRECOMPILE_AUTO: 0
+          JULIA_CONDAPKG_ENV: ${{ runner.temp }}/condaenv
         run: |
           ${{ env.JULIA_PROJECT_CMD }} -e '
             using Pkg
-            Pkg.develop([
-              (; path="./RecipesBase"),      # compat for LTS [sources], remove later
-              (; path="./RecipesPipeline"),  # compat for LTS [sources], remove later
-              (; path="./PlotThemes"),       # compat for LTS [sources], remove later
-              (; path="./PlotsBase"),        # compat for LTS [sources], remove later
-              (; path="./GraphRecipes"),
-              (; path="./StatsPlots"),
-            ])
             include(joinpath(@__DIR__, "ci", "matplotlib.jl"))
+            Pkg.instantiate(; workspace = true)
+            include(joinpath(@__DIR__, "ci", "builds.jl"))
             Pkg.precompile()  # // precompilation
           '
 
       - name: test Plots stack
-        timeout-minutes: 60
+        timeout-minutes: 90
+        env:
+          JULIA_CONDAPKG_ENV: ${{ runner.temp }}/condaenv
+          JULIA_CONDAPKG_OFFLINE: true  # consume the shared env, do not re-resolve it
         run: |
+          # use the shared env as is: the `CondaPkg` lock, taken by every process loading `PythonCall`
+          # while precompiling, throws `EACCES` on windows when another process frees it at that moment
+          export JULIA_CONDAPKG_BACKEND=Null CONDA_PREFIX="$JULIA_CONDAPKG_ENV"
+          if [ "$RUNNER_OS" == "Windows" ]; then
+            export JULIA_PYTHONCALL_EXE="$JULIA_CONDAPKG_ENV/python.exe"
+            env=$(cygpath -u "$JULIA_CONDAPKG_ENV")  # what `CondaPkg.activate!` puts on the path
+            export PATH="$env:$env/Library/mingw-w64/bin:$env/Library/usr/bin:$env/Library/bin:$env/Scripts:$env/bin:$PATH"
+          else
+            export JULIA_PYTHONCALL_EXE="$JULIA_CONDAPKG_ENV/bin/python"
+          fi
           cmd=(${{ env.JULIA_PROJECT_CMD }} --depwarn=yes)
           if [ "$RUNNER_OS" == "Linux" ]; then
             cmd=(xvfb-run ${cmd[@]})
           fi
           echo ${cmd[@]}
+          # count the lines of every package of the repo that a test runs, not only those of the package tested
           ${cmd[@]} -e 'using Pkg
-          Pkg.test([
-            "RecipesBase",
-            "RecipesPipeline",
-            "PlotThemes",
-            "PlotsBase",
-            "GraphRecipes",
-            "StatsPlots",
-            "Plots",
-          ]; coverage=true)'
+          Pkg.test(split("${{ steps.select.outputs.packages }}"); coverage = "@" * pwd())'
 
+      # the coverage of some packages alone would look like a drop
       - uses: julia-actions/julia-processcoverage@latest
+        if: steps.select.outputs.coverage == 'full'
         with:
-          directories: RecipesBase/src,RecipesPipeline/src,PlotsBase/src,PlotsBase/ext,src,PlotThemes/src,GraphRecipes/src,StatsPlots/src
-      - uses: codecov/codecov-action@v5
+          directories: RecipesBase/src,RecipesPipeline/src,PlotsBase/src,PlotsBase/ext,Plots/src,PlotThemes/src,GraphRecipes/src,StatsPlots/src
+      - uses: codecov/codecov-action@v7
+        if: steps.select.outputs.coverage == 'full'
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
-          file: lcov.info
+          files: lcov.info

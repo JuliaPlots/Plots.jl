@@ -94,6 +94,16 @@ end
     @test !sp[:yaxis][:showaxis]
     yaxis!(true)
     @test sp[:yaxis][:showaxis]
+    # their keywords set that axis only (#2768)
+    xaxis!(pl; formatter = x -> "", tickfontsize = 3, title = "t")
+    @test sp[:xaxis][:formatter] isa Function && sp[:yaxis][:formatter] ≡ :auto
+    @test sp[:xaxis][:tick_font_size] == 3 && sp[:yaxis][:tick_font_size] ≠ 3
+    @test sp[:title] == "t"
+    pl2 = plot(plot(1:2), plot(1:2))
+    xaxis!(pl2; link = :y)
+    @test pl2[:link] ≡ :y
+    ygrid!(pl, true; gridlinewidth = 4)
+    @test sp[:yaxis][:gridlinewidth] == 4 && sp[:xaxis][:gridlinewidth] ≠ 4
 
     pl = plot3d([1, 2], [1, 2], [1, 2])
     plot3d!(pl, [3, 4], [3, 4], [3, 4])
@@ -139,4 +149,74 @@ end
     ylabels = ["z", "y"]
     yticks!(pl, yticks, ylabels)
     @test sp.attr[:yaxis][:ticks] == (yticks, ylabels)
+end
+
+struct ScalarVLine end
+@recipe function f(::ScalarVLine)
+    seriestype := :vline
+    return 0.73
+end
+
+struct IntegerVLine end
+@recipe function f(::IntegerVLine)
+    seriestype := :vline
+    return 3
+end
+
+@testset "hline / vline with a scalar" begin
+    # github.com/JuliaPlots/Plots.jl/issues/2129
+    xy(pl, i = 1) = (pl.series_list[i][:x], pl.series_list[i][:y])
+
+    for v in (0.73, 3, -2, 1 // 2, 2.5f0), f in (hline, vline)
+        pl = f(v)
+        @test length(pl.series_list) == 1
+        @test isequal(xy(pl), xy(f([v])))  # `isequal`, the separators are `NaN`
+    end
+
+    # an integer used to fall through to "add `n` empty series", so `vline(100)`
+    # drew a hundred lines instead of one
+    @test length(vline(100).series_list) == 1
+    @test all(==(100.0), filter(isfinite, xy(vline(100))[1]))
+    @test all(==(3.0), filter(isfinite, xy(hline(3))[2]))
+
+    # `plot(n)` still means `n` empty series
+    @test length(plot(3).series_list) == 3
+
+    pl = plot(1:5)
+    hline!(pl, 2.5)
+    vline!(pl, 3.5)
+    @test length(pl.series_list) == 3
+
+    plot(1:5)
+    hline!(2.5)
+    @test length(PlotsBase.current().series_list) == 2
+
+    # the shorthands are not the only way in: a recipe that sets the seriestype, or a
+    # direct `plot(x; seriestype = ...)`, reaches the pipeline without passing through them
+    for st in (:hline, :vline, :hspan, :vspan)
+        @test RecipesPipeline.takes_positions(st)
+    end
+    @test !RecipesPipeline.takes_positions(:path)
+
+    for st in (:hline, :vline, :hspan, :vspan), v in (0.73, 3)
+        pl = plot(v; seriestype = st)
+        @test length(pl.series_list) == 1
+        @test isequal(xy(pl), xy(plot([v]; seriestype = st)))
+    end
+
+    pl = plot(ScalarVLine())
+    @test length(pl.series_list) == 1
+    @test all(==(0.73), filter(isfinite, xy(pl)[1]))
+
+    pl = plot(IntegerVLine())
+    @test length(pl.series_list) == 1
+    @test all(==(3.0), filter(isfinite, xy(pl)[1]))
+end
+
+@testset "stem draws sticks (#4754)" begin
+    series(pl) = [(s[:seriestype], s[:x], s[:y]) for s in pl.series_list]
+    @test isequal(series(stem(1:3; marker = :circle)), series(sticks(1:3; marker = :circle)))
+    pl = plot(1:3)
+    stem!(pl, 1:3)
+    @test isequal(series(pl)[2:end], series(sticks(1:3)))
 end

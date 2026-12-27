@@ -8,18 +8,71 @@
         z;
         trim = false,
         bandwidth = KernelDensity.default_bandwidth(y),
+        bivariate = false,
+        kernel = Normal,
     )
-    newx, newy =
-        violin_coords(y, trim = trim, wts = plotattributes[:weights], bandwidth = bandwidth)
-    if isvertical(plotattributes)
-        newx, newy = newy, newx
+    wts = plotattributes[:weights]
+    if !bivariate
+        newy, newx = violin_coords(y; trim, wts, bandwidth, kernel)
+        x := newx
+        y := newy
+        seriestype := :path
+    else  # the contours of the 2D density of `x` and `y`
+        kw = bandwidth isa Tuple ? (; bandwidth, kernel) : (; kernel)
+        wts ≡ nothing || (kw = (; kw..., weights = weights(wts)))
+        k = KernelDensity.kde((x, y); kw...)
+        x := k.x
+        y := k.y
+        z := Surface(permutedims(k.density))
+        seriestype := :contour
     end
-    x := newx
-    y := newy
-    seriestype := :path
     ()
 end
-PlotsBase.@deps density path
+PlotsBase.@deps density path contour
+
+"""
+    density(x)
+    density!(x)
+    density(x, y)
+    density!(x, y)
+
+Make a line plot of a kernel density estimate of x. The smoothness of the density plot is defined from `bandwidth` (real positive number).
+Given samples of two variables `x` and `y`, draw the contours of their 2D kernel density estimate.
+
+# Arguments
+- `x`: AbstractVector of samples for probability density estimation
+- `y`: AbstractVector of samples of a second variable, paired with `x`
+
+# Keyword arguments
+- `trim`::Bool: enables cutting off the distribution tails.
+- `bandwidth`::Number: a low bandwidth induces under-smoothing, whilst a high bandwidth induces over-smoothing.
+  A tuple `(bx, by)` for the 2D density.
+- `kernel = Normal`: the kernel, a distribution type such as `Uniform` or `SymTriangularDist`.
+
+# Examples
+```julia-repl
+julia> density(randn(100), bandwidth = -0.01, trim = false)
+output : ERROR: Bandwidth must be positive
+
+julia> density(randn(100), bandwidth = 0.1, trim = false)  # a curve with extremity and under-smoothing
+julia> density(randn(100), bandwidth = 10, trim = true)  # a curve without extremity and over-smoothing
+```
+
+# Example
+```julia-repl
+julia> using StatsPlots
+julia> density(randn(100_000))
+```
+"""
+@shorthands density
+
+# samples of two variables give their 2D density, where `seriestype = :density` reads the samples from `y`
+density(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+    plot(x, y; kw..., seriestype = :density, bivariate = true)
+density!(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+    plot!(x, y; kw..., seriestype = :density, bivariate = true)
+density!(plt::PlotsBase.AbstractPlot, x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+    plot!(plt, x, y; kw..., seriestype = :density, bivariate = true)
 
 # ---------------------------------------------------------------------------
 # cumulative density
@@ -32,13 +85,10 @@ PlotsBase.@deps density path
         trim = false,
         npoints = 200,
         bandwidth = KernelDensity.default_bandwidth(y),
+        kernel = Normal,
     )
-    newx, newy =
-        violin_coords(y, trim = trim, wts = plotattributes[:weights], bandwidth = bandwidth)
-
-    if isvertical(plotattributes)
-        newx, newy = newy, newx
-    end
+    newy, newx =
+        violin_coords(y, trim = trim, wts = plotattributes[:weights], bandwidth = bandwidth, kernel = kernel)
 
     newy = cumsum(float(yi) for yi in newy)
     newy ./= newy[end]
@@ -68,6 +118,21 @@ PlotsBase.@deps histogram barhist
 
 push!(PlotsBase.Commons._histogram_like, :ea_histogram)
 
+"""
+    ea_histogram(x; kw...)
+    ea_histogram!(x; kw...)
+
+Make an equal area histogram: the bin edges are the quantiles of `x`, so every bin holds about the same number of samples. The height of each bar is its count divided by its width (`normalize = :density`), so the bars have about the same area.
+
+# Keyword arguments
+- `bins = :auto`: the number of bins, an integer or a symbol naming a binning rule such as `:sturges`. A vector of edges is an error.
+
+# Example
+```julia
+using StatsPlots
+ea_histogram(randn(1000), bins = 20)
+```
+"""
 @shorthands ea_histogram
 
 @recipe function f(::Type{Val{:testhist}}, x, y, z)
@@ -80,9 +145,28 @@ end
 # ---------------------------------------------------------------------------
 # grouped histogram
 
+"""
+    groupedhist(y; kw...)
+    groupedhist!(y; kw...)
+
+Make a histogram of `y` split by `group`, drawn as grouped bars. The bin edges are computed from all the values of `y`, so the groups share the same bins.
+
+# Keyword arguments
+- `group`: group label for each value of `y`.
+- `bins = :auto`: number of bins or binning rule, as for `histogram`.
+- `normalize = false`: normalize the histogram, as for `histogram`.
+- `weights = nothing`: weight of each value.
+- `bar_position = :dodge`: `:stack` stacks the groups instead of drawing them side by side.
+
+# Example
+```julia
+using StatsPlots
+groupedhist(randn(200), group = repeat(["a", "b"], 100), bar_position = :stack)
+```
+"""
 @userplot GroupedHist
 
-PlotsBase.group_as_matrix(g::GroupedHist) = true
+PlotsBase.group_as_matrix(g::GroupedHist) = true  # COV_EXCL_LINE
 
 @recipe function f(p::GroupedHist)
     _, v = grouped_xy(p.args...)
@@ -104,7 +188,6 @@ PlotsBase.group_as_matrix(g::GroupedHist) = true
         gb = RecipesPipeline._extract_group_attributes(group)
         labels, idxs = getfield(gb, 1), getfield(gb, 2)
         ngroups = length(labels)
-        ntot = count(x -> !isnan(x), v)
 
         # compute weights (frequencies) by group using those edges
         y = fill(NaN, nbins, ngroups)
@@ -112,12 +195,7 @@ PlotsBase.group_as_matrix(g::GroupedHist) = true
             groupinds = idxs[i]
             v_i = filter(x -> !isnan(x), v[:, i])
             w_i = weights == nothing ? nothing : weights[groupinds]
-            h_i = PlotsBase._make_hist((v_i,), h.edges; normed = false, weights = w_i)
-            if normed
-                y[:, i] .= h_i.weights .* (length(v_i) / ntot / sum(h_i.weights))
-            else
-                y[:, i] .= h_i.weights
-            end
+            y[:, i] .= PlotsBase._make_hist((v_i,), h.edges; normed, weights = w_i).weights
         end
     end
 
@@ -194,7 +272,7 @@ function linbin(X, gpoints; t_run = true)
         end
 
         if !t_run
-            lt < 1 && (gcnts[1] += 1)
+            li < 1 && (gcnts[1] += 1)
             li ≥ M && (gcnts[M] += 1)
         end
     end

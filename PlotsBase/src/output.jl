@@ -1,6 +1,6 @@
 struct PlotsDisplay <: AbstractDisplay end
 
-default_output_format(plt::Plot) = "png"
+default_output_format(plt::Plot) = "png"  # COV_EXCL_LINE
 
 function png(plt::Plot, fn)
     fn = addExtension(fn, "png")
@@ -32,6 +32,21 @@ pdf(fn) = pdf(current(), fn)
 
 pdf(plt::Plot, io::IO) = show(io, MIME("application/pdf"), plt)
 pdf(io::IO) = pdf(current(), io)
+
+function pdf(plts::AbstractVector{<:Plot}, fn)
+    isempty(plts) && throw(ArgumentError("no plots to save"))
+    allequal(backend_name(plt.backend) for plt in plts) ||
+        throw(ArgumentError("the plots of one pdf must share their backend"))
+    foreach(prepare_output, plts)
+    io = IOBuffer()
+    Base.invokelatest(_show_pages, io, first(plts).backend, plts)
+    fn = addExtension(fn, "pdf")
+    write(fn, take!(io))
+    return fn
+end
+
+_show_pages(io::IO, backend::AbstractBackend, plts) =
+    throw(ArgumentError("the $(backend_name(backend)) backend cannot save several plots in one pdf, use `gr()`"))
 
 function ps(plt::Plot, fn)
     fn = addExtension(fn, "ps")
@@ -75,7 +90,11 @@ json(io::IO) = json(current(), io)
 
 function html(plt::Plot, fn)
     fn = addExtension(fn, "html")
-    open(io -> show(io, MIME("text/html"), plt), fn, "w")
+    open(fn, "w") do io
+        # without it a browser guesses the encoding of the file, and can get unicode wrong
+        println(io, "<meta charset=\"utf-8\">")
+        show(io, MIME("text/html"), plt)
+    end
     return fn
 end
 html(fn) = html(current(), fn)
@@ -88,6 +107,18 @@ function txt(plt::Plot, fn; color::Bool = true)
     open(io -> show(IOContext(io, :color => color), MIME("text/plain"), plt), fn, "w")
     return fn
 end
+function svgz(plt::Plot, fn)
+    fn = addExtension(fn, "svgz")
+    svg = codeunits(sprint(show, MIME("image/svg+xml"), plt))
+    gz = ccall((:gzopen, Zlib_jll.libz), Ptr{Cvoid}, (Cstring, Cstring), fn, "wb")
+    gz == C_NULL && error("cannot write '$fn'")
+    n = GC.@preserve svg ccall((:gzwrite, Zlib_jll.libz), Cint, (Ptr{Cvoid}, Ptr{UInt8}, Cuint), gz, svg, length(svg))
+    ccall((:gzclose, Zlib_jll.libz), Cint, (Ptr{Cvoid},), gz) == 0 && n == length(svg) || error("cannot write '$fn'")
+    return fn
+end
+
+svgz(fn) = svgz(current(), fn)
+
 txt(fn) = txt(current(), fn)
 
 txt(plt::Plot, io::IO) = show(io, MIME("text/plain"), plt)
@@ -98,6 +129,7 @@ txt(io::IO) = txt(current(), io)
 const _savemap = Dict(
     "png" => png,
     "svg" => svg,
+    "svgz" => svgz,
     "pdf" => pdf,
     "ps" => ps,
     "eps" => eps,
@@ -129,14 +161,24 @@ function addExtension(fp, ext::AbstractString)
     return get(_extension_map, oldext, oldext) == ext ? fp : joinpath(dn, string(fn, ".", ext))
 end
 
+# read during precompilation, so that a change of the preference recompiles, as for `DEFAULT_BACKEND`
+const SAVEFIG_OVERWRITE = ScopedValue(Preferences.load_preference(PlotsBase, "savefig_overwrite", true))
+
 """
-    savefig([plot,] filename)
+    savefig([plot,] filename; overwrite = PlotsBase.SAVEFIG_OVERWRITE[])
 
 Save a Plot (the current plot if `plot` is not passed) to file. The file
 type is inferred from the file extension. All backends support png and pdf
-file types, some also support svg, ps, eps, html and tex.
+file types, some also support svg, svgz (gzipped svg), ps, eps, html and tex.
+
+A vector of plots, as `savefig([p1, p2], "plots.pdf")`, is saved as one pdf with a page for each, for the GR backend.
+
+With `overwrite = false` a file that exists is left alone and an error is thrown.
+`SAVEFIG_OVERWRITE` is a scoped value, so `with(PlotsBase.SAVEFIG_OVERWRITE => false) do ... end`
+makes that the default within the block. Its own default is the `savefig_overwrite` preference,
+so `Preferences.set_preferences!(PlotsBase, "savefig_overwrite" => false)` makes it `false` after a restart.
 """
-function savefig(plt::Plot, fn) # fn might be an `AbstractString` or an `AbstractPath` from `FilePaths.jl`
+function savefig(plt::Plot, fn; overwrite = SAVEFIG_OVERWRITE[]) # fn might be an `AbstractString` or an `AbstractPath` from `FilePaths.jl`
     fn = abspath(expanduser(fn))
 
     # get the extension
@@ -147,21 +189,43 @@ function savefig(plt::Plot, fn) # fn might be an `AbstractString` or an `Abstrac
     # save it
     if haskey(_savemap, ext)
         func = _savemap[ext]
+        # the file the save function writes, with the extension it adds
+        path = addExtension(fn, get(_extension_map, ext, ext))
+        overwrite || !isfile(path) || throw(ArgumentError("'$path' exists, pass `overwrite = true` to replace it"))
         return func(plt, fn)
     else
         error("Invalid file extension: ", fn)
     end
 end
-savefig(fn) = savefig(current(), fn)
+savefig(fn; kw...) = savefig(current(), fn; kw...)
+
+function savefig(plts::AbstractVector{<:Plot}, fn; overwrite = SAVEFIG_OVERWRITE[])
+    fn = abspath(expanduser(fn))
+    ext = splitext(fn)[2]
+    ext in ("", ".pdf") || throw(ArgumentError("several plots can only be saved as pages of a pdf, not as $ext"))
+    path = addExtension(fn, "pdf")
+    overwrite || !isfile(path) || throw(ArgumentError("'$path' exists, pass `overwrite = true` to replace it"))
+    return pdf(plts, fn)
+end
 
 # ---------------------------------------------------------
 
 """
-    gui([plot])
+    gui([plot]; wait = false)
 
 Display a plot using the backends' gui window.
+
+With `wait = true` it only returns once the window is closed, which keeps the window of a script open. `pythonplot()`
+waits for all of its figures to be closed and `plotlyjs()` for the window of the plot. The other backends warn.
 """
-gui(plt::Plot = current()) = display(PlotsDisplay(), plt)
+function gui(plt::Plot = current(); wait::Bool = false)
+    shown = display(PlotsDisplay(), plt)
+    wait && _wait_window(plt)
+    return shown
+end
+
+_wait_window(plt::Plot) =
+    @warn "`gui(; wait = true)` cannot wait for the window of the $(backend_name(plt.backend)) backend to close"
 
 function Base.display(::PlotsDisplay, plt::Plot)
     prepare_output(plt)
@@ -171,7 +235,8 @@ end
 _do_plot_show(plt, showval::Bool) = showval && gui(plt)
 function _do_plot_show(plt, showval::Symbol)
     showval ≡ :gui && gui(plt)
-    return showval in (:inline, :ijulia) && inline(plt)
+    # `inline` only has a method with IJulia loaded, as not in the notebooks of VS Code
+    return showval in (:inline, :ijulia) && (applicable(inline, plt) ? inline(plt) : display(plt))
 end
 
 # ---------------------------------------------------------
@@ -186,12 +251,24 @@ const _best_html_output_type = KW(
     :gr => :png,
 )
 
+# `html_output_format` takes one format or several, of which an html page shows the first
+function html_output_types(plt::Plot)
+    formats = plt.attr[:html_output_format]
+    formats isa Union{Tuple, AbstractVector} || (formats = (formats,))
+    return map(f -> _html_output_type(plt, Symbol(f)), formats)
+end
+html_output_type(plt::Plot) = first(html_output_types(plt))
+
+function _html_output_type(plt::Plot, output_type::Symbol)
+    output_type ≡ :auto || return output_type
+    output_type = get(_best_html_output_type, backend_name(plt.backend), :svg)
+    # unicodeplots needs FreeType and FileIO for png
+    return output_type ≡ :png && !showable(MIME("image/png"), plt) ? :txt : output_type
+end
+
 # a backup for html... passes to svg or png depending on the html_output_format arg
 function _show(io::IO, ::MIME"text/html", plt::Plot)
-    output_type = Symbol(plt.attr[:html_output_format])
-    if output_type ≡ :auto
-        output_type = get(_best_html_output_type, backend_name(plt.backend), :svg)
-    end
+    output_type = html_output_type(plt)
     return if output_type ≡ :png
         # @info "writing png to html output"
         print(
@@ -204,7 +281,8 @@ function _show(io::IO, ::MIME"text/html", plt::Plot)
         # @info "writing svg to html output"
         show(io, MIME("image/svg+xml"), plt)
     elseif output_type ≡ :txt
-        show(io, MIME("text/plain"), plt)
+        txt = sprint(show, MIME("text/plain"), plt)
+        print(io, "<pre>", replace(txt, '&' => "&amp;", '<' => "&lt;", '>' => "&gt;"), "</pre>")
     else
         error("only png or svg allowed. got: $(repr(output_type))")
     end
@@ -235,6 +313,10 @@ for mime in (
         if haskey(io, :juno_plotsize)
             showjuno(io, m, plt)
         else
+            if !hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)})
+                hint = plt.backend isa NoneBackend ? ", activate one first, e.g. `import GR; gr()`" : ""
+                throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`$hint"))
+            end
             prepare_output(plt)
             Base.invokelatest(_show, io, m, plt)
         end
@@ -256,15 +338,6 @@ function inline end  # for IJulia
 
 function hdf5plot_write end
 function hdf5plot_read end
-
-"""
-Add extra jupyter mimetypes to display_dict based on the plot backed.
-
-The default is nothing, except for plotly based backends, where it
-adds data for `application/vnd.plotly.v1+json` that is used in
-frontends like jupyterlab and nteract.
-"""
-_ijulia__extra_mime_info!(::Plot, out::Dict) = out
 
 # Atom PlotPane
 function showjuno(io::IO, m, plt)

@@ -24,6 +24,7 @@ LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Literate = "98b081ad-f1c9-55d3-8b20-4c87d4299306"
 MacroTools = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
+Markdown = "d6f4376e-aef5-505a-96c1-9c027394607a"
 OffsetArrays = "6fe1bfb0-de20-5000-8ca7-80f57d26f881"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 OrdinaryDiffEq = "1dea7af3-3e70-54e6-95c3-0bf5283fa5ed"
@@ -46,7 +47,6 @@ StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 StatsPlots = "f3b207a7-027a-5e70-b257-86293d7955fd"
 TestImages = "5e47fb64-e119-507b-a336-dd2b206d9990"
 UnicodePlots = "b8865327-cd53-5732-bb35-84acbb429228"
-UnitfulLatexify = "45397f5d-5981-4c77-b2b3-fc36d6e9b728"
 Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [compat]
@@ -55,13 +55,13 @@ Dates =  "1"
 Documenter = "1"
 FileIO = "1"
 FreeType = "4"
-Gaston = "1"
+Gaston = "2"
 Glob = "1"
 LaTeXStrings = "1"
 Literate = "2"
 LinearAlgebra = "1"
 OffsetArrays = "1"
-OrderedCollections = "1"
+OrderedCollections = "1, 2"
 Pkg = "1"
 PlotlyKaleido = "2"
 Plots = "2"
@@ -73,11 +73,10 @@ StableRNGs = "1"
 StaticArrays = "1"
 TestImages = "1"
 UnicodePlots = "3"
-UnitfulLatexify = "1"
 Unitful = "1"
 
 [sources]
-Plots = {path = ".."}
+Plots = {path = "../Plots"}
 PlotsBase = {path = "../PlotsBase"}
 PlotThemes = {path = "../PlotThemes"}
 RecipesBase = {path = "../RecipesBase"}

@@ -69,6 +69,33 @@ My favorites: `GR` for speed, `Plotly(JS)` for interactivity, `UnicodePlots` for
 Of course this list is rather subjective and nothing in life is that simple.
 Likely there are subtle tradeoffs between backends, long hidden bugs, etc ...
 
+# [Default backend](@id default-backend)
+`GR` is the default. To use another backend in every session, install its package and store the choice once with [`Preferences`](https://github.com/JuliaPackaging/Preferences.jl):
+
+```julia
+using Pkg; Pkg.add("UnicodePlots")
+
+using Plots
+PlotsBase.set_default_backend!(:unicodeplots)
+```
+
+After restarting `Julia`, `using Plots` starts with `UnicodePlots`. The choice is saved in the `LocalPreferences.toml` file of the active project, so each project can have its own.
+
+`PlotsBase.diagnostics()` shows the selected backend, and where the choice comes from.
+
+To clear the stored choice and go back to `GR` after a restart, use either of these:
+
+```julia
+PlotsBase.set_default_backend!()
+
+using Plots.PlotsBase.Preferences
+delete_preferences!(PlotsBase, "default_backend"; force = true)
+```
+
+To wipe out all the preferences of `Plots`, remove the `[PlotsBase]` section from `LocalPreferences.toml`.
+
+The `PLOTSBASE_DEFAULT_BACKEND` environment variable takes precedence over the stored choice.
+
 ---
 
 ## [GR](https://github.com/jheinen/GR.jl)
@@ -108,6 +135,21 @@ surface(
 | :------------- | :---------------------------------- |
 | legend_hfactor | Vertical spacing factor for legends |
 | legend_wfactor | Multiplicative factor influencing the legend width |
+| `guide_distance` | Distance from the plot-area edge to both axis-title anchors on a 2D Cartesian plot. |
+| `xguide_distance`, `yguide_distance` | Override `guide_distance` for either axis, including top and right guides. |
+| `colorbar_title_distance` | Distance from the outer edge of the colorbar to its title anchor. |
+
+Set these distances to a nonnegative physical length or use `:auto` for GR's automatic placement.
+For example, this puts the axis titles at the top and right and sets their distances independently of the colorbar title.
+
+```julia
+using Plots
+using Plots.PlotMeasures: mm
+
+scatter(1:5; marker_z=1:5, mirror=true, xlabel="Time", ylabel="Signal",
+        colorbar=true, colorbar_title="Intensity", extra_kwargs=Dict(:subplot => Dict(
+            :xguide_distance => 8mm, :yguide_distance => 10mm, :colorbar_title_distance => 12mm)))
+```
 
 #### Supported `:series` `:extra_kwargs`
 | Series Type              | Keyword        | Description                                                                                      |
@@ -160,6 +202,14 @@ It has the following options:
 
 These can also be passed using the `extra_plot_kwargs` keyword.
 
+The header only applies to html. To typeset `LaTeX` strings in the png, svg and pdf files of `plotlyjs`, restart its
+exporter once per session, which then loads `MathJax` from the internet:
+
+```julia
+import PlotlyJS
+PlotlyJS.PlotlyKaleido.restart(mathjax = true)
+```
+
 ```@example backends
 using LaTeXStrings
 plotlyjs()
@@ -183,12 +233,23 @@ PlotsBase.html("plotly_mathjax")  #hide
 <object type="text/html" data="plotly_mathjax.html" style="width:100%;height:450px;"></object>
 ```
 
+### Responsive width
+The `html` output has the width of `size` in pixels. With `responsive` it fills the width of the page or of the notebook
+cell it is in, keeping the height, and follows the window when that is resized:
+
+```julia
+plot(1:10; extra_plot_kwargs = KW(:responsive => true))
+```
+
+The window of the `PlotlyJS` backend needs no option: it opens at `size` and the plot follows it in width and height.
+
 ### Fine tuning
 It is possible to add additional arguments to the plotly series and layout dictionaries via the [`extra_kwargs`](@ref extra_kwargs) mechanism.
 Arbitrary arguments are supported but one needs to be careful since no checks are performed and thus it is possible to unintentionally overwrite existing entries.
 
 For example adding [customdata](https://plotly.com/javascript/reference/scatter/#scatter-customdata) can be done the following way `scatter(1:3, customdata=["a", "b", "c"])`.
 One can also pass multiple extra arguments to plotly.
+Entries under `:series` go to the plotly trace and entries under `:plot` go to the layout, so `:plot => KW(:scene => KW(:camera => ...))` sets `layout.scene.camera`.
 ```
 pl = scatter(
     1:3,
@@ -240,6 +301,19 @@ surface(x, y, fn, c=:viridis, extra_kwargs=Dict(:subplot=>Dict("3d_colorbar_axis
 | :--------------- | :------------------------------------------------------------------------------- |
 | 3d_colorbar_axis | Specifying the colorbar location `[ left, bottom, width, height ]` for a 3D plot |
 
+#### Supported `:series` `:extra_kwargs`
+| Series Type | Keyword    | Description                                                                           |
+| :---------- | :--------- | :------------------------------------------------------------------------------------ |
+| any         | rasterized | Draw the series as an image in pdf, svg, eps and ps files, at the resolution of `dpi` |
+| `:hexbin`   | mincnt     | Only draw the cells with at least this number of points                               |
+| `:hexbin`   | edgecolors | Color of the cell borders                                                             |
+
+For example, this keeps the file of a large surface small, while the axes and labels stay vector graphics.
+
+```@example backends
+surface(x, y, fn, c=:viridis, rasterized=true, dpi=200)
+```
+
 
 ## [PGFPlotsX](https://github.com/KristofferC/PGFPlotsX.jl)
 LaTeX plotting, based on `PGF/TikZ`.
@@ -280,7 +354,20 @@ pl2 = plot((1:5).^2, tex_output_standalone = true)
 savefig(pl,  "myline.tikz")    # produces a tikzpicture environment that can be included in other documents
 savefig(pl2, "myparabola.tex") # produces a standalone document that compiles by itself including preamble
 ```
-Saving as `.tikz` file has the advantage, that you can use `\includegraphics` to rescale your plot without changing the size of the fonts.
+For a single axis, LaTeX's `tikzscale` package can resize the plot without changing the
+font sizes. Omit the backend's generated axis dimensions, which would otherwise
+override the dimensions requested by LaTeX:
+
+```julia
+pl = plot(1:5; extra_kwargs = Dict(:subplot => Dict(:omit => ("width", "height"))))
+savefig(pl, "myline.tikz")
+```
+
+Load `tikzscale` after `pgfplots` and use
+`\includegraphics[width=8cm,height=5cm]{myline.tikz}`. This workflow is for single-axis
+figures. Omitting dimensions does not recompute the Plots layout: for example, a
+multi-subplot figure still has the axis offsets calculated for the original layout.
+
 The default LaTeX output is intended to be included as a figure in another document and will not compile by itself.
 If you include these figures in another LaTeX document you need to have the correct preamble.
 The preamble of a plot can be shown using `Plots.pgfx_preamble(pl)` or copied from the standalone output.
@@ -303,11 +390,32 @@ surface(range(-3,3, length=30), range(-3,3, length=30),
         extra_kwargs =:subplot)
 ```
 
-Further more additional commands or strings can be added via the special `add` keyword.
-This adds a square to a normal line plot:
+Use the special `:add` key to append commands or strings. This adds a square to a normal line plot:
 
 ```@example backends
 plot(1:5, add = raw"\draw (1,2) rectangle (2,3);", extra_kwargs = :subplot)
+```
+
+Use the special `:omit` key to remove options. It accepts a string or symbol,
+or a tuple or vector of those names. In symbols, underscores denote spaces
+(for example, `:line_width` means `"line width"`).
+`:plot` targets the TikZ picture, `:subplot` targets the axis, and `:series`
+targets every plot command generated for the series, including when a line is
+split at a missing point.
+Omission takes precedence over generated and explicitly supplied options. Names
+that are not present are ignored. Only top-level keys are removed; nested styles,
+legend entries, and commands appended with `:add` are not modified.
+
+`:omit => :theme` leaves out the look of the Plots theme (fonts, colors, backgrounds, line widths, marker
+sizes and grid style), so that the `\pgfplotsset` of your document applies, and the series follow its
+`cycle list`. Limits, ticks, scales, labels, positions, line styles, marker shapes, and colors or sizes which
+carry data stay. Styles set through Plots, as `linewidth = 3`, can't be told apart from the theme and are
+left out too: give pgfplots options next to `:omit` instead.
+
+```julia
+omit = Dict(:omit => :theme)
+pl = plot(rand(5, 2); extra_kwargs = Dict(:plot => omit, :subplot => omit, :series => omit))
+savefig(pl, "myline.tikz")
 ```
 
 ## [UnicodePlots](https://github.com/JuliaPlots/UnicodePlots.jl)

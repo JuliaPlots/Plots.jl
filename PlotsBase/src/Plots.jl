@@ -4,6 +4,7 @@ export Plot,
     PlotOrSubplot,
     plottitlefont,
     _update_plot_attrs,
+    _update_plot_object,
     InputWrapper,
     protect
 
@@ -18,6 +19,8 @@ using ..Commons
 using ..Fonts
 using ..Ticks
 using ..Axes
+
+import ..Subplots: is_plot_text
 
 const SubplotMap = Dict{Any, Subplot}
 
@@ -38,7 +41,11 @@ mutable struct Plot{T <: AbstractBackend} <: AbstractPlot{T}
         return new{typeof(be)}(
             be,
             0,
-            DefaultsDict(KW(), PlotsBase._plot_defaults),
+            # some backends do not warn on unsupported attributes, unless the plot asks
+            DefaultsDict(
+                KW(:warn_on_unsupported => PlotsBase.should_warn_on_unsupported(be)),
+                PlotsBase._plot_defaults,
+            ),
             Series[],
             nothing,
             Subplot[],
@@ -71,20 +78,31 @@ struct InputWrapper{T}
     obj::T
 end
 protect(obj::T) where {T} = InputWrapper{T}(obj)
-Base.isempty(::InputWrapper) = false
+Base.isempty(::InputWrapper) = false  # COV_EXCL_LINE
 Commons._cycle(wrapper::InputWrapper, ::Int) = wrapper.obj
 Commons._cycle(wrapper::InputWrapper, ::AVec{Int}) = wrapper.obj
 
 # -----------------------------------------------------------
 
-Base.iterate(plt::Plot) = iterate(plt.subplots)
 # -------------------------------------------------------
 # push/append for one series
 
+# the indexed methods take at least one argument, else `push!(plt, 4)` would read the `4` as a
+# series index and push nothing
 Base.push!(plt::Plot, args::Real...) = push!(plt, 1, args...)
-Base.push!(plt::Plot, i::Integer, args::Real...) = push!(plt.series_list[i], args...)
-Base.append!(plt::Plot, args::AbstractVector) = append!(plt, 1, args...)
-Base.append!(plt::Plot, i::Integer, args::Real...) = append!(plt.series_list[i], args...)
+Base.push!(plt::Plot, i::Integer, arg::Real, args::Real...) =
+    push!(plt.series_list[i], arg, args...)
+# the un-indexed `append!` also takes at least one argument, else the `Real` and the
+# `AbstractVector` method would both match `append!(plt)` and be ambiguous
+Base.append!(plt::Plot, arg::Real, args::Real...) = append!(plt, 1, arg, args...)
+Base.append!(plt::Plot, i::Integer, arg::Real, args::Real...) =
+    append!(plt.series_list[i], arg, args...)
+
+# a collection per coordinate: `append!(plt, ys)` or `append!(plt, xs, ys)`
+Base.append!(plt::Plot, arg::AbstractVector, args::AbstractVector...) =
+    append!(plt, 1, arg, args...)
+Base.append!(plt::Plot, i::Integer, arg::AbstractVector, args::AbstractVector...) =
+    append!(plt.series_list[i], arg, args...)
 
 # tuples
 Base.push!(plt::Plot, t::Tuple) = push!(plt, 1, t...)
@@ -157,19 +175,36 @@ Base.getindex(plt::Plot, r::Integer, c::Integer) = plt.layout[r, c]
 Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
 Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
-Base.length(plt::Plot) = length(plt.subplots)
-Base.lastindex(plt::Plot) = length(plt)
+Base.iterate(plt::Plot, i = 1) = iterate(data_subplots(plt), i)
+# the subplots that hold data, not the ones that display a plot title or label
+data_subplots(plt::Plot) = filter(!is_plot_text, plt.subplots)
+Base.length(plt::Plot) = count(!is_plot_text, plt.subplots)
+Base.lastindex(plt::Plot) = something(findlast(!is_plot_text, plt.subplots), 0)
 Base.get(plt::Plot, k::Symbol, v) = get(plt.attr, k, v)
 
 Base.size(plt::Plot) = size(plt.layout)
 Base.size(plt::Plot, i::Integer) = size(plt.layout)[i]
-Base.ndims(::Plot) = 2
+Base.ndims(::Plot) = 2  # COV_EXCL_LINE
 
 # clear out series list, but retain subplots
 Base.empty!(plt::Plot) = foreach(sp -> empty!(sp.series_list), plt.subplots)
 Commons.get_subplot(::Plot, sp::Subplot) = sp
 Commons.get_subplot(plt::Plot, i::Integer) = plt.subplots[i]
 Commons.get_subplot(plt::Plot, k) = plt.spmap[k]
+
+# the subplot in row `i` and column `j` of the layout, next to the plot title and labels if there are any
+function Commons.get_subplot(plt::Plot, (i, j)::NTuple{2, Integer})
+    layout = plt.layout
+    while layout isa GridLayout && any(is_plot_text, layout.grid)
+        layout = layout.grid[findfirst(!is_plot_text, layout.grid)]
+    end
+    checkbounds(Bool, layout.grid, i, j) || throw(
+        ArgumentError("the layout is $(join(size(layout), '×')), it has no cell in row $i and column $j"),
+    )
+    sp = PlotsBase.unwrap_cell(layout[i, j])
+    sp isa Subplot || throw(ArgumentError("the layout has no single subplot in row $i and column $j"))
+    return sp
+end
 Commons.series_list(plt::Plot) = plt.series_list
 
 Commons.get_ticks(plt::Plot, s::Symbol) = map(sp -> get_ticks(sp, s), plt.subplots)
@@ -179,19 +214,39 @@ RecipesPipeline.preprocess_attributes!(::Plot, plotattributes::AKW) =
     Commons.preprocess_attributes!(plotattributes)
 
 plottitlefont(plt::Plot) = font(;
-    family = plt[:plot_titlefontfamily],
-    pointsize = plt[:plot_titlefontsize],
-    valign = plt[:plot_titlefontvalign],
-    halign = plt[:plot_titlefonthalign],
-    rotation = plt[:plot_titlefontrotation],
-    color = plt[:plot_titlefontcolor],
+    family = plt[:plot_title_font_family],
+    pointsize = plt[:plot_title_font_size],
+    valign = plt[:plot_title_font_valign],
+    halign = plt[:plot_title_font_halign],
+    rotation = plt[:plot_title_font_rotation],
+    color = plt[:plot_title_font_color],
 )
+
+_update_plot_object(plt::Plot) = nothing
 
 # update attr from an input dictionary
 function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
+    size_in = haskey(plotattributes_in, :size)
+    size_given = haskey(plotattributes_in, :size) || PlotsBase.is_explicit(plt.attr, :size)
     for (k, v) in PlotsBase._plot_defaults
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
+
+    Commons.check_scaling(plt[:scaling])
+
+    # a size in lengths, as `(7cm, 4cm)`, is turned into pixels
+    topixels(s) = s isa Number ? s : round(Int, Commons.to_pixels(s))
+    spec = plt[:size] ≡ :auto ? (:auto, :auto) : plt[:size]
+    if PlotsBase.is_auto_size(spec)
+        # `:size` stays two numbers for its readers, the `:auto` sides are fitted before each output
+        plt.attr[:auto_size] = map(s -> s ≡ :auto ? s : topixels(s), spec)
+        plt[:size] = PlotsBase._provisional_size(plt.attr[:auto_size])
+    else
+        size_in && delete!(plt.attr.explicit, :auto_size)
+        plt[:size] = map(topixels, spec)
+    end
+    # only a given size is explicit, deleting the fitted one would bring `default(size = :auto)` back
+    size_given || get(plt.attr, :auto_size, nothing) ≢ nothing || delete!(plt.attr.explicit, :size)
 
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])
@@ -244,19 +299,20 @@ function _update_subplot_attrs(
 
     # grab those args which apply to this subplot
     for k in keys(Commons._subplot_defaults)
-        # We don't apply annotations to the plot-title sub-plot
-        if k ≡ :annotations && get(plt.attr, :plot_titleindex, 0) == subplot_index
+        # We don't apply annotations to the subplots of the plot title and labels
+        if k ≡ :annotations && is_plot_text(sp)
             continue
         end
+        k ≡ :extra_kwargs && continue  # the default of a series would wipe the ones collected
         PlotsBase.slice_arg!(plotattributes_in, sp.attr, k, subplot_index, remove_pair)
     end
 
     Subplots._update_subplot_colors(sp)
     Subplots._update_margins(sp)
-    cbar_update_keys = :clims, :colorbar, :seriestype, :marker_z, :line_z, :fill_z, :colorbar_entry
-    if any(haskey.(Ref(plotattributes_in), cbar_update_keys))
-        Colorbars._update_subplot_colorbars(sp)
-    end
+    Subplots._update_padding!(sp)
+    Subplots._warn_colorbar_extend(sp)
+    # new series update the colorbar as they are added, but new `clims` apply to those already there
+    haskey(plotattributes_in, :clims) && Colorbars._update_subplot_colorbars(sp)
 
     lims_warned = false
     for letter in (:x, :y, :z)
@@ -285,5 +341,6 @@ function Commons.scale_lims!(plt::Union{Plot, Subplot}, factor)
 end
 Commons.get_size(plt::Plot) = get_size(plt.attr)
 Commons.get_thickness_scaling(plt::Plot) = get_thickness_scaling(plt.attr)
+Commons._scaling(plt::Plot) = Commons._scaling(plt.attr)
 
 end

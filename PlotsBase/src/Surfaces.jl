@@ -9,9 +9,7 @@ using ..Commons
 using ..Axes
 
 function PlotsBase.expand_extrema!(a::Axis, surf::Surface)
-    ex = a[:extrema]
-    foreach(x -> expand_extrema!(ex, x), surf.surf)
-    return ex
+    return expand_extrema!(a, surf.surf)
 end
 
 "For the case of representing a surface as a function of x/y... can possibly avoid allocations."

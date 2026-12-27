@@ -41,6 +41,9 @@ end
     @test filesize(mp4(anim, show_msg = false).filename) > 10_000
     @test filesize(webm(anim, show_msg = false).filename) > 10_000
     @test filesize(PlotsBase.apng(anim, show_msg = false).filename) > 10_000
+    # github.com/JuliaPlots/Plots.jl/issues/3764, github.com/JuliaPlots/Plots.jl/issues/3982
+    @test_throws "for .mp4 use `mp4`" gif(anim, tempname() * ".mp4")
+    @test_throws "for .png use `apng`" gif(anim, tempname() * ".png")
 
     @gif for i in 1:n
         circleplot(x, y, i, line_z = 1:n, cbar = false, framestyle = :zerolines)
@@ -78,6 +81,17 @@ end
     @test showable(MIME("image/png"), anim)
 end
 
+@testset "video of frames of an odd size" begin
+    anim = Animation()
+    for i in 1:2
+        push!(anim.frames, "plots-anim-00000$i.png")
+        FileIO.save(joinpath(anim.dir, last(anim.frames)), fill(RGB(1, 0, 0), 201, 301))
+    end
+    for f in (mp4, mov, webm)
+        @test filesize(f(anim; show_msg = false).filename) > 0
+    end
+end
+
 @testset "html" begin
     pl = plot([sin, cos], zeros(0), leg = false, xlims = (0, 2π), ylims = (-1, 1))
     anim = Animation()
@@ -104,7 +118,7 @@ end
 
 @testset "animate" begin
     anim = animate([1:2, 2:3]; show_msg = false, fps = 1 // 10)
-    @test anim isa PlotsBase.AnimatedGif
+    @test anim isa PlotsBase.AnimationFile
     @test showable(MIME("image/gif"), anim)
 
     fn = tempname() * ".apng"
@@ -120,8 +134,29 @@ end
     @test filesize(fn) > 1_000
 end
 
+@testset "a frame leaves no figure for IJulia to show (#1786)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        # as in IJulia, where `display` draws the figures
+        shown = PythonPlot.isjulia_display[]
+        PythonPlot.isjulia_display[] = true
+        try
+            PlotsBase.closeall()
+            pl = plot(1:3)
+            anim = Animation()
+            frame(anim, pl)
+            frame(anim, plot(3:-1:1))
+            @test length(PythonPlot.pyplot.get_fignums()) == 0
+            # a closed figure can still be drawn
+            @test show(IOBuffer(), MIME("image/png"), pl) === nothing
+        finally
+            PythonPlot.isjulia_display[] = shown
+        end
+    end
+end
+
 @testset "coverage" begin
     @test animate([1:2, 2:3]; variable_palette = true, show_msg = false) isa
-        PlotsBase.AnimatedGif
+        PlotsBase.AnimationFile
+    @test PlotsBase.AnimatedGif ≡ PlotsBase.AnimationFile
     @test PlotsBase.FrameIterator([1:2, 2:3]).every == 1
 end

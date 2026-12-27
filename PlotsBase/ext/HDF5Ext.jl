@@ -2,7 +2,7 @@ module HDF5Ext
 
 import HDF5: HDF5, Group, Dataset
 
-import RecipesPipeline: RecipesPipeline, Surface, DefaultsDict, datetimeformatter
+import RecipesPipeline: RecipesPipeline, Surface, DefaultsDict, dateformatter, datetimeformatter, timeformatter
 import PlotUtils: PlotUtils, Colors
 import PlotUtils.ColorSchemes: ColorScheme
 import PlotUtils.Colors: Colorant
@@ -58,17 +58,17 @@ const _hdf5_attrs = PlotsBase.merge_with_base_supported(
         :bar_position,
         :title,
         :titlelocation,
-        :titlefont,
+        :title_font,
         :window_title,
         :guide,
-        :widen,
+        :limits_modifiers,
         :lims,
         :ticks,
         :scale,
         :flip,
         :rotation,
-        :tickfont,
-        :guidefont,
+        :tick_font,
+        :guide_font,
         :legendfont,
         :grid,
         :legend,
@@ -145,12 +145,15 @@ if length(HDF5PLOT_MAP_TELEM2STR) < 1
         "RGBA" => Colorant,  # Write out any Colorant to an #RRGGBBAA string
         "TUPLE" => Tuple,
         "CTUPLE" => CplxTuple,
+        "NAMEDTUPLE" => NamedTuple,
         "EXTREMA" => Extrema,
         "LENGTH" => Length,
         "ARRAY" => Array,  # Array{Any} (because Array{T<:Union{Number, String}} natively supported by HDF5)
 
         # Sub-structure types:
+        "T_DATEFORMATTER" => typeof(dateformatter),
         "T_DATETIMEFORMATTER" => typeof(datetimeformatter),
+        "T_TIMEFORMATTER" => typeof(timeformatter),
 
         # Sub-structure types:
         "DEFAULTSDICT" => DefaultsDict,
@@ -195,6 +198,7 @@ _type_for_map(::Type{T}) where {T} = T # Catch-all
 _type_for_map(::Type{T}) where {T <: BoundingBox} = BoundingBox
 _type_for_map(::Type{T}) where {T <: ColorScheme} = ColorScheme
 _type_for_map(::Type{T}) where {T <: Surface} = Surface
+_type_for_map(::Type{T}) where {T <: Shape} = Shape
 
 # Read/write things like type name in attributes
 _write_datatype_attrs(ds::Union{Group, Dataset}, ::Type{T}) where {T} =
@@ -245,8 +249,11 @@ function _write_typed(grp::Group, name::String, v::Length)
     return _write_typeparam_attrs(grp[name], v)
 end
 
-_write_typed(grp::Group, name::String, v::typeof(datetimeformatter)) =
-    _write_datatype_attrs(set_value!(grp, name, string(v)), typeof(datetimeformatter))  # Just write something that helps reader
+for f in (dateformatter, datetimeformatter, timeformatter)
+    @eval _write_typed(grp::Group, name::String, v::typeof($f)) =
+        _write_datatype_attrs(set_value!(grp, name, string(v)), typeof($f))  # Just write something that helps reader
+    @eval _read(::Type{typeof($f)}, ds::Dataset) = $f  # COV_EXCL_LINE
+end
 
 _write_typed(grp::Group, name::String, v::Array{T}) where {T <: Number} =
     (set_value!(grp, name, v); nothing)  # No need to _write_datatype_attr
@@ -320,8 +327,13 @@ function _write_typed(grp::Group, name::String, v::Tuple, ::Type) # CplxTuple
     return _write_datatype_attrs(grp[name], CplxTuple)
 end
 _write_typed(grp::Group, name::String, v::Tuple) = _write_typed(grp, name, v, eltype(v))
+function _write_typed(grp::Group, name::String, v::NamedTuple)
+    _write(grp, name, pairs(v))
+    return _write_datatype_attrs(grp[name], NamedTuple)
+end
 
 _write_typed(grp::Group, name::String, v::Dict) = nothing
+_write_typed(grp::Group, name::String, v::RecipesPipeline.Formatted) = nothing  # COV_EXCL_LINE
 
 function _write_typed(grp::Group, name::String, d::DefaultsDict) # Typically for plot attributes
     _write(grp, name, d)
@@ -397,7 +409,6 @@ function _read(::Type{Length}, ds::Dataset)
     v = HDF5.read(ds)
     return Length{TUNIT, typeof(v)}(v)
 end
-_read(::Type{typeof(datetimeformatter)}, ds::Dataset) = datetimeformatter
 
 # Helper functions for reading in complex data structures
 
@@ -455,6 +466,7 @@ function _read(::Type{Array}, grp::Group) # Array{Any}
 end
 
 _read(::Type{CplxTuple}, grp::Group) = tuple(_read(Array, grp)...)
+_read(::Type{NamedTuple}, grp::Group) = NamedTuple(_read(KW, grp))
 
 function _read(::Type{GridLayout}, grp::Group)
     # parent = _read_typed(grp, "parent")  # Can't use generic reader
@@ -467,13 +479,6 @@ function _read(::Type{GridLayout}, grp::Group)
     attr = KW() # TODO support attr: _read_typed(grp, "attr")
 
     return GridLayout(parent, minpad, bbox, grid, widths, heights, attr)
-end
-# Defaults depends on context. So: user must constructs with defaults, then read.
-function _read(::Type{DefaultsDict}, grp::Group)
-    # User should set DefaultsDict.defaults to one of:
-    #    _plot_defaults, _subplot_defaults, _axis_defaults, _series_defaults
-    path = HDF5.name(ds)
-    return @maxlog_warn "Cannot yet read DefaultsDict using _read_typed():\n    $path\nCannot fully reconstruct plot."
 end
 
 # 1st arg appears to be ref to subplots. Seems to work without it.
@@ -526,34 +531,36 @@ end
 
 # Implement PlotsBase.jl backend interface for HDF5Backend
 
-PlotsBase.is_marker_supported(::HDF5Backend, shape::Shape) = true
+PlotsBase.is_marker_supported(::HDF5Backend, shape::Shape) = true  # COV_EXCL_LINE
+# kept in the file, for the backend that reads it back
+PlotsBase.is_extra_kwarg_supported(::HDF5Backend, k) = true  # COV_EXCL_LINE
 
 # Create the window/figure for this backend.
-function PlotsBase._create_backend_figure(plt::Plot{HDF5Backend}) end
+function PlotsBase._create_backend_figure(plt::Plot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Set up the subplot within the backend object.
-function PlotsBase._initialize_subplot(plt::Plot{HDF5Backend}, sp::Subplot{HDF5Backend}) end
+function PlotsBase._initialize_subplot(plt::Plot{HDF5Backend}, sp::Subplot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Add one series to the underlying backend object.
 # Called once per series
 # NOTE: Seems to be called when user calls plot()... even if backend
 #       plot, sp.o has not yet been constructed...
-function PlotsBase._series_added(plt::Plot{HDF5Backend}, series::Series) end
+function PlotsBase._series_added(plt::Plot{HDF5Backend}, series::Series) end  # COV_EXCL_LINE
 
 # When series data is added/changed, this callback can do dynamic updates to the backend object.
 # note: if the backend rebuilds the plot from scratch on display, then you might not do anything here.
-function PlotsBase._series_updated(plt::Plot{HDF5Backend}, series::Series) end
+function PlotsBase._series_updated(plt::Plot{HDF5Backend}, series::Series) end  # COV_EXCL_LINE
 
 # called just before updating layout bounding boxes... in case you need to prep
 # for the calcs
-function PlotsBase._before_layout_calcs(plt::Plot{HDF5Backend}) end
+function PlotsBase._before_layout_calcs(plt::Plot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
-function PlotsBase._update_min_padding!(sp::Subplot{HDF5Backend}) end
+function PlotsBase._update_min_padding!(sp::Subplot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # Override this to update plot items (title, xlabel, etc), and add annotations (plotattributes[:annotations])
-function PlotsBase._update_plot_object(plt::Plot{HDF5Backend}) end
+function PlotsBase._update_plot_object(plt::Plot{HDF5Backend}) end  # COV_EXCL_LINE
 
 # ----------------------------------------------------------------
 

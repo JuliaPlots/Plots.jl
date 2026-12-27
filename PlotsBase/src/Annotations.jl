@@ -3,11 +3,12 @@ module Annotations
 export SeriesAnnotations,
     EachAnn,
     series_annotations,
+    assign_annotation_coord!,
     series_annotations_shapes!,
     process_annotation,
     locate_annotation,
     annotations,
-    assign_annotation_coord!
+    text_size
 
 import ..PlotsBase: Series, Subplot, PlotOrSubplot, is3d, discrete_value!, plot!
 
@@ -22,6 +23,23 @@ mutable struct SeriesAnnotations
     baseshape::Union{Shape, AVec{Shape}, Nothing}
     scalefactor::Tuple
 end
+
+"Returns the (width, height) of a text label."
+function text_size(lablen::Int, sz::Number, rot::Number = 0)
+    # we need to compute the size of the ticks generically
+    # this means computing the bounding box and then getting the width/height
+    # note:
+    ptsz = sz * pt
+    width = 0.8lablen * ptsz
+
+    # now compute the generalized "height" after rotation as the "opposite+adjacent" of 2 triangles
+    height = abs(sind(rot)) * width + abs(cosd(rot)) * ptsz
+    width = abs(sind(rot + 90)) * width + abs(cosd(rot + 90)) * ptsz
+    return width, height
+end
+text_size(lab::AbstractString, sz::Number, rot::Number = 0) =
+    text_size(length(lab), sz, rot)
+text_size(lab::PlotText, sz::Number, rot::Number = 0) = text_size(length(lab.str), sz, rot)
 
 _text_label(lab::Tuple, font) = text(lab[1], font, lab[2:end]...)
 _text_label(lab::PlotText, font) = lab
@@ -38,7 +56,7 @@ end
 
 function series_annotations(anns::AMat, outer_attrs...)
     # Types that represent annotations for an entire series
-    whole_series = Union{AVec, Tuple{AVec, Vararg{Any}}}
+    whole_series = Union{AVec, Tuple{AVec, Vararg{Any}}, SeriesAnnotations}
 
     # whole_series types can only be in a row vector
     if size(anns, 1) > 1
@@ -50,7 +68,10 @@ function series_annotations(anns::AMat, outer_attrs...)
     end
 
     ann_vec = map(eachcol(anns)) do col
+        # a series without annotations, or with ones already converted
+        all(isnothing, col) && return nothing
         ann = first(col) isa whole_series ? first(col) : col
+        ann isa SeriesAnnotations && return ann
 
         # Override arguments from outer tuple with args from inner tuple
         strs, inner_attrs = Iterators.peel(wraptuple(ann))
@@ -99,12 +120,9 @@ function series_annotations_shapes!(series::Series, scaletype::Symbol = :pixels)
             # get the width and height of the string (in mm)
             sw, sh = text_size(str, anns.font.pointsize)
 
-            # how much to scale the base shape?
-            # note: it's a rough assumption that the shape fills the unit box [-1, -1, 1, 1],
-            #       so we scale the length-2 shape by 1/2 the total length
-            scalar = backend() == PyPlotBackend() ? 1.7 : 1.0
-            xscale = 0.5to_pixels(sw) * scalar
-            yscale = 0.5to_pixels(sh) * scalar
+            # a shape filling the unit box [-1, -1, 1, 1] spans the marker size, here that of the text
+            xscale = to_pixels(sw)
+            yscale = to_pixels(sh)
 
             # we save the size of the larger direction to the markersize list,
             # and then re-scale a copy of baseshape to match the w/h ratio
@@ -146,17 +164,27 @@ annotations(anns) = Any[anns]
 annotations(::Nothing) = []
 
 _annotationfont(sp::Subplot) = font(;
-    family = sp[:annotationfontfamily],
-    pointsize = sp[:annotationfontsize],
-    halign = sp[:annotationhalign],
-    valign = sp[:annotationvalign],
-    rotation = sp[:annotationrotation],
-    color = sp[:annotationcolor],
+    family = sp[:annotation_font_family],
+    pointsize = sp[:annotation_font_size],
+    halign = sp[:annotation_font_halign],
+    valign = sp[:annotation_font_valign],
+    rotation = sp[:annotation_font_rotation],
+    color = sp[:annotation_font_color],
 )
 
 _annotation(sp::Subplot, font, lab, pos...; alphabet = "abcdefghijklmnopqrstuvwxyz") = (
     pos...,
-    lab ≡ :auto ? text("($(alphabet[sp[:subplot_index]]))", font) : _text_label(lab, font),
+    Fonts.match_color(
+        lab ≡ :auto ? text("($(alphabet[sp[:subplot_index]]))", font) : _text_label(lab, font),
+        sp[:annotation_font_color],
+    ),
+)
+
+match_color(sa::SeriesAnnotations, color) = SeriesAnnotations(
+    Fonts.match_color.(sa.strs, color),
+    Fonts.match_color(sa.font, color),
+    sa.baseshape,
+    sa.scalefactor,
 )
 
 assign_annotation_coord!(axis, x) = discrete_value!(axis, x)[1]
@@ -200,8 +228,19 @@ end
 
 # Expand arrays of coordinates, positions and labels into individual annotations
 # and make sure labels are of type PlotText
-process_annotation(sp::Subplot, ann) =
-    _process_annotation(sp, ann, is3d(sp) ? _process_annotation_3d : _process_annotation_2d)
+# the subplot is not known to be 3d until its series are added, a numeric third element
+# followed by a label (not a font) tells
+process_annotation(sp::Subplot, ann) = _process_annotation(
+    sp,
+    ann,
+    is3d(sp) || _is_3d_annotation(ann) ? _process_annotation_3d : _process_annotation_2d,
+)
+
+_is_3d_annotation(ann::Tuple) =
+    length(ann) == 4 &&
+    ann[3] isa Union{Number, AbstractVector{<:Number}} &&
+    !(ann[4] isa Union{Real, Symbol, Font})
+_is_3d_annotation(ann) = false  # COV_EXCL_LINE
 
 function _relative_position(xmin, xmax, pos::Length{:pct}, scale::Symbol)
     # !TODO Add more scales in the future (asinh, sqrt) ?

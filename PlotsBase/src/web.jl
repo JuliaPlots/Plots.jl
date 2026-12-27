@@ -1,4 +1,4 @@
-# NOTE: backend should implement `html_body` and `html_head`
+# NOTE: a backend which calls these implements `html_body` and `html_head`
 
 # CREDIT: parts of this implementation were inspired by @joshday's PlotlyLocal.jl
 
@@ -21,6 +21,7 @@ standalone_html(
 
 embeddable_html(plt::AbstractPlot) = html_head(plt) * html_body(plt)
 
+# COV_EXCL_START
 function open_browser_window(filename::AbstractString)
     @static if Sys.isapple()
         return run(`open $filename`)
@@ -32,6 +33,7 @@ function open_browser_window(filename::AbstractString)
         @maxlog_warn "Unknown OS... cannot open browser window."
     end
 end
+# COV_EXCL_STOP
 
 function write_temp_html(plt::AbstractPlot)
     html = standalone_html(plt; title = plt.attr[:window_title])
@@ -40,29 +42,6 @@ function write_temp_html(plt::AbstractPlot)
     return filename
 end
 
-function standalone_html_window(plt::AbstractPlot)
-    filename = write_temp_html(plt)
-    open_browser_window(filename)
-    return nothing
-end
-
-# uses wkhtmltopdf/wkhtmltoimage: http://wkhtmltopdf.org/downloads.html
-html_to_png(html_fn, png_fn, w, h) = run(
-    `wkhtmltoimage -f png -q --width $w --height $h --disable-smart-width $html_fn $png_fn`,
-)
-
-function show_png_from_html(io::IO, plt::AbstractPlot)
-    # write html to a temporary file
-    html_fn = write_temp_html(plt)
-
-    # convert that html file to a temporary png file using wkhtmltoimage
-    png_fn = tempname(tmpdir_name()) * ".png"
-    w, h = plt.attr[:size]
-    html_to_png(html_fn, png_fn, w, h)
-
-    # now read that file data into io
-    write(io, readall(png_fn))
-    rm(html_fn)
-    rm(png_fn)
-    return nothing
-end
+# COV_EXCL_START
+standalone_html_window(plt::AbstractPlot) = open_browser_window(write_temp_html(plt))
+# COV_EXCL_STOP

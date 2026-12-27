@@ -83,7 +83,7 @@ These are the dispatch signatures for each type (note that most of these can acc
 @recipe function f(::Type{Val{:myseriesrecipename}}, x, y, z; ...) end
 ```
 - These are the last calls to happen.  Each backend will support a short list of series types (`path`, `shape`, `histogram`, etc).  If a series type is natively supported, processing is passed (delegated) to the backend.  If a series type is **not** natively supported by the backend, we attempt to call a "series recipe".
-- Note: If there's no series recipe defined, and the backend doesn't support it, you'll see an error like: `ERROR: The backend must not support the series type Val{:hi}, and there isn't a series recipe defined.`
+- Note: If there's no series recipe defined, and the backend doesn't support it, you'll see an error like: ``ERROR: The series type Val{:hi} is not natively supported by the backend (`is_seriestype_supported` is false for it), and no series recipe is defined for it.``
 - Note: You must have the `x, y, z` included in the signature, or it won't be processed as a series type!!
 
 ## Recipe Syntax/Rules
@@ -118,6 +118,9 @@ There are a few important things to know, after which recipes boil down to updat
 
 !!! compat "RecipesBase 0.9"
     Use of the `return` keyword in a recipe requires at least  RecipesBase 0.9.
+
+In the REPL, TAB after `plot(` or `plot!(` lists the recipes which take the arguments typed so far, along with the
+methods of `plot`. To find the recipes of one type, use `methodswith(MyType, RecipesBase.apply_recipe)`.
 
 Breaking down the example:
 
@@ -178,6 +181,43 @@ Here a call to `plot(MyType())` will apply these recipes in order; first mapping
 
 ```@example recipes
 plot(MyType())
+```
+
+Each `@series` block adds a series to the plot, so one recipe can overlay several, like data and a fitted line.
+A block starts from the attributes set before it, and what is set inside it applies to its series only.
+
+```@example recipes
+struct LineFit
+    x::Vector{Float64}
+    y::Vector{Float64}
+end
+
+@recipe function f(fit::LineFit)
+    a, b = [one.(fit.x) fit.x] \ fit.y
+    legend_position --> :topleft  # for both series
+    @series begin
+        seriestype := :scatter
+        label := "data"
+        fit.x, fit.y
+    end
+    @series begin
+        seriestype := :path
+        label := "fit"
+        fit.x, a .+ b .* fit.x
+    end
+end
+
+plot(LineFit(1:10, (1:10) .+ randn(10)))
+```
+
+#### Defaults for recipe keywords
+
+`default` errors on a keyword which is not an attribute, to catch typos. With `check = false` it stores it as the
+value of that keyword for every recipe which declares it, until `default()` or a call to `theme`.
+A keyword given to `plot` still wins.
+
+```julia
+default(; check = false, markersize_factor = 2)  # a keyword of a recipe, as in `f(x; markersize_factor = 1)`
 ```
 
 ---
@@ -243,6 +283,9 @@ See below where I go through a series recipe for creating boxplots.  Many of the
 
 # Case studies
 
+StatsPlots and GraphRecipes, in the [Plots.jl repository](https://github.com/JuliaPlots/Plots.jl/tree/v2), are full of
+recipes of every kind to learn from.
+
 ### Marginal Histograms
 
 Here we show a user recipe version of the `marginalhist` plot recipe for [StatsPlots](https://github.com/JuliaPlots/Plots.jl/tree/v2/StatsPlots). This is a nice example because, although easy to understand, it utilizes some great Plots features.
@@ -288,7 +331,7 @@ Marginal histograms are a visualization comparing two variables.  The main plot 
 
     # right histogram
     @series begin
-        orientation := :h
+        permute := (:x, :y)
         subplot := 3
         y
     end
@@ -387,7 +430,7 @@ Now we create two more series, one for each histogram.
 
     # right histogram
     @series begin
-        orientation := :h
+        permute := (:x, :y)
         subplot := 3
         y
     end
@@ -420,6 +463,49 @@ end
 ```
 ---
 
+### Recipes calling other recipes
+
+A user recipe can build on other user recipes: a `@series` block returns the object of another `@userplot`, here
+`APlot` and `BPlot`, which then goes through its own recipe. The keyword arguments of those recipes can be set from the
+outer one with `-->`.
+
+```@example recipes
+@userplot APlot
+@recipe function f(a::APlot; asize = 10)
+    x, y = a.args
+    @series begin
+        linewidth --> asize
+        x, y
+    end
+end
+
+@userplot BPlot
+@recipe function f(b::BPlot; bcolor = :purple)
+    x, y = b.args
+    @series begin
+        seriescolor --> bcolor
+        x, y
+    end
+end
+
+@userplot ABPlot
+@recipe function f(ab::ABPlot)
+    ax, ay, bx, by = ab.args
+    @series begin
+        asize --> 20
+        APlot((ax, ay))
+    end
+    @series begin
+        bcolor --> :red
+        BPlot((bx, by))
+    end
+end
+
+abplot(1:3, rand(3), 1:3, rand(3))
+```
+
+---
+
 ### Documenting plot functions
 
 A documentation string added above the recipe definition will have no effect, just like the function name is meaningless. Since everything in Julia can be associated with a doc-string, the documentation can be added to the name of the plot function like this
@@ -434,14 +520,6 @@ This can be put anywhere in the code and will appear on the call `?my_plotfunc`.
 ---
 
 ### Troubleshooting
-
-It can sometimes be helpful when debugging recipes to see the order of dispatch inside the `apply_recipe` calls.  Turn on debugging info with:
-
-```julia
-RecipesBase.debug()
-```
-
-You can also pass a `Bool` to the `debug` method to turn it on/off.
 
 Here are some common errors, and what to look out for:
 

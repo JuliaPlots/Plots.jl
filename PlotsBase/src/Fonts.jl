@@ -12,7 +12,7 @@ mutable struct Font
     halign::Symbol
     valign::Symbol
     rotation::Float64
-    color::Colorant
+    color::Union{Colorant, Symbol}  # `:match` takes the color of the context the font is used in
 end
 
 """
@@ -39,7 +39,7 @@ function font(args...; kw...)
     halign = :hcenter
     valign = :vcenter
     rotation = 0
-    color = colorant"black"
+    color = :match
 
     for arg in args
         T = typeof(arg)
@@ -69,6 +69,8 @@ function font(args...; kw...)
             end
         elseif T <: Integer
             pointsize = arg
+        elseif T <: AbsoluteLength
+            pointsize = round(Int, to_points(arg))
         elseif T <: Real
             rotation = convert(Float64, arg)
         else
@@ -80,7 +82,7 @@ function font(args...; kw...)
         if sym ≡ :family
             family = string(kw[sym])
         elseif sym ≡ :pointsize
-            pointsize = kw[sym]
+            pointsize = kw[sym] isa AbsoluteLength ? round(Int, to_points(kw[sym])) : kw[sym]
         elseif sym ≡ :halign
             halign = kw[sym]
             halign ≡ :center && (halign = :hcenter)
@@ -93,7 +95,7 @@ function font(args...; kw...)
             rotation = kw[sym]
         elseif sym ≡ :color
             col = kw[sym]
-            color = col isa Colorant ? col : parse(Colorant, col)
+            color = col ≡ :match || col isa Colorant ? col : parse(Colorant, col)
         else
             @maxlog_warn "Unused font kwarg: $sym"
         end
@@ -141,9 +143,9 @@ function scalefontsizes()
     end
 
     for letter in (:x, :y, :z)
-        keys_initial_fontsizes = keys(Commons._initial_fontsizes)
+        font_keysinitial_fontsizes = keys(Commons._initial_fontsizes)
         for k in keys(Commons._initial_ax_fontsizes)
-            if k in keys_initial_fontsizes
+            if k in font_keysinitial_fontsizes
                 f = default(get_attr_symbol(letter, k))
                 factor = f / Commons._initial_fontsizes[k]
                 scalefontsize(get_attr_symbol(letter, k), 1.0 / factor)
@@ -155,12 +157,37 @@ end
 
 resetfontsizes() = scalefontsizes()
 
+# `fontsize` is the size of the axis guides, with the other fonts in the same proportion to it as by default.
+# A recipe may have a keyword of that name, as `graphplot`, so it is not an attribute: it is read once recipes have run
+function _split_fontsize!(plotattributes)
+    size = pop!(plotattributes, :fontsize, nothing)
+    size ≡ nothing && return plotattributes
+    sizes = map(x -> x isa Commons.AbsoluteLength ? Commons.to_points(x) : x, size isa AbstractArray ? size : [size])
+    base = default(:xguide_font_size)
+    font_keys = [
+        collect(keys(Commons._initial_plt_fontsizes)); collect(keys(Commons._initial_sp_fontsizes))
+        [get_attr_symbol(l, k) for l in (:x, :y, :z) for k in keys(Commons._initial_ax_fontsizes)]
+    ]
+    scaled = Dict(k => round.(Int, default(k) .* sizes ./ base) for k in font_keys)
+    for (k, v) in scaled
+        get!(plotattributes, k, size isa AbstractArray ? v : only(v))
+    end
+    return plotattributes
+end
+
 "Wrap a string with font info"
 struct PlotText
     str::AbstractString
     font::Font
 end
 PlotText(str) = PlotText(string(str), font())
+
+"The font with its color set to `color` if it has none of its own (`:match`)."
+match_color(f::Font, color) =
+    f.color ≡ :match ? Font(f.family, f.pointsize, f.halign, f.valign, f.rotation, color) : f
+match_color(x, color) = x
+match_color(t::PlotText, color) =
+    t.font.color ≡ :match ? PlotText(t.str, match_color(t.font, color)) : t
 
 """
     text(string, args...; kw...)

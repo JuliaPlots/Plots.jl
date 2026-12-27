@@ -8,16 +8,23 @@ function violin_coords(
         wts = nothing,
         trim::Bool = false,
         bandwidth = KernelDensity.default_bandwidth(y),
+        kernel = Normal,
     )
+    # 200 points over values far apart would be too coarse to show the density of each bunch
+    lo, hi = PlotsBase.ignorenan_extrema(y)
+    fine = 4(hi - lo) / bandwidth
+    npoints = fine > 200 ? ceil(Int, min(fine, 2^16)) : 200
     kd =
-        wts ≡ nothing ? KernelDensity.kde(y, npoints = 200, bandwidth = bandwidth) :
-        KernelDensity.kde(y, weights = weights(wts), npoints = 200, bandwidth = bandwidth)
-    if trim
-        xmin, xmax = PlotsBase.ignorenan_extrema(y)
-        inside = Bool[xmin ≤ x ≤ xmax for x in kd.x]
-        return (kd.density[inside], kd.x[inside])
+        wts ≡ nothing ? KernelDensity.kde(y; npoints, bandwidth, kernel) :
+        KernelDensity.kde(y; weights = weights(wts), npoints, bandwidth, kernel)
+    inside = trim ? Bool[lo ≤ x ≤ hi for x in kd.x] : trues(length(kd.x))
+    density, x = kd.density[inside], kd.x[inside]
+    if npoints > 200 && !isempty(density)  # leave out the inside of the empty stretches
+        full = density .> 1.0e-6 * maximum(density)
+        keep = [i == 1 || i == length(full) || any(view(full, (i - 1):(i + 1))) for i in eachindex(full)]
+        density, x = density[keep], x[keep]
     end
-    return kd.density, kd.x
+    return density, x
 end
 
 get_quantiles(quantiles::AbstractVector) = quantiles
@@ -35,14 +42,15 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
         show_mean = false,
         show_median = false,
         quantiles = Float64[],
-        bandwidth = KernelDensity.default_bandwidth(y),
+        bandwidth = KernelDensity.default_bandwidth(filter(isfinite, y)),
+        kernel = Normal,
     )
     # if only y is provided, then x will be UnitRange 1:size(y,2)
     if typeof(x) <: AbstractRange
         x = if step(x) == first(x) == 1
-            plotattributes[:series_plotindex]
+            plotattributes[:series_callindex]
         else
-            [getindex(x, plotattributes[:series_plotindex])]
+            [getindex(x, plotattributes[:series_callindex])]
         end
     end
     xsegs, ysegs = PlotsBase.Segments(), PlotsBase.Segments()
@@ -53,12 +61,16 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
     bw == nothing && (bw = 0.8)
     msc = plotattributes[:markerstrokecolor]
     for (i, glabel) in enumerate(glabels)
-        fy = y[filter(i -> _cycle(x, i) == glabel, 1:length(y))]
+        inds = filter(i -> _cycle(x, i) == glabel && isfinite(y[i]), 1:length(y))
+        isempty(inds) && continue
+        fy = y[inds]
+        wts = plotattributes[:weights]
         widths, centers = violin_coords(
             fy,
             trim = trim,
-            wts = plotattributes[:weights],
+            wts = wts ≡ nothing ? nothing : wts[inds],
             bandwidth = bandwidth,
+            kernel = kernel,
         )
         isempty(widths) && continue
 
@@ -169,9 +181,38 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
 end
 PlotsBase.@deps violin shape
 
+"""
+    violin(x,y,z)
+    violin!(x,y,z)
+
+Make a violin plot.
+
+# Example
+```julia-repl
+julia> violin(repeat([1,2,3],outer=100),randn(300))
+```
+"""
+@shorthands violin
+
 # ------------------------------------------------------------------------------
 # Grouped Violin
 
+"""
+    groupedviolin(x, y; kw...)
+    groupedviolin!(x, y; kw...)
+
+Draw violin plots of `y` for each value of `x`, with the violins of each `group` placed side by side within an `x` position. If only `y` is given, `x` is `1:size(y, 1)`. Takes the same keyword arguments as `violin`.
+
+# Keyword arguments
+- `spacing = 0.1`: fraction of each group's slot left empty between violins
+- `group`: grouping vector, one violin per group at each `x`
+
+# Example
+```julia
+using StatsPlots
+groupedviolin(repeat(["a", "b"], outer = 100), randn(200), group = repeat(["g1", "g2"], inner = 100))
+```
+"""
 @userplot GroupedViolin
 
 recipetype(::Val{:groupedviolin}, args...) = GroupedViolin(args)

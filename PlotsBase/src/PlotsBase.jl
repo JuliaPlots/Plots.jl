@@ -7,17 +7,8 @@ if isdefined(Base, :Experimental) && isdefined(Base.Experimental, Symbol("@max_m
     @eval Base.Experimental.@max_methods 1
 end
 
-# multiple weakdeps triggers (keep in sync with Project.toml !)
-const WEAKDEPS = Expr(
-    :block,
-    :(import UnitfulLatexify),
-    :(import LaTeXStrings),
-    :(import Latexify),
-    :(import Contour),
-    :(import Colors),
-)
-
 using Base.Meta
+using Base.ScopedValues: ScopedValue
 
 import PrecompileTools
 import TableOperations
@@ -37,13 +28,15 @@ import Base64
 import Printf
 import Dates
 import Unzip
+import Contour
 import JLFzf
 import JSON
 import Pkg
+import Zlib_jll
 
 Reexport.@reexport using RecipesBase
 Reexport.@reexport using PlotThemes
-Reexport.@reexport using PlotUtils
+using PlotUtils
 
 import RecipesBase: plot, plot!, animate, is_explicit, grid
 import RecipesPipeline:
@@ -55,6 +48,7 @@ import RecipesPipeline:
     dateformatter,
     timeformatter,
     needs_3d_axes,
+    treats_y_as_x,
     DefaultsDict,
     explicitkeys,
     scale_func,
@@ -76,6 +70,7 @@ export
     protect,
     plot,
     plot!,
+    @plot,
     attr!,
     @df,
 
@@ -92,6 +87,7 @@ export
 
     title!,
     annotate!,
+    abline!,
 
     xlims,
     ylims,
@@ -115,7 +111,13 @@ export
     OHLC,
     arrow,
     Shape,
+
+    RGB,
+    RGBA,
+    @colorant_str,
     cgrad,
+    palette,
+    plot_color,
 
     frame,
     gif,
@@ -131,6 +133,7 @@ export
     coords,
 
     plotattr,
+    getattr,
     scalefontsizes,
     resetfontsizes
 
@@ -140,7 +143,6 @@ const _compat = _project.compat
 
 include("Commons/Commons.jl")
 using .Commons
-# using .Commons.Frontend
 Commons.@generic_functions attr attr! annotate!
 include("DF.jl")
 using .DF
@@ -152,8 +154,10 @@ include("DataSeries.jl")
 using .DataSeries
 include("Subplots.jl")
 using .Subplots
+import .Subplots: is_plot_text
 include("Axes.jl")
 using .Axes
+import .Axes: _shown
 include("Surfaces.jl")
 using .Surfaces
 include("Colorbars.jl")
@@ -182,9 +186,9 @@ include("recipes.jl")
 include("animation.jl")
 include("examples.jl")
 include("plotattr.jl")
-include("alignment.jl")
 include("output.jl")
 include("shorthands.jl")
+include("autolabel.jl")
 include("backends.jl")
 include("web.jl")
 include("plotly.jl")

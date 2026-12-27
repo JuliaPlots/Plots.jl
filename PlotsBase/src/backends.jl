@@ -1,16 +1,16 @@
 const _default_supported_syms = :attr, :seriestype, :marker, :style, :scale
 
-_f1_sym(sym::Symbol) = Symbol("is_$(sym)_supported")
-_f2_sym(sym::Symbol) = Symbol("supported_$(sym)s")
+_f1_sym(sym::Symbol) = Symbol("is_$(sym)_supported")  # COV_EXCL_LINE
+_f2_sym(sym::Symbol) = Symbol("supported_$(sym)s")  # COV_EXCL_LINE
 
 struct NoneBackend <: AbstractBackend end
 
-backend_name(::NoneBackend) = :none
-should_warn_on_unsupported(::NoneBackend) = false
+backend_name(::NoneBackend) = :none  # COV_EXCL_LINE
+should_warn_on_unsupported(::NoneBackend) = false  # COV_EXCL_LINE
 
 for sym in _default_supported_syms
     @eval begin
-        $(_f1_sym(sym))(::NoneBackend, $sym::Symbol) = true
+        $(_f1_sym(sym))(::NoneBackend, $sym::Symbol) = true  # COV_EXCL_LINE
         $(_f2_sym(sym))(::NoneBackend) = Commons.$(Symbol("_all_$(sym)s"))
     end
 end
@@ -20,9 +20,21 @@ _display(::Plot{NoneBackend}) =
 
 const _backendSymbol = Dict{DataType, Symbol}(NoneBackend => :none)
 const _backendType = Dict{Symbol, DataType}(:none => NoneBackend)
+const _extensionModule = Dict{Symbol, Module}()
 const _backend_packages = (unicodeplots = :UnicodePlots, pythonplot = :PythonPlot, pgfplotsx = :PGFPlotsX, plotlyjs = :PlotlyJS, gaston = :Gaston, plotly = nothing, none = nothing, hdf5 = :HDF5, gr = :GR)
 const _supported_backends = keys(_backend_packages)
 const _initialized_backends = Set([:none])
+
+"""
+    register_extension(mod::Module)
+
+Record an extension module so `PlotsBase` can reach into it by name. An extension calls this
+from its `__init__`; the backend ones get it from `@extension_static`.
+"""
+register_extension(mod::Module) = _extensionModule[nameof(mod)] = mod
+
+"the registered extension module named `name`, or `nothing` if it is not loaded"
+extension(name::Symbol) = get(_extensionModule, name, nothing)
 
 function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = true)
     name = Symbol(lowercase(string(pkg)))
@@ -30,11 +42,13 @@ function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = tru
         @maxlog_warn "backend `$name` is not compatible with `PlotsBase`."
         return
     end
-    pkg_str = string(get(_backend_packages, name, pkg))  # lowercase -> CamelCase
+    pkg = get(_backend_packages, name, pkg)  # lowercase -> CamelCase
+    pkg ≡ nothing && return pkgversion(PlotsBase)  # `plotly` needs no package
+    pkg_str = string(pkg)
     # check supported
     if warn && !haskey(_compat, pkg_str)
-        @maxlog_warn "package `$pkg_str` is not compatible with `PlotsBase`."
-        return
+        @maxlog_warn "package `$pkg_str` is not compatible with `PlotsBase`."  # COV_EXCL_LINE
+        return  # COV_EXCL_LINE
     end
     # check installed
     version = if (pkg_id = Base.identify_package(pkg_str)) ≡ nothing
@@ -42,7 +56,7 @@ function _check_installed(pkg::Union{Module, AbstractString, Symbol}; warn = tru
     else
         get(Pkg.dependencies(), pkg_id.uuid, (; version = nothing)).version
     end
-    version ≡ nothing && @maxlog_warn "`package $pkg_str` is not installed."
+    version ≡ nothing && @maxlog_warn "package `$pkg_str` is not installed."
     return version
 end
 
@@ -54,9 +68,10 @@ _series_updated(::Plot, ::Series) = nothing
 
 _before_layout_calcs(plt::Plot) = nothing
 
-title_padding(sp::Subplot) = isempty(sp[:title]) ? 0mm : sp[:titlefontsize] * pt
+title_padding(sp::Subplot) =
+    isempty(sp[:title]) ? 0mm : sp[:title_font_size] * get_category_scaling(sp, :fonts) * pt + sp[:title_gap]
 guide_padding(axis::Axis) =
-    isempty(PlotsBase.get_guide(axis)) ? 0mm : axis[:guidefontsize] * pt
+    isempty(PlotsBase.get_guide(axis)) ? 0mm : axis[:guide_font_size] * get_category_scaling(first(axis.sps), :fonts) * pt
 
 closeall(::AbstractBackend) = nothing
 
@@ -114,7 +129,7 @@ else
 end
 
 function get_backend_module(pkg_name::Symbol)
-    ext = Base.get_extension(@__MODULE__, Symbol("$(pkg_name)Ext"))
+    ext = extension(Symbol(pkg_name, :Ext))
     concrete_backend = if ext ≡ nothing
         @error "Extension $pkg_name is not loaded yet, run `import $pkg_name` to load it"
         nothing
@@ -141,13 +156,15 @@ for sym in _default_supported_syms
     f1 = _f1_sym(sym)
     f2 = _f2_sym(sym)
     @eval begin
-        $f1(::AbstractBackend, $sym) = false
+        $f1(::AbstractBackend, $sym) = false  # COV_EXCL_LINE
         $f1(be::AbstractBackend, $sym::AbstractVector) = all(v -> $f1(be, v), $sym)
         $f1($sym) = $f1(backend(), $sym)
+        $f2(be::AbstractBackend) = filter(v -> $f1(be, v), Commons.$(Symbol("_all_$(sym)s")))
         $f2() = $f2(backend())
     end
 end
 
+# COV_EXCL_START
 function backend_defines(be_type::Symbol, be::Symbol)
     be_sym = QuoteNode(be)
     blk = Expr(
@@ -178,6 +195,7 @@ function backend_defines(be_type::Symbol, be::Symbol)
     end
     return blk
 end
+# COV_EXCL_STOP
 
 "extra init step for an extension"
 extension_init(::AbstractBackend) = nothing
@@ -190,9 +208,12 @@ macro extension_static(be_type, be)
         function __init__()
             PlotsBase._backendType[$be_sym] = $be_type
             PlotsBase._backendSymbol[$be_type] = $be_sym
+            PlotsBase.register_extension(@__MODULE__)
             push!(PlotsBase._initialized_backends, $be_sym)
             ccall(:jl_generating_output, Cint, ()) == 1 && return
             PlotsBase.extension_init($be_type())  # runtime init, incompatible with precompilation
+            # activate the default backend as soon as its package is loaded
+            PlotsBase.backend_name() ≡ :none && PlotsBase.default_backend_name() ≡ $be_sym && PlotsBase.default_backend()
             return @debug $("Initialized $be_type in PlotsBase; run `$be()` to activate it.")
         end
     end |> esc
@@ -200,8 +221,12 @@ end
 
 should_warn_on_unsupported(::AbstractBackend) = _plot_defaults[:warn_on_unsupported]
 
+# whether the backend reads `k`, a keyword that is not an attribute, from `extra_kwargs`
+is_extra_kwarg_supported(::AbstractBackend, k) = false  # COV_EXCL_LINE
+
 const _already_warned = Dict{Symbol, Set{Symbol}}()
-function warn_on_unsupported_attrs(pkg::AbstractBackend, plotattributes)
+function warn_on_unsupported_attrs(plt::Plot, plotattributes)
+    pkg = plt.backend
     _to_warn = Set{Symbol}()
     bend = backend_name(pkg)
     already_warned = get!(() -> Set{Symbol}(), _already_warned, bend)
@@ -211,13 +236,13 @@ function warn_on_unsupported_attrs(pkg::AbstractBackend, plotattributes)
         k in Commons._suppress_warnings && continue
         if ismissing(default(k))
             extra_kwargs[k] = pop_kw!(plotattributes, k)
+            is_extra_kwarg_supported(pkg, k) || k in already_warned || push!(_to_warn, k)
         elseif plotattributes[k] != default(k)
             k in already_warned || push!(_to_warn, k)
         end
     end
 
-    if !isempty(_to_warn) &&
-            get(plotattributes, :warn_on_unsupported, should_warn_on_unsupported(pkg))
+    if !isempty(_to_warn) && get(plotattributes, :warn_on_unsupported, plt[:warn_on_unsupported])
         for k in sort!(collect(_to_warn))
             push!(already_warned, k)
             if k in keys(Commons._deprecated_attributes)
@@ -225,6 +250,8 @@ function warn_on_unsupported_attrs(pkg::AbstractBackend, plotattributes)
                 Keyword argument `$k` is deprecated.
                 Please use `$(Commons._deprecated_attributes[k])` instead.
                 """
+            elseif haskey(extra_kwargs, k)
+                @maxlog_warn "Keyword argument $k is neither an attribute nor used by $pkg, so it is ignored."
             else
                 @maxlog_warn "Keyword argument $k not supported with $pkg.  Choose from: $(join(supported_attrs(pkg), ", "))"
             end
@@ -233,8 +260,9 @@ function warn_on_unsupported_attrs(pkg::AbstractBackend, plotattributes)
     return extra_kwargs
 end
 
-function warn_on_unsupported(pkg::AbstractBackend, plotattributes)
-    get(plotattributes, :warn_on_unsupported, should_warn_on_unsupported(pkg)) || return
+function warn_on_unsupported(plt::Plot, plotattributes)
+    pkg = plt.backend
+    get(plotattributes, :warn_on_unsupported, plt[:warn_on_unsupported]) || return
     is_seriestype_supported(pkg, plotattributes[:seriestype]) ||
         @maxlog_warn "seriestype $(plotattributes[:seriestype]) is unsupported with $pkg. Choose from: $(supported_seriestypes(pkg))"
     is_style_supported(pkg, plotattributes[:linestyle]) ||
@@ -244,8 +272,9 @@ function warn_on_unsupported(pkg::AbstractBackend, plotattributes)
     return nothing
 end
 
-function warn_on_unsupported_scales(pkg::AbstractBackend, plotattributes::AKW)
-    get(plotattributes, :warn_on_unsupported, should_warn_on_unsupported(pkg)) || return
+function warn_on_unsupported_scales(plt::Plot, plotattributes::AKW)
+    pkg = plt.backend
+    get(plotattributes, :warn_on_unsupported, plt[:warn_on_unsupported]) || return
     for k in (:xscale, :yscale, :zscale, :scale)
         haskey(plotattributes, k) || continue
         v = plotattributes[k]
