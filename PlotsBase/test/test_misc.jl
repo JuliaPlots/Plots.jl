@@ -494,56 +494,56 @@ with(:gr) do
     end
 end
 
-@testset "`Plots.@plot` takes labels and guides from the arguments (#1072)" begin
+@testset "`@plot` takes labels and guides from the arguments (#1072)" begin
     guides(pl) = map(l -> pl[1][Symbol(l, :axis)][:guide], (:x, :y))
     labels(pl) = unique(s[:label] for s in pl[1].series_list)
     t = range(0, 1, 5)
     position, velocity = t .^ 2, 2t
     Y = [position velocity]
 
-    pl = PlotsBase.@plot plot(position)
+    pl = @plot plot(position)
     @test guides(pl) == ("", "") && labels(pl) == ["position"]
-    pl = PlotsBase.@plot plot(t, 2 .* position)
+    pl = @plot plot(t, 2 .* position)
     @test guides(pl) == ("t", "2 .* position") && labels(pl) == ["2 .* position"]
-    for pl in (PlotsBase.@plot(plot(t, [position velocity])), PlotsBase.@plot(scatter(t, [position, velocity])))
+    for pl in (@plot(plot(t, [position velocity])), @plot(scatter(t, [position, velocity])))
         @test guides(pl) == ("t", "") && labels(pl) == ["position", "velocity"]
     end
-    @test labels(PlotsBase.@plot plot(t, Y)) == ["Y[:, 1]", "Y[:, 2]"]
+    @test labels(@plot plot(t, Y)) == ["Y[:, 1]", "Y[:, 2]"]
 
     # functions, whose ranges are not labelled
-    @test labels(PlotsBase.@plot plot(sin, 0, 1)) == ["sin"]
-    @test labels(PlotsBase.@plot plot([sin, cos], 0, 1)) == ["sin", "cos"]
-    for pl in (PlotsBase.@plot(plot(t, sin)), PlotsBase.@plot(plot(sin, t)))
+    @test labels(@plot plot(sin, 0, 1)) == ["sin"]
+    @test labels(@plot plot([sin, cos], 0, 1)) == ["sin", "cos"]
+    for pl in (@plot(plot(t, sin)), @plot(plot(sin, t)))
         @test guides(pl) == ("t", "sin") && labels(pl) == ["sin"]
     end
-    @test labels(PlotsBase.@plot plot(t, u -> u^2)) == ["u->u ^ 2"]
+    @test labels(@plot plot(t, u -> u^2)) == ["u->u ^ 2"]
 
     # keywords take precedence
     kw = (; lab = "splatted")
-    pl = PlotsBase.@plot plot(t, position, xlabel = "time"; kw...)
+    pl = @plot plot(t, position, xlabel = "time"; kw...)
     @test guides(pl) == ("time", "position") && labels(pl) == ["splatted"]
-    @test guides(PlotsBase.@plot plot(t, position; xaxis = ("time", :identity))) == ("time", "position")
-    @test guides(PlotsBase.@plot plot(t, position; xaxis = :identity)) == ("t", "position")
-    @test labels(PlotsBase.@plot plot(t, position; group = [1, 1, 2, 2, 2])) == ["1", "2"]
+    @test guides(@plot plot(t, position; xaxis = ("time", :identity))) == ("time", "position")
+    @test guides(@plot plot(t, position; xaxis = :identity)) == ("t", "position")
+    @test labels(@plot plot(t, position; group = [1, 1, 2, 2, 2])) == ["1", "2"]
 
     # `plot!` only adds labels
-    pl = PlotsBase.@plot plot(t, position)
-    PlotsBase.@plot plot!(t, velocity)
-    PlotsBase.@plot scatter!(pl, t, 3 .* t)
+    pl = @plot plot(t, position)
+    @plot plot!(t, velocity)
+    @plot scatter!(pl, t, 3 .* t)
     @test guides(pl) == ("t", "position") && labels(pl) == ["position", "velocity", "3 .* t"]
 
-    pl = PlotsBase.@plot plot3d(t, position, velocity)
+    pl = @plot plot3d(t, position, velocity)
     @test (guides(pl)..., pl[1][:zaxis][:guide]) == ("t", "position", "velocity")
     z = [i + j for i in 1:2, j in 1:3]
-    @test labels(PlotsBase.@plot heatmap(z)) == ["z"]
+    @test labels(@plot heatmap(z)) == ["z"]
     pl = plot()
-    PlotsBase.@plot contour!(pl, z)
+    @plot contour!(pl, z)
     @test labels(pl) == ["z"]
 
     # calls which are left as they are
     args = (t, position)
-    @test guides(PlotsBase.@plot plot(args...)) == ("", "")
-    @test length((PlotsBase.@plot plot(pl, pl)).subplots) == 2
+    @test guides(@plot plot(args...)) == ("", "")
+    @test length((@plot plot(pl, pl)).subplots) == 2
     @test_throws ArgumentError macroexpand(PlotsBase, :(@plot t))
 end
 

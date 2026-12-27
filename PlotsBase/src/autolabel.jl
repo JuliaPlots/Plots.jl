@@ -1,12 +1,12 @@
 """
-    Plots.@plot call
+    @plot call
 
 Make a plotting call, such as `plot(x, y)` or `scatter!(x, y)`, with the series labels and axis guides taken from the
 expressions of its arguments. Keywords of the call take precedence.
 
 ```julia
-Plots.@plot plot(time, [position velocity])  # xguide "time", labels "position" and "velocity"
-Plots.@plot scatter!(time, 2 .* position)    # label "2 .* position"
+@plot plot(time, [position velocity])  # xguide "time", labels "position" and "velocity"
+@plot scatter!(time, 2 .* position)    # label "2 .* position"
 ```
 
 The columns of a matrix `y` are labelled `"y[:, 1]"`, `"y[:, 2]"`, and so on. A call with `!` only gets labels, and a
@@ -14,7 +14,7 @@ call with splatted positional arguments, or with arguments other than arrays, fu
 """
 macro plot(call)
     Meta.isexpr(call, :call) ||
-        throw(ArgumentError("`Plots.@plot` takes a plotting call, such as `Plots.@plot plot(x, y)`"))
+        throw(ArgumentError("`@plot` takes a plotting call, such as `@plot plot(x, y)`"))
     f, args... = call.args
     keywords = filter(a -> Meta.isexpr(a, :parameters), args)
     args = filter(a -> !Meta.isexpr(a, (:parameters, :kw)), args)

@@ -70,6 +70,7 @@ export
     protect,
     plot,
     plot!,
+    @plot,
     attr!,
     @df,
 
