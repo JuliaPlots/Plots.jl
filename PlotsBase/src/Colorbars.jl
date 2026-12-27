@@ -192,8 +192,11 @@ _colored_values(series) = [
 
 # `clims` with the smallest or largest positive colored value in place of a limit at or below zero, for a log color scale
 function positive_clims(sp::Subplot, (lo, hi), series::Series...)
-    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
+    colored = if !isempty(series) && !only(series)[:colorbar_entry]
+        series
+    else
         filter(s -> s[:colorbar_entry], series_list(sp))
+    end
     values = _colored_values(colored)
     isempty(values) && return lo, hi  # nothing to color
     zmin, zmax = Inf, -Inf
