@@ -36,7 +36,7 @@ Plot the cumulative distribution of `y`, computed by integrating a kernel densit
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 cdensity(randn(1000))
 ```
 """
