@@ -158,6 +158,7 @@ julia> heatmap(randn(10,10))
 """
 @shorthands heatmap
 plots_heatmap(args...; kw...) = plot(args...; kw..., seriestype = :plots_heatmap)
+plots_heatmap!(args...; kw...) = plot!(args...; kw..., seriestype = :plots_heatmap)
 
 """
     hexbin(x,y)

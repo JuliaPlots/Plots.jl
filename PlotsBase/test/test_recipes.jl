@@ -666,6 +666,7 @@ end
             @test s[:seriestype] ≡ :shape
             @test sort(s[:fill_z]) == 1:6
         end
+        @test length(PlotsBase.plots_heatmap!(plot(1:2), z).series_list) == 2
     end
 end
 
