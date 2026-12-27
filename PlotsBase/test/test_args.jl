@@ -572,3 +572,13 @@ end
     png(pl, b)
     @test read(a) == read(b)
 end
+
+@testset "`extra_kwargs` takes named tuples" begin
+    extra_kwargs = Dict(:plot => (; a = 1), :subplot => (; b = 2), :series => (; c = 3))
+    pl = plot(1:3; extra_kwargs)
+    @test pl[:extra_plot_kwargs] == Dict(:a => 1)
+    @test pl[1][:extra_kwargs] == Dict(:b => 2)
+    @test pl[1][1][:extra_kwargs][:c] == 3
+    plot!(pl, 1:3; extra_kwargs = Dict(:subplot => (; d = 4)))
+    @test pl[1][:extra_kwargs] == Dict(:b => 2, :d => 4)
+end
