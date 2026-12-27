@@ -1379,7 +1379,8 @@ _backend_skips = Dict(
         63,  # FXIME: twin axes misalignment
     ],
     :typst => [
-        10,  # heatmaps, as in 28, 38, 43, 45, 49, 67 and 68
+        6,  # heatmaps, as in 10, 28, 38, 43, 45, 49, 51, 67 and 68
+        10,
         22,  # contours
         24,  # 3d, as 47, 50, 52, 55, 60 and 70
         27,  # polar
@@ -1390,6 +1391,7 @@ _backend_skips = Dict(
         47,
         49,
         50,
+        51,
         52,
         55,
         60,
