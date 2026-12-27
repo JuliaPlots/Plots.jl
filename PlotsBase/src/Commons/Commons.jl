@@ -79,6 +79,10 @@ const TicksArgs = Union{AVec, Tuple{AVec, AVec{<:AbstractString}}, Symbol, Named
 
 const _haligns = :hcenter, :left, :right
 const _valigns = :vcenter, :top, :bottom
+const _font_weights = :normal, :bold
+
+check_font_weight(w) = w ∈ _font_weights ||
+    throw(ArgumentError("unknown font weight $(repr(w)), expected one of $_font_weights"))
 const _all_scales = [:identity, :ln, :log2, :log10, :asinh, :sqrt]
 const _log_scales = [:ln, :log2, :log10]
 const _log_scale_bases = Dict(:ln => ℯ, :log2 => 2.0, :log10 => 10.0)

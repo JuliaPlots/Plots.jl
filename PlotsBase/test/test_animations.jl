@@ -111,6 +111,15 @@ end
         @test_throws "cannot make a '.avi' file" animate(anim, joinpath(dir, "a.avi"))
         @test_throws ArgumentError animate(anim, joinpath(dir, "a"))
     end
+    # the macros need only their own module, however it is called
+    m = Module()
+    Core.eval(m, :(import PlotsBase as PB))
+    expr = quote
+        PB.@animate for i in 1:2
+            PB.plot(1:i)
+        end
+    end
+    @test Core.eval(m, expr) isa Animation
     old = (:png, :gif, :mov, :mp4, :webm, :frame, :Animation, Symbol("@gif"))
     @test isempty(old ∩ names(PlotsBase))
     @test all(∈(names(PlotsBase)), (:animate, Symbol("@animate"), :savefig))

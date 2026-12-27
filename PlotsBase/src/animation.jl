@@ -282,7 +282,7 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
     push!(
         block.args, :(
             if $filterexpr
-                PlotsBase.frame($animsym)
+                $PlotsBase.frame($animsym)
             end
         )
     )
@@ -290,9 +290,9 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
 
     # add a final call to `gif(anim)`?
     retval = if type ≡ :gif
-        :(PlotsBase.gif($animsym; $(kw...)))
+        :($PlotsBase.gif($animsym; $(kw...)))
     elseif type ≡ :apng
-        :(PlotsBase.apng($animsym; $(kw...)))
+        :($PlotsBase.apng($animsym; $(kw...)))
     else
         animsym
     end
@@ -300,7 +300,7 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
     # full expression:
     return quote
         $freqassert                       # if filtering, check frequency is an Integer > 0
-        $animsym = PlotsBase.Animation()  # init animation object
+        $animsym = $PlotsBase.Animation()  # init animation object
         let $countersym = 1               # init iteration counter
             $forloop                      # for loop, saving a frame after each iteration
         end
