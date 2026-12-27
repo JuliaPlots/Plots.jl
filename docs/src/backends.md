@@ -71,7 +71,8 @@ Of course this list is rather subjective and nothing in life is that simple.
 Likely there are subtle tradeoffs between backends, long hidden bugs, etc ...
 
 # [Default backend](@id default-backend)
-`GR` is the default. To use another backend in every session, install its package and store the choice once with [`Preferences`](https://github.com/JuliaPackaging/Preferences.jl):
+`GR` is the default. Apart from `gr()` and `plotly()`, a backend needs its package imported before it is selected, as in
+`import PythonPlot; pythonplot()`. To use another backend in every session, install its package and store the choice once with [`Preferences`](https://github.com/JuliaPackaging/Preferences.jl):
 
 ```julia
 using Pkg; Pkg.add("UnicodePlots")
@@ -213,6 +214,7 @@ PlotlyJS.PlotlyKaleido.restart(mathjax = true)
 
 ```@example backends
 using LaTeXStrings
+import PlotlyJS
 plotlyjs()
 plot(
     1:4,
@@ -290,7 +292,9 @@ It is possible to use more features of `matplotlib` via the [`extra_kwargs`](@re
 For example, for a 3D plot, the following example should generate a colorbar at a proper location; without the `extra_kwargs` below, the colorbar is displayed too far right to see its ticks and numbers. The four coordinates in the example below, i.e., `[0.9, 0.05, 0.05, 0.9]` specify the colorbar location `[ left, bottom, width, height ]`. Note that for 2D plots, this fine tuning is not necessary.
 
 ```@example backends
-using Plots; pythonplot()
+using Plots
+import PythonPlot
+pythonplot()
 
 x = y = collect(range(-π, π; length = 100))
 fn(x, y) = 3 * exp(-(3x^2 + y^2)/5) * (sin(x+2y))+0.1randn(1)[1]
@@ -349,7 +353,9 @@ Authors:
 ### LaTeX workflow
 To use the native LaTeX output of the `pgfplotsx` backend you can save your plot as a `.tex` or `.tikz` file.
 ```julia
-using Plots; pgfplotsx()
+using Plots
+import PGFPlotsX
+pgfplotsx()
 pl  = plot(1:5)
 pl2 = plot((1:5).^2, tex_output_standalone = true)
 savefig(pl,  "myline.tikz")    # produces a tikzpicture environment that can be included in other documents
@@ -371,7 +377,7 @@ multi-subplot figure still has the axis offsets calculated for the original layo
 
 The default LaTeX output is intended to be included as a figure in another document and will not compile by itself.
 If you include these figures in another LaTeX document you need to have the correct preamble.
-The preamble of a plot can be shown using `Plots.pgfx_preamble(pl)` or copied from the standalone output.
+The preamble of a plot can be shown using `PlotsBase.pgfx_preamble(pl)` or copied from the standalone output.
 
 #### Fine tuning
 
@@ -383,7 +389,9 @@ For example changing the colormap to one that is native to pgfplots can be achie
 Like this it is possible to keep the preamble of latex documents clean.
 
 ```@example backends
-using Plots; pgfplotsx()
+using Plots
+import PGFPlotsX
+pgfplotsx()
 surface(range(-3,3, length=30), range(-3,3, length=30),
         (x, y) -> exp(-x^2-y^2),
         label="",
@@ -444,7 +452,9 @@ Primary author: Christof Stocker (@Evizero)
 It is possible to use more features of `UnicodePlots` via the [`extra_kwargs`](@ref extra_kwargs) mechanism.
 
 ```@example backends
-using Plots; unicodeplots()
+using Plots
+import UnicodePlots
+unicodeplots()
 
 extra_kwargs = Dict(:subplot=>(; border = :bold, blend = false))
 p = plot(1:4, 1:4, c = :yellow; extra_kwargs)
@@ -503,15 +513,17 @@ Write plot + data to a *single* `HDF5` file using a human-readable structure tha
 
 **Write to .hdf5 file**
 ```julia
+import HDF5
 hdf5() # Select HDF5-Plots "backend"
 p = plot(...) # Construct plot as usual
-Plots.hdf5plot_write(p, "plotsave.hdf5")
+PlotsBase.hdf5plot_write(p, "plotsave.hdf5")
 ```
 
 **Read from .hdf5 file**
 ```julia
+import HDF5, PythonPlot
 pythonplot() # Must first select some backend
-pread = Plots.hdf5plot_read("plotsave.hdf5")
+pread = PlotsBase.hdf5plot_read("plotsave.hdf5")
 display(pread)
 ```
 

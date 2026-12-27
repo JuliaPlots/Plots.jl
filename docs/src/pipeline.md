@@ -19,7 +19,9 @@ x, y = range(0, 1, length = n), randn(n, 3)
 and we'd like to visualize `x` against each column of `y`.  Here's a sample command in `Plots`:
 
 ```@example pipeline
-using Plots; pythonplot(size = (400, 300))
+using Plots
+import PythonPlot
+pythonplot(size = (400, 300))
 plot(
     x, y,
     line = (0.5, [4 1 0], [:path :scatter :histogram]),
