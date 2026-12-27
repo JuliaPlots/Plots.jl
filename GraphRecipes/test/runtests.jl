@@ -160,7 +160,10 @@ end
     end
 
     @testset "range as `node_z`" begin
-        fills(node_z) = [s[:fill_z] for s in graphplot(cycle_graph(5); node_z, rng = StableRNG(1)).series_list]
+        function fills(node_z)
+            pl = graphplot(cycle_graph(5); node_z, rng = StableRNG(1))
+            return map(s -> s[:fill_z], pl.series_list)
+        end
         @test isequal(fills(1:5), fills([1, 2, 3, 4, 5]))
     end
 
