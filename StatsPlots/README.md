@@ -426,6 +426,21 @@ iris = dataset("datasets", "iris")
 ```
 ![stack](https://user-images.githubusercontent.com/6033297/77240749-9c585800-6ba6-11ea-85ea-e023341cb246.png)
 
+## Silhouette plots
+
+The silhouette of a point compares its mean distance to its own cluster with that to the nearest other cluster, from
+-1 to 1. A silhouette plot is a `bar` of the `silhouettes` of Clustering, grouped by cluster and sorted within each:
+
+```julia
+using Clustering, Distances, StatsPlots
+X = randn(2, 150) .+ repeat([0 4 0; 0 0 4], inner = (1, 50))  # one point per column
+R = kmeans(X, 3)
+D = pairwise(Euclidean(), X, dims = 2)
+s, a = silhouettes(R, D), assignments(R)
+o = sortperm(collect(zip(a, -s)))  # by cluster, the largest silhouette first
+bar(s[o]; group = a[o], bar_width = 1, linewidth = 0, permute = (:x, :y), xflip = true, legend = :bottomright)
+```
+
 ## Dendrograms
 
 ```julia
