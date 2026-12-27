@@ -211,11 +211,21 @@ end
 # ---------------------------------------------------------
 
 """
-    gui([plot])
+    gui([plot]; wait = false)
 
 Display a plot using the backends' gui window.
+
+With `wait = true` it only returns once the window is closed, which keeps the window of a script open. `pythonplot()`
+waits for all of its figures to be closed and `plotlyjs()` for the window of the plot. The other backends warn.
 """
-gui(plt::Plot = current()) = display(PlotsDisplay(), plt)
+function gui(plt::Plot = current(); wait::Bool = false)
+    shown = display(PlotsDisplay(), plt)
+    wait && _wait_window(plt)
+    return shown
+end
+
+_wait_window(plt::Plot) =
+    @warn "`gui(; wait = true)` cannot wait for the window of the $(backend_name(plt.backend)) backend to close"
 
 function Base.display(::PlotsDisplay, plt::Plot)
     prepare_output(plt)

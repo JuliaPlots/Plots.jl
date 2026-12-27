@@ -100,6 +100,17 @@ PlotsBase._show(io::IO, ::MIME"text/html", plt::Plot{PlotlyJSBackend}) =
 PlotsBase._display(plt::Plot{PlotlyJSBackend}) =
     shows_in_window() ? open_window(plt) : display(plotlyjs_syncplot(plt))
 
+function PlotsBase._wait_window(plt::Plot{PlotlyJSBackend})
+    window = plt.o.window
+    # another display took the plot, as in VS Code
+    window ≡ nothing && return invoke(PlotsBase._wait_window, Tuple{Plot}, plt)
+    # the socket of the page closes with its window, polling `Blink.active(window)` can hang
+    while PlotlyJS.Blink.active(window.content)
+        sleep(0.1)
+    end
+    return nothing
+end
+
 WebIO.render(plt::Plot{PlotlyJSBackend}) = WebIO.render(plotlyjs_syncplot(plt))
 
 PlotsBase.closeall(::PlotlyJSBackend) =

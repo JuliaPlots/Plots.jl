@@ -2225,6 +2225,7 @@ end
 # display/output
 
 PlotsBase._display(plt::Plot{PythonPlotBackend}) = plt.o.show()
+PlotsBase._wait_window(::Plot{PythonPlotBackend}) = PythonPlot.pyplot.show(block = true)
 
 for (mime, fmt) in (
         "application/eps" => "eps",
