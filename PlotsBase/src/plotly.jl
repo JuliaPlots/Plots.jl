@@ -1445,8 +1445,13 @@ function plotly_merge_points(traces)
     per_point(f) = (v = map(f, traces); allequal(v) ? first(v) : reduce(vcat, fill.(v, n)))
     merged = copy(first(traces))
     foreach(k -> haskey(merged, k) && (merged[k] = reduce(vcat, [t[k] for t in traces])), data)
-    haskey(merged, :text) &&
-        (merged[:text] = reduce(vcat, [t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m) for (t, m) in zip(traces, n)]))
+    if haskey(merged, :text)
+        texts = map(traces, n) do t, m
+            # one text stands for all points of its trace
+            t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m)
+        end
+        merged[:text] = reduce(vcat, texts)
+    end
     merged[:marker] = merge(
         merged[:marker],
         KW(
@@ -1743,7 +1748,11 @@ function plotly_series(plt::Plot)
 end
 
 # JSON.jl 1.x throws for the values json lacks, where 0.21 wrote `null`
-const _json_kw = pkgversion(JSON) < v"1" ? (;) : (; allownan = true, nan = "null", inf = "null", ninf = "null")
+const _json_kw = if pkgversion(JSON) < v"1"
+    (;)
+else
+    (; allownan = true, nan = "null", inf = "null", ninf = "null")
+end
 
 plotly_json(x) = JSON.json(x; _json_kw...)
 
