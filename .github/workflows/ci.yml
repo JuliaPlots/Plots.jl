@@ -29,6 +29,8 @@ jobs:
       GKS_ENCODING: utf8
       GKS_WSTYPE: nul
       MPLBACKEND: agg
+      # reference images compared beside the GR ones, in one job only since rendering takes time
+      PLOTSBASE_REFERENCE_BACKENDS: ${{ matrix.os == 'ubuntu-latest' && matrix.version == '1' && 'pythonplot' || '' }}
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     runs-on: ${{ matrix.os }}
@@ -106,6 +108,7 @@ jobs:
         env:
           JULIA_CONDAPKG_ENV: ${{ runner.temp }}/condaenv
           JULIA_CONDAPKG_OFFLINE: true  # consume the shared env, do not re-resolve it
+          PLOTSBASE_REFERENCE_OUTPUT: ${{ runner.temp }}/reference_images  # the images which differ
         run: |
           # use the shared env as is: the `CondaPkg` lock, taken by every process loading `PythonCall`
           # while precompiling, throws `EACCES` on windows when another process frees it at that moment
@@ -125,6 +128,14 @@ jobs:
           # count the lines of every package of the repo that a test runs, not only those of the package tested
           ${cmd[@]} -e 'using Pkg
           Pkg.test(split("${{ steps.select.outputs.packages }}"); coverage = "@" * pwd())'
+
+      # to commit under `assets/PlotsBase` if the change is meant
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.PLOTSBASE_REFERENCE_BACKENDS != '' }}
+        with:
+          name: reference-images
+          path: ${{ runner.temp }}/reference_images
+          if-no-files-found: ignore
 
       # the coverage of some packages alone would look like a drop
       - uses: julia-actions/julia-processcoverage@latest
