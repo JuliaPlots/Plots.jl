@@ -308,8 +308,10 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         # these also take one value per segment or shape, so fewer than the points are fine
         if y isa AbstractVector && get(kw, :seriestype, :path) in _point_seriestypes
             for k in (:line_z, :fill_z)
-                (v = get(kw, k, nothing)) isa AbstractVector && length(v) > length(y) &&
+                v = get(kw, k, nothing)
+                if v isa AbstractVector && length(v) > length(y)
                     throw(ArgumentError("`$k` has $(length(v)) values for $(length(y)) points"))
+                end
             end
         end
 
