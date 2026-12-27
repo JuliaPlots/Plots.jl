@@ -263,8 +263,12 @@
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
+- `using PlotsBase` and `using Plots` load faster, as `Pkg` is only loaded when `set_default_backend!` or
+  `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
+  call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -576,6 +580,8 @@
 - GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
   their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
   (#5333)
+- GraphRecipes: a node named with a font, as `names = [text("a", :red), "b"]`, is as wide as its text, where it covered
+  the other ones
 - GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
   off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
@@ -1335,6 +1341,9 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- The default colors changed with PlotUtils.jl 2.0, to the palette `:seaborn_colorblind` and the gradient `:haline`. The
+  old ones are the palette `:plots_v1` and the gradient `:inferno`,
+  `theme(:default; palette = :plots_v1, colorgradient = :inferno)` sets both
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
   `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)

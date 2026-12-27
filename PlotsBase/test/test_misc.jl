@@ -682,6 +682,12 @@ end
 @testset "_check_installed" begin
     @test_logs (:warn, r"package `NoSuchPackage` is not installed") PlotsBase._check_installed("NoSuchPackage"; warn = false) ≡ nothing
     @test PlotsBase._check_installed(:plotly) isa VersionNumber  # no package to install
+    @test PlotsBase._check_installed(:gr) ≡ pkgversion(PlotsBase.extension(:GRExt).GR)
+    with(:gr) do
+        io = IOBuffer()
+        @test_logs (:info, r"selected `PlotsBase` backend: GR") PlotsBase.diagnostics(io)
+        @test occursin("RecipesPipeline", String(take!(io)))
+    end
     @test all(p -> p ≡ nothing || string(p) in keys(PlotsBase._compat), values(PlotsBase._backend_packages))
 end
 

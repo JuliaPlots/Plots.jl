@@ -128,6 +128,8 @@ mp4(anim, "movie.mp4") # 2.0
 
 ## Output that looks different
 
+- The default colors changed, to `:seaborn_colorblind` for series and `:haline` for gradients. Get the old ones with
+  `theme(:default; palette = :plots_v1, colorgradient = :inferno)`.
 - A vector of shapes is one series, with one color and one legend entry. Pass a row of shapes, as
   `plot(permutedims(shapes))`, for one series per shape.
 - Series of a `twinx` or `twiny` subplot continue the color cycle instead of starting with the first color again.
