@@ -320,11 +320,11 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
             throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
         end
 
-        # these also take one value per segment or shape, so fewer than the points are fine
+        # these also take one value per segment or shape, so fewer than the points are fine, as is one for no points
         if y isa AbstractVector && get(kw, :seriestype, :path) in _point_seriestypes
             for k in (:line_z, :fill_z)
                 v = get(kw, k, nothing)
-                if v isa AbstractVector && length(v) > length(y)
+                if v isa AbstractVector && length(v) > max(length(y), 1)
                     throw(ArgumentError("`$k` has $(length(v)) values for $(length(y)) points"))
                 end
             end
