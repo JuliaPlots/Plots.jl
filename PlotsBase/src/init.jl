@@ -125,6 +125,7 @@ macro precompile_backend(backend_package)
     return quote
         PrecompileTools.@setup_workload begin
             using PlotsBase  # for extensions
+            using Base.CoreLogging: NullLogger, current_logger, with_logger
             backend($abstract_backend())
             __init__()  # call extension module init !!
             @debug PlotsBase.backend_package_name()
@@ -186,10 +187,12 @@ macro precompile_backend(backend_package)
                     end,
                 )
             end
+            # users only see the warnings of the examples when debugging, e.g. with `JULIA_DEBUG=PlotsBase`
+            logger = haskey(ENV, "JULIA_DEBUG") ? current_logger() : NullLogger()
             PrecompileTools.@compile_workload begin
                 withenv("GKSwstype" => "nul", "MPLBACKEND" => "agg") do
                     eval.(imports)
-                    eval.(examples)
+                    with_logger(() -> eval.(examples), logger)
                     if backend_name() ≠ :pythonplot  # FIXME: __init__ failure with PythonPlot
                         PlotsBase.closeall()  # required for `Gaston` not to deadlock for example
                     end
