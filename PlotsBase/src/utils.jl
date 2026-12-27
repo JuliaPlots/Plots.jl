@@ -316,7 +316,7 @@ slice_arg(v, idx) = v
 # a row or a matrix with several columns does not start over, unlike `cycle(v)`
 function _check_columns(k::Symbol, v::AMat, n::Int, what::String, i::Int = n)
     ncols = size(v, 2)
-    1 < ncols < i && throw(
+    1 < ncols < min(n, i) && throw(
         ArgumentError(
             "`$k` has $ncols columns for $n $what, give one column for each or `cycle(...)` to start over",
         ),
@@ -351,7 +351,7 @@ function _slice_series_attrs!(
         plt::Plot,
         sp::Subplot,
         commandIndex::Int,
-        nseries::Int = 0,  # of the call, to check the columns of attributes
+        nseries::Int = 0,  # of the call, to check the columns of attributes, `0` to leave them unchecked
     )
     z = get(plotattributes, :z, nothing)
     z isa Surface && (z = z.surf)
@@ -361,7 +361,7 @@ function _slice_series_attrs!(
                 size(plotattributes[k]) == size(z)
             continue  # one alpha per cell
         end
-        _check_columns(k, get(plotattributes, k, _series_defaults[k]), nseries, "series")
+        _check_columns(k, get(plotattributes, k, _series_defaults[k]), nseries, "series", commandIndex)
         if haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
         elseif (v = _series_defaults[k]) isa Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}  # a row given to `default`

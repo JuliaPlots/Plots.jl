@@ -241,6 +241,7 @@ end
     helpers = plot(1:5, rand(5, 2); yerror = 0.1, smooth = true, marker = :circle, markevery = 2, lw = [1 2])
     @test count(s -> s[:primary], helpers.series_list) == 2
     @test_throws ArgumentError plot(y; yerror = 0.1, lw = [1 2])
+    @test values(plot(y; primary = false, lw = [1 2]), :linewidth) == [1, 2, 1]
     pl = plot(y)
     plot!(pl, [1, 2]; lw = [5 6 7])
     @test values(pl, :linewidth) == [1, 1, 1, 5]
