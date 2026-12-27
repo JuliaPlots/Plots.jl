@@ -33,7 +33,7 @@ Plots, PlotsBase, RecipesBase, RecipesPipeline, PlotThemes, StatsPlots and Graph
 - Generic [layout](@ref layouts) methods
 - Generic [animation](@ref animations) methods
 - Generic types: Plot, Subplot, Axis, Series, ...
-- Conveniences: `getindex`/`setindex`, `push!`/`append!`, `unzip`, `cycle`, ...
+- Conveniences: `getindex`/`setindex`, `push!`/`append!`, `unzip`, ...
 
 `PlotsBase` depends on RecipesBase, RecipesPipeline, PlotUtils, and PlotThemes.  When contributing new functionality/features, you should make best efforts to find a more appropriate home (StatsPlots, PlotUtils, etc) than contributing to core Plots. In general, the push has been to reduce the size and scope of Plots, when possible, and move features to other packages.
 
@@ -192,7 +192,7 @@ The rest is optional:
 ### Style/Design Guidelines
 - Make every effort to minimize external dependencies and exports.  Requiring new dependencies is the most likely way to make your PR "unmergeable".
 - Be careful adding method signatures on existing methods with Base types (Array, etc) as you may override key functionality.  This is especially true with recipes.  Consider wrapping inputs in a new type (like in "user recipes").
-- Terse code is ok, as is verbose code.  What's important is understanding and context.  Will someone reading your code know what you mean?  If not, consider writing comments to describe your reason for the design, or describe the hack you just implemented in clear prose.  Sometimes [it's ok that your comments are longer than your code](https://github.com/JuliaPlots/Plots.jl/blob/master/src/pipeline.jl#L62-L67).
+- Terse code is ok, as is verbose code.  What's important is understanding and context.  Will someone reading your code know what you mean?  If not, consider writing comments to describe your reason for the design, or describe the hack you just implemented in clear prose.  Sometimes it's ok that your comments are longer than your code.
 - Pick your project for yourself, but write code for others.  It should be generic and useful beyond your needs, and you should **never break functionality** because you can't figure out how to implement something well.  Spend more time on it... there's always a better way.
 
 ---
@@ -204,7 +204,7 @@ Many people have trouble with Git.  More have trouble with Github.  I think much
 Here are some guidelines for the development workflow (Note: Even if you've made 20 PRs to Plots in the past, please read this as it may be different than past guidelines):
 
 - **Commit to a branch that belongs to you.**  Typically that means you should give your branches names that are unique to you, and that might include information on the feature you're developing.  For example, I might choose to `git checkout -b tb-fonts` when starting work on fonts.
-- **Open a PR against `v2`**, the default branch (`master` holds Plots v1).
+- **Open a PR against `v2`**, the default branch.  Only fixes for Plots v1 go to `master`.
 - **Only merge others changes when absolutely necessary.** You should prefer to use `git rebase origin/v2` instead of `git merge origin/v2`.  A rebase replays your recent commits on top of the most recent `v2`, avoiding complicated and messy merge commits and generally avoiding confusion.  If you follow the first rule, then you likely won't get yourself in trouble.  Rebase horror stories generally result when many people are working on the same branch.  I find [this resource](https://git-scm.com/book/en/v2/Git-Branching-Rebasing) is great for understanding the important parts of `git rebase`.
 
 ---
@@ -322,7 +322,7 @@ Testing in Plots is done with the help of [VisualRegressionTests](https://github
 
 The `PlotsBase` tests shown above include this comparison.  When an image differs too much from its reference, a GTK window pops up with a side-by-side comparison, and you can choose whether to replace the reference image.  Setting `CI=true` disables the window and uses the larger tolerance of CI (`PLOTSBASE_IMG_TOL` sets another one).
 
-To replace all differing images at once, and add the missing ones, run:
+To replace at once the images which fail the comparison with that tolerance, and add the missing ones, run:
 
 ```bash
 cd Plots.jl/PlotsBase
