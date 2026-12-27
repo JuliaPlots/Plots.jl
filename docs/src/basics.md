@@ -52,6 +52,13 @@ plot(1:10, Any[rand(10), sin])               # 2 series: rand(10) and map(sin,x)
     xaxis!("mylabel", :log10, :flip)
     ```
 
+    Without data, the labels, colors, lines, markers and fills of the series already drawn change too. One value goes to
+    all of them, a row matrix gives each its own, and `subplot` limits the change to one subplot:
+    ```julia
+    plot!(label = ["a" "b"], linewidth = 2)
+    plot!(linecolor = :red, subplot = 2)
+    ```
+
 !!! tip
     With [supported backends](@ref supported), you can pass a `Plots.Shape` object for the marker/markershape arguments. `Shape` takes a vector of 2-tuples in the constructor, defining the points of the polygon's shape in a unit-scaled coordinate space.  To make a square, for example, you could do: `Shape([(1,1),(1,-1),(-1,-1),(-1,1)])`
 

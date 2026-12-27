@@ -30,6 +30,11 @@
     @test nfound[] == 10
     @test PlotsBase.get_clims(pl[1]) == (1, 13)
     @test PlotsBase.get_clims(plot!(pl, clims = (0, 5))[1]) == (0, 5)
+    # a series left out of the colorbar keeps its own range, whatever the `clims` of the others (#1669, #2301)
+    pl = heatmap([1 2; 3 4] .+ 10; colorbar_entry = false)
+    heatmap!(pl, [1 2; 3 4] ./ 4; clims = (0, 1))
+    @test PlotsBase.get_clims(pl[1], pl[1][1]) == (11, 14)
+    @test PlotsBase.get_clims(pl[1], pl[1][2]) == (0, 1)
 
     @test (==)(
         PlotsBase.texmath2unicode(
@@ -54,8 +59,6 @@
     @test !PlotsBase.ok(1, 2, NaN)
     @test PlotsBase.ok((1, 2, 3))
     @test !PlotsBase.ok((1, 2, NaN))
-    @test PlotsBase.nansplit([1, 2, NaN, 3, 4]) == [[1.0, 2.0], [3.0, 4.0]]
-    @test PlotsBase.nanvcat([1, NaN]) |> length == 4
 
     @test PlotsBase.Commons.inch2px(1) isa AbstractFloat
     @test PlotsBase.Commons.px2inch(1) isa AbstractFloat
@@ -70,7 +73,6 @@
     @test zlims() isa Tuple
 
     @test_throws MethodError PlotsBase.inline()
-    @test_throws MethodError PlotsBase._do_plot_show(plot(), :inline)
 
     @test plot(-1:10, xscale = :log10) isa PlotsBase.Plot
 
@@ -153,11 +155,6 @@
     @test PlotsBase.Commons.get_attr_symbol(:x, :lims) ≡ :xlims
 
     @test contains(PlotsBase._document_argument(:bar_position), "bar_position")
-
-    @test PlotsBase.limsType((1, 1)) ≡ :limits
-    @test PlotsBase.limsType(:undefined) ≡ :invalid
-    @test PlotsBase.limsType(:auto) ≡ :auto
-    @test PlotsBase.limsType(NaN) ≡ :invalid
 
     @test PlotsBase.ticks_type([1, 2]) ≡ :ticks
     @test PlotsBase.ticks_type(["1", "2"]) ≡ :labels
@@ -295,6 +292,10 @@ end
     pl = plot!(1:3, y2, xlims = (0, 10), ylims = (0, 1))
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
 
+    # test matrices of x and y
+    X, Y = [x for y in 0:4, x in 0:4], [y for y in 0:4, x in 0:4]
+    @test PlotsBase._guess_best_legend_position(:best, heatmap(X, Y, X)) ≡ :topright
+
     # test empty plot
     pl = plot([])
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
@@ -304,12 +305,6 @@ end
 
     # test singleton
     pl = plot(1:1)
-    @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
-
-    # test cycling indexes
-    x = 0.0:0.1:1
-    y = RecipesBase.cycle([1, 2, 3])
-    pl = scatter(x, y)
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
 
     # Test step plot with variable limits
@@ -345,4 +340,83 @@ end
         pl = plot(PlotsBase.Shape([(1, 1), (2, 1), (2, 2), (1, 2)]); xscale = :log10)
         @test show(devnull, pl) isa Nothing
     end
+end
+
+@testset "with shorthands and straight lines through two points" begin
+    with(:canvas) do
+        @test default(:xticks) ≡ nothing && default(:legend_position) ≡ :none
+    end
+    with(:leg, :grid) do
+        @test default(:legend) ≡ :best && default(:grid)
+    end
+    default(ygrid = false)
+    with(:canvas) do
+        @test !default(:xgrid) && !default(:ygrid)
+    end
+    @test default(:xgrid) && !default(:ygrid)
+    default(ygrid = true)
+    line(x, y) = PlotsBase.straightline_data(plot(x, y; seriestype = :straightline, xlims = (-1, 2), ylims = (-1, 2))[1][1])
+    @test line([0, 1], [0, 1]) == ([-4, 5], [-4, 5])
+    @test line([0, 1, NaN, 0, 1, NaN], [0, 1, NaN, 1, 0, NaN])[1][4:5] == [5, -4]
+    @test_throws "Two identical points" line([1, 1], [2, 2])
+end
+
+@testset "temporary directory, paragraph wrapping and framestyle aliases" begin
+    withenv("PLOTSBASE_TMPDIR" => "/some/dir") do
+        @test PlotsBase.tmpdir_name() == "/some/dir"
+    end
+    withenv("PLOTSBASE_TMPDIR" => nothing) do
+        @test PlotsBase.tmpdir_name() == tempdir()
+    end
+    fmt = PlotsBase._fmt_paragraph
+    @test fmt("aaaaaaaaaaaaaaaaaaaa"; fillwidth = 15, leadingspaces = 2) == "\n  aaaaaaaaaaaaaaaaaaaa"
+    @test fmt("a aaaaaaaaaaaaaaaaaaaa"; fillwidth = 15, leadingspaces = 2) == "a \n  aaaaaaaaaaaaaaaaaaaa"
+    @test plot(1:3; framestyle = :frame)[1][:framestyle] ≡ :box
+end
+
+@testset "the contour lines of a contour plot are not in the legend unless labeled" begin
+    @test contour(1:3, 1:3, rand(3, 3)).series_list[1][:label] == ""
+    @test contour(1:3, 1:3, rand(3, 3); label = "c").series_list[1][:label] == "c"
+end
+
+@testset "tick and guide fonts of all axes" begin
+    pl = plot(1:3; tickfont = (7, :red), guidefont = 9)
+    @test pl[1][:xaxis][:tick_font_size] == pl[1][:yaxis][:tick_font_size] == 7
+    @test pl[1][:xaxis][:guide_font_size] == pl[1][:yaxis][:guide_font_size] == 9
+end
+
+@testset "markerstrokecolor = :auto takes the color of the marker" begin
+    pl = scatter(1:3; markerstrokecolor = :auto, markercolor = :red)
+    @test pl[1][1][:markerstrokecolor] == pl[1][1][:markercolor]
+end
+
+@testset "RecipesBase.cycle cycles a matrix by column" begin
+    C = PlotsBase.Commons
+    m = RecipesBase.cycle([1 2 3; 4 5 6])
+    @test m[:, 4] == [1, 4] && m[:, 0] == [3, 6]
+    @test [m[:, i] for i in (1, 2, 4)] == [[1, 4], [2, 5], [1, 4]]
+    @test RecipesBase.cycle([1 2 3])[5] == 2
+    @test_throws BoundsError C._getvalue([1, 2], 3)
+    @test C._getvalues(0, 1:3) == [0, 0, 0]
+end
+
+@testset "Commons turns palettes into gradients" begin
+    C = PlotsBase.Commons
+    cp = PlotsBase.palette([:red, :green])
+    @test C._as_gradient(cp) isa PlotsBase.PlotUtils.CategoricalColorGradient
+    @test C.get_gradient(cp) isa PlotsBase.PlotUtils.CategoricalColorGradient
+    @test C.get_gradient(:red) == PlotsBase.cgrad()
+end
+
+@testset "check_aspect_ratio rejects anything but a number, a vector or a known symbol" begin
+    C = PlotsBase.Commons
+    @test C.check_aspect_ratio(:equal) && C.check_aspect_ratio(2) ≡ nothing
+    @test_throws ArgumentError("Invalid `aspect_ratio` = foo") C.check_aspect_ratio(:foo)
+    @test_throws ArgumentError C.check_aspect_ratio("equal")
+end
+
+@testset "ignorenan_mean skips NaN in floats" begin
+    C = PlotsBase.Commons
+    @test C.ignorenan_mean([1.0, NaN, 3.0]) == 2.0
+    @test C.ignorenan_mean(1:4) == 2.5
 end

@@ -335,6 +335,33 @@ are faster and can deal with huge numbers of datapoints, and some can do
 3D plots. Some backends like GR can save to vector graphics and PDFs, while
 others like Plotly can only save to PNGs.
 
+A line through very many points is slow to draw and makes large files. With
+`decimate = n` it is cut in `n` chunks, and only the first, last and extreme points
+of each are drawn, so spikes, gaps and axis limits stay as they are:
+
+```julia
+y = randn(10^6)
+plot(y, decimate = 2000)
+```
+
+About 4 chunks per pixel of width look like the whole series. The points left out
+are not kept in the plot, so zooming in does not bring them back.
+
+A heatmap of more cells than the figure has pixels shows only some of them, so a
+narrow peak may vanish. With `decimate = n` it is drawn in at most `n` cells per
+side, each in the value of its block of cells farthest from the median of `z`,
+so that peaks and dips stay. `decimate = (n, f)` gives each block the value of
+`f` instead, as `maximum`, `minimum` or `Statistics.mean`, over its values which
+are not `NaN`. The last block of a side is smaller when its cells do not divide
+evenly, and GR then ignores `fillalpha`, as for any uneven heatmap:
+
+```julia
+z = abs.(randn(3, 5000)) ./ 20
+z[2, 1001] = 10
+heatmap(z, decimate = 500)
+heatmap(z, decimate = (500, maximum))
+```
+
 For more information on backends, see the [backends page](@ref backends).
 For examples of plots from the various backends, see the Examples section.
 

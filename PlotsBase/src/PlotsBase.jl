@@ -28,13 +28,15 @@ import Base64
 import Printf
 import Dates
 import Unzip
+import Contour
 import JLFzf
 import JSON
 import Pkg
+import Zlib_jll
 
 Reexport.@reexport using RecipesBase
 Reexport.@reexport using PlotThemes
-Reexport.@reexport using PlotUtils
+using PlotUtils
 
 import RecipesBase: plot, plot!, animate, is_explicit, grid
 import RecipesPipeline:
@@ -68,6 +70,7 @@ export
     protect,
     plot,
     plot!,
+    @plot,
     attr!,
     @df,
 
@@ -84,6 +87,7 @@ export
 
     title!,
     annotate!,
+    abline!,
 
     xlims,
     ylims,
@@ -107,7 +111,13 @@ export
     OHLC,
     arrow,
     Shape,
+
+    RGB,
+    RGBA,
+    @colorant_str,
     cgrad,
+    palette,
+    plot_color,
 
     frame,
     gif,
@@ -144,8 +154,10 @@ include("DataSeries.jl")
 using .DataSeries
 include("Subplots.jl")
 using .Subplots
+import .Subplots: is_plot_text
 include("Axes.jl")
 using .Axes
+import .Axes: _shown
 include("Surfaces.jl")
 using .Surfaces
 include("Colorbars.jl")
@@ -176,6 +188,7 @@ include("examples.jl")
 include("plotattr.jl")
 include("output.jl")
 include("shorthands.jl")
+include("autolabel.jl")
 include("backends.jl")
 include("web.jl")
 include("plotly.jl")

@@ -1161,7 +1161,6 @@ const _examples = PlotExample[
                 sin.(x);
                 xaxis = "common X label",
                 yaxis = "Y label 1",
-                color = :red,
                 title = "twinx",
                 kw...,
             )
@@ -1172,7 +1171,6 @@ const _examples = PlotExample[
                 cos.(x);
                 xaxis = "X label 1",
                 yaxis = "common Y label",
-                color = :red,
                 title = "twiny",
                 kw...,
             )
@@ -1208,8 +1206,7 @@ const _examples = PlotExample[
                 ),
                 legs,
             )
-            w, h = PlotsBase._plot_defaults[:size]
-            with(scalefonts = 0.5, size = (2w, 2h)) do
+            with(scalefonts = 0.5, size = (1200, 800)) do
                 plot(leg_plots()..., leg_plots(legend_column = -1)...; layout = (6, 3))
             end
         end,
@@ -1241,8 +1238,7 @@ const _examples = PlotExample[
                 ),
                 legs,
             )
-            w, h = PlotsBase._plot_defaults[:size]
-            with(scalefonts = 0.5, size = (2w, 2h)) do
+            with(scalefonts = 0.5, size = (1200, 800)) do
                 plot(leg_plots()..., leg_plots(legend_column = -1)...; layout = (6, 3))
             end
         end,
@@ -1285,10 +1281,8 @@ const _examples = PlotExample[
     PlotExample( # 68
         "Colorbar styling",
         "The frame drawn around a colorbar is styled with `colorbar_border_color` and `colorbar_border_width`, its tick marks with `colorbar_tick_color` and `colorbar_tick_line_width`, and its size with `colorbar_width` and `colorbar_height`, both given as a fraction of the plot area. Setting only a color is enough to request the styled element, and each attribute defaults to `:auto`, which keeps the backend default.",
-        :(using PlotsBase.Commons),
         quote
-            cbar_heatmap(; kw...) =
-                heatmap(rand(10, 10); ticks = :none, margin = 0mm, kw...)
+            cbar_heatmap(; kw...) = heatmap(rand(10, 10); ticks = :none, kw...)
             plot(
                 cbar_heatmap(title = "border color", colorbar_border_color = :red),
                 cbar_heatmap(title = "border width", colorbar_border_width = 3),
@@ -1337,17 +1331,13 @@ _backend_skips = Dict(
     :gr => Int[],
     :plotlyjs => [
         21,
-        24,
         49,
         50,
-        51,
         55,
         56,
         62,
-        63,  # twin axes unsupported
         64,  # legend pos unsupported
         65,  # legend pos unsupported
-        66,  # bar: vector-valued `color` unsupported
     ],
     :pgfplotsx => [
         06,  # images
@@ -1446,13 +1436,16 @@ function test_examples(
     # prevent leaking variables (esp. functions) directly into Plots namespace
     Base.eval(
         m, quote
-            using Random
-            using PlotsBase
+            # COV_EXCL_START
+            # bound here, since they may not be in the environment of the user
+            const Random, PlotsBase = $Random, $PlotsBase
+            using .Random, .PlotsBase
             PlotsBase.Commons.debug!($debug)
             backend($(QuoteNode(pkgname)))
             rng = $rng
             rng ≡ nothing || Random.seed!(rng, PlotsBase.SEED)
             theme(:default)
+            # COV_EXCL_STOP
         end
     )
     (imp = _examples[i].imports) ≡ nothing || Base.eval(m, imp)

@@ -2,6 +2,7 @@
 import Pkg
 
 using RecipesBase, RecipesPipeline, PlotsBase, Plots
+using PlotsBase.PlotUtils
 using DemoCards, Literate, Documenter
 
 import OrderedCollections
@@ -11,6 +12,7 @@ import StableRNGs
 import PythonPlot
 import StatsPlots
 import MacroTools
+import Markdown
 import DataFrames
 import PlotThemes
 import PGFPlotsX
@@ -31,23 +33,42 @@ const GEN_DIR = joinpath(WRK_DIR, "generated")
 const BRANCH = ("master", "v2")[2]  # transition to v2
 const ASSETS = "assets"
 
-const ATTRIBUTE_SEARCH = Dict{String, Any}()  # search terms
+const ATTRIBUTE_SEARCH = Dict{String, Any}()  # search terms of each attribute table
+
+# keep only the newest release of each major version in `gh-pages`
+struct NewestReleases end
+
+Documenter.determine_deploy_subfolder(decision, ::NewestReleases) = decision.subfolder
+
+function Documenter.postprocess_before_push(::NewestReleases; dirname, devurl, kw...)
+    releases = filter(d -> occursin(r"^v\d+\.\d+\.\d+$", d) && !islink(joinpath(dirname, d)), readdir(dirname))
+    sort!(releases; by = VersionNumber, rev = true)
+    outdated = setdiff(releases, unique(d -> VersionNumber(d).major, releases))
+    foreach(d -> rm(joinpath(dirname, d); recursive = true), outdated)
+    versions = ["stable" => "v^", "v#.#", devurl => devurl]
+    Documenter.postprocess_before_push(versions; dirname, devurl, kw...)
+    # links to the removed releases, such as `v1.40`
+    return foreach(rm, filter(f -> islink(f) && !ispath(f), readdir(dirname; join = true)))
+end
 
 # monkey patch `Documenter` - note that this could break on minor `Documenter` releases
 @eval Documenter.Writers.HTMLWriter domify(dctx::DCtx) = begin
     ctx, navnode = dctx.ctx, dctx.navnode
+    fragment = ""
     return map(getpage(ctx, navnode).mdast.children) do node
         rec = SearchRecord(ctx, navnode, node, node.element)
         ############################################################
         # begin addition
         info = "[src=$(rec.src) fragment=$(rec.fragment) title=$(rec.title) page_title=$(rec.page_title)]"
-        if (m = match(r"generated/attributes_(\w+)", lowercase(rec.src))) ≢ nothing
-            # fix attributes search terms: `Series`, `Plot`, `Subplot` and `Axis` (github.com/JuliaPlots/Plots.jl/issues/2337)
+        node.element isa Documenter.AnchoredHeader && (fragment = Documenter.anchor_fragment(node.element.anchor))
+        attrs = node.element isa Documenter.RawNode ? get($(ATTRIBUTE_SEARCH), chomp(node.element.text), nothing) : nothing
+        if attrs ≢ nothing
+            # one search result per attribute, linking to its table (github.com/JuliaPlots/Plots.jl/issues/2337)
             @info "$info: fix attribute search" maxlog = 10
-            for (attr, alias) in $(ATTRIBUTE_SEARCH)[first(m.captures)]
+            for (attr, alias) in attrs
                 push!(
                     ctx.search_index,
-                    SearchRecord(rec.src, rec.page, rec.fragment, rec.category, rec.title, rec.page_title, attr * ' ' * alias)
+                    SearchRecord(rec.src, rec.page, fragment, rec.category, rec.title, rec.page_title, attr * ' ' * alias)
                 )
             end
         else
@@ -317,6 +338,21 @@ function generate_supported_markdown(; default_backends)
     end
 end
 
+# the page of a GR gallery example, seen from an attribute page
+function gallery_url(i)
+    page = "gallery/gr/generated$(get(ENV, "PLOTDOCS_SUFFIX", ""))/gr-$(PlotsBase.ref_name(i))"
+    return Base.get_bool_env("CI", false) ? "../../$page/" : "../$page.html"
+end
+
+function example_markdown(attribute, gallery)
+    code = get(PlotsBase._arg_examples, attribute, nothing)
+    code ≡ nothing || return " Example: `$code`"
+    pages = get(gallery, attribute, Int[])
+    isempty(pages) && return ""
+    links = ("[$(PlotsBase._examples[i].header)]($(gallery_url(i)))" for i in first(pages, 3))
+    return " Examples: $(join(links, ", "))"
+end
+
 function make_attr_df(ktype::Symbol, defs::KW)
     n = length(defs)
     df = DataFrames.DataFrame(
@@ -326,6 +362,7 @@ function make_attr_df(ktype::Symbol, defs::KW)
         Type = fill("", n),
         Description = fill("", n),
     )
+    gallery = PlotsBase._gallery_examples()
     for (i, (k, def)) in enumerate(defs)
         type, desc = get(PlotsBase._arg_desc, k, (Any, ""))
 
@@ -334,7 +371,7 @@ function make_attr_df(ktype::Symbol, defs::KW)
         df.Aliases[i] = join(aliases, ", ")
         df.Default[i] = show_default(def)
         df.Type[i] = string(type)
-        df.Description[i] = string(desc)
+        df.Description[i] = string(desc, example_markdown(k, gallery))
     end
     sort!(df, [:Attribute])
     return df
@@ -343,6 +380,31 @@ end
 surround_backticks(args...) = '`' * string(args...) * '`'
 show_default(x) = surround_backticks(x)
 show_default(x::Symbol) = surround_backticks(":$x")
+
+# sections of the subplot attribute page, an attribute goes to the first one matching its name
+const SUBPLOT_SECTIONS = [
+    "Annotations" => r"^annotation",
+    "Colorbar" => r"^(colorbar|clims)",
+    "Legend" => r"^legend",
+    "Margins" => r"margin$",
+    "Title" => r"title",
+    "Colors" => r"color|palette",
+    "Projection and camera" => r"^(projection|camera|theta)",
+    "Other" => r"",
+]
+
+function attr_tables(c::Symbol, df)
+    c ≡ :Subplot || return ["" => df]
+    section = map(a -> findfirst(p -> occursin(p.second, a), SUBPLOT_SECTIONS), df.Attribute)
+    return [title => df[section .== i, :] for (i, (title, _)) in enumerate(SUBPLOT_SECTIONS) if i in section]
+end
+
+function attr_table_markdown((title, df))
+    html = md_to_html(df, ("Default", "Description"))
+    ATTRIBUTE_SEARCH[chomp(html)] = collect(zip(df.Attribute, df.Aliases))
+    heading = isempty(title) ? "" : "#### $title\n\n"
+    return "$(heading)```@raw html\n$html\n```\n"
+end
 
 function generate_attr_markdown(c)
     attribute_texts = Dict(
@@ -365,7 +427,6 @@ function generate_attr_markdown(c)
 
     df = make_attr_df(c, attribute_defaults[c])
     cstr = lowercase(string(c))
-    ATTRIBUTE_SEARCH[cstr] = collect(zip(df.Attribute, df.Aliases))
 
     return open(joinpath(GEN_DIR, "attributes_$cstr.md"), "w") do md
         write(
@@ -377,10 +438,10 @@ function generate_attr_markdown(c)
 
             $(attribute_texts[c])
 
-            ```@raw html
-            $(to_html(df))
-            ```
+            A type such as `Union{Symbol, Bool}` accepts a value of any of the listed types, see
+            [Type Unions](https://docs.julialang.org/en/v1/manual/types/#Type-Unions).
 
+            $(join(map(attr_table_markdown, attr_tables(c, df)), '\n'))
             $(autogenerated())
             """
         )
@@ -415,6 +476,8 @@ function generate_graph_attr_markdown()
             "edgelabel_offset",
             "self_edge_size",
             "edge_label_box",
+            "edgecolor",
+            "edgestyle",
         ],
         Aliases = [
             "",
@@ -439,6 +502,8 @@ function generate_graph_attr_markdown()
             "edgelabeloffset, elo",
             "selfedgesize, ses",
             "edgelabelbox, edgelabel_box, elb",
+            "",
+            "",
         ],
         Default = [
             "2",
@@ -463,6 +528,8 @@ function generate_graph_attr_markdown()
             "0.0",
             "0.1",
             "true",
+            ":black",
+            ":solid",
         ],
         Description = [
             "The number of dimensions in the visualization.",
@@ -482,11 +549,13 @@ function generate_graph_attr_markdown()
             "An amount to shorten edges by.",
             "Increase the `xlims` and `ylims`/`zlims` of the plot. Can be useful if part of the graph sits outside of the default view.",
             "A list of keywords to be passed to the layout algorithm, see [NetworkLayout](https://github.com/JuliaGraphs/NetworkLayout.jl) for a list of keyword arguments for each algorithm.",
-            "The width of the edge going from \$s\$ to node \$d\$ with weight \$w\$.",
+            "The width of the edge going from \$s\$ to node \$d\$ with weight \$w\$. For a `Graphs.jl` graph `g`, \$w\$ is `Graphs.weights(g)[s, d]`.",
             "A dictionary of `(s, d) => label`, where `s` is an integer for the source node, `d` is an integer for the destiny node and `label` is the desired label for the given edge. Alternatively the user can pass a vector or a matrix describing the edge labels. If you use a vector or matrix, then either `missing`, `false`, `nothing`, `NaN` or `\"\"` values will not be displayed. In the case of multigraphs, triples can be used to define edges.",
             "The distance between edge labels and edges.",
             "The size of self edges.",
             "A box around edge labels that avoids intersections between edge labels and the edges that they are labeling.",
+            "The color of the edges: a single color, a vector or row matrix with one color per edge (in the order of `Graphs.edges`, by source then destination for a matrix graph), an `n × n` matrix whose `[s, d]` entry belongs to the edge from \$s\$ to \$d\$, an `(s, d) => color` dictionary, or a function `(s, d, w) -> color`. `edgewidth`, `edgestyle` and `edge_z` take the same forms.",
+            "The line style of the edges, given in the same forms as `edgecolor`.",
         ]
     )
     return open(joinpath(GEN_DIR, "graph_attributes.md"), "w") do md
@@ -504,7 +573,7 @@ function generate_graph_attr_markdown()
             Here we describe those attributes alongside their default values.
 
             ```@raw html
-            $(to_html(df))
+            $(md_to_html(df, ("Description",)))
             ```
             \n
             ## Aliases
@@ -610,6 +679,14 @@ function to_html(df::DataFrames.AbstractDataFrame; table = ["font-size" => "12px
     return read(io, String)
 end
 
+# the cells of these columns are markdown, the others plain text
+md_to_html(df, md_columns) = to_html(
+    DataFrames.DataFrame([c => (c in md_columns ? md_html : html_escape).(df[!, c]) for c in names(df)]);
+    allow_html_in_cells = true,
+)
+md_html(s) = replace(Markdown.html(Markdown.parse(s)), r"^<p>|</p>\n*$" => "")
+html_escape(s) = sprint(Markdown.htmlesc, s)
+
 function main(args)
     args = @. Symbol(args)
     default_build_cmds = [:generate, :gallery, :make, :deploy]
@@ -707,7 +784,7 @@ function main(args)
         end
     end
 
-    pages = Any["Home" => "index.md"]
+    pages = Any["Home" => "index.md", "News" => "news.md"]
     if debug
         :gallery ∈ build_cmds && push!(pages, "Gallery" => gallery)
         :generate ∈ build_cmds && push!(pages, "Series Attributes" => "generated/attributes_series.md")
@@ -769,6 +846,7 @@ function main(args)
                 "GraphRecipes" => [
                     "Introduction" => "GraphRecipes/introduction.md",
                     "Examples" => "GraphRecipes/examples.md",
+                    "Gallery" => "GraphRecipes/gallery.md",
                     "Attributes" => "generated/graph_attributes.md",
                 ],
                 "UnitfulExt" => [
@@ -821,6 +899,14 @@ function main(args)
         end
     end
     @info "copied $n source file(s) to scratch directory `$work_dir`"
+
+    # the changelog, with its issue and pull request numbers linked
+    news = read(joinpath(@__DIR__, "..", "NEWS.md"), String)
+    write(
+        joinpath(WRK_DIR, "news.md"),
+        "```@meta\nEditURL = \"https://github.com/JuliaPlots/Plots.jl/blob/$BRANCH/NEWS.md\"\n```\n\n",
+        replace(news, r"#(\d+)" => s"[#\1](https://github.com/JuliaPlots/Plots.jl/issues/\1)"),
+    )
 
     if !debug
         @info "UnitfulExt"
@@ -945,6 +1031,7 @@ function main(args)
                 repo_previews = "github.com/JuliaPlots/PlotDocs.jl",
                 push_preview = Base.get_bool_env("PLOTDOCS_PUSH_PREVIEW", false),
                 devbranch = BRANCH,
+                versions = NewestReleases(),
                 forcepush = true,
                 tag_prefix = "Plots-",
                 repo,

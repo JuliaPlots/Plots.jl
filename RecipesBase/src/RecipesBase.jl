@@ -27,6 +27,15 @@ const AKW = AbstractDict{Symbol, Any}
 function plot end
 function plot! end
 
+function __init__()
+    Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, kwargs
+        if (exc.f === plot || exc.f === plot!) && isempty(methods(exc.f))
+            print(io, "\nLoad a plotting package to draw this, for example with `using Plots`.")
+        end
+    end
+    return nothing
+end
+
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.animate since RecipesBase is the common
 # dependency of the Plots ecosystem. Plots.jl will handle the basic cases, while
@@ -41,11 +50,22 @@ function is_key_supported end
 # packages add their own definition of RecipesBase.canonical_key(k::Symbol)
 canonical_key(key) = key
 
+# aliases are renamed before a recipe runs, so a keyword named like one, as `nbins`,
+# reads the attribute it was renamed to
+function _kw_key(plotattributes, key)
+    k = canonical_key(key)
+    return k ≢ key && !haskey(plotattributes, key) && is_explicit(plotattributes, k) ? k : key
+end
+
 function grid end
+
+# downstream packages add a method which puts a default stored by the user for the recipe keyword `key` into
+# `plotattributes`, as `default(; check = false, key = value)` does in PlotsBase
+set_recipe_default!(plotattributes, key) = nothing
 
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.group_as_matrix(t)
-group_as_matrix(t) = false
+group_as_matrix(t) = false  # COV_EXCL_LINE
 
 # This holds the recipe definitions to be dispatched on
 # the function takes in an attribute dict `d` and a list of args.
@@ -125,7 +145,7 @@ _is_arrow_tuple(expr::Expr) =
 
 _equals_symbol(x::Symbol, sym::Symbol) = x ≡ sym
 _equals_symbol(x::QuoteNode, sym::Symbol) = x.value ≡ sym
-_equals_symbol(x, sym::Symbol) = false
+_equals_symbol(x, sym::Symbol) = false  # COV_EXCL_LINE
 
 # build an apply_recipe function header from the recipe function header
 function get_function_def(func_signature::Expr, args::Vector)
@@ -165,20 +185,21 @@ function create_kw_body(func_signature::Expr)
             # a keyword without a default is required, as it is for a function
             required = !Meta.isexpr(kwpair, :kw)
             k, v = required ? (kwpair, nothing) : kwpair.args
-            if isa(k, Expr) && k.head ≡ :(::)
-                k = k.args[1]
-                @warn """
-                Type annotations on keyword arguments not currently supported in recipes.
-                Type information has been discarded
-                """
-            end
+            k, T = Meta.isexpr(k, :(::)) ? k.args : (k, nothing)
             key = QuoteNode(k)
+            src = :($RecipesBase._kw_key(plotattributes, $key))
+            push!(kw_body.args, :($RecipesBase.set_recipe_default!(plotattributes, $key)))
             value = if required
-                :(get(() -> throw(UndefKeywordError($key)), plotattributes, $key))
+                :(get(() -> throw(UndefKeywordError($key)), plotattributes, $src))
             else
-                :(get!(plotattributes, $key, $v))
+                :(get!(plotattributes, $src, $v))
             end
             push!(kw_body.args, :($k = $value))
+            # the error a function throws for a keyword of the wrong type
+            T ≡ nothing || push!(
+                kw_body.args,
+                :($k isa $T || throw($TypeError(Symbol("keyword argument"), $key, $T, $k))),
+            )
             push!(
                 cleanup_body.args,
                 :(
@@ -227,9 +248,19 @@ end
 
 process_recipe_body!(expr::Expr) = (_walk!(expr, false, true, true); nothing)
 
+# a body that ends by setting an attribute returns no arguments, rather than the value it set
+function _no_args_after_arrow!(body)
+    Meta.isexpr(body, :block) || return body
+    i = findlast(e -> !(e isa LineNumberNode), body.args)
+    i ≡ nothing && return body
+    e = body.args[i]
+    (Meta.isexpr(e, (:(:=), :(-->))) || (e isa Expr && _is_arrow_tuple(e))) && push!(body.args, :(()))
+    return body
+end
+
 function _walk!(expr::Expr, quoted::Bool, dollars::Bool, arrows::Bool)
     quoted |= expr.head ≡ :quote
-    expr.head ≡ :macrocall && (dollars = _macro_name(expr.args[1]) ≡ Symbol("@series"))
+    expr.head ≡ :macrocall && (dollars = _macro_name(expr.args[1]) ≡ Symbol("@series")) && _no_args_after_arrow!(expr.args[end])
     arrows &= expr.head ≢ :call
     for (i, e) in enumerate(expr.args)
         expr.args[i] = _node!(e, quoted, dollars, arrows)
@@ -397,29 +428,29 @@ macro recipe(funcexpr::Expr)
     # this is where the recipe func_body is processed
     # replace all the key => value lines with argument setting logic
     # and break up by series.
-    process_recipe_body!(func_body)
+    process_recipe_body!(_no_args_after_arrow!(func_body))
 
     # now build a function definition for apply_recipe, wrapping the return value in a tuple if needed.
     # we are creating a vector of RecipeData objects, one per series.
-    return Expr(
-        :function,
-        func,
-        quote
-            @nospecialize
-            $kw_body
-            $cleanup_body
-            series_list = $RecipesBase.RecipeData[]
-            func_return = $func_body
-            func_return ≡ nothing || push!(
-                series_list,
-                $RecipesBase.RecipeData(
-                    plotattributes,
-                    $RecipesBase.wrap_tuple(func_return),
-                ),
-            )
-            series_list
-        end |> esc,
-    )
+    body = quote
+        @nospecialize
+        $kw_body
+        $cleanup_body
+        series_list = $RecipesBase.RecipeData[]
+        func_return = $func_body
+        func_return ≡ nothing || push!(
+            series_list,
+            $RecipesBase.RecipeData(
+                plotattributes,
+                $RecipesBase.wrap_tuple(func_return),
+            ),
+        )
+        series_list
+    end
+    # line numbers of this file would hide the caller's, in the method table and in backtraces
+    filter!(x -> !(x isa LineNumberNode), body.args)
+    pushfirst!(body.args, __source__)
+    return Expr(:function, func, esc(body))
 end
 
 # --------------------------------------------------------------------------
@@ -483,6 +514,9 @@ function _userplot(expr::Expr)
 
     typename = gettypename(expr.args[2])
     funcname = Symbol(lowercase(string(typename)))
+    funcname ≡ typename && error(
+        "@userplot names the plotting function after the type in lowercase, so `$typename` would get a method of its own constructor. Use a name with an uppercase letter, such as `$(uppercasefirst(string(typename)))`.",
+    )
     funcname2 = Symbol(funcname, "!")
 
     # return a code block with the type definition and convenience plotting methods
@@ -493,7 +527,7 @@ function _userplot(expr::Expr)
             $RecipesBase.plot($typename(args); kw...)
         Core.@__doc__ $funcname2(args...; kw...) =
             $RecipesBase.plot!($typename(args); kw...)
-        Core.@__doc__ $funcname2(plt::$RecipesBase.AbstractPlot, args...; kw...) =
+        Core.@__doc__ $funcname2(plt::Union{$RecipesBase.AbstractPlot, $RecipesBase.AbstractLayout}, args...; kw...) =
             $RecipesBase.plot!(plt, $typename(args); kw...)
     end |> esc
 end
@@ -585,7 +619,7 @@ function add_layout_pct!(kw::AKW, v::Expr, idx::Integer, nidx::Integer)
         num = v.args[2]
         if length(v.args) == 3 && isa(num, Number)
             if (units = v.args[3]) ∈ (:h, :w)
-                return kw[units] = num
+                return kw[units] = float(num)
             end
         end
     end
@@ -609,6 +643,10 @@ elseif isrow(expr)
     end
 elseif expr.head ≡ :curly
     create_grid_curly(expr)
+elseif expr.head ≡ :$
+    esc(only(expr.args))  # an existing layout
+elseif expr.head ≡ :vect
+    esc(Expr(:vect, map(x -> Meta.isexpr(x, :$) ? only(x.args) : x, expr.args)...))
 else
     esc(expr)  # if it's something else, just return that (might be an existing layout?)
 end
@@ -686,6 +724,7 @@ create_grid(s::Symbol) = :((label = $(QuoteNode(s)), blank = $(s ≡ :_)))
 Generate the subplots layout from a matrix of symbols (where subplots can span multiple rows or columns).
 Precise sizing can be achieved with curly brackets, otherwise the free space is equally split between the plot areas of subplots.
 You can use the `_` character (underscore) to ignore plots in the layout (blank plots).
+A layout made earlier is placed into a new one with `\$`, as `@layout [a; \$l]`.
 
 # Examples
 

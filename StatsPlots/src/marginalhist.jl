@@ -1,3 +1,19 @@
+"""
+    marginalhist(x, y; kw...)
+    marginalhist!(x, y; kw...)
+
+Draw a 2D histogram of `x` and `y`, with the 1D histogram of each variable along the top and right edges. Non-finite points are dropped.
+
+# Keyword arguments
+- `bins = :auto`: bin specification, shared by all three histograms
+- `density = false`: draw the marginals as kernel density estimates instead of histograms
+
+# Example
+```julia
+using StatsPlots
+marginalhist(randn(1000), randn(1000))
+```
+"""
 @shorthands marginalhist
 
 @recipe function f(::Type{Val{:marginalhist}}, plt::AbstractPlot; density = false)
@@ -28,6 +44,10 @@
     # main histogram2d
     @series begin
         seriestype := :histogram2d
+        if density  # these are for the edges, and here they would warn as unused
+            delete!(plotattributes, :bandwidth)
+            delete!(plotattributes, :kernel)
+        end
         right_margin --> 0mm
         top_margin --> 0mm
         subplot := 2
@@ -37,6 +57,7 @@
     end
 
     # these are common to both marginal histograms
+    aspect_ratio := :auto
     ticks := nothing
     xguide := ""
     yguide := ""
@@ -58,6 +79,7 @@
         bins := edges1
         y := x
         xlims --> xlims
+        ylims := :auto  # limits given for `y` are not for the counts
     end
 
     # right histogram
@@ -68,6 +90,7 @@
         bins := edges2
         y := y
         ylims --> ylims
+        xlims := :auto
     end
 end
 
