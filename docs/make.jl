@@ -793,6 +793,7 @@ function main(args)
             pages,
             "Getting Started" => [
                 "Installation" => "install.md",
+                "Upgrading from 1.x" => "upgrading.md",
                 "Basics" => "basics.md",
                 "Tutorial" => "tutorial.md",
                 "Series Types" => [
@@ -1024,18 +1025,26 @@ function main(args)
         @info "deploydocs"
         repo = "JuliaPlots/Plots.jl"
         @time "deploydocs" withenv("GITHUB_REPOSITORY" => repo) do
-            deploydocs(;
-                root = @__DIR__,
-                target = bld_dir,
-                deploy_repo = "github.com/JuliaPlots/PlotDocs.jl",  # see https://documenter.juliadocs.org/stable/man/hosting/#Out-of-repo-deployment
-                repo_previews = "github.com/JuliaPlots/PlotDocs.jl",
-                push_preview = Base.get_bool_env("PLOTDOCS_PUSH_PREVIEW", false),
-                devbranch = BRANCH,
-                versions = NewestReleases(),
-                forcepush = true,
-                tag_prefix = "Plots-",
-                repo,
-            )
+            for i in 1:6
+                try
+                    deploydocs(;
+                        root = @__DIR__,
+                        target = bld_dir,
+                        deploy_repo = "github.com/JuliaPlots/PlotDocs.jl",  # see https://documenter.juliadocs.org/stable/man/hosting/#Out-of-repo-deployment
+                        repo_previews = "github.com/JuliaPlots/PlotDocs.jl",
+                        push_preview = Base.get_bool_env("PLOTDOCS_PUSH_PREVIEW", false),
+                        devbranch = BRANCH,
+                        versions = NewestReleases(),
+                        forcepush = true,
+                        tag_prefix = "Plots-",
+                        repo,
+                    )
+                    break
+                catch err
+                    @warn err
+                    sleep(20i)
+                end
+            end
         end
     end
     @info "done !"
