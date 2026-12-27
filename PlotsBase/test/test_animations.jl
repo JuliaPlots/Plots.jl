@@ -121,8 +121,8 @@ end
     end
     @test Core.eval(m, expr) isa Animation
     old = (:png, :gif, :mov, :mp4, :webm, :frame, :Animation, Symbol("@gif"))
-    @test isempty(old ∩ names(PlotsBase))
-    @test all(∈(names(PlotsBase)), (:animate, Symbol("@animate"), :savefig))
+    @test isempty(old ∩ Base.names(PlotsBase))
+    @test all(∈(Base.names(PlotsBase)), (:animate, Symbol("@animate"), :savefig))
 end
 
 @testset "html" begin
