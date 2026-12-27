@@ -146,6 +146,20 @@ gif(anim; fps = 2)
 Columns and rows of a layout still take the largest padding among their subplots. A colorbar or outer legend which a
 backend counts in the plot area stays inside it. The GR, PythonPlot, Plotly and PlotlyJS backends support `padding`.
 
+### Broken axes
+To leave out a range of values, plot the data in two subplots with linked `x` axes and give each one its own `ylims`.
+The `//` annotations mark the break:
+```@example layouts
+x = 0:0.1:10
+y = @. sin(x) + 100exp(-20(x - 5)^2)
+kw = (; xlims = (-0.3, 10.3), legend = false)
+top = plot(x, y; kw..., ylims = (20, 105), xaxis = false)
+annotate!(top, -0.3, 20, text("//", 10))
+bottom = plot(x, y; kw..., ylims = (-1.5, 1.5))
+annotate!(bottom, -0.3, 1.5, text("//", 10))
+plot(top, bottom; layout = (2, 1), link = :x)
+```
+
 ### Adding subplots incrementally
 You can also combine multiple plots to a single plot. To do this, simply pass the variables holding the previous plots to the `plot` function:
 ```julia
