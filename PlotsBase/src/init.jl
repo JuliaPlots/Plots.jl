@@ -1,15 +1,11 @@
 using Scratch: @get_scratch!
 using REPL
 
-const _plotly_local_file_path = Ref{Union{Nothing, String}}(nothing)
-# use fixed version of Plotly instead of the latest one for stable dependency
+# use a fixed version of Plotly instead of the latest one for stable dependency
 # see github.com/JuliaPlots/Plots.jl/pull/2779
-const _plotly_min_js_filename = "plotly-2.35.2.min.js"  # must match https://github.com/JuliaPlots/PlotlyJS.jl/blob/master/deps/plotly_cdn_version.jl
-
-const _requirejs_version = v"2.3.7"
-
-const _use_local_dependencies = Ref(false)
-const _use_local_plotlyjs = Ref(false)
+const _plotly_version = v"2.35.2"  # must match https://github.com/JuliaPlots/PlotlyJS.jl/blob/master/deps/plotly_cdn_version.jl
+const _plotly_cdn_url = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@$_plotly_version/plotly.min.js"
+const _plotly_local_file_path = Ref{Union{Nothing, String}}(nothing)
 
 _plots_defaults() =
 if isdefined(Main, :PLOTSBASE_DEFAULTS)
@@ -25,13 +21,11 @@ end
 
 function _plots_plotly_defaults()
     if Base.get_bool_env("PLOTSBASE_HOST_DEPENDENCY_LOCAL", false)
-        _plotly_local_file_path[] =
-            fn = joinpath(@get_scratch!("plotly"), _plotly_min_js_filename)
-        isfile(fn) ||
-            Downloads.download("https://cdn.plot.ly/$(_plotly_min_js_filename)", fn)
-        _use_local_plotlyjs[] = true
+        fn = joinpath(@get_scratch!("plotly"), "plotly-$_plotly_version.min.js")
+        isfile(fn) || Downloads.download(_plotly_cdn_url, fn)
+        _plotly_local_file_path[] = fn
     end
-    return _use_local_dependencies[] = _use_local_plotlyjs[]
+    return
 end
 
 function __init__()

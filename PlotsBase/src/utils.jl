@@ -768,6 +768,18 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             end
         end
     end
+    # validate the limits modifiers once here, so `axis_limits` only resolves `:auto`
+    for (letter, k) in (
+            ("", :limits_modifiers),
+            (:x, :xlimits_modifiers),
+            (:y, :ylimits_modifiers),
+            (:z, :zlimits_modifiers),
+        )
+        haskey(plotattributes, k) && (
+            plotattributes[k] = Axes.normalize_limits_modifiers(letter, plotattributes[k])
+        )
+    end
+
     # handle axes args
     for k in Commons._axis_attrs
         if haskey(plotattributes, k) && k ≢ :link
@@ -779,14 +791,6 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
                 end
             end
         end
-    end
-
-    # validate the limits modifiers once here, so `axis_limits` only resolves `:auto`
-    for letter in (:x, :y, :z)
-        k = get_attr_symbol(letter, :limits_modifiers)
-        haskey(plotattributes, k) && (
-            plotattributes[k] = Axes.normalize_limits_modifiers(letter, plotattributes[k])
-        )
     end
 
     # fonts
