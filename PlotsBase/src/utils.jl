@@ -654,7 +654,9 @@ function RecipesBase.force_attribute!(plotattributes::AbstractDict{Symbol, Any},
     plotattributes[k] = v
     attr = RecipesBase.canonical_key(k)
     # the magic ones override their lettered attributes in `preprocess_attributes!`, and `link` is the plot's
-    (attr in (:link, :grid, :minorgrid, :showaxis) || !Commons.is_axis_attr_noletter(attr)) && return v
+    if attr in (:link, :grid, :minorgrid, :showaxis) || !Commons.is_axis_attr_noletter(attr)
+        return v
+    end
     # a type recipe is for one axis only
     letter = get(plotattributes, :letter, nothing)
     for l in (letter ≡ nothing ? (:x, :y, :z) : (letter,))
