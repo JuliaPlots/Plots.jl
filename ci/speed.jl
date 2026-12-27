@@ -12,11 +12,12 @@ if get(ARGS, 1, "") == "--child"
     report("first plot", @elapsed p = plot(x))
     report("first png", @elapsed png(p, png_file))
 
-    function repeated(name, f; samples = 20)
+    function repeated(name, f; samples = 20, allocs = true)
         f()
         GC.gc()
         stats = [@timed(f()) for _ in 1:samples]
-        return report(name, minimum(s -> s.time, stats), minimum(s -> s.bytes, stats))
+        bytes = allocs ? minimum(s -> s.bytes, stats) : NaN
+        return report(name, minimum(s -> s.time, stats), bytes)
     end
 
     topng(f) = () -> show(devnull, MIME("image/png"), f())
@@ -38,7 +39,8 @@ if get(ARGS, 1, "") == "--child"
         )
         for (name, f) in cases
             repeated("plot: $name", f)
-            repeated("png: $name", topng(f); samples = 5)
+            # two builds of the same code can differ by one copy of the image, so no allocations
+            repeated("png: $name", topng(f); samples = 5, allocs = false)
         end
     end
     exit()
