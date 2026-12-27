@@ -69,9 +69,10 @@ end
     @test pl[1][:legend_title] ≡ nothing
     @test pl[1][:legend_column] == 1
 
-    # a dark theme has white legend text and a white legend frame
+    # a dark theme has white legend text, a white legend frame and a gradient of its own
     theme(:dark)
     theme(:default)
+    @test PlotsBase.cgrad() == PlotsBase.cgrad(PlotsBase._default_gradient)
     pl = plot(1:5)
     @test pl[1][:legend_font_color] == RGB{Colors.N0f8}(0.0, 0.0, 0.0)
     @test pl[1][:legend_title_font_color] == RGB{Colors.N0f8}(0.0, 0.0, 0.0)

@@ -69,9 +69,10 @@ Optionally, [choose a backend](@ref backends) and/or override default settings a
 
 ```julia
 gr(size = (300, 300), legend = false)  # provide optional defaults
+import UnicodePlots, PGFPlotsX, PythonPlot  # other backends are imported before selecting them
 unicodeplots()                         # plot in terminal
 pgfplotsx()
-plotly(ticks=:native)                  # plotlyjs for richer saving options
+plotly(ticks=:native)                  # `plotlyjs()` for more output formats
 pythonplot()                           # backends are selected with lowercase names
 ```
 

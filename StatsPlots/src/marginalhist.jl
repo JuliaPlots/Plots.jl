@@ -10,7 +10,7 @@ Draw a 2D histogram of `x` and `y`, with the 1D histogram of each variable along
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 marginalhist(randn(1000), randn(1000))
 ```
 """

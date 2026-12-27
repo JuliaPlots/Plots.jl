@@ -778,6 +778,9 @@ Sys.isunix() && with(:plotly) do
         @test PlotsBase.plotly_layout(plot(1:3; hover = false))[:hovermode] == "none"
         json = JSON.parse(sprint(show, MIME("application/vnd.plotly.v1+json"), plot(1:3)))
         @test json["data"][1]["y"] == [1, 2, 3]
+        html = sprint(show, MIME("text/html"), plot(1:3))
+        # the data and the layout are not indented, so the call is a single line
+        @test occursin(r"Plotly\.newPlot\(.*\);\n", html)
     end
 
     @testset "Loading of the libraries" begin

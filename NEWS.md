@@ -263,8 +263,12 @@
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
+- `using PlotsBase` and `using Plots` load faster, as `Pkg` is only loaded when `set_default_backend!` or
+  `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
+  call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -275,12 +279,18 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
+  the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
+  (#6571)
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
 - Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left
   them out and the others took them as cartesian coordinates
+- Plotly and PlotlyJS write compact data in their html output, about half the size, where it was indented. A `scatter`
+  with `marker_z` of 10^4 points takes about half the time and a ninth of the memory, and saving json to a file takes
+  less than half the time with JSON.jl 0.21
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
@@ -573,8 +583,13 @@
 - GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
   their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
   (#5333)
+<<<<<<< HEAD
 - GraphRecipes: `graphplot` colors the nodes by a range given as `node_z`, as `node_z = 1:5`, where they were all
   black
+=======
+- GraphRecipes: a node named with a font, as `names = [text("a", :red), "b"]`, is as wide as its text, where it covered
+  the other ones
+>>>>>>> upstream-ref/v2
 - GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
   off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
@@ -1334,6 +1349,9 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- The default colors changed with PlotUtils.jl 2.0, to the palette `:seaborn_colorblind` and the gradient `:haline`. The
+  old ones are the palette `:plots_v1` and the gradient `:inferno`,
+  `theme(:default; palette = :plots_v1, colorgradient = :inferno)` sets both
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
   `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)

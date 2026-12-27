@@ -90,9 +90,8 @@ attr := val
 This overwrites whatever the user passed to `plot` for `attr` and sets it to `val`.
 !!! tip
     It is strongly recommended to avoid using attribute aliases in recipes as this might lead to unexpected behavior in some cases.
-    In the recipe above `xlabel` is used as aliases for `xguide`.
-    When the recipe is used Plots will show a warning and hint to the default attribute name.
-    They can also be found in the attribute tables under https://docs.juliaplots.org/latest/attributes/.
+    In the recipe above `xlabel` is used as an alias for `xguide`.
+    The default attribute names can be found in the attribute tables under https://docs.juliaplots.org/latest/attributes/.
 
 We use the [`@series`](@ref) macro to add a new series for the error band to the plot.
 Within an [`@series`](@ref) block we can use the same syntax as above to force or set default values for attributes.
