@@ -6,7 +6,6 @@ export sort_3d_axes, axes_letters, process_axis_arg!, has_ticks, get_axis, get_g
 import ..PlotsBase: PlotsBase, Subplot, DefaultsDict
 using Latexify: latexify
 
-using ..RecipesBase: RecipesBase
 using ..RecipesPipeline
 using ..Commons
 using ..Ticks
@@ -662,7 +661,8 @@ function _update_axis(
             kw[k] = PlotsBase.slice_arg(plotattributes_in[lk], subplot_index)
         end
         # and a row given to `default`
-        haskey(kw, k) || (v = get(axis.plotattributes, k, nothing)) isa Union{AbstractMatrix, RecipesBase.CyclingAttribute{<:AbstractMatrix}} &&
+        v = get(axis.plotattributes, k, nothing)
+        haskey(kw, k) || PlotsBase._is_row(v) &&
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 

@@ -313,12 +313,17 @@ end
 slice_arg(v::RecipesBase.CyclingAttribute, idx) = v
 slice_arg(v, idx) = v
 
+# cheaper at run time than `isa Union{AMat, CyclingAttribute{<:AMat}}`, which counts for many series
+_is_row(v) = v isa AMat || v isa RecipesBase.CyclingAttribute && v.value isa AMat
+
 # a row or a matrix with several columns does not start over, unlike `cycle(v)`
-function _check_columns(k::Symbol, v::AMat, n::Int, what::String, i::Int = n)
+function _check_columns(k::Symbol, v::AMat, n::Union{Int, Function}, what::String, i::Int = n)
     ncols = size(v, 2)
-    1 < ncols < min(n, i) && throw(
+    1 < ncols < i || return nothing
+    total = n isa Function ? n() : n
+    ncols < total && throw(
         ArgumentError(
-            "`$k` has $ncols columns for $n $what, give one column for each or `cycle(...)` to start over",
+            "`$k` has $ncols columns for $total $what, give one column for each or `cycle(...)` to start over",
         ),
     )
     return nothing
@@ -351,7 +356,7 @@ function _slice_series_attrs!(
         plt::Plot,
         sp::Subplot,
         commandIndex::Int,
-        nseries::Int = 0,  # of the call, to check the columns of attributes, `0` to leave them unchecked
+        nseries::Union{Int, Function} = 0,  # of the call, to check the columns of attributes, `0` for no check
     )
     z = get(plotattributes, :z, nothing)
     z isa Surface && (z = z.surf)
@@ -361,10 +366,13 @@ function _slice_series_attrs!(
                 size(plotattributes[k]) == size(z)
             continue  # one alpha per cell
         end
-        _check_columns(k, get(plotattributes, k, _series_defaults[k]), nseries, "series", commandIndex)
+        # the first two series never fail, skip the dispatch for the others' many single values
+        row = get(plotattributes, k, _series_defaults[k])
+        commandIndex > 2 && (row isa AMat || row isa Tuple) && _check_columns(k, row, nseries, "series", commandIndex)
+        v = _series_defaults[k]
         if haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
-        elseif (v = _series_defaults[k]) isa Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}  # a row given to `default`
+        elseif _is_row(v)  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
         end
     end

@@ -710,7 +710,8 @@ function RecipesPipeline.slice_series_attributes!(plt::Plot, kw_list, kw)
     # select the value for current series
     # a series made for another one, as error bars or the edges of a graph, may start over
     primary(k) = slice_arg(get(k, :primary, true), series_idx(kw_list, k)) ≢ false
-    nseries = primary(kw) ? count(primary, kw_list) : 0
+    # counted only for a short row, as it goes over all the series
+    nseries() = primary(kw) ? count(primary, kw_list) : 0
     _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw), nseries)
     # a vector of labels gives each series of the call its own, but for a single series, which PGFPlotsX labels by segment
     lab = get(kw, :label, nothing)

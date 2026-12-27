@@ -290,7 +290,8 @@ end
 
 # a row holds a value for each subplot, insets and twins aside
 function _check_subplot_columns(plt::Plot, sp::Subplot, plotattributes_in, subplot_index::Int)
-    (is_plot_text(sp) || sp in plt.inset_subplots) && return nothing
+    # a row can only fail from the third subplot on, and this runs for every series
+    (subplot_index < 3 || is_plot_text(sp) || sp in plt.inset_subplots) && return nothing
     n = count(s -> !(is_plot_text(s) || s in plt.inset_subplots), plt.subplots)
     check(k, v) = PlotsBase._check_columns(k, v, n, "subplots", subplot_index)
     for (k, v) in pairs(plotattributes_in)

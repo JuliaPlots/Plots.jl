@@ -201,6 +201,16 @@ end
     @test PlotsBase.cycle ≡ RecipesBase.cycle
 end
 
+struct WithHelpers end
+@recipe function f(::WithHelpers)
+    @series begin
+        primary := false
+        linewidth := [7 8]
+        [1 2; 3 4]
+    end
+    [1 2 3; 4 5 6]
+end
+
 @testset "A row does not start over" begin
     y = [1 2 3; 2 3 4]
     values(pl, k) = [s[k] for s in pl.series_list]
@@ -242,6 +252,8 @@ end
     @test count(s -> s[:primary], helpers.series_list) == 2
     @test_throws ArgumentError plot(y; yerror = 0.1, lw = [1 2])
     @test values(plot(y; primary = false, lw = [1 2]), :linewidth) == [1, 2, 1]
+    # nor does one with a row of its own
+    @test values(plot(WithHelpers()), :linewidth)[1:2] == [7, 8]
     pl = plot(y)
     plot!(pl, [1, 2]; lw = [5 6 7])
     @test values(pl, :linewidth) == [1, 1, 1, 5]
