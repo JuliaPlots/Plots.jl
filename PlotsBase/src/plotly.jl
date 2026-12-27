@@ -1742,8 +1742,16 @@ function plotly_series(plt::Plot)
     return series_traces
 end
 
+# JSON.jl 1.x throws for the values json lacks, where 0.21 wrote `null`
+const _json_kw = pkgversion(JSON) < v"1" ? (;) : (; allownan = true, nan = "null", inf = "null", ninf = "null")
+
+plotly_json(x) = JSON.json(x; _json_kw...)
+
+# `</script>` or `<!--` in a label would end the script or hide the rest of it
+plotly_js(x) = replace(plotly_json(x), "</" => "<\\/", "<!--" => "\\u003c!--")
+
 # get json string for a list of dictionaries, each representing the series params
-plotly_series_json(plt::Plot) = JSON.json(plotly_series(plt))
+plotly_series_json(plt::Plot) = plotly_js(plotly_series(plt))
 
 # ----------------------------------------------------------------
 
@@ -1805,12 +1813,12 @@ function js_body(plt::Plot, unique_tag; responsive = false)
         delete!(layout, :width)
         config = ", {responsive: true}"
     end
-    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(JSON.json(layout))$config);"
+    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(plotly_js(layout))$config);"
 end
 
 # one `write`, since `JSON.print` to a file is slow with its many small ones
 plotly_show_js(io::IO, plot::Plot) =
-    write(io, JSON.json(Dict(:data => plotly_series(plot), :layout => plotly_layout(plot))))
+    write(io, plotly_json(Dict(:data => plotly_series(plot), :layout => plotly_layout(plot))))
 
 # ----------------------------------------------------------------
 

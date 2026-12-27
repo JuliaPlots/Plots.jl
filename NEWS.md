@@ -281,6 +281,8 @@
 - Plotly and PlotlyJS write compact data in their html output, about half the size, where it was indented. A `scatter`
   with `marker_z` of 10^4 points takes about half the time and a ninth of the memory, and saving json to a file takes
   less than half the time with JSON.jl 0.21
+- Plotly and PlotlyJS draw data with `NaN` or `Inf` with JSON.jl 1.x as well, where that threw, and a label with
+  `</script>` or `<!--` no longer breaks the html output
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
