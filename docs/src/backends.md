@@ -81,10 +81,15 @@ PlotsBase.set_default_backend!(:unicodeplots)
 
 After restarting `Julia`, `using Plots` starts with `UnicodePlots`. The choice is saved in the `LocalPreferences.toml` file of the active project, so each project can have its own.
 
+`PlotsBase.diagnostics()` shows the selected backend, and where the choice comes from.
+
+To clear the stored choice and go back to `GR` after a restart, call it without a backend:
+
 ```julia
-PlotsBase.diagnostics()           # show the selected backend, and where the choice comes from
-PlotsBase.set_default_backend!()  # go back to the default, after a restart
+PlotsBase.set_default_backend!()
 ```
+
+To wipe out all the preferences of `Plots`, remove the `[PlotsBase]` section from `LocalPreferences.toml`.
 
 The `PLOTSBASE_DEFAULT_BACKEND` environment variable takes precedence over the stored choice.
 
