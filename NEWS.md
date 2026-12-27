@@ -292,6 +292,9 @@
   chosen automatically, where they kept the colors of the plots they came from (#3429)
 - GR draws the start of a label, title or other text with a line of 500 bytes or more, where it dropped the text and
   printed `String is too long in routine TEXT` (#2318)
+- `limits_modifiers` without an axis letter works as `xlimits_modifiers` and the others do, as with
+  `limits_modifiers = (widen = false,)`, where the axes were still widened and a misspelled name such as `wdien` was
+  applied as `symmetric`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
 - `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
   drawing the result threw a `MethodError` (#4066)
