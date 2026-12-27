@@ -76,10 +76,11 @@ plt = plot3d(
 )
 
 # build an animated gif by pushing new points to the plot, saving every 10th frame
-@gif for i=1:1500
+anim = @animate for i=1:1500
     step!(attractor)
     push!(plt, attractor.x, attractor.y, attractor.z)
 end every 10
+animate(anim)
 ```
 
 Make some waves
@@ -91,7 +92,7 @@ x = y = range(-5, 5, length = 40)
 zs = zeros(0, 40)
 n = 100
 
-@gif for i in range(0, stop = 2π, length = n)
+anim = @animate for i in range(0, stop = 2π, length = n)
     f(x, y) = sin(x + 10sin(i)) + cos(y)
 
     # create a plot with 3 subplots and a custom layout
@@ -111,6 +112,7 @@ n = 100
     global zs = vcat(zs, z')
     plot!(p[3], zs, alpha = 0.2, palette = cgrad(:blues).colors)
 end
+animate(anim)
 ```
 
 Iris Dataset
