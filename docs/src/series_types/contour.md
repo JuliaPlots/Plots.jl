@@ -17,7 +17,9 @@ precisely, the dot `.` is shorthand for broadcasting; since `x'` is of size `(1,
 `z = @. f(x', y)` will broadcast the function `f` over `x'` and `y` and yield a matrix of size `(50, 100)`.
 
 ```@example contour
-using Plots; pythonplot()
+using Plots
+import PythonPlot
+pythonplot()
 
 f(x, y) = (3x + y^2) * abs(sin(x) + cos(y))
 
@@ -30,24 +32,13 @@ contour(x, y, z)
 Much like with `plot!` and `scatter!`, the `contour` function also has a mutating version `contour!` which can be
 used to modify the plot after it has been generated.
 
-With the `pythonplot` backend, `contour` can also take in a row vector for `x`, so alternatively, you can define `x` as
-a row vector as shown below and PythonPlot will know how to plot it correctly. Beware that this will NOT work for other
-backends such as the default GR backend, which require `x` and `y` to both be column vectors.
-
-```julia
-x = range(0, 5, length=100)'
-y = range(0, 3, length=50)
-z = @. f(x, y)
-contour(x, y, z)
-```
-
 ## Common Attributes
 
 Let's make this plot more presentable with the following attributes:
 
 1. The number of levels can be changed with `levels`.
 2. Besides the title and axes labels, we can also add contour labels via the attribute `contour_labels`, which has the alias `clabels`. We'll use the LaTeXStrings.jl package to write the function expression in the title. (To install this package, type `]` and then `add LaTeXStrings` into the REPL.)
-3. The colormap can be changed using `seriescolor`, which has the alias `color`, or even `c`. The default colormap is `:inferno`, from matplotlib. A full list of colormaps can be found in the ColorSchemes section of the manual.
+3. The colormap can be changed using `seriescolor`, which has the alias `color`, or even `c`. The default colormap is `:haline`, from matplotlib. A full list of colormaps can be found in the ColorSchemes section of the manual.
 4. The colorbar location can be changed with the attribute `colorbar`, alias `cbar`. We can remove it by setting `cbar=false`.
 5. The widths of the isocontours can be changed using `linewidth`, or `lw`.
 

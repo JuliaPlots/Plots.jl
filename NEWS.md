@@ -148,6 +148,8 @@
 - `theta_offset` turns a polar plot: it is the angle, in radians counterclockwise from the right, at which the zero
   angle lies, so `theta_offset = π / 2` puts it at the top (#4223), and `xflip = true` runs the angles clockwise
   (#3396). Supported by the `gr`, `pythonplot` and `plotly`/`plotlyjs` backends
+- `animate(anim, file)` saves an `Animation` in the format given by the extension of `file`: gif, mp4, mov, webm or
+  an animated png, and so does `animate(itr, file)` for an iterator, which only made gifs (#3626)
 - `gif`, `mp4` and the other animation savers return an `AnimationFile`, named for any format, and `AnimatedGif` is a
   deprecated alias of it (#3862)
 - StatsPlots: `corrplot(...; colorbar = true)` adds one colorbar for the correlations that color the scatters, on a
@@ -263,8 +265,12 @@
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
+- `using PlotsBase` and `using Plots` load faster, as `Pkg` is only loaded when `set_default_backend!` or
+  `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
+  call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -275,6 +281,9 @@
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
+- GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
+  the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
+  (#6571)
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
@@ -285,6 +294,9 @@
   a call for each point took 200 s for 10^4 points (now 0.3 s) and 7.9 s for a `bar` with 1000 colored bars (now 0.8 s).
   PGFPlotsX converts polar angles and shapes once per series, where it did so for each segment (10^4 polar points with
   `marker_z`: 0.53 s and 875 MB, now 0.23 s and 92 MB).
+- Plotly and PlotlyJS write compact data in their html output, about half the size, where it was indented. A `scatter`
+  with `marker_z` of 10^4 points takes about half the time and a ninth of the memory, and saving json to a file takes
+  less than half the time with JSON.jl 0.21
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
@@ -577,6 +589,8 @@
 - GraphRecipes: nodes and edge label boxes are wider for names with wide letters, as capitals, `m`, `w` or CJK, keep
   their width in plots wider than 3:2 and their height in plots taller than wide, where the names spilled out of them
   (#5333)
+- GraphRecipes: a node named with a font, as `names = [text("a", :red), "b"]`, is as wide as its text, where it covered
+  the other ones
 - GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
   off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
@@ -1336,6 +1350,9 @@
 - Reversed limits, as in `xlims = (10, 1)`, flip the axis like `xflip = true`, where they gave an empty axis (#3160, #4836)
 
 ## Breaking changes
+- The default colors changed with PlotUtils.jl 2.0, to the palette `:seaborn_colorblind` and the gradient `:haline`. The
+  old ones are the palette `:plots_v1` and the gradient `:inferno`,
+  `theme(:default; palette = :plots_v1, colorgradient = :inferno)` sets both
 - `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette` and `plot_color` are the only color names exported, where `using Plots`
   brought in all of Colors.jl and PlotUtils.jl, such as `red`, `hue`, `Gray` or `hex`. Get these back with
   `using Plots.Colors`, or write `Plots.Colors.red`. Names of PlotUtils.jl, such as `cvec`, are `PlotsBase.cvec` (#3626)
@@ -1343,6 +1360,9 @@
   any more, write `Plots.KW` and so on. Neither are `plotarea`, `plots_heatmap`, `RecipeData`, `Surface`, `Formatted`,
   `Segments`, `rotate`, `translate`, `center` and the deprecated `set_theme`, which stay in `PlotsBase`.
   `BezierCurve` is `PlotsBase.BezierCurves.BezierCurve` and `wrap` is now `protect` (#3626)
+- `png`, `gif`, `mov`, `mp4`, `webm`, `frame`, `Animation` and `@gif` are not exported any more: save plots with
+  `savefig` and animations with `animate`, or write `Plots.gif`, `Plots.@gif` and so on. `Plots` now defines these, and
+  `Plots.pdf`, `Plots.svg` and the other file formats (#3626)
 - A vector of shapes is one series again, the shapes apart by `NaN`, with one color and one legend entry, where each
   shape was a series of its own with the next color of the palette, which was three times slower. A vector of an
   attribute, row or column, gives each shape its value; a row of shapes still gives a series per shape (#3384)
@@ -1355,9 +1375,8 @@
   cut and a shorter one threw a `BoundsError` when drawing (#4077)
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
-- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
-  so `gif(anim, "x.mp4")` points to `mp4`, where it gave an mp4 many players could not show, and `"x.png"` to `apng`,
-  where ffmpeg failed (#3764, #3982)
+- `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, pointing to `animate`, where
+  `gif(anim, "x.mp4")` gave an mp4 many players could not show, and `"x.png"` failed in ffmpeg (#3764, #3982)
 - `margin` is the whole border of a subplot, so `margin = 0mm` leaves none, where GR added 2mm and Plotly 20px
   above and below of their own (#3942). The default is 3mm, which is what GR drew, so plots without a margin
   look the same there, and the backends agree on what a margin is

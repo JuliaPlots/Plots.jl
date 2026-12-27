@@ -31,7 +31,7 @@ import Unzip
 import Contour
 import JLFzf
 import JSON
-import Pkg
+import TOML
 import Zlib_jll
 
 using RecipesBase
@@ -99,7 +99,6 @@ export
     zlims,
 
     savefig,
-    png,
     gui,
     inline,
     closeall,
@@ -123,24 +122,17 @@ export
     palette,
     plot_color,
 
-    frame,
-    gif,
-    mov,
-    mp4,
-    webm,
     animate,
     @animate,
-    @gif,
-    Animation,
 
     plotattr,
     getattr,
     scalefontsizes,
     resetfontsizes
 
-const _project = Pkg.Types.read_package(normpath(@__DIR__, "..", "Project.toml"))
-const _version = _project.version
-const _compat = _project.compat
+const _project = TOML.parsefile(normpath(@__DIR__, "..", "Project.toml"))
+const _version = VersionNumber(_project["version"])
+const _compat = _project["compat"]
 
 include("Commons/Commons.jl")
 using .Commons

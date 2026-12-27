@@ -11,6 +11,7 @@ using Graphs
 using Multigraphs
 using SimpleWeightedGraphs
 using Plots
+import Plots: png  # called by `@plottest`
 using Test
 using Gtk  # for popup
 
@@ -485,6 +486,19 @@ end
         pl = graphplot(fill(1, 5), fill(2, 5); ylims = (-0.1, 0.1), kw...)
         @test PlotsBase.ylims(pl[1]) == (-0.1, 0.1)
     end
+end
+
+@testset "names with a font" begin
+    widths(names) = map(
+        s -> -(-(extrema(filter(!isnan, s[:x]))...)),
+        filter(
+            s -> s[:seriestype] ≡ :shape,
+            graphplot([0 1; 1 0]; x = [0, 1], y = [0, 0], nodeshape = :rect, names).series_list,
+        ),
+    )
+    plain = widths(["ab", "b"])
+    @test widths([text("ab", :red), text("b")]) == plain
+    @test widths([("ab", :red), ("b", 8)]) == plain
 end
 
 @testset "graph inputs and self edges on circles" begin

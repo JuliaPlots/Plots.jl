@@ -20,7 +20,7 @@ the other side, a `dotplot`. `permute = (:x, :y)` turns them on their side.
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 raincloud(repeat(["a", "b", "c"], outer = 50), randn(150), permute = (:x, :y))
 ```
 """

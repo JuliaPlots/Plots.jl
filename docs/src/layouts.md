@@ -105,8 +105,7 @@ With a subplot as parent, `(x = (x1, x2), y = (y1, y2))` in place of the boundin
 
 ```@example layouts_2
 # boxplot is defined in StatsPlots
-using PlotsBase  # hide
-using StatsPlots
+using Plots, StatsPlots
 gr(leg = false, bg = :lightgrey)
 
 # Create a filled contour and boxplot side by side.
@@ -156,7 +155,7 @@ given, the size of the plot area is fixed as well. This keeps the axes still in 
 anim = @animate for a in (1, 100, 10_000)
     plot(x -> a * sin(x); padding = (left = 30mm, top = 5mm, right = 5mm, bottom = 10mm))
 end
-gif(anim; fps = 2)
+animate(anim; fps = 2)
 ```
 Columns and rows of a layout still take the largest padding among their subplots. A colorbar or outer legend which a
 backend counts in the plot area stays inside it. The GR, PythonPlot, Plotly and PlotlyJS backends support `padding`.

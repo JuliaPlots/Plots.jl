@@ -13,7 +13,7 @@ The bars are a permuted `bar` plot, so axis keywords are swapped: `x` keywords s
 
 # Example
 ```julia
-using StatsPlots, Dates
+using Plots, StatsPlots, Dates
 gantt(["design", "build", "test"], Date.(2021, [1, 4, 9]), Date.(2021, [5, 10, 12]))
 gantt(["design", "build", "test"], Date.(2021, [1, 4, 9]), Month.([4, 6, 3]))
 ```
