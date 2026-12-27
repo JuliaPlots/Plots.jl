@@ -221,10 +221,10 @@ plot(
     xlabel = L"\sqrt{(n_\text{c}(t|{T_\text{early}}))}",
     ylabel = L"d, r \text{ (solar radius)}",
     yformatter = :plain,
-    extra_plot_kwargs = KW(
+    extra_plot_kwargs = Dict(
         :include_mathjax => "cdn",
-        :yaxis => KW(:automargin => true),
-        :xaxis => KW(:domain => "auto")
+        :yaxis => Dict(:automargin => true),
+        :xaxis => Dict(:domain => "auto")
    ),
 )
 PlotsBase.html("plotly_mathjax")  #hide
@@ -238,7 +238,7 @@ The `html` output has the width of `size` in pixels. With `responsive` it fills 
 cell it is in, keeping the height, and follows the window when that is resized:
 
 ```julia
-plot(1:10; extra_plot_kwargs = KW(:responsive => true))
+plot(1:10; extra_plot_kwargs = Dict(:responsive => true))
 ```
 
 The window of the `PlotlyJS` backend needs no option: it opens at `size` and the plot follows it in width and height.
@@ -249,14 +249,14 @@ Arbitrary arguments are supported but one needs to be careful since no checks ar
 
 For example adding [customdata](https://plotly.com/javascript/reference/scatter/#scatter-customdata) can be done the following way `scatter(1:3, customdata=["a", "b", "c"])`.
 One can also pass multiple extra arguments to plotly.
-Entries under `:series` go to the plotly trace and entries under `:plot` go to the layout, so `:plot => KW(:scene => KW(:camera => ...))` sets `layout.scene.camera`.
+Entries under `:series` go to the plotly trace and entries under `:plot` go to the layout, so `:plot => Dict(:scene => Dict(:camera => ...))` sets `layout.scene.camera`.
 ```
 pl = scatter(
     1:3,
     rand(3),
-    extra_kwargs = KW(
-        :series => KW(:customdata => ["a", "b", "c"]),
-        :plot => KW(:legend => KW(:itemsizing => "constant"))
+    extra_kwargs = Dict(
+        :series => Dict(:customdata => ["a", "b", "c"]),
+        :plot => Dict(:legend => Dict(:itemsizing => "constant"))
     )
 )
 ```
