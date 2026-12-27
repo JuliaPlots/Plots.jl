@@ -493,8 +493,8 @@ savefig("sine.typ")  # the code, to edit it or to include it in a document
 
 Typst downloads Lilaq the first time a plot is compiled, and works offline afterwards.
 
-This backend is new: it draws lines, scatter plots, shapes such as bars and histograms, ribbons, error bars, arrows, insets and twin axes, while
-heatmaps, contours, colorbars, polar and 3D plots are not implemented yet.
+This backend is new: it draws lines, scatter plots, shapes such as bars and histograms, ribbons, error bars, arrows, insets, twin axes, heatmaps,
+contours and colorbars, while polar and 3D plots are not implemented yet.
 
 ## [HDF5](https://github.com/JuliaIO/HDF5.jl) (HDF5-Plots)
 Write plot + data to a *single* `HDF5` file using a human-readable structure that can easily be reverse-engineered.

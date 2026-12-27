@@ -2,6 +2,7 @@ module Typst_jllExt
 
 import PlotsBase: PlotsBase, PrecompileTools, _cycle, is_2tuple, texmath2unicode
 import Typst_jll
+import Contour
 
 using PlotsBase.Annotations
 using PlotsBase.DataSeries
@@ -35,6 +36,27 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :bins,
         :bar_width,
         :clims,
+        :colorbar,
+        :colorbar_border_color,
+        :colorbar_border_width,
+        :colorbar_entry,
+        :colorbar_formatter,
+        :colorbar_height,
+        :colorbar_scale,
+        :colorbar_tick_color,
+        :colorbar_tick_font_color,
+        :colorbar_tick_font_family,
+        :colorbar_tick_font_rotation,
+        :colorbar_tick_font_size,
+        :colorbar_tick_line_width,
+        :colorbar_ticks,
+        :colorbar_title,
+        :colorbar_title_font_color,
+        :colorbar_title_font_family,
+        :colorbar_title_font_rotation,
+        :colorbar_title_font_size,
+        :colorbar_width,
+        :contour_labels,
         :dpi,
         :fill_z,
         :fillalpha,
@@ -70,6 +92,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :legend_title_font_color,
         :legend_title_font_family,
         :legend_title_font_size,
+        :levels,
         :limits_modifiers,
         :lims,
         :line_z,
@@ -121,7 +144,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :window_title,
     ]
 )
-const _typst_seriestypes = [:path, :scatter, :shape, :straightline]
+const _typst_seriestypes = [:contour, :heatmap, :path, :scatter, :shape, :straightline]
 const _typst_styles = [:auto, :solid, :dash, :dot, :dashdot, :dashdotdot]
 const _typst_markers = vcat(PlotsBase.Commons._all_markers, :pixel)
 const _typst_scales = [:identity, :ln, :log2, :log10]
@@ -205,6 +228,19 @@ end
 ty_halign(a) = (left = "left", center = "center", hcenter = "center", right = "right")[a]
 ty_valign(a) = (top = "top", center = "horizon", vcenter = "horizon", bottom = "bottom")[a]
 
+"an image of the matrix `colors`, a pixel per element with the first row on top"
+function ty_image(colors)
+    bytes = IOBuffer()
+    for row in eachrow(colors), c in row
+        rgba = RGBA(c)
+        for v in (red(rgba), green(rgba), blue(rgba), alpha(rgba))
+            print(bytes, round(Int, 255clamp(v, 0, 1)), ',')
+        end
+    end
+    h, w = size(colors)
+    return "image(bytes(($(String(take!(bytes))))), format: (encoding: \"rgba8\", width: $w, height: $h), scaling: \"pixelated\", fit: \"stretch\")"
+end
+
 "place `code` in the box from `(x, y)` with the size `(w, h)`, in mm from the top left corner of the page"
 ty_place(io, x, y, w, h, align, code) = println(
     io,
@@ -255,11 +291,34 @@ function draw_axis(io, letter, axis)
     return println(io, "  $(letter)axis: ($(join(options, ", "))),")
 end
 
+"""
+an image of `colors`, a row for each y and a column for each x, spread evenly over the scaled axes from the first
+corner `(x0, y0)` to the other one
+"""
+draw_image(io, (x0, x1), (y0, y1), colors) =
+    println(io, "  lq.colormesh(($(ty_num(x0)), $(ty_num(x1))), ($(ty_num(y0)), $(ty_num(y1))), $(ty_image(colors))),")
+
+"one polygon around all of `loops`, filled where it is inside an odd number of them"
+function draw_region(io, loops, fill)
+    x, y = Float64[], Float64[]
+    for (lx, ly) in loops
+        append!(x, lx, first(lx))
+        append!(y, ly, first(ly))
+    end
+    # back along the same way, so the bridges between the loops enclose nothing
+    for (lx, ly) in Iterators.reverse(loops)
+        push!(x, first(lx))
+        push!(y, first(ly))
+    end
+    return draw_polygon(io, x, y, fill, "none")
+end
+
 "draw the axes with the plot area `(x, y, w, h)` in mm, and what `f` draws in them"
-function draw_axes(f, io, (x, y, w, h), fill, tick_direction, xaxis, yaxis)
+function draw_axes(f, io, (x, y, w, h), fill, tick_direction, evenodd, xaxis, yaxis)
     println(io, "#place(top + left, dx: $(ty_mm(x)), dy: $(ty_mm(y)), {")
     inset, outset = (in = (4, 0), out = (0, 4), none = (0, 0))[tick_direction]
     println(io, "  show: lq.set-tick(inset: $(inset)pt, outset: $(outset)pt)")
+    evenodd && println(io, "  set std.curve(fill-rule: \"even-odd\")")
     println(io, "  lq.diagram(")
     println(io, "  width: $(ty_mm(w)), height: $(ty_mm(h)), bounds: \"data-area\", margin: 0%, grid: none, legend: none, fill: $fill,")
     draw_axis(io, :x, xaxis)
@@ -271,13 +330,34 @@ end
 # ---------------------------------------------------------------------------------
 # series
 
+"`get_clims`, with limits a color can be taken from, as GR"
+function color_limits(sp, series...)
+    lo, hi = get_clims(sp, series...)
+    if sp[:colorbar_scale] in PlotsBase.Commons._log_scales && !(lo > 0 && hi > 0 && lo != hi)
+        lo, hi = PlotsBase.Colorbars.positive_clims(sp, (lo, hi), series...)
+    end
+    lo == hi && ((lo, hi) = lo == 0 ? (lo, one(lo)) : lo < 0 ? (lo, zero(lo)) : (zero(lo), hi))
+    return lo, hi
+end
+
+"where the value `v` lies along the colorbar, from 0 to 1, or `NaN` if it has no place there"
+function color_position(sp, v, (lo, hi))
+    f = v -> v
+    if (scale = sp[:colorbar_scale]) in PlotsBase.Commons._log_scales
+        v > 0 || return NaN
+        f = scale_inverse_scale_func(scale)[1]
+    end
+    return isfinite(v) ? clamp((f(v) - f(lo)) / (f(hi) - f(lo)), 0, 1) : NaN
+end
+
 line_stroke(sp, series, i, clims) = ty_stroke(
-    plot_color(get_linecolor(series, clims, i), get_linealpha(series, i)),
+    plot_color(get_linecolor(series, clims, i, sp[:colorbar_scale]), get_linealpha(series, i)),
     get_linewidth(series, i) * get_scaling(sp, :lines),
     get_linestyle(series, i),
 )
 
-fill_color(series, i, clims) = plot_color(get_fillcolor(series, clims, i), get_fillalpha(series, i))
+fill_color(sp, series, i, clims) =
+    plot_color(get_fillcolor(series, clims, i, sp[:colorbar_scale]), get_fillalpha(series, i))
 
 const _line_marks = Dict(
     :+ => "(((-1, 0), (1, 0)), ((0, -1), (0, 1)))",
@@ -292,7 +372,7 @@ function marker_code(sp, series, i, clims, size = _cycle(series[:markersize], i)
     size > 0 || return
     shape = _cycle(series[:markershape], i)
     scale = get_scaling(sp, :markers)
-    fill = plot_color(get_markercolor(series, clims, i), get_markeralpha(series, i))
+    fill = plot_color(get_markercolor(series, clims, i, sp[:colorbar_scale]), get_markeralpha(series, i))
     stroke = ty_stroke(
         plot_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i)),
         get_markerstrokewidth(series, i) * get_scaling(sp, :lines),
@@ -311,9 +391,168 @@ function marker_code(sp, series, i, clims, size = _cycle(series[:markersize], i)
     end
 end
 
+# ---------------------------------------------------------------------------------
+# heatmaps and contours
+
+is_even(v, scale) = PlotsBase.is_uniformly_spaced(map(scale_inverse_scale_func(scale)[1], v))
+
+# the cell between `edges` which each of `n` even steps along the scaled axis falls into
+function pixel_cells(edges, scale, n = 500)
+    v = map(scale_inverse_scale_func(scale)[1], edges)
+    return [clamp(searchsortedlast(v, t), 1, length(v) - 1) for t in range(first(v), last(v), 2n + 1)[2:2:end]]
+end
+
+function add_heatmap!(io, sp, series, clims)
+    z = series[:z].surf
+    xscale, yscale = sp[:xaxis][:scale], sp[:yaxis][:scale]
+    # matrices for `x` and `y` come wrapped like `z`
+    x, y = map(v -> v isa PlotsBase.Surfaces.AbstractSurface ? v.surf : v, (series[:x], series[:y]))
+    xe, ye = PlotsBase.heatmap_edges(x, xscale, y, yscale, size(z))
+    grad = PlotsBase.Commons.get_gradient(series[:fillcolor])
+    alphas = PlotsBase.heatmap_alpha(series, z)
+    colors = map(CartesianIndices(z)) do I
+        v = z[I]
+        α = alphas isa AbstractMatrix ? alphas[I] : alphas
+        v isa Colorant && return RGBA(plot_color(v, α))
+        t = color_position(sp, v, clims)
+        isnan(t) ? RGBA(0, 0, 0, 0) : RGBA(plot_color(get(grad, t), α))
+    end
+    isempty(colors) && return
+    if xe isa AbstractVector
+        even = is_even(xe, xscale) && is_even(ye, yscale)
+        # a polygon for each of many cells takes long to compile, so they are sampled onto an image
+        if even || length(colors) > 2500
+            even || (colors = colors[pixel_cells(ye, yscale), pixel_cells(xe, xscale)])
+            return draw_image(io, (first(xe), last(xe)), (first(ye), last(ye)), colors)
+        end
+    end
+    for I in CartesianIndices(colors)
+        c = colors[I]
+        alpha(c) > 0 || continue
+        j, i = Tuple(I)
+        x, y = if xe isa AbstractVector
+            (xe[i], xe[i + 1], xe[i + 1], xe[i]), (ye[j], ye[j], ye[j + 1], ye[j + 1])
+        else
+            map(v -> (v[j, i], v[j, i + 1], v[j + 1, i + 1], v[j + 1, i]), (xe, ye))
+        end
+        # an outline hides the seams between cells, which would show twice through a translucent one
+        stroke = alpha(c) == 1 ? "0.5pt + $(ty_color(c))" : "none"
+        draw_polygon(io, x, y, ty_color(c), stroke)
+    end
+    return
+end
+
+"the grid of a contour as `Contour` takes it, or `nothing` for points which are not on one"
+function contour_grid(series)
+    x, y, z = map(PlotsBase.Commons.handle_surface, (series[:x], series[:y], series[:z]))
+    if x isa AbstractVector
+        size(z) == (length(x), length(y)) || return
+    end
+    return x, y, z
+end
+
+"the lines of `level` as `(x, y)`"
+contour_lines(x, y, z, level) = [
+    Contour.coordinates(line) for cl in Contour.levels(Contour.contours(x, y, z, [level]))
+        for line in Contour.lines(cl)
+]
+
+# the edges of the bands of a filled contour: its levels, and `clims` where they reach beyond them
+function band_edges(series, clims)
+    edges = float(vec(collect(contour_levels(series, clims))))
+    lo, hi = clims
+    lo < first(edges) && pushfirst!(edges, lo)
+    hi > last(edges) && push!(edges, hi)
+    return edges
+end
+
+# as `GR`, which spreads the colors evenly over the bands, whatever their levels
+function band_colors(series, n)
+    grad = PlotsBase.Commons.get_gradient(series[:fillcolor])
+    α = PlotsBase.uniform_fillalpha(series)
+    return [RGBA(plot_color(get(grad, n > 1 ? (k - 1) / (n - 1) : 0.0), α)) for k in 1:n]
+end
+
+"the color of the contour line at `level`"
+function level_color(sp, series, level, clims)
+    c = series[:linecolor]
+    c isa PlotsBase.PlotUtils.ColorGradient && (c = get(c, color_position(sp, level, clims)))
+    return plot_color(c, get_linealpha(series))
+end
+
+function level_stroke(sp, series, level, clims)
+    # the lines of a filled contour in the colors of its fill would not show, `GR` draws them black
+    color = isfilledcontour(series) && series[:linecolor] == series[:fillcolor] ?
+        plot_color(:black, get_linealpha(series)) : level_color(sp, series, level, clims)
+    return ty_stroke(color, get_linewidth(series) * get_scaling(sp, :lines), get_linestyle(series))
+end
+
+# the grid with a border of no width and a value below any other, which closes the lines around the values above a level
+function padded_grid(x, y, z, low)
+    pad(v::AbstractVector) = [first(v); v; last(v)]
+    pad(v::AbstractMatrix) = v[[1; axes(v, 1); end], [1; axes(v, 2); end]]
+    zp = fill(low, size(z) .+ 2)
+    zp[2:(end - 1), 2:(end - 1)] .= map(v -> isfinite(v) ? float(v) : low, z)
+    return pad(x), pad(y), zp
+end
+
+function add_bands!(io, sp, series, (x, y, z), clims)
+    zmin, zmax = PlotsBase.Commons.ignorenan_extrema(z)
+    isfinite(zmin) || return
+    span = zmax > zmin ? zmax - zmin : one(zmin)
+    edges = band_edges(series, clims)
+    length(edges) > 1 || return
+    colors = band_colors(series, length(edges) - 1)
+    grid = padded_grid(x, y, z, float(zmin) - 1.0e6span)
+    # the lowest band takes the values below it as well
+    bounds = [min(first(edges), zmin) - 1.0e-6span; edges[2:(end - 1)]]
+    loops = [contour_lines(grid..., level) for level in bounds]
+    for (k, c) in enumerate(colors)
+        isempty(loops[k]) && continue
+        # an opaque band goes under the ones above it, which leaves no seam, a translucent one stops at the next
+        region = alpha(c) == 1 || k == length(colors) ? loops[k] : [loops[k]; loops[k + 1]]
+        draw_region(io, region, ty_color(c))
+    end
+    return
+end
+
+function add_contour_label!(io, sp, lines, str)
+    isempty(lines) && return
+    x, y = argmax(line -> length(first(line)), lines)
+    mid = cld(length(x), 2)
+    font = tickfont(sp[:xaxis])
+    text = ty_text(str, font, get_category_scaling(sp, :fonts))
+    bg = ty_color(plot_color(sp[:background_color_inside]))
+    return draw_text(io, x[mid], y[mid], "center + horizon", "box(fill: $bg, inset: 1pt, $text)")
+end
+
+function add_contour!(io, sp, series, clims)
+    if (grid = contour_grid(series)) ≡ nothing
+        @maxlog_warn "PlotsBase(Typst): contours of points which are not on a grid are not implemented"
+        return
+    end
+    filled = isfilledcontour(series)
+    filled && add_bands!(io, sp, series, grid, clims)
+    levels = collect(contour_levels(series, clims))
+    texts = DataSeries.contour_label_texts(series, levels)
+    for (k, level) in enumerate(levels)
+        lines = contour_lines(grid..., level)
+        if (stroke = level_stroke(sp, series, level, clims)) ≢ "none"
+            foreach(((x, y),) -> draw_line(io, x, y, stroke, false, false), lines)
+        end
+        DataSeries.has_contour_labels(series) &&
+            add_contour_label!(io, sp, lines, texts ≡ nothing ? string(round(level; sigdigits = 3)) : texts[k])
+    end
+    return
+end
+
+# ---------------------------------------------------------------------------------
+
 function add_series!(io, sp, series)
     st = series[:seriestype]
-    clims = get_clims(sp, series)
+    clims = color_limits(sp, series)
+    st ≡ :heatmap && return add_heatmap!(io, sp, series, clims)
+    st ≡ :contour && return add_contour!(io, sp, series, clims)
     x, y = if st ≡ :straightline
         PlotsBase.straightline_data(series)
     elseif st ≡ :shape
@@ -326,7 +565,7 @@ function add_series!(io, sp, series)
     if st ≡ :shape
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
-            draw_polygon(io, x[rng], y[rng], ty_color(fill_color(series, i, clims)), line_stroke(sp, series, i, clims))
+            draw_polygon(io, x[rng], y[rng], ty_color(fill_color(sp, series, i, clims)), line_stroke(sp, series, i, clims))
         end
     elseif st in (:path, :straightline)
         add_path!(io, sp, series, x, y, clims)
@@ -346,7 +585,7 @@ function add_path!(io, sp, series, x, y, clims)
             length(rng) > 1 || continue
             # a log axis has no place for a bound of zero
             bound(v) = [clamp(_cycle(v, j), ymin, ymax) for j in rng]
-            draw_band(io, x[rng], bound(lo), bound(hi), ty_color(fill_color(series, i, clims)))
+            draw_band(io, x[rng], bound(lo), bound(hi), ty_color(fill_color(sp, series, i, clims)))
         end
     end
     for segment in PlotsBase.DataSeries.join_segments(series, segments, clims)
@@ -462,7 +701,8 @@ end
 function add_axes!(io, sp, area)
     bg = plot_color(sp[:background_color_inside])
     fill = alpha(bg) == 0 ? "none" : ty_color(bg)
-    return draw_axes(io, area, fill, sp[:xaxis][:tick_direction], axis_info(sp, :x), axis_info(sp, :y)) do
+    evenodd = any(isfilledcontour, series_list(sp))
+    return draw_axes(io, area, fill, sp[:xaxis][:tick_direction], evenodd, axis_info(sp, :x), axis_info(sp, :y)) do
         foreach(letter -> add_grid!(io, sp, letter), (:x, :y))
         foreach(series -> add_series!(io, sp, series), series_list(sp))
         for ann in sp[:annotations]
@@ -478,13 +718,17 @@ end
 const _key_width = 20  # pt, of the line next to a label
 
 function legend_key(sp, series)
-    clims = get_clims(sp, series)
+    clims = color_limits(sp, series)
     st = series[:seriestype]
     size = sp[:legend_font_size] * get_category_scaling(sp, :fonts)
     parts = String[]
     if st ≡ :shape || series[:fillrange] ≢ nothing
         stroke = st ≡ :shape ? line_stroke(sp, series, 1, clims) : "none"
-        push!(parts, "std.place(horizon, rect(width: 100%, height: 80%, fill: $(ty_color(fill_color(series, 1, clims))), stroke: $stroke))")
+        push!(parts, "std.place(horizon, rect(width: 100%, height: 80%, fill: $(ty_color(fill_color(sp, series, 1, clims))), stroke: $stroke))")
+    end
+    if st ≡ :contour
+        level = PlotsBase.Commons.ignorenan_mean(collect(contour_levels(series, clims)))
+        push!(parts, "std.place(horizon, line(length: 100%, stroke: $(level_stroke(sp, series, level, clims))))")
     end
     st in (:path, :straightline) && get_linewidth(series) > 0 &&
         push!(parts, "std.place(horizon, line(length: 100%, stroke: $(line_stroke(sp, series, 1, clims))))")
@@ -557,6 +801,194 @@ function add_legend!(io, sp, (x, y, w, h))
 end
 
 # ---------------------------------------------------------------------------------
+# colorbar, drawn without Lilaq
+
+# mm
+const _cbar_gap, _cbar_width, _cbar_tick, _cbar_space = 2.0, 4.0, 1.0, 1.0
+
+"the side of the plot area the colorbar is on"
+colorbar_side(sp) = (side = sp[:colorbar]) in (:left, :top, :bottom) ? side : :right
+
+"the subplot whose colorbar is drawn for `sp` and its twins, or `nothing`"
+function colorbar_subplot(sp)
+    twins = PlotsBase.twins(sp)
+    i = findfirst(hascolorbar, twins)
+    return i ≡ nothing ? nothing : twins[i]
+end
+
+# the room the axes of `sp` and its twins take on a side of the plot area
+function axes_padding(sp, side)
+    letter = side in (:left, :right) ? :y : :x
+    return maximum(PlotsBase.twins(sp)) do s
+        axis = s[get_attr_symbol(letter, :axis)]
+        (side ≡ (axis[:mirror] ? (letter ≡ :y ? :right : :top) : (letter ≡ :y ? :left : :bottom))) || return 0.0
+        # Lilaq puts the guide of a horizontal axis further out than `guide_padding` reckons
+        spare = letter ≡ :x && !isempty(PlotsBase.get_guide(axis)) ? 2.0 : 0.0
+        (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
+    end
+end
+
+function colorbar_ticks(sp)
+    PlotsBase.Ticks._has_ticks(sp[:colorbar_ticks]) || return []
+    clims = color_limits(sp)
+    ticks = get_colorbar_ticks(sp; clims)
+    ticks isa Tuple || return []
+    lo, hi = minmax(clims...)
+    return [(color_position(sp, v, clims), string(label)) for (v, label) in zip(ticks...) if lo ≤ v ≤ hi]
+end
+
+colorbar_title(sp) = (title = sp[:colorbar_title]) isa PlotsBase.PlotText ? (title.str, title.font) :
+    (string(title), PlotsBase.colorbartitlefont(sp))
+
+# estimated, since Typst measures the text: the width and height of a label in mm
+function label_size(sp, str, font, angle)
+    size = font.pointsize * get_category_scaling(sp, :fonts) * 25.4 / 72
+    w = 0.55size * length(replace(str, r"[\^{}$]" => ""))
+    s, c = abs.(sincosd(angle))
+    return w * c + 1.2size * s, w * s + 1.2size * c
+end
+
+# across the colorbar: the room for the tick labels and for the title
+function colorbar_text_sizes(sp)
+    horizontal = colorbar_side(sp) in (:top, :bottom)
+    font = PlotsBase.colorbartickfont(sp)
+    ticks = colorbar_ticks(sp)
+    across = horizontal ? last : first
+    labels = maximum(t -> across(label_size(sp, last(t), font, font.rotation)), ticks; init = 0.0)
+    str, tfont = colorbar_title(sp)
+    title = isempty(str) ? 0.0 : 1.2tfont.pointsize * get_category_scaling(sp, :fonts) * 25.4 / 72
+    return labels, title
+end
+
+"the thickness of the colorbar in mm, `colorbar_width` being a fraction of the plot area, as is its height"
+function colorbar_thickness(sp, across)
+    f = sp[colorbar_side(sp) in (:top, :bottom) ? :colorbar_height : :colorbar_width]
+    return f ≡ :auto ? _cbar_width : f * across
+end
+
+# from the axes to the far end of the title of the colorbar
+function colorbar_extent(sp, across)
+    labels, title = colorbar_text_sizes(sp)
+    return _cbar_gap + colorbar_thickness(sp, across) + _cbar_tick + _cbar_space + labels +
+        (title > 0 ? _cbar_space + title : 0.0)
+end
+
+# the colors of a smooth bar, from the first to the last value
+function colorbar_gradient(sp, series)
+    grad = PlotsBase.Commons.get_gradient(get_colorgradient(series))
+    st = series[:seriestype]
+    key = st ≡ :heatmap ? :fillalpha : series[:marker_z] ≢ nothing ? :markeralpha :
+        series[:line_z] ≢ nothing ? :linealpha : :fillalpha
+    α = series[key]
+    (α isa AbstractArray || α == 0) && (α = nothing)
+    return [RGBA(plot_color(get(grad, t), α)) for t in range(0, 1, length = 256)]
+end
+
+function add_colorbar!(io, sp, (x, y, w, h))
+    colorbar_subplot(sp) ≡ sp || return
+    clims = color_limits(sp)
+    all(isfinite, clims) || return
+    side = colorbar_side(sp)
+    horizontal = side in (:top, :bottom)
+    along, across = horizontal ? (w, h) : (h, w)
+    f = sp[horizontal ? :colorbar_width : :colorbar_height]
+    len = f ≡ :auto ? along : f * along
+    thick = colorbar_thickness(sp, across)
+    offset = axes_padding(sp, side) + _cbar_gap
+    start = (horizontal ? x : y) + (along - len) / 2
+    # the side of the bar next to the plot area, and the direction away from it
+    near, out = side ≡ :right ? (x + w + offset, 1) : side ≡ :left ? (x - offset, -1) :
+        side ≡ :bottom ? (y + h + offset, 1) : (y - offset, -1)
+    far = near + out * thick
+    # a point of the page at the fraction `t` of the length and the position `p` across
+    point(t, p) = horizontal ? (start + t * len, p) : (p, start + (1 - t) * len)
+    # the box between two such points
+    function box(t1, p1, t2, p2)
+        (x1, y1), (x2, y2) = point(t1, p1), point(t2, p2)
+        return min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1)
+    end
+    place(code, x, y) = println(io, "#place(top + left, dx: $(ty_mm(x)), dy: $(ty_mm(y)), $code)")
+    function rectangle(b, args)
+        bx, by, bw, bh = b
+        return place("rect(width: $(ty_mm(bw)), height: $(ty_mm(bh)), $args)", bx, by)
+    end
+    function segment(t1, p1, t2, p2, stroke)
+        (x1, y1), (x2, y2) = point(t1, p1), point(t2, p2)
+        return place("line(start: (0mm, 0mm), end: ($(ty_mm(x2 - x1)), $(ty_mm(y2 - y1))), stroke: $stroke)", x1, y1)
+    end
+
+    colored = Dict{Any, Series}()
+    for s in mapreduce(series_list, vcat, PlotsBase.twins(sp))
+        (style = colorbar_style(s)) ≡ nothing || (colored[style] = s)
+    end
+    println(io)
+    if (series = get(colored, Colorbars.cbar_gradient, nothing)) ≢ nothing
+        colors = colorbar_gradient(sp, series)
+        colors = horizontal ? permutedims(colors) : reshape(reverse(colors), :, 1)
+        bx, by, bw, bh = box(0, near, 1, far)
+        image = ty_image(colors)
+        place("box(width: $(ty_mm(bw)), height: $(ty_mm(bh)), $(chopsuffix(image, ")")), width: 100%, height: 100%))", bx, by)
+    end
+    if (series = get(colored, Colorbars.cbar_fill, nothing)) ≢ nothing
+        edges = band_edges(series, clims)
+        t = [color_position(sp, v, clims) for v in edges]
+        for (k, c) in enumerate(band_colors(series, length(edges) - 1))
+            # as the bands of the plot, an opaque one goes under the next ones
+            to = alpha(c) == 1 ? t[end] : t[k + 1]
+            rectangle(box(t[k], near, to, far), "fill: $(ty_color(c))")
+        end
+    end
+    if (series = get(colored, Colorbars.cbar_lines, nothing)) ≢ nothing
+        for level in contour_levels(series, clims)
+            t = color_position(sp, level, clims)
+            isnan(t) || segment(t, near, t, far, level_stroke(sp, series, level, clims))
+        end
+    end
+
+    border_color, border_width = colorbar_border(sp)
+    border_width ≡ :auto && ((border_color, border_width) = (sp[:foreground_color_subplot], 1))
+    stroke = ty_stroke(plot_color(border_color), border_width * get_scaling(sp, :lines))
+    stroke == "none" || rectangle(box(0, near, 1, far), "stroke: $stroke")
+
+    tick_width = (lw = sp[:colorbar_tick_line_width]) ≡ :auto ? 1 : lw
+    tick_stroke = ty_stroke(plot_color(sp[:colorbar_tick_color]), tick_width * get_scaling(sp, :lines))
+    font = PlotsBase.colorbartickfont(sp)
+    scale = get_category_scaling(sp, :fonts)
+    labels, title = colorbar_text_sizes(sp)
+    text_at = far + out * (_cbar_tick + _cbar_space)
+    for (t, label) in colorbar_ticks(sp)
+        tick_stroke == "none" || segment(t, far, t, far + out * _cbar_tick, tick_stroke)
+        lw, lh = label_size(sp, label, font, font.rotation)
+        lx, ly = point(t, text_at)
+        code = ty_rotate(ty_text(label, font, scale), font.rotation)
+        if horizontal
+            ty_place(io, lx - lw, out > 0 ? ly : ly - lh, 2lw, lh, "center + $(out > 0 ? "top" : "bottom")", code)
+        else
+            ty_place(io, out > 0 ? lx : lx - 2lw, ly - lh / 2, 2lw, lh, "$(out > 0 ? "left" : "right") + horizon", code)
+        end
+    end
+    title > 0 || return
+    str, tfont = colorbar_title(sp)
+    code = ty_rotate(ty_text(str, tfont, scale), tfont.rotation + (horizontal ? 0 : 90))
+    center = text_at + out * (labels + _cbar_space + title / 2)
+    tx, ty = point(0.5, center)
+    return horizontal ? ty_place(io, tx - along / 2, ty - title / 2, along, title, "center + horizon", code) :
+        ty_place(io, tx - title / 2, ty - along / 2, title, along, "center + horizon", code)
+end
+
+function add_colorbar_padding!(sp)
+    (cbar = colorbar_subplot(sp)) ≡ nothing && return
+    side = colorbar_side(cbar)
+    # the subplot has no size yet, so a thickness given as a fraction is taken of its share of the layout
+    k = side in (:top, :bottom) ? 2 : 1
+    across = (sp.plt[:size][k] * PlotsBase.px).value / size(sp.plt.layout.grid, 3 - k)
+    extent = colorbar_extent(cbar, across) * PlotsBase.mm
+    l, t, r, b = sp.minpad
+    return sp.minpad = side ≡ :left ? (l + extent, t, r, b) : side ≡ :top ? (l, t + extent, r, b) :
+        side ≡ :right ? (l, t, r + extent, b) : (l, t, r, b + extent)
+end
+
+# ---------------------------------------------------------------------------------
 # the page
 
 function add_title!(io, sp, (x, _, w, _))
@@ -598,6 +1030,7 @@ function typst_source(io::IO, plt::Plot{TypstBackend})
         println(io)
         add_axes!(io, sp, area)
         add_title!(io, sp, area)
+        add_colorbar!(io, sp, area)
         add_legend!(io, sp, area)
     end
     return
@@ -605,6 +1038,7 @@ end
 
 function PlotsBase._update_min_padding!(sp::Subplot{TypstBackend})
     invoke(PlotsBase._update_min_padding!, Tuple{Subplot}, sp)
+    add_colorbar_padding!(sp)
     pos = sp[:legend_position]
     (shows_legend(sp) && !(is_2tuple(pos) && pos[2] isa Real) && legend_angle(sp)[2] ≡ :outer) || return sp.minpad
     θ = legend_angle(sp)[1]

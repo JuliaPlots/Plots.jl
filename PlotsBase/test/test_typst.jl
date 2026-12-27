@@ -46,6 +46,48 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test_logs (:warn, r"polar plots are not implemented") match_mode = :any code(plot(0:3, 1:4; projection = :polar))
     end
 
+    @testset "heatmap" begin
+        src = code(heatmap([1 2; NaN 4]))
+        # an image with a row for each y, whose `NaN` cell has no color
+        @test occursin("lq.colormesh((0.5, 2.5), (0.5, 2.5), image(", src)
+        @test occursin("width: 2, height: 2", src)
+        @test occursin(",0,0,0,0,", src)
+        # cells of different sizes are polygons
+        src = code(heatmap([1, 2, 4], [1, 2], [1 2 3; 4 NaN 6]))
+        @test !occursin("lq.colormesh", src)
+        @test count("lq.path(", src) == 5
+        # evenly spaced on a log axis
+        @test occursin("lq.colormesh", code(heatmap([1, 10, 100], [1, 2], rand(2, 3); xscale = :log10)))
+        @test occursin("lq.colormesh", code(plot([RGB(1, 0, 0) RGB(0, 0, 1)])))
+    end
+
+    @testset "contour" begin
+        z = [1 2 3; 2 5 2; 3 2 1]
+        lines = code(contour(1:3, 1:3, z; levels = [1.5, 4], colorbar = false))
+        @test count("lq.plot(", lines) == 3
+        @test !occursin("fill-rule", lines)
+        filled = code(contourf(1:3, 1:3, z; levels = [2, 4], colorbar = false))
+        @test occursin("set std.curve(fill-rule: \"even-odd\")", filled)
+        @test count("lq.path(", filled) == 3
+        @test count("#000000", filled) > count("#000000", lines)
+        @test occursin("#\"mid\"", code(contour(1:3, 1:3, z; levels = [3], contour_labels = x -> "mid")))
+        @test_logs (:warn, r"not on a grid") match_mode = :any code(contour([1, 2, 4], [1, 3, 2], [1, 2, 3]))
+    end
+
+    @testset "colorbar" begin
+        ticks = ([1, 3], ["low", "high"])
+        src(; kw...) = code(scatter(1:3; marker_z = 1:3, colorbar_ticks = ticks, colorbar_title = "heat", kw...))
+        @test all(s -> occursin("#\"$s\"", src()), ("low", "high", "heat"))
+        @test occursin("image(", src())
+        @test !occursin("image(", src(colorbar = false))
+        padding(side) = (pl = scatter(1:3; marker_z = 1:3, colorbar = side); PlotsBase.prepare_output(pl); pl[1].minpad)
+        for (k, side) in enumerate((:left, :top, :right, :bottom))
+            @test padding(side)[k] > padding(false)[k]
+        end
+        # a band of color for each level of a filled contour
+        @test count("#rect(", code(contourf(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; levels = [2, 4]))) == 4
+    end
+
     @testset "legend" begin
         entries(; kw...) = count("std.place(horizon, line(", code(plot([1:3 2:4]; label = ["a" "b"], kw...)))
         @test entries() == 2
