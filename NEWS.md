@@ -153,6 +153,10 @@
   `plotly`/`plotlyjs` backends, and by `pgfplotsx` for `:reversed`
 - PythonPlot backend: `legend_column` takes any number of columns, filled row by row as in GR, where it
   used to put every entry in one row for anything above `1` (#4678)
+- `@df` names the axes of a new plot after the columns, as `@df t scatter(:a, :b)` or `@df t violin(:g, :v)`, where
+  they had no labels. It does so for a plot with one subplot, of a call whose two or three arguments are all single
+  columns, and not for `plot!` or series types whose axes show something else, as `histogram`. Labels given, as with
+  `xlabel`, win (#5284)
 - `getattr(obj, attr)` returns the value of an attribute of a `Plot`, `Subplot`, `Axis` or
   `Series`, resolving aliases (#4900). The object sets the scope, and one value comes back as
   itself where several come back as a row matrix. A magic attribute comes back as a named

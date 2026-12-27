@@ -105,7 +105,9 @@ nothing  # hide
 ## DataFrames support
 Using the [`StatsPlots`](https://github.com/JuliaPlots/Plots.jl/tree/v2/StatsPlots) extension package, you can pass a `DataFrame` as the first argument (similar to `Gadfly` or `R`'s `ggplot2`).
 For data fields or certain attributes (such as `group`) a symbol will be replaced with the corresponding column(s) of the `DataFrame`.
-Additionally, the column name might be used as the   An example:
+A new plot of single columns, as `@df df scatter(:a, :b)`, has its axes named after them, unless labels are given
+or the series type shows something else, as `histogram`.
+An example:
 
 ```@example input_data
 using StatsPlots, RDatasets

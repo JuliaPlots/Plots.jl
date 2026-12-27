@@ -1407,6 +1407,63 @@ end
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
 end
 
+@testset "@df axis labels" begin
+    t = (a = [1.0, 2, 3], b = [2.0, 1, 3], c = [3.0, 1, 2], g = ["u", "u", "v"])
+    guides(pl, letters = (:x, :y)) = map(l -> pl[1][Symbol(l, :axis)][:guide], letters)
+    with(:gr) do
+        @test guides(@df t scatter(:a, :b)) == ("a", "b")
+        @test guides(@df t violin(:g, :b)) == ("g", "b")
+        @test guides(@df t scatter(:a, :b; plot_title = "T")) == ("a", "b")
+        @test guides(@df t plot(Symbol("a"), cols(2))) == ("a", "b")
+        @test guides((@df t plot(:a, :b, :c)), (:x, :y, :z)) == ("a", "b", "c")
+        @test guides(@df t scatter(:a, :b; permute = (:x, :y))) == ("b", "a")
+
+        # labels given win
+        @test guides(@df t plot(:a, :b; ylab = "Y")) == ("a", "Y")
+        @test guides(@df t plot(:a, :b; xlabel = "")) == ("", "b")
+        @test guides(@df t plot(:a, :b; xaxis = ("X", :log10))) == ("X", "b")
+        @test guides(@df t plot(:a, :b; guide = "G")) == ("G", "G")
+
+        # nothing to name the axes after
+        for pl in (
+                (@df t plot(:a)), (@df t histogram(:a)), (@df t plot(sin, :a)), (@df t plot(:a ./ 2, :b)),
+                (@df t scatter(:a, [:b :c])), (@df t andrewsplot(:g, cols(1:3))), (@df t pie(:g, :a)),
+            )
+            @test guides(pl) == ("", "")
+        end
+
+        # series types whose axes show something else than the two columns
+        for pl in (
+                (@df t histogram(:a, :b)), (@df t plot(:a, :b; st = :hist)), (@df t stephist(:a, :b)),
+                (@df t plot(:a, :b; seriestype = :density)),
+                (@df t plot(:a, :b; seriestype = :vline)), (@df t cdensity(:a, :b)), (@df t ecdfplot(:a, :b)),
+                (@df t gantt(:g, :a, :b)),
+            )
+            @test guides(pl) == ("", "")
+        end
+        @test guides(@df t plot(:a, :b; seriestype = :scatter)) == ("a", "b")
+        @test guides(@df t density(:a, :b)) == ("a", "b")
+
+        # `plot!` leaves the axes as they are, as do calls with several subplots
+        @test guides((plot(t.a, t.b); @df t plot!(:a, :c))) == ("", "")
+        pl = @df t scatter(:a, :b)
+        @df t plot!(pl, :a, :c)
+        @test guides(pl) == ("a", "b")
+        @test all(sp -> sp[:xaxis][:guide] == "", (@df t marginalhist(:a, :b)).subplots)
+
+        # the axes are named by the time the plot is shown
+        shown = []
+        display_guides(x, y; kw...) = (pl = plot(x, y; kw...); push!(shown, guides(pl)); pl)
+        @df t display_guides(:a, :b)
+        @test shown == [("a", "b")]
+
+        # other plots which the function makes are not of these two columns
+        composed(x, y) = plot(scatter(x, y), histogram(x))
+        @test [sp[:yaxis][:guide] for sp in (@df t composed(:a, :b)).subplots] == ["b", ""]
+        @test guides(@df t qqplot(:a, :b)) == ("a", "b")
+    end
+end
+
 @testset "@df heatmap of long data (#5493)" begin
     t = (x = iris.Species[[51, 1, 51]], y = ["p", "p", "q"], z = [1, 2, 3])
     pl = @df t heatmap(:x, :y, :z)
