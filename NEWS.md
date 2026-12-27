@@ -194,6 +194,8 @@
   given, `Date`s, `DateTime`s, `Time`s or periods, where the formatter of their type replaced it (#4817). The
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
+- `ticks = (steady = true,)`, alone or with the numbers of ticks, keeps the tick step from jumping back and forth in most
+  animations whose limits grow, as from 10 to 5 and back around `ylims = (0, 35)` (#4136)
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 - `decimate = n` draws a large `heatmap` in at most `n` cells per side, each in the value of its block of cells farthest
   from the median of `z`, or in the value `f` gives for the block with `decimate = (n, f)`, as `(500, maximum)`, so
