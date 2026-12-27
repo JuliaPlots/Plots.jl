@@ -377,7 +377,9 @@ function addUnicodeSeries!(
     elseif st in (:scatter, :scatter3d) || series[:markershape] ≢ :none
         func = UnicodePlots.scatterplot!
         # UnicodePlots scatters 3d data as pixels only
-        series_kw = (; marker = plot_3d ? :pixel : up_marker(series[:markershape]))
+        shape = series[:markershape]
+        shape isa PlotsBase.RecipesBase.CyclingAttribute && (shape = _getvalues(shape, eachindex(x)))
+        series_kw = (; marker = plot_3d ? :pixel : up_marker(shape))
     else
         throw(ArgumentError("PlotsBase(UnicodePlots): series type $st not supported"))
     end

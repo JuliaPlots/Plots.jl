@@ -55,6 +55,9 @@ end
             @test sprint(show, MIME("text/plain"), scatter(1:3; markershape = m)) == circles
         end
 
+        shapes(m) = sprint(show, MIME("text/plain"), scatter(1:4; markershape = m))
+        @test shapes(RecipesBase.cycle([:circle, :rect])) == shapes([:circle, :rect, :circle, :rect])
+
         # a single color for the values
         for f in (contour, heatmap, wireframe)
             @test show(io, f(1:3, 1:3, [1 2 3; 4 5 6; 7 8 9]; color = :red)) isa Nothing
