@@ -216,6 +216,14 @@ function _update_padding!(sp::Subplot)
     return nothing
 end
 
+function _warn_colorbar_extend(sp::Subplot)
+    plt = sp.plt
+    if sp.attr[:colorbar_extend] ∉ (:auto, :neither) && plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :colorbar_extend)
+        @maxlog_warn "Keyword argument colorbar_extend not supported with $(plt.backend)."
+    end
+    return nothing
+end
+
 needs_any_3d_axes(sp::Subplot) = any(
     RecipesPipeline.needs_3d_axes(
         Commons._override_seriestype_check(s.plotattributes, s.plotattributes[:seriestype]),

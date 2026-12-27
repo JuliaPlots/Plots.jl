@@ -143,6 +143,29 @@ function colorbar_border(sp::Subplot)
 end
 
 """
+    colorbar_extends(sp::Subplot)
+
+Whether the colorbar has a pointed end below and above, as `(lower, upper)`. With `colorbar_extend = :auto` these are the
+ends which colored values go beyond.
+"""
+function colorbar_extends(sp::Subplot)
+    extend = sp[:colorbar_extend]
+    extend in (:auto, :neither, :min, :max, :both) || throw(
+        ArgumentError("`colorbar_extend` takes `:auto`, `:neither`, `:min`, `:max` or `:both`, not $(repr(extend))"),
+    )
+    if extend ≡ :auto
+        sp[:clims] isa Union{Symbol, Nothing, Missing} && return false, false  # the limits are those of the values
+        lo, hi = Commons.get_clims(sp)
+        zmin, zmax = Inf, -Inf
+        for vals in _colored_values(filter(s -> s[:colorbar_entry], series_list(sp)))
+            zmin, zmax = update_clims(zmin, zmax, vals, Commons.ignorenan_extrema)
+        end
+        return zmin < lo, zmax > hi
+    end
+    return extend in (:min, :both), extend in (:max, :both)
+end
+
+"""
     colorbar_tick_line(sp::Subplot)
 
 Resolve the tick marks of the colorbar of `sp` into a `(color, width)` tuple.
@@ -161,14 +184,20 @@ hascolorbar(series::Series) = colorbar_style(series) ≢ nothing
 hascolorbar(sp::Subplot) =
     sp[:colorbar] ≢ :none && any(hascolorbar(s) for s in series_list(sp))
 
+# the values which color `series`
+_colored_values(series) = [
+    s[attr] for s in series for attr in (:z, :line_z, :marker_z, :fill_z) if
+        s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series && !_colored_by_fill_z(s))
+]
+
 # `clims` with the smallest or largest positive colored value in place of a limit at or below zero, for a log color scale
 function positive_clims(sp::Subplot, (lo, hi), series::Series...)
-    colored = !isempty(series) && !only(series)[:colorbar_entry] ? series :
+    colored = if !isempty(series) && !only(series)[:colorbar_entry]
+        series
+    else
         filter(s -> s[:colorbar_entry], series_list(sp))
-    values = [
-        s[attr] for s in colored for attr in (:z, :line_z, :marker_z, :fill_z) if
-            s[attr] ≢ nothing && (attr ≢ :z || s[:seriestype] ∈ Commons._z_colored_series)
-    ]
+    end
+    values = _colored_values(colored)
     isempty(values) && return lo, hi  # nothing to color
     zmin, zmax = Inf, -Inf
     for vals in values, v in (vals isa Surfaces.AbstractSurface ? vals.surf : vals)

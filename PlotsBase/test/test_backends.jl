@@ -277,6 +277,24 @@ end
     end
 end
 
+@testset "PythonPlot points the ends of a colorbar (#2266)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        extend(pl) = (PlotsBase.prepare_output(pl); string(pl[1].attr[:cbar_handle].extend))
+        z = reshape(1:25, 5, 5)
+        for st in (heatmap, surface, contourf), e in (:neither, :min, :max, :both)
+            @test extend(st(z; colorbar_extend = e)) == string(e)
+            @test extend(st(z; colorbar_extend = e, colorbar = :top)) == string(e)
+        end
+        for st in (heatmap, surface, contourf),
+                (clims, e) in ((1, 25) => "neither", (5, 25) => "min", (1, 20) => "max", (5, 20) => "both")
+            @test extend(st(z; clims)) == e
+        end
+        # `contourf` keeps the ends its values go beyond
+        @test extend(contourf(z; clims = (5, 20), colorbar_extend = :min)) == "both"
+        @test extend(contourf(z; levels = [10], colorbar_extend = :both)) == "both"
+    end
+end
+
 @testset "PythonPlot draws a colorbar of a single contour level" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         x = -2:0.5:2
@@ -1583,6 +1601,48 @@ end
     end
 end
 
+@testset "GR points the ends of a colorbar (#2266)" begin
+    with(:gr) do
+        GRExt = Base.get_extension(PlotsBase, :GRExt)
+        vp = GRExt.GRViewport(0.8, 0.83, 0.1, 0.5)
+        body, low, high = GRExt.gr_cbar_ends(vp, false, true, true)
+        # the tips are where the colorbar ended
+        @test low[2] == (0.815, 0.1) && high[2] == (0.815, 0.5)
+        @test body.ymin - 0.1 ≈ 0.5 - body.ymax ≈ 0.05 * (body.ymax - body.ymin)
+        body, low, high = GRExt.gr_cbar_ends(vp, false, false, true)
+        @test body.ymin == 0.1 && length(low) == 2 && length(high) == 3
+        body, low, high = GRExt.gr_cbar_ends(GRExt.GRViewport(0.1, 0.5, 0.8, 0.83), true, true, false)
+        @test low[2] == (0.1, 0.815) && body.xmax == 0.5 && length(high) == 2
+
+        png_(pl) = sprint(show, MIME("image/png"), pl)
+        z = reshape(1:25, 5, 5)
+        for st in (heatmap, surface, contourf), side in (:right, :top)
+            images = [png_(st(z; colorbar = side, colorbar_extend = e)) for e in (:neither, :min, :max, :both)]
+            @test allunique(images)
+            @test first(images) == png_(st(z; colorbar = side))
+        end
+        # by default at the ends which values go beyond
+        for (clims, e) in ((1, 25) => :neither, (5, 25) => :min, (1, 20) => :max, (5, 20) => :both)
+            @test png_(heatmap(z; clims)) == png_(heatmap(z; clims, colorbar_extend = e))
+        end
+        # the border follows the pointed ends
+        border(; kw...) = begin
+            pl = heatmap(z; colorbar_border_width = 2, colorbar_border_color = :red, kw...)
+            m = match(r"stroke:#ff0000[^>]*points=\"([^\"]*)\"", sprint(show, MIME("image/svg+xml"), pl))
+            length(split(m[1]))
+        end
+        for colorbar in (:right, :top)
+            @test [border(; colorbar, colorbar_extend = e) for e in (:neither, :min, :max, :both)] == [5, 6, 6, 7]
+        end
+        # lines have no end colors
+        @test png_(contour(z; colorbar_extend = :both)) == png_(contour(z))
+        @test_throws ArgumentError png_(heatmap(z; colorbar_extend = :up))
+    end
+    haskey(TEST_BACKENDS, :PlotlyJS) && with(:plotlyjs) do
+        @test_logs (:warn, r"colorbar_extend not supported") match_mode = :any heatmap(rand(3, 3); colorbar_extend = :both)
+    end
+end
+
 @testset "GR puts an outer legend beyond the colorbar on the same side" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
@@ -2469,6 +2529,15 @@ end
     @test PlotsBase.colorbar_tick_line(
         heatmap(rand(10, 10); colorbar_tick_line_width = 3)[1],
     )[2] == 3
+    @test heatmap(rand(10, 10); cbar_extend = :min)[1][:colorbar_extend] ≡ :min
+    let extends(pl) = PlotsBase.Colorbars.colorbar_extends(pl[1])
+        @test extends(heatmap([1 2; 3 4])) == extends(plot(1:3; clims = (0, 1))) == (false, false)
+        @test extends(heatmap([1 NaN; 3 4]; clims = (2, Inf))) == (true, false)
+        @test extends(heatmap([1 2; 3 4]; clims = z -> (1, 3))) == (false, true)
+        @test extends(scatter(1:3; marker_z = 1:3, clims = (0, 2))) == (false, true)
+        @test extends(scatter(1:3; marker_z = 1:3, clims = (0, 2), colorbar_entry = false)) == (false, false)
+    end
+    @test PlotsBase.Colorbars.colorbar_extends(heatmap(rand(10, 10); colorbar_extend = :max)[1]) == (false, true)
     # the names used by the maintainer QA script must all resolve
     sp = heatmap(
         rand(10, 10);
@@ -3391,7 +3460,7 @@ end
         img(shape, fill_z) = sprint(show, MIME("image/png"), plot(shape; fill_z, clims = (1, 6)))
         img(Shape(x, y), [3])  # the first render differs from the next ones
         @test img(Shape(x, y), v) == img(Shape(x, y), [3])
-        @test img(two, [v; 6 .- v]) == img(two, [3, 3])
+        @test img(two, [v; reverse(v)]) == img(two, [3, 3])
     end
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         shaded(shape, fill_z; kw...) = begin

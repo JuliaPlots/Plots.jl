@@ -76,6 +76,8 @@
 - An axis left on `:auto` fits the points of paths and scatters inside the limits given for the other axis, as
   `xlims = (0, 2)` fitting `y` to the part of the line over `0 ≤ x ≤ 2`, where it fitted all the data. Not for 3d,
   polar or linked axes (#4002)
+- The colorbar gets a pointed end, in its end color, on the side where values go beyond `clims`, with the `gr` and
+  `pythonplot` backends. `colorbar_extend = :min`, `:max`, `:both` or `:neither` sets the ends by hand (#2266)
 - `formatter = :offset`, as `yformatter = :offset`, takes a common offset and power of ten out of the tick labels and
   writes them with the guide, as `(×1e-12 +10)`, where ticks of data such as `10 .+ 1e-13 .* (1:10)` all read alike
   (#2341, #5201)

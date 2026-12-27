@@ -111,6 +111,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :colorbar_title_font_rotation,
         :colorbar_title_font_color,
         :colorbar_entry,
+        :colorbar_extend,
         :colorbar_scale,
         :colorbar_ticks,
         :colorbar_formatter,
@@ -1037,6 +1038,38 @@ function gr_set_viewport_polar(sp, vp)
     return r
 end
 
+# a colorbar shortened for its pointed ends, and the outline of its two ends, in normalized device coordinates
+function gr_cbar_ends(vp::GRViewport, horizontal, lower, upper)
+    lo, hi, a, b = horizontal ? (vp.xmin, vp.xmax, vp.ymin, vp.ymax) : (vp.ymin, vp.ymax, vp.xmin, vp.xmax)
+    # an end is 5% as long as the colors, as matplotlib draws it
+    len = 0.05(hi - lo) / (1 + 0.05(lower + upper))
+    from, to = lo + lower * len, hi - upper * len
+    point(u, v) = horizontal ? (u, v) : (v, u)
+    low = lower ? [point(from, a), point(lo, (a + b) / 2), point(from, b)] : [point(lo, a), point(lo, b)]
+    high = upper ? [point(to, b), point(hi, (a + b) / 2), point(to, a)] : [point(hi, b), point(hi, a)]
+    body = horizontal ? GRViewport(from, to, a, b) : GRViewport(a, b, from, to)
+    return body, low, high
+end
+
+# the triangle of a pointed end, if there is one
+function gr_fill_cbar_end(points, color, overlap)
+    length(points) == 3 || return nothing
+    base1, tip, base2 = points
+    # reaching into the colors, as two shapes which only touch leave a light seam
+    into = (base1 .+ base2) ./ 2 .- tip
+    step = into .* (overlap / hypot(into...))
+    points = [base1, tip, base2, base2 .+ step, base1 .+ step]
+    GR.savestate()
+    GR.selntran(0)
+    GR.setscale(0)
+    GR.setfillintstyle(GR.INTSTYLE_SOLID)
+    GR.setfillcolorind(color)
+    GR.fillarea(first.(points), last.(points))
+    GR.selntran(1)
+    GR.restorestate()
+    return nothing
+end
+
 struct GRColorbar
     gradients
     fills
@@ -1186,6 +1219,9 @@ end
 # add the colorbar
 function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     all(isfinite, gr_clims(sp)) || return nothing  # no finite value, so no range to show
+    lower, upper = Colorbars.colorbar_extends(sp)
+    # the lines of a contour have no end colors to extend
+    isempty(cbar.gradients) && isempty(cbar.fills) && (lower = upper = false)
     GR.savestate()
     side, horizontal = gr_cbar_side(sp), gr_cbar_horizontal(sp)
     # across the colorbar the window spans the axis limits of the plot, and the ticks go on its outer edge
@@ -1194,6 +1230,9 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     tick_max_width, clims = gr_colorbar_info(sp)
     z_min, z_max = clims
     vp_cmap = gr_set_viewport_cmap(sp, vp)
+    vp_body, low_end, high_end = gr_cbar_ends(vp_cmap, horizontal, lower, upper)
+    lower | upper && GR.setviewport(vp_body.xmin, vp_body.xmax, vp_body.ymin, vp_body.ymax)
+    overlap = 1px / gr_unit(sp)
     GR.setscale(0)
     horizontal ? GR.setwindow(z_min, z_max, x_min, x_max) : GR.setwindow(x_min, x_max, z_min, z_max)
     if !isempty(cbar.gradients)
@@ -1205,6 +1244,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         else
             GR.cellarray(x_min, x_max, z_max, z_min, 1, 256, 1_000:1_255)
         end
+        gr_fill_cbar_end(low_end, 1_000, overlap)
+        gr_fill_cbar_end(high_end, 1_255, overlap)
     end
 
     if !isempty(cbar.fills)
@@ -1218,6 +1259,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             GR.setfillcolorind(color)
             horizontal ? GR.fillrect(from, to, x_min, x_max) : GR.fillrect(x_min, x_max, from, to)
         end
+        gr_fill_cbar_end(low_end, first(colors), overlap)
+        gr_fill_cbar_end(high_end, last(colors), overlap)
     end
 
     if !isempty(cbar.lines)
@@ -1322,7 +1365,18 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     border_color, border_width = colorbar_border(sp)
     if border_width ≢ :auto && border_width > 0
         gr_set_transparency(1)
-        gr_viewport_bbox(vp_cmap, sp, border_color, border_width)
+        if lower | upper
+            outline = [low_end; high_end; low_end[1:1]]
+            GR.savestate()
+            GR.selntran(0)
+            GR.setscale(0)
+            gr_set_line(border_width, :solid, plot_color(border_color), sp)
+            GR.polyline(first.(outline), last.(outline))
+            GR.selntran(1)
+            GR.restorestate()
+        else
+            gr_viewport_bbox(vp_cmap, sp, border_color, border_width)
+        end
     end
 
     title = gr_colorbar_title(sp)
