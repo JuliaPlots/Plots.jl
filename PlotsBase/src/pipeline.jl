@@ -227,6 +227,10 @@ end
 
 RecipesPipeline.get_axis_limits(plt::Plot, letter) = axis_limits(plt[1], letter, nothing)
 
+# the series types whose `y` holds their points, unlike e.g. a histogram or a `mesh3d`
+const _point_seriestypes =
+    (:path, :path3d, :scatter, :scatter3d, :shape, :bar, :sticks, :steppre, :stepmid, :steppost)
+
 ## Plot recipes
 
 RecipesPipeline.type_alias(::Plot, st) = get(Commons._typeAliases, st, st)
@@ -314,6 +318,16 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         mz, y = get(kw, :marker_z, nothing), get(kw, :y, nothing)
         if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y)
             throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
+        end
+
+        # these also take one value per segment or shape, so fewer than the points are fine
+        if y isa AbstractVector && get(kw, :seriestype, :path) in _point_seriestypes
+            for k in (:line_z, :fill_z)
+                v = get(kw, k, nothing)
+                if v isa AbstractVector && length(v) > length(y)
+                    throw(ArgumentError("`$k` has $(length(v)) values for $(length(y)) points"))
+                end
+            end
         end
 
         # a missing bound leaves a gap in the fill, as a missing point does in the line

@@ -53,6 +53,10 @@ plot(
 ```
 This example plots the four series with different labels, marker shapes, and marker colors by combining row and column vectors to decorate the data.
 
+Data and style behave differently when their length differs from that of the series. `x`, `y`, `z` and `marker_z` need
+one value per point, and `line_z` and `fill_z` take one per point, segment or shape, so never more than one per point.
+Style attributes, as `markersize`, `linewidth` or `markercolor`, are cycled instead.
+
 The following example illustrates how Plots.jl handles: an array of matrices, an array of arrays of arrays and an array of tuples of arrays.
 ```@example input_data
 x1, x2 = [1, 0],  [2, 3]    # vectors
