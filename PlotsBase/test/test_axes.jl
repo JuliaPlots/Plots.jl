@@ -190,6 +190,11 @@ end
     @test plot(Forced(), :lim, (0, 9); ylims = (0, 5))[1][:yaxis][:lims] == (0, 9)
     pl = plot(Forced(), :ticks, (x = [1], y = [2]); yticks = [3])
     @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [2]]
+    pl = plot(Forced(), :ticks, (x = [1],); yticks = [3])
+    @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [3]]
+    # grouping splits what is given, it does not force it
+    pl = plot(1:3, 1:3; group = [1, 1, 2], ticks = [1, 2, 3], yticks = [0, 1, 2])
+    @test pl[1][:xaxis][:ticks] != pl[1][:yaxis][:ticks]
     # a type recipe forces its own axis only
     pl = plot(ForcedType.(1:3); xguide = "a", yguide = "b")
     @test [pl[1][a][:guide] for a in (:xaxis, :yaxis)] == ["a", "r"]

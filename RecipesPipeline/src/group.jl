@@ -98,7 +98,7 @@ group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
                 idxfilter --> groupby.group_indices[i]
                 for (key, val) in plotattributes
                     if splittable_attribute(plt, key, val, group_length)
-                        :($key) := split_attribute(plt, key, val, groupby.group_indices[i])
+                        plotattributes[key] = split_attribute(plt, key, val, groupby.group_indices[i])
                     end
                 end
                 args
@@ -120,7 +120,7 @@ group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
         for (key, val) in plotattributes
             val = as_long(val, last(last_attrs), group_length)
             if splittable_attribute(plt, key, val, group_length)
-                :($key) := groupedvec2mat(x_ind, x, val, groupby)
+                plotattributes[key] = groupedvec2mat(x_ind, x, val, groupby)
             end
         end
         label --> reshape(groupby.group_labels, 1, :)
@@ -179,11 +179,11 @@ end
                 idxfilter := indices
                 for (key, val) in plotattributes
                     if splittable_attribute(plt, key, val, len)
-                        :($key) := split_attribute(plt, key, val, indices)
+                        plotattributes[key] = split_attribute(plt, key, val, indices)
                     elseif by_group && val isa AbstractMatrix && size(val, 1) == 1 &&
                             !is_subplot_attribute(plt, key) && !is_axis_attribute(plt, key)
                         # a row holds a value per group, whichever groups this panel has
-                        :($key) := val[mod1(j, end)]
+                        plotattributes[key] = val[mod1(j, end)]
                     end
                 end
                 # a group looks the same in every panel, also where others are missing

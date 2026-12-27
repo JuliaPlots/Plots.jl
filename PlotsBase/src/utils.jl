@@ -656,8 +656,11 @@ function RecipesBase.force_attribute!(plotattributes::AbstractDict{Symbol, Any},
     letter = get(plotattributes, :letter, nothing)
     for l in (letter ≡ nothing ? (:x, :y, :z) : (letter,))
         lk = get_attr_symbol(l, attr)
-        # a value per axis is split later, into the letters which are not there
-        _is_per_axis(v) ? RecipesPipeline.reset_kw!(plotattributes, lk) : (plotattributes[lk] = v)
+        if !_is_per_axis(v)
+            plotattributes[lk] = v
+        elseif _for_axis(v, l) ≢ nothing  # split later, into the letters which are not there
+            RecipesPipeline.reset_kw!(plotattributes, lk)
+        end
     end
     return v
 end
