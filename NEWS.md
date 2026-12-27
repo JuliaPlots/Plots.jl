@@ -20,6 +20,8 @@
 - `heatmap(x, y, z)` takes long data, three vectors with a value of `z` per row, as the columns of a table, where it
   threw a `MethodError`. `contour`, `contourf`, `contour3d` and `wireframe` take it too when the rows fill a whole
   grid, where they threw on some backends, and PythonPlot's `wireframe` drew filled triangles (#5493)
+- `default(; check = false, key = value)` stores the value of a keyword which only recipes know, for every recipe
+  which declares it, where `default` could not set it (#3380)
 - An inset can be placed in data coordinates of its parent subplot, as
   `inset = (1, (x = (2, 4), y = (20, 50)))`, so that it moves with the limits, where it could only be placed
   relative to the plot area or in lengths. `lens!` takes it too (#2359)
@@ -41,6 +43,8 @@
   the `plot_xlabel_font_*` and `plot_ylabel_font_*` font attributes and the spans `plot_xlabelvspan` and
   `plot_ylabelhspan`, each in a subplot of its own that is not counted by `length(plt)`. Combined plots keep the labels
   of each of them (#2689)
+- PGFPlotsX backend: `:omit => :theme` in `extra_kwargs` leaves out the look of the Plots theme, so that the style of
+  the LaTeX document applies, where each of these options had to be named (#4695)
 - `savefig([p1, p2], "plots.pdf")` saves several plots as the pages of one pdf, each with its own size, for GR, where
   each plot needed a file of its own (#2908)
 - `using Plots` loads the package of the default backend set with `PlotsBase.set_default_backend!`, as `PythonPlot` or
@@ -55,6 +59,8 @@
 - `plot!` without data changes the labels, colors, lines, markers and fills of the series already drawn, as
   `plot!(label = ["a" "b"])` or `plot!(linecolor = :red, subplot = 2)`, where it did nothing without a message (#2054,
   #2851)
+- StatsPlots: `raincloud` draws half a `violin`, a narrow `boxplot` and a `dotplot` for each category, where the three
+  had to be layered by hand (#5302)
 - Plotly and PlotlyJS draw a `volume`, where it was unsupported (#3194)
 - `@recipe` keeps the type annotations of keyword arguments, so that a value of another type throws a `TypeError` as for
   a function, where the type was discarded with a warning (#4434)
@@ -87,6 +93,8 @@
   `layout = (2, 3)` (#2231)
 - `marker_palette` sets the shapes `markershape = :auto` cycles through, as `color_palette` does for colors, as
   `marker_palette = [:circle, :rect, :utriangle]` (#1509)
+- `legend_linewidth` sets the width of the lines in the legend keys, in the units of `linewidth`, on GR and PythonPlot.
+  `:series` takes the width of each series, and the default `:auto` keeps the widths as they were (#2655)
 - `permute = (:x, :y)` fills a `ribbon` or `fillrange` between the line and its range horizontally, as a shape drawn
   before the line, where the fill stayed along the old x axis (#2702)
 - `errorbar_capsize` sets the size of the caps of error bars, as `markersize`, apart from the markers of the series,
@@ -101,6 +109,8 @@
   marker, with tiny circles. PythonPlot draws the `:pixel` marker at the size of a pixel, where it was a square of
   `markersize` with a stroke (#2859)
 - `size` takes lengths, as `size = (7cm, 4cm)`, turned into pixels at 100 to the inch, where it threw (#3788)
+- `facet = column` draws one subplot per value of `column`, titled by it and with linked axes, while `group` splits
+  the series within each, where `group` and `layout` handed the series to the subplots in turn (#839)
 - `formatter = :si` writes the thousands of a tick value as an SI prefix, as `500µ`, `1.5m` or `2.5M`, for the axes and
   as `colorbar_formatter`. An unknown formatter throws an error naming the ones there are, where it failed in a
   conversion (#2717)
@@ -115,6 +125,8 @@
 - `hexbin` draws on GR, Plotly, PGFPlotsX, Gaston and UnicodePlots, with the hexagons of matplotlib's `hexbin`, where only
   PythonPlot drew it (#3031)
 - StatsPlots: `boxplot` takes `weights` for its quartiles and median, as `violin` does for its density (#5514)
+- `@plot plot(x, y)` takes the series labels and axis guides from the expressions of the arguments, as
+  `@plot plot(time, [position velocity])`, where they had to be written out as keywords (#1072)
 - `surface`, `contour`, `contourf`, `heatmap` and `wireframe` take a function of two variables without a grid, as
   `surface(f)` over the current limits (-5 to 5 for a new plot) or `surface(f, xmin, xmax, ymin, ymax)` (#3946)
 - StatsPlots: `density`, `cdensity` and `violin` take a `kernel`, such as `Uniform`, for the kernel density estimate,
@@ -147,6 +159,10 @@
   `plotly`/`plotlyjs` backends, and by `pgfplotsx` for `:reversed`
 - PythonPlot backend: `legend_column` takes any number of columns, filled row by row as in GR, where it
   used to put every entry in one row for anything above `1` (#4678)
+- `@df` names the axes of a new plot after the columns, as `@df t scatter(:a, :b)` or `@df t violin(:g, :v)`, where
+  they had no labels. It does so for a plot with one subplot, of a call whose two or three arguments are all single
+  columns, and not for `plot!` or series types whose axes show something else, as `histogram`. Labels given, as with
+  `xlabel`, win (#5284)
 - `getattr(obj, attr)` returns the value of an attribute of a `Plot`, `Subplot`, `Axis` or
   `Series`, resolving aliases (#4900). The object sets the scope, and one value comes back as
   itself where several come back as a row matrix. A magic attribute comes back as a named
@@ -166,6 +182,8 @@
 - The `plotly`/`plotlyjs` colorbar now also honors `colorbar_ticks`, `colorbar_formatter` and the colorbar title / tick fonts
 - `scaling` scales `fonts`, `lines` and `markers` on their own, as `scaling = (lines = 1.2, markers = 1.2)`, on top of
   `thickness_scaling`, where that could only scale everything together (#2811)
+- PythonPlot and PlotlyJS backends: `gui(plt; wait = true)` returns once the window is closed, so that a script can
+  wait for it, where `gui` returned at once. The other backends warn (#4920)
 - The colorbar font attributes are now spelled with underscores, like the other font families:
   `colorbar_title_font`, `colorbar_tick_font`, `colorbar_font_family` and the per-attribute names
   `colorbar_<title|tick>_font_<family|size|halign|valign|rotation|color>`.
@@ -182,6 +200,8 @@
   given, `Date`s, `DateTime`s, `Time`s or periods, where the formatter of their type replaced it (#4817). The
   ticks stay on round dates. A type recipe hands the numbers back as its type with a third function
 - `contour3d` draws on GR, Plotly and UnicodePlots too: the contour lines at the height of their level, colored by it
+- `ticks = (steady = true,)`, alone or with the numbers of ticks, keeps the tick step from jumping back and forth in most
+  animations whose limits grow, as from 10 to 5 and back around `ylims = (0, 35)` (#4136)
 - PGFPlotsX backend: `fillstyle` hatches bars, shapes, `fillrange` and ribbons with a TikZ pattern in the fill color (#5742)
 - `decimate = n` draws a large `heatmap` in at most `n` cells per side, each in the value of its block of cells farthest
   from the median of `z`, or in the value `f` gives for the block with `decimate = (n, f)`, as `(500, maximum)`, so
@@ -309,6 +329,8 @@
   these threw
 - A `Char` title or axis label, as `xlabel = 'a'`, is drawn as a string, where the PGFPlotsX backend threw an
   `ArgumentError` (#4046)
+- An empty series with `line_z`, `marker_z` or `fill_z`, as in the first frame of an animation, draws, where GR,
+  PythonPlot and Plotly could throw a `BoundsError`
 - IJulia shows a plot in the format of `fmt` alone, `png` by default for GR, PythonPlot and PGFPlotsX, where it sent
   every format the plot could be shown in, so that notebooks had an inlined svg despite `fmt = :png` (#4875)
 - PGFPlotsX backend: a `heatmap` with a single row or column is drawn, where the LaTeX run failed
@@ -323,6 +345,7 @@
   that the bars of a permuted `bar` or a `gantt` were missing or upright
 - GR backend: an inset which reaches outside the figure, as one in data coordinates beyond the limits, is left out with
   a warning, where it was drawn over the other subplots
+- PGFPlotsX backend: a `surface` takes its colors and the limits of its colorbar from `fill_z`, where it ignored it
 - The inset of `lens!` on a plot with units has no guides, as on other plots, where the units were written over the
   parent
 - PGFPlotsX backend: a categorical gradient shows all of its colors, with bands of the right widths on the colorbar,
@@ -331,6 +354,8 @@
   wireframe over descending or repeated coordinates, where the axes came out empty (#5447)
 - PGFPlotsX backend: the angles of a polar plot are labelled in degrees and `xticks` are placed at their angles, where
   the labels showed radians followed by `0` and `45` at the wrong places
+- StatsPlots: `marginalkde`, `marginalhist`, `marginalscatter` and `cornerplot` draw densities with `bandwidth` or
+  `kernel` without a warning, where it said that the keyword was ignored
 - Plotly backend: an x guide stays by its tick labels, where it was drawn onto the subplot below in a layout (#4046)
 - The strips of `plot_title`, `plot_xlabel` and `plot_ylabel` take `background_color_outside`, where they showed as
   bars of `background_color` (#4353)
@@ -355,6 +380,8 @@
   `title = levels` when faceting by group, is drawn as a string, and `title = nothing` draws none, where the backends
   threw a `MethodError` or an `ArgumentError` (#839)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
+- A `line_z` or `fill_z` with more values than the series has points throws, as ``"`line_z` has 6 values for 5
+  points"``, as `marker_z` does, where the extra values were dropped without a word (#4596)
 - Gaston follows `clims` and `colorbar_scale` in the colors and the colorbar, and draws the colorbar ticks and labels
   of GR, with `colorbar_formatter` too, where the colors and the colorbar spanned the data linearly and the formatter was
   ignored unless `colorbar_ticks` were given.
@@ -441,6 +468,8 @@
   `MethodError` or `ArgumentError`
 - `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
+- StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
+  a primary series anyway (#5302)
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
@@ -462,6 +491,8 @@
   some viewers render as a two color gradient
 - PythonPlot backend: a `surface` with a single color, as `c = :blue`, is drawn in it and a `heatmap` with a `palette`
   in its categories, matching the other backends, where both used the default gradient
+- GR backend: a `surface` takes a `fill_z` with a value for each face, as PythonPlot does, where it threw a
+  `MethodError`, or ignored it on a curvilinear grid
 - GR backend: a long `x` tick label next to the edge of the figure, as a date on the last tick, is moved inwards, where it
   was cut off
 - A row of `text(...)` titles or guides, one per subplot, sets each subplot's title and font, where it errored
@@ -511,6 +542,9 @@
   a `MethodError` for `supported_styles` and the like, and the error for a series type it cannot draw names
   `is_seriestype_supported`, and `markershape = :auto` or `linestyle = :auto` warn where no marker or style is
   supported, where they threw a `DivideError` (#4440)
+- A shape takes a value for each corner in `fill_z`, as `plot(Shape(x, y); fill_z = v)`, which PythonPlot shades
+  between the corners over triangles from the first one on linear axes and which is colored by their mean elsewhere,
+  where the first value colored the whole shape (#3044)
 - A title or axis label given as `text("T", 12, :red)` is the string with the font the text sets, where it errored on
   every backend
 - `contour` and `contourf` of data with no finite value draw an empty plot, where GR and PGFPlotsX threw
@@ -643,6 +677,10 @@
 - PGFPlotsX backend: a `quiver` colored by `line_z`, or given a vector of colors or widths, draws each arrow in its
   own, where they all took one color, and arrows with an end that isn't finite are left out, as on the other backends,
   where they broke the LaTeX output (#2925)
+- PythonPlot and Plotly backends: the colors of a `surface` with `fill_z` follow `clims`, where only the colorbar
+  did
+- PythonPlot backend: the colors of a `surface` with `fill_z` follow `colorbar_scale` and `fill_alpha`, a face is the
+  mean of its corners as on GR, and a `NaN` leaves out the faces which have it, where the whole surface disappeared
 - An arrow on a path colored by `line_z`, as a `quiver` colored by the length of its arrows, takes the color of the
   segment it ends, where PythonPlot and Plotly drew every head in the color of the first value, so the heads of a
   `quiver` were left out, and GR drew a head at the end of each segment (#2925)

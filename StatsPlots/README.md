@@ -22,6 +22,7 @@ This package is a drop-in replacement for Plots.jl that contains many statistica
     - [boxplot](https://en.wikipedia.org/wiki/Box_plot)
     - [dotplot](https://en.wikipedia.org/wiki/Dot_plot_(statistics))
     - [violin](https://en.wikipedia.org/wiki/Violin_plot)
+    - raincloud
     - [gantt](https://en.wikipedia.org/wiki/Gantt_chart)
     - marginalhist
     - corrplot/cornerplot
@@ -50,6 +51,8 @@ df = DataFrame(a = 1:10, b = 10 .* rand(10), c = 10 .* rand(10))
 t = table(1:10, rand(10), names = [:a, :b]) # IndexedTable
 @df t scatter(2 .* :b)
 ```
+
+A new plot of single columns, as `@df df scatter(:a, :b)`, has its axes named after them, unless labels are given, e.g. with `xlabel`. This does not apply to `plot!`, to calls with any other kind of argument, to plots with several subplots or to series types whose axes show something else, as `histogram`, `cdensity` or `gantt`.
 
 Inside a `@df` macro call, the `cols` utility function can be used to refer to a range of columns:
 
@@ -251,13 +254,16 @@ each time the plot is recreated. `mode = :none` keeps the dots along the center.
 
 ![violin2](https://user-images.githubusercontent.com/16589944/98538618-52ce9180-228b-11eb-83d2-6d7b7c89fd52.png)
 
-A raincloud plot is a half violin, a narrow box plot and a dot plot on the other side, here turned on their side with `permute`:
+`raincloud` draws half a violin, a narrow box plot and a dot plot on the other side for each value of `x`, here turned
+on their side with `permute`:
 
 ```julia
-@df singers violin(string.(:VoicePart), :Height, side=:right, linewidth=0, permute=(:x, :y), legend=false)
-@df singers boxplot!(string.(:VoicePart), :Height, bar_width=0.15, fillalpha=0.75, outliers=false, permute=(:x, :y))
-@df singers dotplot!(string.(:VoicePart), :Height, side=:left, mode=:uniform, bar_width=0.6, marker=(2, 0.6, stroke(0)), permute=(:x, :y))
+@df singers raincloud(string.(:VoicePart), :Height, permute=(:x, :y), legend=false)
 ```
+
+`side = :left` swaps the sides of the violin and the dots, and `bar_width` scales all three. `box_bar_width` and
+`dot_bar_width` set the widths of the box and the dots, `boxshift` and `dotshift` move them away from the violin, and
+other keywords are passed on to `violin`, `boxplot` and `dotplot`.
 
 ---
 
@@ -425,6 +431,21 @@ iris = dataset("datasets", "iris")
 @df iris groupedhist(:SepalLength, group = :Species, bar_position = :stack)
 ```
 ![stack](https://user-images.githubusercontent.com/6033297/77240749-9c585800-6ba6-11ea-85ea-e023341cb246.png)
+
+## Silhouette plots
+
+The silhouette of a point compares its mean distance to its own cluster with that to the nearest other cluster, from
+-1 to 1. A silhouette plot is a `bar` of the `silhouettes` of Clustering, grouped by cluster and sorted within each:
+
+```julia
+using Clustering, Distances, StatsPlots
+X = randn(2, 150) .+ repeat([0 4 0; 0 0 4], inner = (1, 50))  # one point per column
+R = kmeans(X, 3)
+D = pairwise(Euclidean(), X, dims = 2)
+s, a = silhouettes(R, D), assignments(R)
+o = sortperm(collect(zip(a, -s)))  # by cluster, the largest silhouette first
+bar(s[o]; group = a[o], bar_width = 1, linewidth = 0, permute = (:x, :y), xflip = true, legend = :bottomright)
+```
 
 ## Dendrograms
 

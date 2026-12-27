@@ -405,6 +405,16 @@ end
     @test pl[1][2][:markershape] ≡ :none
 end
 
+@testset "`line_z` and `fill_z` give at most one value per point (#4596)" begin
+    @test_throws "`line_z` has 4 values for 3 points" plot(1:3; line_z = 1:4)
+    @test_throws "`fill_z` has 4 values for 3 points" bar(1:3; fill_z = 1:4)
+    # per point, or per segment or shape
+    @test plot(1:3; line_z = 1:3)[1][1][:line_z] == 1:3
+    @test plot(1:3; line_z = 1:2)[1][1][:line_z] == 1:2
+    # series types whose values are not counted by the points
+    @test histogram([1, 2]; bins = 0:4, fill_z = 1:4) isa PlotsBase.Plot
+end
+
 @testset "line, fill and legend shorthands" begin
     @test plot(1:3; line = arrow())[1][1][:arrow] isa PlotsBase.Arrow
     @test plot(1:3; line = :arrow)[1][1][:arrow] isa PlotsBase.Arrow
@@ -571,4 +581,14 @@ end
     png(pl, a)
     png(pl, b)
     @test read(a) == read(b)
+end
+
+@testset "`extra_kwargs` takes named tuples" begin
+    extra_kwargs = Dict(:plot => (; a = 1), :subplot => (; b = 2), :series => (; c = 3))
+    pl = plot(1:3; extra_kwargs)
+    @test pl[:extra_plot_kwargs] == Dict(:a => 1)
+    @test pl[1][:extra_kwargs] == Dict(:b => 2)
+    @test pl[1][1][:extra_kwargs][:c] == 3
+    plot!(pl, 1:3; extra_kwargs = Dict(:subplot => (; d = 4)))
+    @test pl[1][:extra_kwargs] == Dict(:b => 2, :d => 4)
 end

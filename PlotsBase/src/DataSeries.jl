@@ -134,21 +134,24 @@ for comp in (:line, :fill, :marker)
                 s::Symbol = :identity,
             )
             c = series[$Symbol($compcolor)]  # series[:linecolor], series[:fillcolor], series[:markercolor]
-            z = series[$Symbol($comp_z)]  # series[:line_z], series[:fill_z], series[:marker_z]
+            # series[:line_z], series[:fill_z], series[:marker_z]
+            z, j = $(comp ≡ :fill) ? shape_fill_z(series, i) : (series[$Symbol($comp_z)], i)
+            # an empty series has no value to take its color from
+            z ≢ nothing && isempty(z) && isempty(series[:y]) && return get(Commons.get_gradient(c), 0)
             return if z ≡ nothing
                 isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_cycle(c, i))
             else
                 grad = Commons.get_gradient(c)
-                if z isa AbstractArray && !checkbounds(Bool, z, i)
+                if z isa AbstractArray && !checkbounds(Bool, z, j)
                     ArgumentError(
                         "`$($(QuoteNode(comp_z)))` has $(length(z)) values, too few to color segment $i"
                     ) |> throw
                 end
                 if s ≡ :identity
-                    get(grad, z[i], (cmin, cmax))
+                    get(grad, z[j], (cmin, cmax))
                 else
                     base = _log_scale_bases[s]
-                    get(grad, log(base, z[i]), (log(base, cmin), log(base, cmax)))
+                    get(grad, log(base, z[j]), (log(base, cmin), log(base, cmax)))
                 end
             end
         end
@@ -166,6 +169,40 @@ for comp in (:line, :fill, :marker)
 
         $get_compalpha(series, i::Integer = 1) = _cycle(series[$Symbol($compalpha)], i)
     end
+end
+
+# the range and the values of each shape whose `fill_z` has one value per corner, else `nothing`
+function shape_corners(series)
+    series[:seriestype] ≡ :shape && (z = series[:fill_z]) isa AVec || return nothing
+    2length(z) > length(series[:y]) || return nothing  # cheap, as one value per shape is far fewer
+    ranges = collect(iter_segments(series[:x], series[:y]))
+    length(z) == sum(length, ranges; init = 0) != length(ranges) || return nothing
+    return [(r, z[(k - length(r) + 1):k]) for (r, k) in zip(ranges, cumsum(length.(ranges)))]
+end
+
+# the value coloring all of shape `i`, as values and an index into them: the mean of its corners if it has one for each
+function shape_fill_z(series, i)
+    z = series[:fill_z]
+    series[:seriestype] ≡ :shape && z isa AVec && 2length(z) > length(series[:y]) || return z, i
+    m = _corner_mean(series[:x], series[:y], z, i)
+    return m ≡ nothing ? (z, i) : ((m,), 1)
+end
+
+# a single pass without allocations, as this runs for every shape of a series
+function _corner_mean(x, y, z, i)
+    corners = shapes = found = 0
+    total, gap = 0.0, true
+    for (a, b) in zip(x, y)
+        if isfinite(a) && isfinite(b)
+            gap && (shapes += 1)
+            gap = false
+            (corners += 1) ≤ length(z) || return nothing
+            shapes == i && (total += z[corners]; found += 1)
+        else
+            gap = true
+        end
+    end
+    return corners == length(z) != shapes && found > 0 ? total / found : nothing
 end
 
 get_linewidth(series, i::Integer = 1) = _cycle(series[:linewidth], i)

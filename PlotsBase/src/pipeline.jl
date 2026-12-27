@@ -38,6 +38,21 @@ RecipesPipeline.groupedvec2mat(x_ind, x, val::SeriesAnnotations, groupby) = perm
     end,
 )
 
+# on a plot which has subplots already, a value goes to the one it titles
+function RecipesPipeline.facet_subplots(plt::Plot, labels)
+    plt.init || return eachindex(labels), true
+    titles = [is_plot_text(sp) ? nothing : sp[:title] for sp in plt.subplots]
+    found = indexin(labels, titles)
+    all(!isnothing, found) && return Int.(found), false
+    n = count(!isnothing, titles)
+    all(t -> t ≡ nothing || isempty(t), titles) || throw(
+        ArgumentError("`facet` values $(labels[isnothing.(found)]) do not title a subplot of the plot"),
+    )
+    length(labels) ≤ n ||
+        throw(ArgumentError("`facet` has $(length(labels)) values, but the plot has only $n subplot(s)"))
+    return eachindex(labels), true
+end
+
 ## Preprocessing attributes
 function RecipesPipeline.preprocess_axis_attrs!(plt::Plot, plotattributes, letter)
     # Fix letter for seriestypes that are x only but data gets passed as y
@@ -212,6 +227,10 @@ end
 
 RecipesPipeline.get_axis_limits(plt::Plot, letter) = axis_limits(plt[1], letter, nothing)
 
+# the series types whose `y` holds their points, unlike e.g. a histogram or a `mesh3d`
+const _point_seriestypes =
+    (:path, :path3d, :scatter, :scatter3d, :shape, :bar, :sticks, :steppre, :stepmid, :steppost)
+
 ## Plot recipes
 
 RecipesPipeline.type_alias(::Plot, st) = get(Commons._typeAliases, st, st)
@@ -227,7 +246,7 @@ function RecipesPipeline.plot_setup!(plt::Plot, plotattributes, kw_list)
 end
 
 # merged, so that a later series or call keeps what an earlier one gave
-_merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], extra)
+_merge_extra_kwargs!(attr, key, extra) = attr[key] = merge(attr[key], Dict(pairs(extra)))
 
 # with no series to go through, as in `plot!(pl; kw...)`
 function _extra_kwargs_without_series!(plt::Plot, plotattributes::AKW, given::Bool)
@@ -299,6 +318,16 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         mz, y = get(kw, :marker_z, nothing), get(kw, :y, nothing)
         if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y)
             throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
+        end
+
+        # these also take one value per segment or shape, so fewer than the points are fine
+        if y isa AbstractVector && get(kw, :seriestype, :path) in _point_seriestypes
+            for k in (:line_z, :fill_z)
+                v = get(kw, k, nothing)
+                if v isa AbstractVector && length(v) > length(y)
+                    throw(ArgumentError("`$k` has $(length(v)) values for $(length(y)) points"))
+                end
+            end
         end
 
         # a missing bound leaves a gap in the fill, as a missing point does in the line

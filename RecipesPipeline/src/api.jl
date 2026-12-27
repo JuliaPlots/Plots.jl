@@ -58,6 +58,13 @@ split_attribute(plt, key, val::AbstractArray, indices) =
 split_attribute(plt, key, val::Tuple, indices) =
     Tuple(split_attribute(plt, key, v, indices) for v in val)
 
+"""
+    facet_subplots(plt, labels)
+
+The subplot of each of the `labels` of `facet`, and whether the subplots are to be titled by them.
+"""
+facet_subplots(plt, labels) = eachindex(labels), true
+
 # ## Preprocessing attributes
 
 """

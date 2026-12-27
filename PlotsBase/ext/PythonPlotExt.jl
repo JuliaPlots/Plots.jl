@@ -182,6 +182,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :legend_column,
         :legend_order,
         :legend_markersize,
+        :legend_linewidth,
         :scaling,
         :legend_font,
         :legend_title,
@@ -283,12 +284,20 @@ _py_colormap(c) = _py_colormap(_as_gradient(c))
 
 PlotsBase.Colorbars.colors_surface_by_fill_z(::PythonPlotBackend, zsize, wsize) = true  # COV_EXCL_LINE
 
-_py_shading(c, z) = mpl.colors.LightSource(270, 45).shade(
-    numpy.asarray(z),
-    _py_colormap(c),
-    vert_exag = 0.1,
-    blend_mode = "soft",
-)
+# the colors of the faces on the scale of the colorbar, without one where `fill_z` is `NaN`
+function _py_facecolors(series::Series, zsize, norm)
+    w = float.(_py_handle_surface(series[:fill_z]))
+    if size(w) == zsize
+        # a value for each point colors a face by the mean of its corners, as GR does
+        w = (w[1:(end - 1), 1:(end - 1)] .+ w[2:end, 1:(end - 1)] .+ w[1:(end - 1), 2:end] .+ w[2:end, 2:end]) ./ 4
+    end
+    rgba = _py_surfacecolormap(series)(norm(numpy.asarray(w)))
+    series[:lighting] || return rgba
+    light = mpl.colors.LightSource(270, 45)
+    height = numpy.nan_to_num(w; nan = ignorenan_minimum(w))  # the light spreads a `NaN` to the faces around it
+    rgb = light.shade_rgb(numpy.take(rgba, 0:2; axis = 2), height; vert_exag = 0.1, blend_mode = "soft")
+    return numpy.dstack((rgb, numpy.take(rgba, 3; axis = 2)))
+end
 
 # get the style (solid, dashed, etc)
 function _py_linestyle(seriestype::Symbol, linestyle::Symbol)
@@ -792,6 +801,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     end
 
     if st ≡ :shape
+        # matplotlib misplaces gouraud triangles on non-affine axes, where the shapes keep their mean color
+        linear = !ispolar(series) && sp[:xaxis][:scale] ≡ sp[:yaxis][:scale] ≡ :identity
+        corners = linear ? PlotsBase.DataSeries.shape_corners(series) : nothing
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
             if length(rng) > 1
@@ -805,6 +817,19 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
                 path = mpl.path.Path(hcat(x[rng], y[rng]))
 
+                # colors interpolated between the corners, over a fan of triangles from the first one
+                if corners ≢ nothing && !has_fs && length(rng) > 2
+                    ax.tripcolor(
+                        x[rng], y[rng], corners[i][2];
+                        triangles = [(0, k, k + 1)[j] for k in 1:(length(rng) - 2), j in 1:3],
+                        shading = "gouraud",
+                        cmap = _py_colormap(PlotsBase.Commons.get_gradient(series[:fillcolor])),
+                        alpha = fa,
+                        zorder,
+                        extrakw...,
+                    ) |> push_h
+                end
+
                 # shape outline (and potentially solid fill)
                 mpl.patches.PathPatch(
                     path;
@@ -812,7 +837,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     facecolor = _py_color(fc, has_fs ? 0 : fa),
                     linewidth = _py_scale(plt, :lines, get_linewidth(series, i)),
                     linestyle = _py_linestyle(st, ls),
-                    fill = !has_fs,
+                    fill = !has_fs && corners ≡ nothing,
                     zorder,
                     label,
                 ) |>
@@ -1050,13 +1075,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             if st ≡ :surface
                 if series[:fill_z] ≢ nothing
                     # the surface colors are different than z-value
-                    fill_z = _py_handle_surface(series[:fill_z])
-                    if series[:lighting]
-                        extrakw[:facecolors] = _py_shading(series[:fillcolor], fill_z)
-                    else
-                        norm = get(() -> mpl.colors.Normalize(vmin, vmax), extrakw, :norm)
-                        extrakw[:facecolors] = _py_surfacecolormap(series)(norm(numpy.asarray(fill_z)))
-                    end
+                    norm = get(() -> mpl.colors.Normalize(vmin, vmax), extrakw, :norm)
+                    extrakw[:facecolors] = _py_facecolors(series, size(z), norm)
                     extrakw[:shade] = false
                 else
                     extrakw[:cmap] = _py_surfacecolormap(series)
@@ -2042,7 +2062,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
             patch = mpl.patches.Patch(
                 edgecolor = _py_color(single_color(lc), la),
                 facecolor = _py_color(single_color(fc), has_fs ? 0 : fa),
-                linewidth = _py_scale(plt, :lines, clamp(get_linewidth(series), 0, 5)),
+                linewidth = _py_scale(plt, :lines, PlotsBase.legend_linewidth(sp, series, clamp(get_linewidth(series), 0, 5))),
                 linestyle = _py_linestyle(series[:seriestype], ls),
                 capstyle = "butt",
             )
@@ -2090,7 +2110,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 ),
                 linewidth = _py_scale(
                     plt, :lines,
-                    has_line * sp[:legend_font_size] / 8,
+                    PlotsBase.legend_linewidth(sp, series, has_line * sp[:legend_font_size] / 8),
                 ),
                 linestyle = _py_linestyle(:path, get_linestyle(series)),
                 solid_capstyle = "butt",
@@ -2230,6 +2250,7 @@ end
 # display/output
 
 PlotsBase._display(plt::Plot{PythonPlotBackend}) = plt.o.show()
+PlotsBase._wait_window(::Plot{PythonPlotBackend}) = PythonPlot.pyplot.show(block = true)
 
 for (mime, fmt) in (
         "application/eps" => "eps",

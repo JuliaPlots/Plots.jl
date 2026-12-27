@@ -733,6 +733,43 @@ end
     end
 end
 
+@testset "`bandwidth` and `kernel` of densities are not reported as unused" begin
+    m = randn(StableRNG(1337), 100, 2)
+    x, y = m[:, 1], m[:, 2]
+    function reported(f)
+        empty!(StatsPlots.PlotsBase._already_warned)
+        logger = Test.TestLogger(respect_maxlog = false)
+        Base.CoreLogging.with_logger(f, logger)
+        found = (match(r"^Keyword argument (\w+) is neither", l.message) for l in logger.logs)
+        return sort!(unique(Symbol(first(k)) for k in found if k ≢ nothing))
+    end
+    kw = (bandwidth = 0.3, kernel = StatsPlots.Uniform)
+    with(:gr) do
+        for f in (
+                () -> marginalkde(x, y; kw...),
+                () -> marginalhist(x, y; density = true, kw...),
+                () -> marginalscatter(x, y; density = true, kw...),
+                () -> cornerplot(m; density = true, quantiles = true, kw...),
+                () -> cornerplot(m; seriestype = (:scatter, :density), bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+                () -> cornerplot(m; diagonal = true, density = true, quantiles = true, kw...),
+                () -> cornerplot(m; diagonal = true, upper = :density, bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+            )
+            @test isempty(reported(f))
+        end
+        # where no series makes a density that takes them, they are still reported
+        for f in (
+                () -> marginalhist(x, y; kw...),
+                () -> marginalscatter(x, y; kw...),
+                () -> cornerplot(m; kw...),
+                () -> cornerplot(m; diagonal = true, kw...),
+                () -> cornerplot(m; compact = true, upper = :density, bandwidth = (0.3, 0.3), kernel = StatsPlots.Uniform),
+            )
+            @test reported(f) == [:bandwidth, :kernel]
+        end
+        @test reported(() -> cornerplot(m; seriestype = (:scatter, :density), kw...)) == [:bandwidth]
+    end
+end
+
 @testset "`cornerplot` with `diagonal` and `upper`" begin
     M = randn(StableRNG(1), 200, 3)
     types(sp) = first(sp.series_list)[:seriestype]
@@ -958,6 +995,56 @@ end
         for r in ((5, 95), (0.9, 0.1), (0.1, 0.5, 0.9))
             @test_throws ArgumentError boxplot(y; whisker_range = r)
         end
+    end
+end
+
+@testset "raincloud" begin
+    with(:gr) do
+        x, y = repeat(["a", "b"], outer = 20), randn(StableRNG(1337), 40)
+        shapes(pl) = filter(s -> s[:seriestype] ≡ :shape && any(isfinite, s[:x]), pl.series_list)
+        dots(pl) = filter(s -> s[:seriestype] ≡ :scatter, pl.series_list)
+        for (side, sgn) in ((:right, 1), (:left, -1))
+            pl = raincloud(x, y; side)
+            violins, box = shapes(pl)
+            d = only(dots(pl))
+            @test length(d[:y]) == 40
+            centers = repeat([0.5, 1.5], inner = 20)  # the dots come category by category
+            @test all(sgn .* (d[:x] .- centers) .≤ 0) && all(abs.(d[:x] .- centers) .≤ 0.3)
+            @test collect(extrema(filter(isfinite, violins[:x]))) ≈ (sgn > 0 ? [0.5, 1.9] : [0.1, 1.5])
+            @test collect(extrema(filter(isfinite, box[:x]))) ≈ [0.425, 1.575]
+            # one color and one legend entry for the three
+            @test count(s -> s[:primary], pl.series_list) == 1
+            @test allequal(s[:fillcolor] for s in pl.series_list)
+
+            pl = raincloud(x, y; side, box_bar_width = 0.1, dot_bar_width = 0.2, boxshift = 0.1, dotshift = 0.2)
+            moved, box = shapes(pl)
+            @test isequal(moved[:x], violins[:x])
+            @test collect(extrema(filter(isfinite, box[:x]))) ≈ [0.45, 1.55] .- 0.1sgn
+            @test all(0.2 .≤ sgn .* (centers .- only(dots(pl))[:x]) .≤ 0.3)
+        end
+
+        # the keywords of one part do not reach the backend with the others
+        pl = raincloud(x, y; notch = true, whisker_width = :match, outliers = true, mode = :density, trim = false, show_median = true)
+        @test all(s -> isempty(s[:extra_kwargs]), pl.series_list)
+
+        @test raincloud(x, y)[1][1][:linewidth] == 0
+        @test raincloud(x, y; show_median = true)[1][1][:linewidth] == 1
+
+        # without `x` each column is a category
+        pl = raincloud([y y])
+        @test length(dots(pl)) == 2
+        for (i, d) in enumerate(dots(pl))
+            @test all(i - 0.3 .≤ d[:x] .≤ i) && d[:y] == y
+        end
+
+        s, sp = raincloud(x, y; mode = :none)[1], raincloud(x, y; mode = :none, permute = (:x, :y))[1]
+        @test all(i -> isequal(sp[i][:x], s[i][:y]) && isequal(sp[i][:y], s[i][:x]), eachindex(s.series_list))
+
+        pl = @df DataFrame(; x, y, g = repeat(["g1", "g2"], inner = 20)) raincloud(:x, :y; group = :g)
+        @test [length(d[:y]) for d in dots(pl)] == [20, 20]
+        @test unique(s[:label] for s in pl.series_list if !isempty(s[:label])) == ["g1", "g2"]
+        @test allunique(d[:markercolor] for d in dots(pl))
+        @test allequal(s[:fillcolor] for s in pl.series_list[1:(end ÷ 2)])
     end
 end
 
@@ -1318,6 +1405,63 @@ end
     pl = @df t plot(:t0, Symbol("a b"))
     @test pl[1][1][:y] == t.a
     @test (@df t zip(:a, :b) |> collect .|> sum) == [5.0, 7.0, 9.0]
+end
+
+@testset "@df axis labels" begin
+    t = (a = [1.0, 2, 3], b = [2.0, 1, 3], c = [3.0, 1, 2], g = ["u", "u", "v"])
+    guides(pl, letters = (:x, :y)) = map(l -> pl[1][Symbol(l, :axis)][:guide], letters)
+    with(:gr) do
+        @test guides(@df t scatter(:a, :b)) == ("a", "b")
+        @test guides(@df t violin(:g, :b)) == ("g", "b")
+        @test guides(@df t scatter(:a, :b; plot_title = "T")) == ("a", "b")
+        @test guides(@df t plot(Symbol("a"), cols(2))) == ("a", "b")
+        @test guides((@df t plot(:a, :b, :c)), (:x, :y, :z)) == ("a", "b", "c")
+        @test guides(@df t scatter(:a, :b; permute = (:x, :y))) == ("b", "a")
+
+        # labels given win
+        @test guides(@df t plot(:a, :b; ylab = "Y")) == ("a", "Y")
+        @test guides(@df t plot(:a, :b; xlabel = "")) == ("", "b")
+        @test guides(@df t plot(:a, :b; xaxis = ("X", :log10))) == ("X", "b")
+        @test guides(@df t plot(:a, :b; guide = "G")) == ("G", "G")
+
+        # nothing to name the axes after
+        for pl in (
+                (@df t plot(:a)), (@df t histogram(:a)), (@df t plot(sin, :a)), (@df t plot(:a ./ 2, :b)),
+                (@df t scatter(:a, [:b :c])), (@df t andrewsplot(:g, cols(1:3))), (@df t pie(:g, :a)),
+            )
+            @test guides(pl) == ("", "")
+        end
+
+        # series types whose axes show something else than the two columns
+        for pl in (
+                (@df t histogram(:a, :b)), (@df t plot(:a, :b; st = :hist)), (@df t stephist(:a, :b)),
+                (@df t plot(:a, :b; seriestype = :density)),
+                (@df t plot(:a, :b; seriestype = :vline)), (@df t cdensity(:a, :b)), (@df t ecdfplot(:a, :b)),
+                (@df t gantt(:g, :a, :b)),
+            )
+            @test guides(pl) == ("", "")
+        end
+        @test guides(@df t plot(:a, :b; seriestype = :scatter)) == ("a", "b")
+        @test guides(@df t density(:a, :b)) == ("a", "b")
+
+        # `plot!` leaves the axes as they are, as do calls with several subplots
+        @test guides((plot(t.a, t.b); @df t plot!(:a, :c))) == ("", "")
+        pl = @df t scatter(:a, :b)
+        @df t plot!(pl, :a, :c)
+        @test guides(pl) == ("a", "b")
+        @test all(sp -> sp[:xaxis][:guide] == "", (@df t marginalhist(:a, :b)).subplots)
+
+        # the axes are named by the time the plot is shown
+        shown = []
+        display_guides(x, y; kw...) = (pl = plot(x, y; kw...); push!(shown, guides(pl)); pl)
+        @df t display_guides(:a, :b)
+        @test shown == [("a", "b")]
+
+        # other plots which the function makes are not of these two columns
+        composed(x, y) = plot(scatter(x, y), histogram(x))
+        @test [sp[:yaxis][:guide] for sp in (@df t composed(:a, :b)).subplots] == ["b", ""]
+        @test guides(@df t qqplot(:a, :b)) == ("a", "b")
+    end
 end
 
 @testset "@df heatmap of long data (#5493)" begin

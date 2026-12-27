@@ -318,8 +318,32 @@ function _plot!(plt::Plot, plotattributes, args)
     RecipesPipeline.recipe_pipeline!(plt, plotattributes, args)
     isempty(args) && _update_series!(plt, plotattributes)
     current(plt)
+    _label_df_axes!(plt, args)
     _do_plot_show(plt, plt[:show])
     return plt
+end
+
+# names the axes of a plot from `@df`, leaving the labels it already has
+function _label_df_axes!(plt::Plot, args)
+    axisnames, columns, kwargs = DF.AXIS_NAMES[]
+    isempty(axisnames) && return nothing
+    # only the plot of the columns themselves, not others which `f` makes, as a `histogram` of one of them
+    args isa Tuple{Any} && hasproperty(args[1], :args) && (args = args[1].args)  # a `@userplot`
+    args === columns || return nothing
+    subplots = filter(!is_plot_text, plt.subplots)
+    length(subplots) == 1 || return nothing
+    sp = only(subplots)
+    sp[:framestyle] in (:none, false) && return nothing  # as `pie`
+    # `cols` of several columns, after which the first need not be `x`, as in `andrewsplot`
+    any(name -> name isa AbstractArray, axisnames) && return nothing
+    perm = isempty(sp.series_list) ? :none : first(sp.series_list)[:permute]
+    given = [get(Commons._keyAliases, k, k) for k in keys(kwargs)]
+    for (letter, name) in zip((:x, :y, :z), axisnames)
+        any(in(given), (:guide, get_attr_symbol(letter, :guide))) && continue  # `xlabel = ""`
+        axis = sp[get_attr_symbol(_permuted(letter, perm), :axis)]
+        axis[:guide] == "" && (axis[:guide] = string(name))
+    end
+    return nothing
 end
 
 # we're getting ready to display/output.  prep for layout calcs, then update

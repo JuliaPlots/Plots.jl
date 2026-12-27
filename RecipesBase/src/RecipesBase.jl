@@ -58,6 +58,10 @@ end
 
 function grid end
 
+# downstream packages add a method which puts a default stored by the user for the recipe keyword `key` into
+# `plotattributes`, as `default(; check = false, key = value)` does in PlotsBase
+set_recipe_default!(plotattributes, key) = nothing
+
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.group_as_matrix(t)
 group_as_matrix(t) = false  # COV_EXCL_LINE
@@ -140,6 +144,7 @@ function create_kw_body(func_signature::Expr)
             k, T = Meta.isexpr(k, :(::)) ? k.args : (k, nothing)
             key = QuoteNode(k)
             src = :($RecipesBase._kw_key(plotattributes, $key))
+            push!(kw_body.args, :($RecipesBase.set_recipe_default!(plotattributes, $key)))
             value = if required
                 :(get(() -> throw(UndefKeywordError($key)), plotattributes, $src))
             else

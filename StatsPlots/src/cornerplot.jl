@@ -121,6 +121,14 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     elseif upper isa Symbol
         upper = (upper,)
     end
+    # the keywords of the densities go only to the series which make one, or they would warn as unused. Those
+    # which nothing here takes are left to warn
+    edges = density && (diagonal || h == 1)
+    panels = :density in types || !compact && :density in upper
+    used = (
+        ((get(plotattributes, :bandwidth, nothing) isa Tuple ? panels : edges) ? (:bandwidth,) : ())...,
+        ((edges || panels) ? (:kernel,) : ())...,
+    )
     grad = cgrad(by_cor ? get(plotattributes, :markercolor, :RdYlBu) : :RdYlBu)
 
     # figure out good defaults for scatter plot dots:
@@ -159,6 +167,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                 xformatter := :auto
                 xguide := _cycle(labs, i)
             end
+            foreach(k -> delete!(plotattributes, k), used)
             if density
                 d, at = violin_coords(sample; trim = true, wts = w, kde_kw...)
                 seriestype := :path
@@ -177,6 +186,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
         isempty(qs) && continue
         @series begin
             seriestype := flip ? :hline : :vline
+            foreach(k -> delete!(plotattributes, k), used)
             linecolor --> i_group
             linestyle := :dash
             subplot := sp
@@ -218,6 +228,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                         yguide := _cycle(labs, i)
                     end
                     seriestype := st
+                    st ≡ :density || foreach(k -> delete!(plotattributes, k), used)
                     subplot := indices[i + h - k, j]
                     if diagonal
                         ylink := [indices[i, c] for c in 1:N if c != i && indices[i, c] > 0]

@@ -228,6 +228,12 @@ const _pgfplotsx_markers = [
     :vline,
 ]
 const _pgfplotsx_scales = [:identity, :ln, :log2, :log10]
+# the options `:omit => :theme` leaves out at each level
+const _pgfplotsx_theme_options = (
+    plot = ("show background rectangle", "/tikz/background rectangle/.style"),
+    subplot = ("color", "draw opacity", "opacity", "fill", "fill opacity", "text", "text opacity", "font", "line width", "solid"),
+    series = ("color", "pattern color", "line width", "solid", "mark size", "legend image code/.code"),
+)
 PlotsBase.is_marker_supported(::PGFPlotsXBackend, shape::Shape) = true  # COV_EXCL_LINE
 # any other keyword goes on to pgfplots
 PlotsBase.is_extra_kwarg_supported(::PGFPlotsXBackend, k) = true  # COV_EXCL_LINE
@@ -291,6 +297,8 @@ function pgfx_preamble(pgfx_plot::Plot{PGFPlotsXBackend})
     return preamble
 end
 
+PlotsBase.Colorbars.colors_surface_by_fill_z(::PGFPlotsXBackend, zsize, wsize) = wsize == zsize  # COV_EXCL_LINE
+
 function surface_to_vecs(x::AVec, y::AVec, s::Union{AMat, Surface})
     a = Array(s)
     xn = Vector{eltype(x)}(undef, length(a))
@@ -313,11 +321,13 @@ Base.push!(pgfx_plot::PGFPlotsXPlot, item) = push!(pgfx_plot.the_plot, item)
 
 function pgfx_split_extra_kw(extra)
     omit = get(extra, :omit, ())
-    keys = map(pgfx_option_name, omit isa Union{Tuple, AbstractVector} ? omit : (omit,))
+    omit isa Union{Tuple, AbstractVector} || (omit = (omit,))
+    keys = map(pgfx_option_name, filter(≠(:theme), collect(Any, omit)))
     return (
         get(extra, :add, nothing),
         keys,
         filter(x -> first(x) ∉ (:add, :omit), extra),
+        :theme in omit,
     )
 end
 
@@ -333,6 +343,47 @@ function pgfx_omit_options!(options::Options, keys)
         delete!(options, key)
     end
     return options
+end
+
+# also from nested styles, where an emptied one goes as a whole, but not what the user gave in `keep`
+function pgfx_omit_theme!(options::Options, keys, keep = ())
+    for (key, value) in collect(options.dict)
+        key in keep && continue
+        if key in keys
+            delete!(options, key)
+        elseif value isa Options
+            pgfx_omit_theme!(value, keys)
+            isempty(value.dict) && delete!(options, key)
+        end
+    end
+    return options
+end
+
+# leaves the look of the `\addplot` commands from index `first` on to the `cycle list`
+function pgfx_follow_cycle_list!(axis, first, series, keep, shift)
+    i = first
+    while i ≤ length(axis.contents)
+        if (item = axis.contents[i]) isa PGFPlotsX.Plot
+            options = item.options
+            # a bare `fill` takes the color of the cycle list
+            for o in (options, get(options.dict, "mark options", nothing))
+                o isa Options && haskey(o, "fill") && "fill" ∉ keep && (o["fill"] = nothing)
+            end
+            pgfx_omit_theme!(options, _pgfplotsx_theme_options.series, keep)
+            haskey(options, "fill") || delete!(options, "area legend")
+            haskey(options, "mark") || (options["mark"] = "none")
+            axis.contents[i] = PGFPlotsX.Plot(item.is3d, true, options, item.data, item.trailing)
+            # `forget plot`, as on the further segments of a line, doesn't count, so the entry is picked here
+            counted = count(x -> x isa PGFPlotsX.Plot && !haskey(x.options, "forget plot"), axis.contents[1:(i - 1)])
+            if (new_shift = series[:series_index] - 1 - counted) != shift
+                shift = new_shift
+                insert!(axis.contents, i, "\\pgfplotsset{cycle list shift=$shift}")
+                i += 1
+            end
+        end
+        i += 1
+    end
+    return shift
 end
 
 curly(obj) = "{$(string(obj))}"
@@ -378,7 +429,8 @@ function pgfx_colorbar_limits(sp)
     if isnan(cmin) || isnan(cmax)
         zmin, zmax = Inf, -Inf
         for series in series_list(sp)
-            (hascolorbar(series) && (z = series[:z]) ≢ nothing) || continue
+            z = series[PlotsBase.Colorbars._colored_by_fill_z(series) ? :fill_z : :z]
+            (hascolorbar(series) && z ≢ nothing) || continue
             for v in Iterators.map(sf, handle_surface(z))
                 isnan(v) || ((zmin, zmax) = (min(zmin, v), max(zmax, v)))
             end
@@ -411,7 +463,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
     if !pgfx_plot.is_created || pgfx_plot.was_shown
         pgfx_sanitize_plot!(plt)
         # extract extra kwargs
-        extra_plot, omit_plot, extra_plot_opt = pgfx_split_extra_kw(plt[:extra_plot_kwargs])
+        extra_plot, omit_plot, extra_plot_opt, theme_plot = pgfx_split_extra_kw(plt[:extra_plot_kwargs])
         the_plot = PGFPlotsX.TikzPicture(Options(extra_plot_opt...))
         extra_plot ≢ nothing && push!(the_plot, wraptuple(extra_plot)...)
         bgc = plt.attr[
@@ -681,7 +733,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             else
                 PGFPlotsX.Axis
             end
-            extra_sp, omit_sp, extra_sp_opt = pgfx_split_extra_kw(sp[:extra_kwargs])
+            extra_sp, omit_sp, extra_sp_opt, theme_sp = pgfx_split_extra_kw(sp[:extra_kwargs])
             axis = axisf(merge(axis_opt, Options(extra_sp_opt...)))
             extra_sp ≢ nothing && push!(axis, wraptuple(extra_sp)...)
             if sp[:legend_title] ≢ nothing
@@ -690,6 +742,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     "font" => pgfx_font(legtfont.pointsize, pgfx_scaling(sp, :fonts)),
                     "text" => legtfont.color,
                 )
+                theme_sp && pgfx_omit_theme!(leg_opt, _pgfplotsx_theme_options.subplot)
                 push!(
                     axis,
                     Options("\\addlegendimage{empty legend}" => nothing),
@@ -700,13 +753,14 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     ),
                 )
             end
+            cycle_shift = 0
             for (series_index, series) in enumerate(series_list(sp))
                 # give each series an id for fillbetween
                 series_id = maximum(values(_pgfplotsx_series_ids), init = 0) + 1
                 _pgfplotsx_series_ids[Symbol("$series_index")] = series_id
                 opt = series.plotattributes
                 st = series[:seriestype]
-                extra_series, omit_series, extra_series_opt = pgfx_split_extra_kw(series[:extra_kwargs])
+                extra_series, omit_series, extra_series_opt, theme_series = pgfx_split_extra_kw(series[:extra_kwargs])
                 series_opt = Options(
                     "color" => single_color(opt[:linecolor]),
                     "name path" => string(series_id),
@@ -745,6 +799,11 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 if extra_series ≢ nothing
                     push!(axis.contents[end], wraptuple(extra_series)...)
                 end
+                # colors, widths and sizes which differ within a series carry its data
+                if theme_series && !(hascolorbar(series) || DataSeries.has_attribute_segments(series))
+                    keep = keys(Options(extra_series_opt...).dict)
+                    cycle_shift = pgfx_follow_cycle_list!(axis, n_contents + 1, series, keep, cycle_shift)
+                end
                 # add series annotations
                 anns = series[:series_annotations]
                 for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
@@ -776,6 +835,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             end
             # Some series types set axis options while rendering their data.
             pgfx_omit_options!(axis.options, omit_sp)
+            theme_sp && pgfx_omit_theme!(axis.options, _pgfplotsx_theme_options.subplot, keys(Options(extra_sp_opt...).dict))
             push!(the_plot, axis)
             if length(plt.o.the_plot.elements) > 0
                 plt.o.the_plot.elements[1] = the_plot
@@ -784,6 +844,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             end
         end  # for subplots
         pgfx_omit_options!(the_plot.options, omit_plot)
+        theme_plot && pgfx_omit_theme!(the_plot.options, _pgfplotsx_theme_options.plot, keys(Options(extra_plot_opt...).dict))
         pgfx_plot.is_created = true
         pgfx_plot.was_shown = false
     end
@@ -962,10 +1023,13 @@ function pgfx_add_series!(::Val{:surface}, axis, series_opt, series, series_func
         "opacity" => something(get_fillalpha(series), 1.0),
         "unbounded coords" => "jump",  # a NaN dropped from the mesh breaks it
     )
-    table = if (sf = pgfx_colorbar_scale_func(series[:subplot])) ≢ identity
-        # `surf` colors by the z coordinate, which has to be replaced by scaled meta data
+    sf = pgfx_colorbar_scale_func(series[:subplot])
+    by_fill_z = PlotsBase.Colorbars._colored_by_fill_z(series)
+    table = if by_fill_z || sf ≢ identity
+        # `surf` colors by the z coordinate, which has to be replaced by meta data
+        meta = by_fill_z ? surface_to_vecs(opt[:x], opt[:y], series[:fill_z])[3] : z
         push!(series_opt, "point meta" => "\\thisrow{meta}")
-        Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, z)])
+        Table(["x" => x, "y" => y, "z" => z, "meta" => map(sf, meta)])
     else
         # on a log z axis pgfplots colors by the log of z, where the color limits are of z itself
         series[:subplot][:zaxis][:scale] ∈ _log_scales && push!(series_opt, "point meta" => "rawz")

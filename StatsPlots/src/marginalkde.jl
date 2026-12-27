@@ -79,6 +79,9 @@ marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
 
     @series begin
         seriestype := :contour
+        # these are for the edges, and here they would warn as unused
+        delete!(plotattributes, :bandwidth)
+        delete!(plotattributes, :kernel)
         levels := ls
         fill := false
         colorbar := false

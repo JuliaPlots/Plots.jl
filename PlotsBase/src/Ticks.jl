@@ -25,6 +25,14 @@ function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
 end
 
+# splits `ticks = (steady = true, ...)` into the ticks without `steady`, `:auto` if nothing else is given, and its value
+function split_steady(ticks::NamedTuple)
+    steady = get(ticks, :steady, false)
+    steady isa Bool || throw(ArgumentError("`ticks = $ticks`: give `steady` as `true` or `false`"))
+    counts = Base.structdiff(ticks, NamedTuple{(:steady,)})
+    return isempty(counts) && !isempty(ticks) ? :auto : counts, steady
+end
+
 # the `(min, ideal, max)` numbers of ticks of `ticks = (min = ..., max = ..., ideal = ...)` or `ticks = (exact = ...,)`
 function tick_counts(ticks::NamedTuple, scale)
     fail(why) = throw(ArgumentError("`ticks = $ticks`: $why"))
@@ -43,14 +51,14 @@ function tick_counts(ticks::NamedTuple, scale)
 end
 
 # round ticks within `smin, smax` if a number of them in `lo:hi` fits, else `ideal` evenly spaced ones
-function optimize_counted_ticks(smin, smax, lo, ideal, hi; scale = :identity)
+function optimize_counted_ticks(smin, smax, lo, ideal, hi; scale = :identity, steady_step = false)
     # a log axis with a limit at 0 has no span to place ticks in
     isfinite(smin) && isfinite(smax) || return ideal == 0 ? Float64[] : [smin, smax]
     ideal < 2 && return first(optimize_int_ticks(smin, smax, ideal; scale))
     lo = max(lo, 2)
     # without such ticks, `optimize_ticks` warns and returns others
     ticks, = with_logger(NullLogger()) do
-        optimize_ticks(smin, smax; k_min = lo, k_max = hi, k_ideal = ideal, scale)
+        optimize_ticks(smin, smax; k_min = lo, k_max = hi, k_ideal = ideal, scale, steady_step)
     end
     fits = lo ≤ length(ticks) ≤ hi && all(t -> smin ≤ t ≤ smax, ticks)
     return fits ? ticks : collect(range(smin, smax, ideal))

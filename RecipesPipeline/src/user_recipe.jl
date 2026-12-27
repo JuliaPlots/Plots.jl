@@ -55,8 +55,14 @@ function _recipedata_vector(plt, plotattributes, args)
     # the grouping mechanism is a recipe on a GroupBy object
     # we simply add the GroupBy object to the front of the args list to allow
     # the recipe to be applied
-    if haskey(plotattributes, :group)
-        args = (_extract_group_attributes(plotattributes[:group], args...), args...)
+    group = haskey(plotattributes, :group) ?
+        _extract_group_attributes(plotattributes[:group], args...) : nothing
+    # popped, so that it is not split with the data
+    facet = isempty(args) ? nothing : pop!(plotattributes, :facet, nothing)
+    if facet ≢ nothing
+        args = (FacetBy(_extract_group_attributes(facet, args...), group), args...)
+    elseif group ≢ nothing
+        args = (group, args...)
     end
 
     # if we were passed a vector/matrix of seriestypes and there's more than one row,

@@ -53,6 +53,10 @@ plot(
 ```
 This example plots the four series with different labels, marker shapes, and marker colors by combining row and column vectors to decorate the data.
 
+Data and style behave differently when their length differs from that of the series. `x`, `y`, `z` and `marker_z` need
+one value per point, and `line_z` and `fill_z` take one per point, segment or shape, so never more than one per point.
+Style attributes, as `markersize`, `linewidth` or `markercolor`, are cycled instead.
+
 The following example illustrates how Plots.jl handles: an array of matrices, an array of arrays of arrays and an array of tuples of arrays.
 ```@example input_data
 x1, x2 = [1, 0],  [2, 3]    # vectors
@@ -105,7 +109,9 @@ nothing  # hide
 ## DataFrames support
 Using the [`StatsPlots`](https://github.com/JuliaPlots/Plots.jl/tree/v2/StatsPlots) extension package, you can pass a `DataFrame` as the first argument (similar to `Gadfly` or `R`'s `ggplot2`).
 For data fields or certain attributes (such as `group`) a symbol will be replaced with the corresponding column(s) of the `DataFrame`.
-Additionally, the column name might be used as the   An example:
+A new plot of single columns, as `@df df scatter(:a, :b)`, has its axes named after them, unless labels are given
+or the series type shows something else, as `histogram`.
+An example:
 
 ```@example input_data
 using StatsPlots, RDatasets
@@ -118,6 +124,19 @@ iris = dataset("datasets", "iris")
     m = (0.5, [:+ :h :star7], 12),
     bg = RGB(0.2, 0.2, 0.2)
 )
+```
+
+## Labels from expressions
+
+`@plot` in front of a plotting call takes the series labels and axis guides from the expressions of its
+arguments, which helps with a first look at some data. Keywords of the call take precedence, and a call with `!`, such
+as `plot!`, only gets labels.
+
+```julia
+time = range(0, 2, 100)
+position, velocity = time .^ 2, 2 .* time
+@plot plot(time, position)             # guides "time" and "position"
+@plot plot(time, [position velocity])  # labels "position" and "velocity"
 ```
 
 ## Long data

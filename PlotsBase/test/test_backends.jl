@@ -1321,6 +1321,23 @@ end
     end
 end
 
+@testset "GR takes the width of the legend lines from `legend_linewidth` (#2655)" begin
+    with(:gr) do
+        # the stroke widths of the red polylines, the one of the series first
+        function widths(; kw...)
+            svg = sprint(show, MIME("image/svg+xml"), plot(1:2; label = "a", color = :red, kw...))
+            return [parse(Float64, m[1]) for m in eachmatch(r"stroke:#ff0000;[^\"]*stroke-width:([\d.]+)", svg)]
+        end
+        w = widths(linewidth = 6, legend_linewidth = 6)
+        @test length(w) == 2 && allequal(w)
+        @test !allequal(widths(linewidth = 1, legend_linewidth = 6))
+        @test last(widths(linewidth = 1, legend_linewidth = 6)) ≈ first(w)
+        @test length(widths(legend_linewidth = 0)) == 1
+        @test allequal(widths(linewidth = 6, legend_linewidth = :series))
+        @test last(widths(linewidth = 6)) < first(w)  # capped by default
+    end
+end
+
 @testset "GR colors marker_z on the scale of the colorbar (#4791)" begin
     with(:gr) do
         pl = scatter(1:3, 1:3; marker_z = [1, 10, 100], colorbar_scale = :log10, colorbar = false)
@@ -2203,8 +2220,7 @@ end
         haskey(TEST_BACKENDS, :PlotlyJS) || be ≢ :plotlyjs || continue
         haskey(TEST_BACKENDS, :PGFPlotsX) || be ≢ :pgfplotsx || continue
         with(be) do
-            # PGFPlotsX colors by `z`
-            @test clims(surface(x, y, z; fill_z = w)) == (be ≡ :pgfplotsx ? (2, 105) : (102, 105))
+            @test clims(surface(x, y, z; fill_z = w)) == (102, 105)
             @test clims(surface(x, y, z)) == (2, 5)
         end
     end
@@ -2215,6 +2231,62 @@ end
         @test clims(surface(vec([i for j in y, i in x]), vec([j for j in y, i in x]), vec(z); fill_z = vec(w))) == (2, 105)
         @test clims(wireframe(x, y, z; fill_z = w)) == (102, 105)
         @test clims(heatmap(x, y, z; fill_z = w)) == (2, 105)
+    end
+end
+
+@testset "PGFPlotsX colors a surface by its `fill_z`" begin
+    haskey(TEST_BACKENDS, :PGFPlotsX) && with(:pgfplotsx) do
+        x, y, z = 1:4, 1:3, zeros(3, 4)
+        w = [10.0i + j for j in y, i in x]
+        # the coordinates and the color of each point of the table
+        function table(args...; kw...)
+            code = sprint(show, MIME("application/x-tex"), surface(args...; kw...))
+            rows = split(split(code, "meta  \\\\\n")[2], "}")[1]
+            return [parse.(Float64, split(r)[1:4]) for r in split(rows, "\\\\"; keepempty = false) if !isempty(strip(r))]
+        end
+        for grid in ((x, y), ([i for j in y, i in x], [j for j in y, i in x]))
+            @test all(r -> r[4] == 10r[1] + r[2], table(grid..., z; fill_z = w))
+        end
+        @test count(r -> isnan(r[4]), table(x, y, z; fill_z = w .- 12.5, clims = (1, 100), colorbar_scale = :log10)) == 2
+        @test count(r -> isnan(r[4]), table(x, y, z; fill_z = replace(w, 11 => NaN))) == 1
+    end
+end
+
+@testset "the colors of a surface with `fill_z` follow the colorbar" begin
+    x, y, z = 1:4, 1:3, zeros(3, 4)
+    w = [10.0i for j in y, i in x]
+    with(:plotly) do
+        pl = surface(x, y, z; fill_z = w, clims = (0, 200))
+        PlotsBase.prepare_output(pl)
+        trace = first(PlotsBase.plotly_series(pl))
+        @test (trace[:cmin], trace[:cmax]) == (0, 200)
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function colors(; fill_z = w, kw...)
+            pl = surface(x, y, z; fill_z, lighting = false, kw...)
+            PlotsBase.prepare_output(pl)
+            pl.o.canvas.draw()
+            rgba = PythonPlot.pyconvert(Matrix{Float64}, pl[1][1][:serieshandle][end].get_facecolor())
+            return sortslices(rgba; dims = 1)
+        end
+        cmap(v) = PlotsBase.plot_color(PlotsBase.cgrad(:inferno)[v])
+        expected(values) = sort([Float64(PlotsBase.Colors.red(cmap(v))) for v in values])
+        faces = [15.0, 25, 35, 15, 25, 35]
+        @test colors(; clims = (0, 40), c = :inferno)[:, 1] ≈ expected(faces ./ 40) atol = 0.01
+        @test colors(; clims = (1, 100), colorbar_scale = :log10, c = :inferno)[:, 1] ≈
+            expected(log10.(faces) ./ 2) atol = 0.01
+        @test all(==(0), colors(; fill_z = -w, clims = (1, 100), colorbar_scale = :log10)[:, 4])
+        @test all(≈(0.5), colors(; fillalpha = 0.5)[:, 4])
+        holed = copy(w)
+        holed[1, 1] = NaN
+        @test sort(colors(; fill_z = holed)[:, 4]) == [0; ones(5)]
+        @test sort(colors(; fill_z = holed, fillalpha = 0.5)[:, 4]) == [0; fill(0.5, 5)]
+        # the light changes the colors alone, and those around the hole too
+        lit = colors(; fill_z = holed, fillalpha = 0.5, lighting = true)
+        @test sort(lit[:, 4]) ≈ [0; fill(0.5, 5)] && all(isfinite, lit)
+        # and they still follow the color limits
+        brightness(clims) = sum(colors(; clims, lighting = true)[:, 1:3])
+        @test brightness((0, 200)) < brightness((0, 40)) / 2
     end
 end
 
@@ -2235,6 +2307,26 @@ end
             # cells without a color are left out
             @test length(fills(grid..., z; fill_z = fill(NaN, 3, 4), clims = (0, 4))) == one - 1
         end
+    end
+end
+
+@testset "GR colors a surface by a `fill_z` with a value for each face" begin
+    with(:gr) do
+        x, y, z = 1:5, 1:4, zeros(4, 5)
+        X, Y = [i for j in y, i in x], [j for j in y, i in x]
+        face = zeros(3, 4)
+        face[2, 4] = 1
+        for grid in ((x, y), (X .+ 0.3Y, Y))
+            svg(w) = sprint(show, MIME("image/svg+xml"), surface(grid..., z; fill_z = w, camera = (0, 90), clims = (0, 1)))
+            fills(w) = [m.match for m in eachmatch(r"fill=\"#\w+\"", svg(w))]
+            # one cell of the twelve takes another color
+            plain, marked = fills(zeros(3, 4)), fills(face)
+            @test length(marked) == length(plain) && count(marked .!= plain) == 1
+            # a cell without a color is left out
+            @test length(fills(replace(face, 1 => NaN))) == length(plain) - 1
+        end
+        pl = surface(x, y, z; fill_z = 100 .+ face)
+        @test PlotsBase.Commons.get_clims(pl[1]) == (100, 101)
     end
 end
 
@@ -2777,6 +2869,18 @@ end
         @test all(key(legend_markersize = 20) .≈ (20, 2))  # a size given keeps the stroke of the series
         @test all(key(legend_markersize = :series) .≈ (4, 2))
         @test all(key() .≈ (0.8 * 8, 2 * 0.8 * 8 / 4))  # from the legend font by default
+    end
+end
+
+@testset "PythonPlot takes the width of the legend lines from `legend_linewidth` (#2655)" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        function widths(; kw...)
+            pl = plot([1:2 2:3 3:4]; linewidth = [5 0 2], seriestype = [:path :scatter :shape], label = ["a" "b" "c"], kw...)
+            PlotsBase.prepare_output(pl)
+            return [PythonPlot.pyconvert(Float64, h.get_linewidth()) for h in pl[1].o.get_legend().legend_handles]
+        end
+        @test widths(legend_linewidth = 3) ≈ [3, 0, 3]  # none for a series without a line
+        @test widths() ≈ [1, 0, 2]
     end
 end
 
@@ -3349,6 +3453,31 @@ end
     end
 end
 
+@testset "a shape takes a value for each corner in `fill_z` (#3044)" begin
+    x, y, v = [0, 1, 1, 0], [0, 0, 1, 1], [1, 2, 3, 6]
+    two = [Shape(x, y), Shape(x .+ 2, y)]
+    haskey(TEST_BACKENDS, :GR) && with(:gr) do
+        img(shape, fill_z) = sprint(show, MIME("image/png"), plot(shape; fill_z, clims = (1, 6)))
+        img(Shape(x, y), [3])  # the first render differs from the next ones
+        @test img(Shape(x, y), v) == img(Shape(x, y), [3])
+        @test img(two, [v; 6 .- v]) == img(two, [3, 3])
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        shaded(shape, fill_z; kw...) = begin
+            pl = plot(shape; fill_z, kw...)
+            sprint(show, MIME("image/png"), pl)
+            [c for c in pl[1].o.collections if occursin("TriMesh", string(c))]
+        end
+        mesh = only(shaded(Shape(x, y), v))
+        @test PythonPlot.pyconvert(Matrix{Int}, mesh._triangulation.triangles) == [0 1 2; 0 2 3]
+        @test length(shaded(two, [v; v])) == 2
+        @test isempty(shaded(Shape(x, y), [3]))
+        @test isempty(shaded(two, [3, 4]))
+        @test isempty(shaded(Shape(Float64[], Float64[]), [1]))
+        @test isempty(shaded(Shape(x .+ 1, y), v; xscale = :log10))
+    end
+end
+
 @testset "mesh3d with a value for each vertex colors a face by their mean (#3480)" begin
     x, y, z = [0, 1, 0, 1, 0, 1], [0, 0, 1, 1, 2, 2], [0, 0, 1, 1, 0, 0]
     tris = [(1, 2, 3), (2, 4, 3), (3, 4, 5), (4, 6, 5)]
@@ -3623,9 +3752,21 @@ end
     haskey(TEST_BACKENDS, :GR) && with(:gr) do
         drawn(pl) = sprint(show, MIME("image/png"), pl)
         @test_throws "`line_z` has 2 values, too few to color segment 3" drawn(plot(1:6; marker = :o, line_z = [1, 2]))
+        @test_throws "`line_z` has 0 values" drawn(plot(1:6; line_z = Float64[]))
         # a value for each segment between the gaps, and for each shape
         @test drawn(plot(1:6; line_z = 1:5)) isa String
         @test drawn(plot([1, 2, 3, 4, 5, NaN]; line_z = 1:4)) isa String
         @test drawn(plot(Shape([0, 1, 1], [0, 0, 1]); line_z = [1])) isa String
+    end
+end
+
+@testset "an empty series with a `line_z` draws" begin
+    for backend in values(TEST_BACKENDS)
+        with(backend) do
+            pl = plot(Float64[]; line_z = Float64[], label = "a")
+            plot!(pl, 1:3; label = "b")
+            mime = get((unicodeplots = "text/plain", pgfplotsx = "application/x-tex"), backend, "image/png")
+            @test sprint(show, MIME(mime), pl) isa String
+        end
     end
 end

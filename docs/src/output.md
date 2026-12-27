@@ -9,6 +9,9 @@
 ### Standalone window
 Calling `gui(plt)` will open a standalone window.  `gui()`, like `plot!(...)`, applies to the "current" `Plot`.  Returning a `Plot` object to the `REPL` is like calling `gui(plt)`.
 
+A script ends without waiting for its windows. With `pythonplot()` or `plotlyjs()`, `gui(plt; wait = true)` returns only
+once the window is closed. The other backends cannot tell when that is and warn, call `readline()` after `gui` there.
+
 
 ### Jupyter / IJulia
 `Plot`s are shown inline when returned to a cell.  The default output format is `png` for GR, PythonPlot, PGFPlotsX,
