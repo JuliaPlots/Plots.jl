@@ -70,6 +70,33 @@ My favorites: `GR` for speed, `Plotly(JS)` for interactivity, `UnicodePlots` for
 Of course this list is rather subjective and nothing in life is that simple.
 Likely there are subtle tradeoffs between backends, long hidden bugs, etc ...
 
+# [Default backend](@id default-backend)
+`GR` is the default. To use another backend in every session, install its package and store the choice once with [`Preferences`](https://github.com/JuliaPackaging/Preferences.jl):
+
+```julia
+using Pkg; Pkg.add("UnicodePlots")
+
+using Plots
+PlotsBase.set_default_backend!(:unicodeplots)
+```
+
+After restarting `Julia`, `using Plots` starts with `UnicodePlots`. The choice is saved in the `LocalPreferences.toml` file of the active project, so each project can have its own.
+
+`PlotsBase.diagnostics()` shows the selected backend, and where the choice comes from.
+
+To clear the stored choice and go back to `GR` after a restart, use either of these:
+
+```julia
+PlotsBase.set_default_backend!()
+
+using Plots.PlotsBase.Preferences
+delete_preferences!(PlotsBase, "default_backend"; force = true)
+```
+
+To wipe out all the preferences of `Plots`, remove the `[PlotsBase]` section from `LocalPreferences.toml`.
+
+The `PLOTSBASE_DEFAULT_BACKEND` environment variable takes precedence over the stored choice.
+
 ---
 
 ## [GR](https://github.com/jheinen/GR.jl)
