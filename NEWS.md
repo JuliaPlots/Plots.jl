@@ -4,6 +4,9 @@
 ## Unreleased
 
 ### Features
+- `typst()`, a backend which writes [Typst](https://typst.app) code and compiles it to pdf, svg or png, with `import Typst_jll`.
+  It draws lines, scatter plots and shapes, not yet heatmaps, contours, colorbars, polar or 3D plots. `savefig("plot.typ")`
+  saves the code (#6566)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the

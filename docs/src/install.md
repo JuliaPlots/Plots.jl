@@ -34,6 +34,8 @@ Pkg.add("PlotlyJS")
 # Jupyter installation (https://github.com/plotly/plotly.py#installation)
 
 Pkg.add("Gaston")  # Gnuplot based backend
+
+Pkg.add("Typst_jll")  # Typst, nothing else to install
 ```
 
 Learn more about backends [here](https://docs.juliaplots.org/latest/backends/).

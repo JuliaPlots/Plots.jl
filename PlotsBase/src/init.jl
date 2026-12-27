@@ -167,6 +167,11 @@ macro precompile_backend(backend_package)
                                 show(PipeBuffer(), MIME"application/x-tex"(), pl)
                                 return
                             end
+                            if backend_name() ≡ :typst
+                                # compiling it would download a Typst package
+                                show(devnull, MIME"text/vnd.typst"(), pl)
+                                return
+                            end
                             if backend_name() ≡ :unicodeplots
                                 savefig(pl, "$fn.txt")
                                 return

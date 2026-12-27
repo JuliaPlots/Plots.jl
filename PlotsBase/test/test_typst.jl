@@ -1,0 +1,80 @@
+haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
+    code(pl) = sprint(show, MIME("text/vnd.typst"), pl)
+    ext = Base.get_extension(PlotsBase, :Typst_jllExt)
+
+    @testset "axes" begin
+        src = code(plot(1:3, [1, 10, 100]; yscale = :log10, xflip = true, xlabel = "time", ylabel = "value", title = "title", xlims = (1, 3)))
+        @test occursin("xlim: (3.0, 1.0), xscale: \"linear\"", src)
+        @test occursin("yscale: \"log\"", src)
+        @test occursin("#\"10\"#super(\"2\")", src)
+        @test all(s -> occursin("#\"$s\"", src), ("time", "value", "title"))
+        @test occursin("xaxis: none", code(plot(1:3; framestyle = :none)))
+        @test occursin("position: 0.0", code(plot(-1:1; framestyle = :origin)))
+        @test occursin("mirror: (ticks: true)", code(plot(1:3; framestyle = :box)))
+        @test occursin("position: right", code(plot(1:3; ymirror = true)))
+        @test occursin("rotate(-45.0deg", code(plot(1:3; xrotation = 45)))
+        @test occursin("ticks: none", code(plot(1:3; xticks = :none)))
+    end
+
+    @testset "text is escaped" begin
+        @test ext.ty_text("a \"b\" \\ #c") == "[#\"a \\\"b\\\" \\\\ #c\"]"
+        @test ext.ty_text("a\nb") == "[#\"a\"\\ #\"b\"]"
+        @test ext.ty_text("10^{-3}") == "[#\"10\"#super(\"-3\")]"
+    end
+
+    @testset "numbers and colors" begin
+        @test ext.ty_nums([1, NaN, -Inf]) == "(1.0, float.nan, -float.inf,)"
+        @test ext.ty_nums(Float64[]) == "()"
+        @test ext.ty_color(RGB(1, 0, 0)) == "rgb(\"#ff0000\")"
+        @test ext.ty_color(RGBA(1, 0, 0, 0.5)) == "rgb(\"#ff000080\")"
+        @test ext.ty_stroke(RGB(1, 0, 0), 0) == "none"
+    end
+
+    @testset "series" begin
+        n(s, pl) = count(s, code(pl))
+        @test n("lq.plot(", plot([1, 2, NaN, 3, 4])) == 2
+        @test n("lq.path(", bar(1:3)) == 3
+        @test n("lq.fill-between(", plot(1:3; ribbon = 1)) == 1
+        # markers which look alike share a call
+        @test n("lq.plot(", scatter(1:10)) == 1
+        @test n("lq.plot(", scatter(1:4; markersize = [3, 3, 5, 5])) == 2
+        @test n("tip: tiptoe.stealth", quiver(1:2, 1:2; quiver = ([1, 1], [0, 1]))) == 2
+        @test n("tip: tiptoe.stealth", plot(1:5; line_z = 1:5, arrow = true)) == 1
+        @test n("#\"note\"", plot(1:3; annotations = (2, 2, "note"))) == 1
+        # a bound of zero has no place on a log axis
+        @test !occursin("float.nan", code(plot(1:3, [1, 10, 100]; yscale = :log10, fillrange = 0)))
+        @test_logs (:warn, r"polar plots are not implemented") match_mode = :any code(plot(0:3, 1:4; projection = :polar))
+    end
+
+    @testset "legend" begin
+        entries(; kw...) = count("std.place(horizon, line(", code(plot([1:3 2:4]; label = ["a" "b"], kw...)))
+        @test entries() == 2
+        @test entries(legend = false) == 0
+        padding(pos) = (pl = plot([1:3 2:4]; label = ["a" "b"], legend = pos); PlotsBase.prepare_output(pl); pl[1].minpad)
+        @test padding(:outerright)[3] > padding(:right)[3]
+        @test padding(:outerleft)[1] > padding(:left)[1]
+        @test padding(:outertop)[2] > padding(:top)[2]
+        @test padding(:outerbottom)[4] > padding(:bottom)[4]
+        @test occursin("#\"group\"", code(plot(1:3; label = "a", legend_title = "group")))
+        @test entries(legend = (0.5, 0.5)) == 2
+    end
+
+    @testset "aspect ratio" begin
+        pl = plot(1:3; aspect_ratio = 1, xlims = (0, 4), ylims = (0, 2), size = (600, 600))
+        PlotsBase.prepare_output(pl)
+        _, _, w, h = ext.data_area(pl[1])
+        @test w ≈ 2h
+    end
+
+    @testset "output" begin
+        pl = plot(1:3; size = (300, 200), dpi = 100)
+        png = PlotsBase.png(pl, tempname())
+        @test size(FileIO.load(png)) == (200, 300)
+        @test startswith(sprint(show, MIME("application/pdf"), pl), "%PDF")
+        @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
+        typ = savefig(pl, tempname() * ".typ")
+        @test read(typ, String) == code(pl)
+        annotate!(pl, 2, 2, text("x", 0))
+        @test_throws "Typst could not compile" ext.compile(IOBuffer(), pl, "nothing")
+    end
+end
