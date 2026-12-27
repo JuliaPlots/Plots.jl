@@ -52,6 +52,13 @@ Sys.isunix() && with(:plotly) do
         @test ann[:textangle] == -90
     end
 
+    @testset "Bold text (#4131)" begin
+        pl = plot(1:2; title = "t", fontweight = :bold, tickfontweight = :normal)
+        layout = PlotsBase.plotly_layout(pl)
+        @test only(layout[:annotations])[:font][:weight] == "bold"
+        @test !haskey(layout[:xaxis][:tickfont], :weight) && layout[:xaxis][:titlefont][:weight] == "bold"
+    end
+
     @testset "Plot x and y labels" begin
         pl = plot(plot(1:3), plot(1:3); plot_xlabel = "shared time", plot_ylabel = "shared value")
         anns = Dict(a[:text] => a for a in PlotsBase.plotly_layout(pl)[:annotations])

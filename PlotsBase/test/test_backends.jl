@@ -1139,6 +1139,26 @@ end
     end
 end
 
+@testset "bold text on GR (#4131)" begin
+    with(:gr) do
+        png_data(; kw...) = sprint(show, MIME("image/png"), plot(1:2; title = "a", kw...))
+        @test png_data(titlefontweight = :bold) != png_data()
+        # Helvetica has no `α`, which the regular sans-serif draws
+        alpha(; kw...) = png_data(; title = "α", kw...)
+        @test alpha(titlefontweight = :bold) == alpha()
+        @test_logs (:warn, r"no bold") match_mode = :any png_data(titlefontweight = :bold, titlefontfamily = "computer modern")
+    end
+end
+
+haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (#4131)" begin
+    with(:pythonplot) do
+        pl = plot(1:2; fontweight = :bold)
+        show(devnull, MIME("image/png"), pl)
+        label = first(pl[1].o.get_xticklabels())
+        @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
+    end
+end
+
 @testset "GR keeps an evenly spaced heatmap in place on flipped axes" begin
     with(:gr) do
         fn = tempname() * ".png"

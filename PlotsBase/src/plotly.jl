@@ -68,6 +68,7 @@ const _plotly_attrs = PlotsBase.merge_with_base_supported(
         :fillalpha,
         :font_family,
         :font_family_subplot,
+        Commons._font_weight_attrs...,
         :bins,
         :title,
         :titlelocation,
@@ -244,11 +245,15 @@ else
     default_style
 end
 
-plotly_font(font::Font, color = font.color; scale = 1) = KW(
-    :family => font.family,
-    :size => round(Int, 1.4font.pointsize * scale),
-    :color => rgba_string(color),
-)
+function plotly_font(font::Font, color = font.color; scale = 1)
+    attrs = KW(
+        :family => font.family,
+        :size => round(Int, 1.4font.pointsize * scale),
+        :color => rgba_string(color),
+    )
+    font.weight ≡ :bold && (attrs[:weight] = "bold")
+    return attrs
+end
 
 plotly_annotation_dict(x, y, val; xref = "paper", yref = "paper", scale = 1) =
     KW(:text => val, :xref => xref, :x => x, :yref => yref, :y => y, :showarrow => false)

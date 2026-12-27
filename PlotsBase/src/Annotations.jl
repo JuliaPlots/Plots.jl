@@ -170,6 +170,7 @@ _annotationfont(sp::Subplot) = font(;
     valign = sp[:annotation_font_valign],
     rotation = sp[:annotation_font_rotation],
     color = sp[:annotation_font_color],
+    weight = sp[:annotation_font_weight],
 )
 
 _annotation(sp::Subplot, font, lab, pos...; alphabet = "abcdefghijklmnopqrstuvwxyz") = (

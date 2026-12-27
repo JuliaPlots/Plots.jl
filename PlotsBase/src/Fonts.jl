@@ -12,7 +12,10 @@ mutable struct Font
     valign::Symbol
     rotation::Float64
     color::Union{Colorant, Symbol}  # `:match` takes the color of the context the font is used in
+    weight::Symbol
 end
+Font(family, pointsize, halign, valign, rotation, color) =
+    Font(family, pointsize, halign, valign, rotation, color, :normal)
 
 """
     font(args...)
@@ -25,9 +28,11 @@ arguments (which are distinguished by type/value) or as keyword arguments.
 - `valign`: Symbol. Vertical alignment (:vcenter, :top, or :bottom)
 - `rotation`: Real. Angle of rotation for text in degrees (use a non-integer type)
 - `color`: Colorant or Symbol
+- `weight`: Symbol. `:normal` or `:bold`
 # Examples
 ```julia-repl
 julia> font(8)
+julia> font(8, :bold)
 julia> font(family="serif", halign=:center, rotation=45.0)
 ```
 """
@@ -39,6 +44,7 @@ function font(args...; kw...)
     valign = :vcenter
     rotation = 0
     color = :match
+    weight = :normal
 
     for arg in args
         T = typeof(arg)
@@ -51,6 +57,7 @@ function font(args...; kw...)
             valign = arg.valign
             rotation = arg.rotation
             color = arg.color
+            weight = arg.weight
         elseif arg ≡ :center
             halign = :hcenter
             valign = :vcenter
@@ -58,6 +65,8 @@ function font(args...; kw...)
             halign = arg
         elseif arg ∈ Commons._valigns
             valign = arg
+        elseif arg ∈ Commons._font_weights
+            weight = arg
         elseif T <: Colorant
             color = arg
         elseif T <: Symbol || T <: AbstractString
@@ -95,12 +104,15 @@ function font(args...; kw...)
         elseif sym ≡ :color
             col = kw[sym]
             color = col ≡ :match || col isa Colorant ? col : parse(Colorant, col)
+        elseif sym ≡ :weight
+            weight = kw[sym]
+            Commons.check_font_weight(weight)
         else
             @maxlog_warn "Unused font kwarg: $sym"
         end
     end
 
-    return Font(family, pointsize, halign, valign, rotation, color)
+    return Font(family, pointsize, halign, valign, rotation, color, weight)
 end
 
 function scalefontsize(k::Symbol, factor::Number)
@@ -183,7 +195,7 @@ PlotText(str) = PlotText(string(str), font())
 
 "The font with its color set to `color` if it has none of its own (`:match`)."
 match_color(f::Font, color) =
-    f.color ≡ :match ? Font(f.family, f.pointsize, f.halign, f.valign, f.rotation, color) : f
+    f.color ≡ :match ? Font(f.family, f.pointsize, f.halign, f.valign, f.rotation, color, f.weight) : f
 match_color(x, color) = x
 match_color(t::PlotText, color) =
     t.font.color ≡ :match ? PlotText(t.str, match_color(t.font, color)) : t

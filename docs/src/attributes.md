@@ -180,6 +180,9 @@ scatter(y; thickness_scaling = 2)  # increases fontsizes and linewidth by factor
 # the size of the axis guides, with the other fonts in proportion to it; sizes given on their own win
 scatter(y; fontsize = 16, titlefontsize = 18)
 
+# bold text, everywhere or per part (`titlefontweight`, `tickfontweight`...); also `text("label", :bold)`
+scatter(y; fontweight = :bold, tickfontweight = :normal)
+
 # scale `fonts`, `lines` and `markers` on their own, on top of `thickness_scaling`
 scatter(y; scaling = (fonts = 1.2, lines = 2, markers = 1.5))
 

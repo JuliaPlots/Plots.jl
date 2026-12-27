@@ -56,6 +56,8 @@ const _gaston_attrs = PlotsBase.merge_with_base_supported(
         :tick_font,
         :guide_font,
         :legendfont,
+        # gnuplot takes the key font for the legend title, and the title font for the colorbar ticks
+        setdiff(Commons._font_weight_attrs, (:legend_title_font_weight, :colorbar_tick_font_weight))...,
         :grid,
         :legend,
         # :colorbar, :colorbar_title,
@@ -890,7 +892,8 @@ end
 gaston_lw(sp) = (w = PlotsBase.get_category_scaling(sp, :lines)) == 1 ? "" : " lw $w"
 
 function gaston_font(f; rot = true, align = true, color = true, scale = 1)
-    font = "font '$(f.family),$(round(Int, scale * f.pointsize))'"
+    family = f.weight ≡ :bold ? "$(f.family):Bold" : f.family
+    font = "font '$family,$(round(Int, scale * f.pointsize))'"
     align && (font *= " $(gaston_halign(f.halign))")
     rot && (font *= " rotate by $(f.rotation)")
     color && (font *= " textcolor $(gaston_color(f.color))")

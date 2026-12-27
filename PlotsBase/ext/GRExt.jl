@@ -133,6 +133,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :fill_z,
         :font_family,
         :font_family_subplot,
+        Commons._font_weight_attrs...,
         :line_z,
         :marker_z,
         :legend_column,
@@ -337,6 +338,11 @@ const gr_font_family = Dict(
     "dejavu sans" => 233,
 )
 
+const gr_bold_font = Dict(
+    101 => 103, 102 => 104, 105 => 107, 106 => 108, 109 => 111, 110 => 112, 114 => 116,
+    115 => 117, 118 => 120, 119 => 121, 122 => 124, 123 => 125, 126 => 128, 127 => 129,
+)
+
 mutable struct GRViewport{T}
     xmin::T
     xmax::T
@@ -537,9 +543,16 @@ const gr_printing_pdf = Ref(false)
 gr_needs_outline(s, prec = last(gr_font_prec[])) =
     prec ≠ 3 && (occursin(r"\$[^\$]+?\$", s) || (gr_printing_pdf[] && any(>('\u00ff'), s)))
 
+# the current font is Helvetica Bold in place of sans-serif, which has no bold
+const gr_bold_substitute = Ref(false)
+
+# Helvetica has few glyphs beyond Latin, such as no `α`
+gr_lacks_glyph(s) = any(c -> c > 'ſ' && c ∉ "−–\u2014‘’“”…•€™μΔ≤∞√", s)
+
 function gr_formula_outline(f, s)
     id, prec = gr_font_prec[]
-    (switch = gr_needs_outline(s, prec)) && GR.settextfontprec(id, 3)
+    regular = gr_bold_substitute[] && gr_lacks_glyph(s)
+    (switch = regular || gr_needs_outline(s, prec)) && GR.settextfontprec(regular ? GR.FONT_DEJAVUSANS : id, 3)
     ret = f()
     switch && GR.settextfontprec(id, prec)
     return ret
@@ -872,7 +885,18 @@ function gr_set_font(
     end
     if haskey(gr_font_family, family)
         id = gr_font_family[family]
-        gr_font_prec[] = (id, id ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING)
+        prec = id ≥ 200 ? 3 : GR.TEXT_PRECISION_STRING
+        gr_bold_substitute[] = f.weight ≡ :bold && id == GR.FONT_DEJAVUSANS
+        if f.weight ≡ :bold
+            if gr_bold_substitute[]
+                id, prec = gr_font_family["helvetica bold"], 3
+            elseif haskey(gr_bold_font, id)
+                id = gr_bold_font[id]
+            elseif id ∉ values(gr_bold_font)
+                @maxlog_warn "GR has no bold of the font family \"$(f.family)\""
+            end
+        end
+        gr_font_prec[] = (id, prec)
         GR.settextfontprec(gr_font_prec[]...)
     end
     gr_set_textcolor(plot_color(color))
