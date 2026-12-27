@@ -35,15 +35,19 @@ function Base.delete!(dd::DefaultsDict, k)
     haskey(dd.defaults, k) && delete!(dd.defaults, k)
     return dd
 end
-Base.length(dd::DefaultsDict) = length(union(keys(dd.explicit), keys(dd.defaults)))
-function Base.iterate(dd::DefaultsDict)
-    key_list = union!(collect(keys(dd.explicit)), keys(dd.defaults))
-    return iterate(dd, (key_list, 1))
-end
-function Base.iterate(dd::DefaultsDict, (key_list, i))
-    i > length(key_list) && return nothing
-    k = key_list[i]
-    return (k => dd[k], (key_list, i + 1))
+Base.length(dd::DefaultsDict) = length(dd.explicit) + count(k -> !haskey(dd.explicit, k), keys(dd.defaults))
+@inline Base.iterate(dd::DefaultsDict) = _iterate(dd, true, iterate(dd.explicit))
+@inline Base.iterate(dd::DefaultsDict, (explicit, i)) =
+    _iterate(dd, explicit, iterate(explicit ? dd.explicit : dd.defaults, i))
+@inline function _iterate(dd::DefaultsDict, explicit::Bool, it)
+    if explicit
+        it ≡ nothing || return (it[1], (true, it[2]))
+        it = iterate(dd.defaults)
+    end
+    while it ≢ nothing && haskey(dd.explicit, it[1].first)
+        it = iterate(dd.defaults, it[2])
+    end
+    return it ≡ nothing ? nothing : (it[1], (false, it[2]))
 end
 
 Base.copy(dd::DefaultsDict) = DefaultsDict(copy(dd.explicit), dd.defaults)
@@ -81,7 +85,10 @@ struct Surface{M <: AMat} <: AbstractSurface
     surf::M
 end
 
-Surface(f::Function, x, y) = Surface(Float64[f(xi, yi) for yi in y, xi in x])
+function Surface(f::Function, x, y)
+    z = [f(xi, yi) for yi in y, xi in x]
+    return Surface(eltype(z) <: Number ? convert.(Float64, z) : z)
+end
 
 Base.Array(surf::Surface) = surf.surf
 
@@ -101,12 +108,13 @@ end
 default_extents(::Type{T}) where {T} = (zero(T), one(T))
 
 function Volume(
-        v::Array{T, 3},
+        v::AbstractArray{T, 3},
         x_extents = default_extents(T),
         y_extents = default_extents(T),
         z_extents = default_extents(T),
     ) where {T}
-    return Volume(v, x_extents, y_extents, z_extents)
+    S = promote_type(T, eltype(x_extents), eltype(y_extents), eltype(z_extents))
+    return Volume{S}(v, S.(extrema(x_extents)), S.(extrema(y_extents)), S.(extrema(z_extents)))
 end
 
 Base.Array(vol::Volume) = vol.v
@@ -139,7 +147,7 @@ Formatted(data, formatter) = Formatted(data, formatter, identity)
 
 Returns `true` if `myseriestype` represents a 3D series, `false` otherwise.
 """
-is3d(st) = false
+is3d(st) = false  # COV_EXCL_LINE
 for st in (
         :contour,
         :contourf,
@@ -153,7 +161,7 @@ for st in (
         :wireframe,
         :mesh3d,
     )
-    @eval is3d(::Type{Val{Symbol($(string(st)))}}) = true
+    @eval is3d(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 is3d(st::Symbol) = is3d(Val{st})
 is3d(plotattributes::AbstractDict) = is3d(get(plotattributes, :seriestype, :path))
@@ -164,7 +172,7 @@ is3d(plotattributes::AbstractDict) = is3d(get(plotattributes, :seriestype, :path
 Returns `true` if `myseriestype` reads its data as positions to draw at, so that a lone
 number is a one element series rather than a request for that many empty series.
 """
-takes_positions(st) = false
+takes_positions(st) = false  # COV_EXCL_LINE
 takes_positions(st::Symbol) = takes_positions(Val{st})
 takes_positions(plotattributes::AbstractDict) =
     takes_positions(get(plotattributes, :seriestype, :path))
@@ -175,7 +183,7 @@ takes_positions(plotattributes::AbstractDict) =
 Returns `true` if `myseriestype` reads its data from the `y` argument but draws it against
 the x axis, as `vline` and the histograms do.
 """
-treats_y_as_x(st) = false
+treats_y_as_x(st) = false  # COV_EXCL_LINE
 treats_y_as_x(st::Symbol) = treats_y_as_x(Val{st})
 treats_y_as_x(plotattributes::AbstractDict) =
     treats_y_as_x(get(plotattributes, :seriestype, :path))
@@ -185,9 +193,9 @@ treats_y_as_x(plotattributes::AbstractDict) =
 
 Returns `true` if `myseriestype` represents a surface series, `false` otherwise.
 """
-is_surface(st) = false
+is_surface(st) = false  # COV_EXCL_LINE
 for st in (:contour, :contourf, :contour3d, :image, :heatmap, :surface, :wireframe)
-    @eval is_surface(::Type{Val{Symbol($(string(st)))}}) = true
+    @eval is_surface(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 is_surface(st::Symbol) = is_surface(Val{st})
 is_surface(plotattributes::AbstractDict) =
@@ -198,9 +206,9 @@ is_surface(plotattributes::AbstractDict) =
 
 Returns `true` if `myseriestype` needs 3d axes, `false` otherwise.
 """
-needs_3d_axes(st) = false
+needs_3d_axes(st) = false  # COV_EXCL_LINE
 for st in (:contour3d, :path3d, :scatter3d, :surface, :volume, :wireframe, :mesh3d)
-    @eval needs_3d_axes(::Type{Val{Symbol($(string(st)))}}) = true
+    @eval needs_3d_axes(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 needs_3d_axes(st::Symbol) = needs_3d_axes(Val{st})
 needs_3d_axes(plotattributes::AbstractDict) =

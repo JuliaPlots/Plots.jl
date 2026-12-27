@@ -111,6 +111,17 @@ end
         PlotsBase.legend_angle((20.0, :inner)) ==
         (20.0, :inner)
     @test PlotsBase.legend_angle((20.0, 10.0)) == (20.0, 10.0)
+    @test_throws ErrorException plot(1:3, legend = :horizontal)
+end
+
+@testset "Twins at the same legend position share one legend (#2417)" begin
+    labels(sp) = [s[:label] for s in PlotsBase.legend_series_list(sp)]
+    pl = plot(1:2; label = "a")
+    plot!(twinx(pl), 2:3; label = "b")
+    @test isempty(labels(pl[1])) && labels(pl[2]) == ["a", "b"]
+    pl = plot(1:2; label = "a", legend = :topleft)
+    plot!(twinx(pl), 2:3; label = "b", legend = :topright)
+    @test labels(pl[1]) == ["a"] && labels(pl[2]) == ["b"]
 end
 
 @testset "axis letter" begin
@@ -191,6 +202,20 @@ end
     @test PlotsBase.cycle ≡ RecipesBase.cycle
 end
 
+@testset "Ribbon as a vector of two vectors" begin
+    y, lo, hi = 1:3, [0.1, 0.2, 0.3], [0.4, 0.5, 0.6]
+    fr = plot(y; ribbon = [lo, hi])[1][1][:fillrange]
+    @test fr == plot(y; ribbon = (lo, hi))[1][1][:fillrange]
+    @test fr == (y .- lo, y .+ hi)
+end
+
+@testset "A missing fill bound leaves a gap" begin
+    fr(; kw...) = plot(1:3; kw...)[1][1][:fillrange]
+    @test isequal(fr(fillrange = [0, missing, 0]), [0, NaN, 0])
+    @test isequal(fr(fillrange = [Inf, missing, Inf]), [Inf, NaN, Inf])
+    @test isequal(fr(ribbon = [1, missing, 1]), ([0, NaN, 2], [2, NaN, 4]))
+end
+
 @testset "Extract subplot" begin  # github.com/JuliaPlots/Plots.jl/issues/4045
     x1, y1 = -1:5, 4:10
     x2, y2 = rand(10), rand(10)
@@ -252,8 +277,66 @@ end
     @test plot(b, d, group = (c, a), layout = (1, 3)) isa PlotsBase.Plot
 end
 
+@testset "facet" begin
+    x, y = 1:8, collect(10.0:10:80)
+    f = ["a", "a", "a", "a", "b", "b", "b", "c"]
+    g = ["u", "v", "u", "v", "v", "v", "v", "u"]
+    data(pl) = [(s[:subplot][:subplot_index], s[:label], s[:y]) for s in pl.series_list]
+
+    pl = plot(x, y; facet = f)
+    @test length(pl.subplots) == 3
+    @test [sp[:title] for sp in pl.subplots] == ["a", "b", "c"]
+    @test [s[:y] for s in pl.series_list] == [y[1:4], y[5:7], y[8:8]]
+    @test allequal(sp[:yaxis][:lims] for sp in pl.subplots) && pl[:link] ≡ :all
+    @test allequal(s[:seriescolor] for s in pl.series_list)
+
+    pl = plot(x, y; facet = f, group = g, label = ["U" "V"], markershape = [:circle :square])
+    @test data(pl) == [(1, "U", y[[1, 3]]), (1, "V", y[[2, 4]]), (2, "V", y[5:7]), (3, "U", y[8:8])]
+    u1, v1, v2, u3 = pl.series_list
+    @test u1[:seriescolor] == u3[:seriescolor] != v1[:seriescolor] == v2[:seriescolor]
+    @test [s[:markershape] for s in pl.series_list] == [:circle, :rect, :rect, :circle]
+
+    pl = scatter(x, y; facet = f, marker_z = y, layout = (1, 3), title = "all", link = :none)
+    @test [s[:marker_z] for s in pl.series_list] == [y[1:4], y[5:7], y[8:8]]
+    @test all(sp -> sp[:clims] == (10, 80) && sp[:title] == "all", pl.subplots)
+    @test pl[:link] ≡ :none && size(pl.layout) == (1, 3)
+
+    pl = plot(x, [y -y]; facet = f)
+    @test [s[:subplot][:subplot_index] for s in pl.series_list] == [1, 1, 2, 2, 3, 3]
+
+    pl = plot(x, y; facet = (; f, g))
+    @test pl[2][:title] == "f = a, g = v" && length(pl.subplots) == 4
+
+    @df (; x, y, f, g) plot!(pl, :x, :y; facet = (; f = :f, g = :g))
+    @test length(pl.series_list) == 8
+
+    # a value goes to the subplot it titles, or in order into subplots without titles
+    pl = plot(x, y; facet = f)
+    plot!(pl, x[5:8], y[5:8]; facet = f[5:8])
+    @test [sp[:title] for sp in pl.subplots] == ["a", "b", "c"]
+    @test [s[:subplot][:subplot_index] for s in pl.series_list] == [1, 2, 3, 2, 3]
+    @test_throws ArgumentError plot!(pl, x, y; facet = fill("d", 8))
+    @test length(plot!(plot(layout = 3), x, y; facet = f).series_list) == 3
+    @test_throws ArgumentError plot!(plot(1:3), x, y; facet = f)
+
+    @test length(plot(x, y; facet = nothing).series_list) == 1
+    @test_throws ArgumentError heatmap(rand(8, 2); facet = f)
+    @test_throws ArgumentError heatmap(x, y, +; facet = f)
+    @test_throws ArgumentError plot(rand(4, 2); facet = f)
+
+    @test_throws ArgumentError plot(x, y; facet = f[1:4])
+    @test_throws ArgumentError plot(x, y; facet = f, group = g[1:4])
+end
+
 @testset "skipissing" begin
     @test plot(skipmissing(1:5)) isa PlotsBase.Plot
+end
+
+# one `x` for many `y` values, as `boxplot(["a" "b"], y)` has for each column
+@recipe function f(::Type{Val{:one_x}}, x, y, z)
+    x := fill(only(x), length(y))
+    seriestype := :scatter
+    ()
 end
 
 with(:gr) do
@@ -314,8 +397,8 @@ with(:gr) do
         @test plot([1, 2, 5], seriestype = :scatterpath) isa PlotsBase.Plot
         @test plot(1:2, 1:2, 1:2, seriestype = :scatter3d) isa PlotsBase.Plot
 
-        let pl = plot(1:2, -1:1, limits_modifiers = :none)
-            PlotsBase.abline!([0, 3], [5, -5])
+        let pl = plot([1, 1.5, 2], -1:1, limits_modifiers = :none)
+            abline!([0, 3], [5, -5])
             @test xlims(pl) == (+1, +2)
             @test ylims(pl) == (-1, +1)
         end
@@ -346,6 +429,22 @@ with(:gr) do
                 show(IOBuffer(), MIME("image/png"), pl)
                 @test [length(p.vertices) for p in only(pl[1][1][:serieshandle]).get_paths()] == fill(4, 4)
             end
+        end
+
+        # github.com/JuliaPlots/Plots.jl/issues/4692: without them, the triangles of the points seen from above
+        svg = sprint(show, MIME("image/svg+xml"), mesh3d(x, y, z; fillcolor = :blue))
+        @test count("fill=\"#0000ff\"", svg) == 2
+        svg = sprint(show, MIME("image/svg+xml"), mesh3d(x, y, z; c = cgrad([:red, :blue])))
+        @test count("fill=\"#ff0000\"", svg) == 2
+        @test_throws "equally sized" show(IOBuffer(), MIME("image/png"), mesh3d(x, y, z; connections = ([0], [1, 2], [2])))
+        @test_throws "Unsupported `:connections` type" show(IOBuffer(), MIME("image/png"), mesh3d(x, y, z; connections = 1))
+        haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+            pl = mesh3d(x, y, z)
+            show(IOBuffer(), MIME("image/png"), pl)
+            @test length(only(pl[1][1][:serieshandle]).get_paths()) == 2
+            pl = mesh3d(x, y, z; c = cgrad([:red, :blue]))
+            show(IOBuffer(), MIME("image/png"), pl)
+            @test allequal(eachrow(PythonPlot.pyconvert(Matrix{Float64}, only(pl[1][1][:serieshandle]).get_facecolor())))
         end
 
         # github.com/JuliaPlots/Plots.jl/pull/3835#issue-1002117649
@@ -423,6 +522,7 @@ with(:gr) do
         @test (@test_logs (:warn, r"larger than") ncols(9)) == 5
         @test (@test_logs (:warn, r"undefined behaviour") ncols(0)) == 1
         @test (@test_logs (:warn, r"undefined behaviour") ncols(-3)) == 1
+        @test_throws r"`-1` for one row" plot(1:2; legend_column = :horizontal)
         @test_logs (:warn, r"undefined behaviour") png(
             plot(rand(2, 3); legend_column = -3, label = :auto),
             tempname(),
@@ -458,13 +558,206 @@ with(:gr) do
         end
     end
 
-    @testset "cycling" begin
-        # see github.com/JuliaPlots/Plots.jl/issues/4561
-        # and github.com/JuliaPlots/Plots.jl/issues/2980
-        # cycling arguments is a weird Plots feature - maybe remove in `2.0` ?
-        x = 0.0:0.1:1
-        y = rand(3)
-        show(devnull, scatter(x, y))
-        # show(devnull, plot(x, y))  # currently unsupported
+    @testset "data of different lengths (#2980, #4561)" begin
+        @test_throws "`x` has 11 values and `y` has 3" scatter(0:0.1:1, rand(3))
+        @test_throws "`x` has 3 values and `y` has 11" plot(1:3, 0:0.1:1)
+        @test_throws "`z` has 2 values and `y` has 3" scatter(1:3, 1:3, 1:2)
+        @test bar(0:3, [1, 2, 3]) isa PlotsBase.Plot  # the edges of the bars
+        @test heatmap(1:3, 1:2, rand(2, 3))[1][1][:x] == 1:3
+        # the series type of a recipe gives its data its own meaning
+        @test length(plot(["a" "b"], rand(5, 2); seriestype = :one_x)[1][2][:x]) == 5
     end
+end
+
+@testset "`@plot` takes labels and guides from the arguments (#1072)" begin
+    guides(pl) = map(l -> pl[1][Symbol(l, :axis)][:guide], (:x, :y))
+    labels(pl) = unique(s[:label] for s in pl[1].series_list)
+    t = range(0, 1, 5)
+    position, velocity = t .^ 2, 2t
+    Y = [position velocity]
+
+    pl = @plot plot(position)
+    @test guides(pl) == ("", "") && labels(pl) == ["position"]
+    pl = @plot plot(t, 2 .* position)
+    @test guides(pl) == ("t", "2 .* position") && labels(pl) == ["2 .* position"]
+    for pl in (@plot(plot(t, [position velocity])), @plot(scatter(t, [position, velocity])))
+        @test guides(pl) == ("t", "") && labels(pl) == ["position", "velocity"]
+    end
+    @test labels(@plot plot(t, Y)) == ["Y[:, 1]", "Y[:, 2]"]
+
+    # functions, whose ranges are not labelled
+    @test labels(@plot plot(sin, 0, 1)) == ["sin"]
+    @test labels(@plot plot([sin, cos], 0, 1)) == ["sin", "cos"]
+    for pl in (@plot(plot(t, sin)), @plot(plot(sin, t)))
+        @test guides(pl) == ("t", "sin") && labels(pl) == ["sin"]
+    end
+    @test labels(@plot plot(t, u -> u^2)) == ["u->u ^ 2"]
+
+    # keywords take precedence
+    kw = (; lab = "splatted")
+    pl = @plot plot(t, position, xlabel = "time"; kw...)
+    @test guides(pl) == ("time", "position") && labels(pl) == ["splatted"]
+    @test guides(@plot plot(t, position; xaxis = ("time", :identity))) == ("time", "position")
+    @test guides(@plot plot(t, position; xaxis = :identity)) == ("t", "position")
+    @test labels(@plot plot(t, position; group = [1, 1, 2, 2, 2])) == ["1", "2"]
+
+    # `plot!` only adds labels
+    pl = @plot plot(t, position)
+    @plot plot!(t, velocity)
+    @plot scatter!(pl, t, 3 .* t)
+    @test guides(pl) == ("t", "position") && labels(pl) == ["position", "velocity", "3 .* t"]
+
+    pl = @plot plot3d(t, position, velocity)
+    @test (guides(pl)..., pl[1][:zaxis][:guide]) == ("t", "position", "velocity")
+    z = [i + j for i in 1:2, j in 1:3]
+    @test labels(@plot heatmap(z)) == ["z"]
+    pl = plot()
+    @plot contour!(pl, z)
+    @test labels(pl) == ["z"]
+
+    # calls which are left as they are
+    args = (t, position)
+    @test guides(@plot plot(args...)) == ("", "")
+    @test length((@plot plot(pl, pl)).subplots) == 2
+    @test_throws ArgumentError macroexpand(PlotsBase, :(@plot t))
+end
+
+@testset "@df" begin
+    t = (a = [1.0, 2, 3], b = [4.0, 5, 6], var"a b" = [7.0, 8, 9])
+    labels(pl) = [s[:label] for s in pl.series_list]
+    pl = PlotsBase.@df t plot(:a, :b)
+    @test pl[1][1][:x] == t.a
+    @test pl[1][1][:y] == t.b
+    @test (PlotsBase.@df plot(:a, :b))(t)[1][1][:y] == t.b  # curried
+    pl = PlotsBase.@df t begin
+        plot(:a, :b)
+        plot!(:a, Symbol("a b"))
+    end
+    @test pl[1][2][:y] == t.var"a b"
+    # `^` keeps a symbol, and symbols that are no column stay symbols
+    @test (PlotsBase.@df t plot(:a, :b; seriestype = ^(:scatter), color = :red))[1][1][:seriestype] ≡ :scatter
+    @test (PlotsBase.@df t plot(:a, :b .* Base.pi))[1][1][:y] ≈ t.b .* π
+    # `cols` by index, by name, by range and all of them
+    @test (PlotsBase.@df t plot(:a, cols(2)))[1][1][:y] == t.b
+    @test labels(PlotsBase.@df t plot(:a, cols([:b, 3]))) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(cols(1:3))) == ["a", "b", "a b"]
+    @test length((PlotsBase.@df t plot(cols())).series_list) == 3
+    # matrices of columns are labeled column by column
+    @test labels(PlotsBase.@df t plot(:a, [:b Symbol("a b")])) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(:a, hcat(:b, :a))) == ["b", "a"]
+    # as is a vector of columns, but not one of values
+    @test labels(PlotsBase.@df t plot(:a, [:b, Symbol("a b")])) == ["b", "a b"]
+    @test labels(PlotsBase.@df t plot(:a, [1, 2, 3])) == [""]
+    # the groups name the series of a grouped call
+    @test labels(PlotsBase.@df t plot(:a, [:b, Symbol("a b")]; g = [1, 1, 2])) == ["1", "1", "2", "2"]
+    # curly braces build a named tuple of columns, expressions and variables
+    c = 1
+    @test (PlotsBase.@df t identity({:a, s = :b, c})) == (a = t.a, s = t.b, c = 1)
+    @test only(PlotsBase.@df t identity({2 .* :a})) == 2 .* t.a
+    # dotted operators and functions without keyword arguments
+    @test (PlotsBase.@df t :a .+ :b) == t.a .+ t.b
+    @test (PlotsBase.@df t sum(:a)) == 6
+    f(x) = x
+    @test (PlotsBase.@df t f(cols([1]))) == reshape(t.a, :, 1)  # the label is dropped for a function without keywords
+    @test_throws MethodError PlotsBase.@df t f(:a; k = 1)
+    g(x; kw...) = throw(ArgumentError("g"))
+    @test_throws ArgumentError PlotsBase.@df t g(:a)
+    @test_throws ErrorException("Only tables are supported") PlotsBase.@df 1 plot(:a)
+    @test_throws ErrorException PlotsBase.DF.df_helper(:x, :y)
+    @test PlotsBase.DF.column_names(Any[(a = 1,)]) == (:a,)
+end
+
+@testset "anynan skips arguments that have no NaN" begin
+    @test !PlotsBase.Commons.anynan(1, (["a"],))
+    @test PlotsBase.Commons.anynan(1, ([NaN], ["a"]))
+end
+
+@testset "examples are run with their imports qualified" begin
+    @test PlotsBase.replace_module(:(using Foo, Bar)) == :(using PlotsBase.Foo, PlotsBase.Bar)
+    @test PlotsBase.replace_module(:(import Foo)) == :(import PlotsBase.Foo)
+    @test PlotsBase.replace_module(:(using PlotsBase)) == :(using PlotsBase)
+    @test PlotsBase.replace_module(:(import Foo: bar)) == :(import Foo: bar)
+    @test PlotsBase.replace_module(:(f(x))) == :(f(x))
+    @test PlotsBase.replace_module(1) == 1
+    with(:gr) do
+        pl = PlotsBase.test_examples(1)
+        @test pl isa PlotsBase.Plot && !isempty(pl.series_list)
+    end
+end
+
+struct UnimplementedBackend <: PlotsBase.AbstractBackend end
+
+@testset "a backend that does not implement its traits says so" begin
+    @test_logs (:info, r"backend_name.*not implemented") PlotsBase.backend_name(UnimplementedBackend())
+    @test_logs (:info, r"backend_package_name.*not implemented") PlotsBase.backend_package_name(UnimplementedBackend())
+end
+
+struct PredicatesOnlyBackend <: PlotsBase.AbstractBackend end
+PlotsBase.is_style_supported(::PredicatesOnlyBackend, style::Symbol) = style ≡ :dash
+
+@testset "a backend without supported_* methods or series types (#4440)" begin
+    @test PlotsBase.supported_styles(PredicatesOnlyBackend()) == [:dash]
+    for f in (:supported_attrs, :supported_seriestypes, :supported_markers, :supported_scales)
+        @test isempty(getfield(PlotsBase, f)(UnimplementedBackend()))
+    end
+    # `markershape = :auto` with no marker to pick from
+    @test PlotsBase.Commons.autopick_ignore_none_auto(Symbol[], 1) ≡ :auto
+    @test_throws "is_seriestype_supported" RecipesBase.apply_recipe(Dict{Symbol, Any}(), Val{:path}, 1, 2, 3)
+end
+
+@testset "_check_installed" begin
+    @test_logs (:warn, r"package `NoSuchPackage` is not installed") PlotsBase._check_installed("NoSuchPackage"; warn = false) ≡ nothing
+    @test PlotsBase._check_installed(:plotly) isa VersionNumber  # no package to install
+    @test all(p -> p ≡ nothing || string(p) in keys(PlotsBase._compat), values(PlotsBase._backend_packages))
+end
+
+@testset "a deprecated attribute is warned about" begin
+    PlotsBase.Commons._deprecated_attributes[:markersize] = :markersize_new
+    try
+        @test_logs (:warn, r"`markersize` is deprecated.*`markersize_new`"s) scatter(1:3; markersize = 7)
+    finally
+        delete!(PlotsBase.Commons._deprecated_attributes, :markersize)
+        delete!(PlotsBase._already_warned[backend_name()], :markersize)
+    end
+end
+
+@testset "plot! without data changes the series (#2054, #2851)" begin
+    keys_ = (
+        :label, :seriescolor, :linecolor, :fillcolor, :markercolor, :markerstrokecolor,
+        :linealpha, :markeralpha, :fillalpha, :markerstrokealpha, :linewidth, :linestyle, :markershape, :markersize,
+    )
+    attrs(pl) = [s[k] for s in pl.series_list, k in keys_]
+    data = [1 3; 2 1; 3 2]
+    for kw in (
+            (; label = "a"), (; label = ["a" "b"]), (; lab = ["a", "b"]), (; lc = :red), (; c = [:red :blue]),
+            (; color = :auto), (; color = :red, m = 8), (; alpha = 0.3, m = :x), (; line = (:dot, 4, :green)),
+            (; shape = :auto, msc = :red), (; lw = 3, ls = :auto), (; label = false),
+        )
+        @test isequal(attrs(plot!(plot(data); kw...)), attrs(plot(data; kw...)))
+        @test isequal(attrs(plot!(scatter(data); kw...)), attrs(scatter(data; kw...)))
+    end
+
+    pl = plot(data, layout = 2)
+    first_label = pl[1][1][:label]
+    plot!(pl; label = "s", subplot = 2)
+    @test [s[:label] for s in pl.series_list] == [first_label, "s"]
+
+    # what was set apart from the series color stays so
+    pl = plot(1:3; lc = :green)
+    plot!(pl; color = :red)
+    @test pl[1][1][:linecolor] == RGBA(colorant"green")
+    @test pl[1][1][:fillcolor] == RGBA(colorant"red")
+
+    # error bars follow the line color, and keep their caps
+    pl = plot(1:3; yerror = 0.1)
+    caps = pl[1][2][:markershape]
+    plot!(pl; lc = :red, m = :square, label = "e")
+    @test [s[:linecolor] for s in pl.series_list] == fill(RGBA(colorant"red"), 2)
+    @test [s[:markershape] for s in pl.series_list] == [:rect, caps]
+    @test [s[:label] for s in pl.series_list] == ["e", ""]
+
+    pl = plot(1:3)
+    @test_logs (:warn, r"`seriestype` of a series") plot!(pl; seriestype = :scatter)
+    @test pl[1][1][:seriestype] ≡ :path
+    @test_logs plot!(plot(); lw = 2)
 end

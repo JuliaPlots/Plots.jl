@@ -33,11 +33,13 @@ import FreeType  # for `unicodeplots`
 import LibGit2
 import Aqua
 import JSON
+import Zlib_jll
 
 using VisualRegressionTests
 using RecipesPipeline
 using FilePathsBase
 using LaTeXStrings
+using Colors
 using RecipesBase
 using Preferences
 using TestImages
@@ -45,6 +47,8 @@ using Unitful
 using FileIO
 using Dates
 using Test
+
+println('='^20 * " PlotsBase " * '='^20)
 
 const broken_examples = Int[]  # NOTE: unexpected pass is a failure
 
@@ -111,6 +115,7 @@ else
         "shorthands",
         "recipes",
         "unitful",
+        "dynamicquantities",
         "hdf5plots",
         "pgfplotsx",
         "plotly",

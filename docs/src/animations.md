@@ -13,6 +13,9 @@ Animations are created in 3 steps:
 !!! tip
     The convenience macros `@gif` and `@animate` simplify this code immensely.  See the [home page](@ref simple-is-beautiful) for examples of the short version, or the [gr example](@ref gr_demo_2) for the long version.
 
+!!! note
+    All frames must have the same size. Give the plots a `size` in numbers, not [`size = :auto`](@ref auto_size).
+
 ---
 
 ### Convenience macros

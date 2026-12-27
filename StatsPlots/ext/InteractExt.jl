@@ -83,18 +83,19 @@ function StatsPlots.dataviewer(t; throttle = 0.1, nbins = 30, nbins_range = 1:10
 
             # label kwarg
             if length(x[]) > 1
-                kwargs[:label] = x[]
+                kwargs[:label] = permutedims(string.(x[]))
             elseif y_toggle[] && length(y[]) > 1
-                kwargs[:label] = y[]
+                kwargs[:label] = permutedims(string.(y[]))
             end
 
             # x and y labels
-            densityplot1D = plot_type[] in [cdensity, density, histogram]
-            (length(x[]) == 1 && (densityplot1D || has_y)) && (kwargs[:xlabel] = x[][1])
+            densityplot1D =
+                plot_type[] in [StatsPlots.cdensity, StatsPlots.density, StatsPlots.histogram]
+            (length(x[]) == 1 && (densityplot1D || has_y)) && (kwargs[:xlabel] = string(x[][1]))
             if has_y && length(y[]) == 1
-                kwargs[:ylabel] = y[][1]
+                kwargs[:ylabel] = string(y[][1])
             elseif !has_y && !densityplot1D && length(x[]) == 1
-                kwargs[:ylabel] = x[][1]
+                kwargs[:ylabel] = string(x[][1])
             end
 
             plot_func = plot_function(plot_type[], has_by)

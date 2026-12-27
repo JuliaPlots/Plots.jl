@@ -263,55 +263,13 @@ const _all_grid_syms = [
     :hide,
 ]
 const _all_grid_attrs = [_all_grid_syms; string.(_all_grid_syms); nothing]
-hasgrid(arg::Nothing, letter) = false
+hasgrid(arg::Nothing, letter) = false  # COV_EXCL_LINE
 hasgrid(arg::Bool, letter) = arg
-function hasgrid(arg::Symbol, letter)
-    return if arg in _all_grid_syms
-        arg in (:all, :both, :on) || occursin(string(letter), string(arg))
-    else
-        @maxlog_warn "Unknown grid argument $arg; $(get_attr_symbol(letter, :grid)) was set to `true` instead."
-        true
-    end
-end
+hasgrid(arg::Symbol, letter) = arg in (:all, :both, :on, :yes, :show) || occursin(string(letter), string(arg))
 hasgrid(arg::AbstractString, letter) = hasgrid(Symbol(arg), letter)
 
-const _all_showaxis_syms = [
-    :x,
-    :y,
-    :z,
-    :xy,
-    :xz,
-    :yx,
-    :yz,
-    :zx,
-    :zy,
-    :xyz,
-    :xzy,
-    :yxz,
-    :yzx,
-    :zxy,
-    :zyx,
-    :all,
-    :both,
-    :on,
-    :yes,
-    :show,
-    :off,
-    :no,
-    :hide,
-]
 const _all_showaxis_attrs = [_all_grid_syms; string.(_all_grid_syms)]
-showaxis(arg::Nothing, letter) = false
-showaxis(arg::Bool, letter) = arg
-function showaxis(arg::Symbol, letter)
-    return if arg in _all_grid_syms
-        arg in (:all, :both, :on, :yes) || occursin(string(letter), string(arg))
-    else
-        @maxlog_warn "Unknown showaxis argument $arg; $(get_attr_symbol(letter, :showaxis)) was set to `true` instead."
-        true
-    end
-end
-showaxis(arg::AbstractString, letter) = hasgrid(Symbol(arg), letter)
+showaxis(arg, letter) = hasgrid(arg, letter)  # an axis is shown by the same values as its grid
 
 const _all_framestyles = [:box, :semi, :axes, :origin, :zerolines, :grid, :none]
 const _framestyle_aliases = Dict{Symbol, Symbol}(
@@ -350,6 +308,7 @@ const _series_defaults = KW(
     :bins => :auto,        # number of bins for hists
     :smooth => false,     # regression line?
     :group => nothing,   # groupby vector
+    :facet => nothing,   # one subplot per value
     :x => nothing,
     :y => nothing,
     :z => nothing,   # depth for contour, surface, etc
@@ -363,6 +322,9 @@ const _series_defaults = KW(
     :xerror => nothing,
     :yerror => nothing,
     :zerror => nothing,
+    :markevery => nothing,
+    :decimate => nothing,
+    :errorbar_capsize => :auto,
     :ribbon => nothing,
     :quiver => nothing,
     :arrow => nothing,   # allows for adding arrows to line/path... call `arrow(args...)`
@@ -371,6 +333,9 @@ const _series_defaults = KW(
     :show_empty_bins => false,     # should empty bins in 2D histogram be colored as zero (otherwise they are transparent)
     :contours => false,     # add contours to 3d surface and wireframe plots
     :contour_labels => false,
+    :contour_label_positions => nothing,  # points to place the contour labels at
+    :interpolate => false,
+    :lighting => true,   # shade surfaces and meshes
     :subplot => :auto,     # which subplot(s) does this series belong to?
     :series_annotations => nothing,       # a list of annotations which apply to the coordinates of this series
     :primary => true,     # when true, this "counts" as a series for color selection, etc.  the main use is to allow
@@ -394,6 +359,24 @@ const _plot_defaults = KW(
     :plot_title_font_rotation => 0.0,
     :plot_title_font_color => :match,
     :plot_titlevspan => 0.05,              # vertical span of the plot title, here 5%
+    :plot_xlabel => "",
+    :plot_xlabelindex => 0,
+    :plot_xlabel_font_size => 14,
+    :plot_xlabel_font_family => :match,
+    :plot_xlabel_font_halign => :hcenter,
+    :plot_xlabel_font_valign => :vcenter,
+    :plot_xlabel_font_rotation => 0.0,
+    :plot_xlabel_font_color => :match,
+    :plot_xlabelvspan => 0.05,             # vertical span of the plot x label, here 5%
+    :plot_ylabel => "",
+    :plot_ylabelindex => 0,
+    :plot_ylabel_font_size => 14,
+    :plot_ylabel_font_family => :match,
+    :plot_ylabel_font_halign => :hcenter,
+    :plot_ylabel_font_valign => :vcenter,
+    :plot_ylabel_font_rotation => 90.0,
+    :plot_ylabel_font_color => :match,
+    :plot_ylabelhspan => 0.05,             # horizontal span of the plot y label, here 5%
     :background_color => colorant"white",   # default for all backgrounds,
     :background_color_outside => :match,            # background outside grid,
     :foreground_color => :auto,             # default for all foregrounds, and title color,
@@ -411,6 +394,7 @@ const _plot_defaults = KW(
     # the parent layout and the relative bounding box of inset subplots
     :dpi => DPI,        # dots per inch for images, etc
     :thickness_scaling => 1,
+    :scaling => NamedTuple(),
     :display_type => :auto,
     :warn_on_unsupported => true,
     :extra_plot_kwargs => Dict(),
@@ -433,6 +417,7 @@ const _subplot_defaults = KW(
     :foreground_color_subplot => :match,            # default for other fg colors... match takes plot default
     :foreground_color_title => :match,            # title color
     :color_palette => :auto,
+    :marker_palette => :auto,
     :colorbar => :legend,
     :clims => :auto,
     :colorbar_font_family => :match,
@@ -453,6 +438,7 @@ const _subplot_defaults = KW(
     :colorbar_tick_line_width => :auto,
     :colorbar_width => :auto,
     :colorbar_height => :auto,
+    :colorbar_extend => :auto,
     :annotations => [],                # annotation tuples... list of (x,y,annotation)
     :annotation_font_family => :match,
     :annotation_font_size => 14,
@@ -462,12 +448,14 @@ const _subplot_defaults = KW(
     :annotation_font_color => :match,
     :projection => :none,             # can also be :polar or :3d
     :projection_type => :auto,        # can also be :ortho(graphic) or :persp(ective)
+    :theta_offset => 0,
     :aspect_ratio => :auto,           # choose from :none or :equal
     :margin => 3mm,
     :left_margin => :match,
     :top_margin => :match,
     :right_margin => :match,
     :bottom_margin => :match,
+    :padding => nothing,
     :subplot_index => -1,
     :colorbar_title => "",
     :colorbar_title_font_size => 10,
@@ -520,6 +508,8 @@ const _axis_defaults = KW(
     :minorgridstyle => :solid,
     :minorgridlinewidth => 0.5,
     :tick_direction => :in,
+    :border_width => :auto,
+    :tick_line_width => :auto,
     :minorticks => :auto,
     :minorgrid => false,
     :showaxis => true,
@@ -552,13 +542,15 @@ const _suppress_warnings = Set{Symbol}(
         :subplot,
         :subplot_index,
         :series_plotindex,
+        :series_callindex,
         :series_index,
+        :auto_colors,
+        :legend_markershape,
         :link,
         :plot_object,
         :primary,
         :smooth,
         :relative_bbox,
-        :force_minpad,
         :x_extrema,
         :y_extrema,
         :z_extrema,
@@ -569,6 +561,7 @@ const _suppress_warnings = Set{Symbol}(
 const _internal_attrs = [
     :plot_object,
     :series_plotindex,
+    :series_callindex,
     :series_index,
     :markershape_to_add,
     :letter,
@@ -586,6 +579,8 @@ const _magic_subplot_attrs = [
     :legend_font,
     :legend_title_font,
     :plot_title_font,
+    :plot_xlabel_font,
+    :plot_ylabel_font,
     :colorbar_title_font,
     :colorbar_tick_font,
     :annotation_font,
@@ -638,11 +633,19 @@ const _all_plot_attrs = _plot_attrs
 const _all_attrs =
     union(_lettered_all_axis_attrs, _all_subplot_attrs, _all_series_attrs, _all_plot_attrs)
 
-# `@add_attributes` adds its attributes after the sets above are built, so it registers them too
+# `@add_attributes` adds its attributes after the sets above are built, so it registers them too,
+# and after `_initial_defaults` is copied, so it adds their defaults there for `reset_defaults`
 function _register_attr!(level::Symbol, key::Symbol)
     push!(getfield(@__MODULE__, Symbol(:_, level, :_attrs)), key)
     push!(getfield(@__MODULE__, Symbol(:_all_, level, :_attrs)), key)
     push!(_all_attrs, key)
+    defaults = getfield(@__MODULE__, Symbol(:_, level, :_defaults))
+    initial = if level ≡ :axis
+        _initial_axis_defaults
+    else
+        _initial_defaults[findfirst(d -> d ≡ defaults, _all_defaults)]
+    end
+    initial[key] = deepcopy(defaults[key])
     return nothing
 end
 
@@ -655,7 +658,11 @@ const _initial_axis_defaults = deepcopy(_axis_defaults)
 
 # to be able to reset font sizes to initial values
 const _initial_plt_fontsizes =
-    Dict(:plot_title_font_size => _plot_defaults[:plot_title_font_size])
+    Dict(
+    :plot_title_font_size => _plot_defaults[:plot_title_font_size],
+    :plot_xlabel_font_size => _plot_defaults[:plot_xlabel_font_size],
+    :plot_ylabel_font_size => _plot_defaults[:plot_ylabel_font_size],
+)
 
 const _initial_sp_fontsizes = Dict(
     :title_font_size => _subplot_defaults[:title_font_size],
@@ -674,11 +681,13 @@ const _initial_fontsizes =
 
 const _base_supported_attrs = [
     :color_palette,
+    :marker_palette,
     :background_color,
     :background_color_subplot,
     :foreground_color,
     :foreground_color_subplot,
     :group,
+    :facet,
     :seriestype,
     :seriescolor,
     :seriesalpha,
@@ -686,6 +695,9 @@ const _base_supported_attrs = [
     :xerror,
     :yerror,
     :zerror,
+    :markevery,
+    :decimate,
+    :errorbar_capsize,
     :subplot,
     :x,
     :y,
@@ -708,6 +720,7 @@ const _base_supported_attrs = [
     :show_empty_bins,
     :z_order,
     :permute,
+    :lighting,
     :unitformat,
 ]
 
@@ -731,6 +744,14 @@ is_axis_attr_noletter(k) = k in _all_axis_attrs
 RecipesBase.is_key_supported(k::Symbol) = PlotsBase.is_attr_supported(k)
 RecipesBase.canonical_key(k::Symbol) = get(_keyAliases, k, k)
 
+# keywords of recipes, set by `default(; check = false)`
+const _recipe_defaults = KW()
+
+function RecipesBase.set_recipe_default!(plotattributes::AbstractDict{Symbol, Any}, k::Symbol)
+    haskey(_recipe_defaults, k) && get!(plotattributes, k, _recipe_defaults[k])
+    return nothing
+end
+
 # -----------------------------------------------------------------------------
 include("aliases.jl")
 # -----------------------------------------------------------------------------
@@ -753,6 +774,9 @@ end
 
 `default(; kw...)` will set the current default value for each key/value pair.
 
+A keyword which is not an attribute errors, to catch typos. `default(; check = false, kw...)` stores it instead, as the
+value of that keyword for every recipe which declares it, until `default()` or a call to `theme`.
+
 `default(plotattributes, key)` returns the key from plotattributes if it exists, otherwise `default(key)`.
 
 """
@@ -764,7 +788,7 @@ function default(k::Symbol)
     haskey(_axis_defaults, k) && return _axis_defaults[k]
     if (axis_k = parse_axis_kw(k)) ≢ nothing
         letter, key = axis_k
-        return _axis_defaults_byletter[letter][key]
+        haskey(_axis_defaults_byletter[letter], key) && return _axis_defaults_byletter[letter][key]
     end
     k ≡ :letter && return k # for type recipe processing
     return missing
@@ -784,18 +808,20 @@ function default(k::Symbol, v)
     end
     if (axis_k = parse_axis_kw(k)) ≢ nothing
         letter, key = axis_k
-        _axis_defaults_byletter[letter][key] = v
+        # in a new dict, so that the axes made so far keep their defaults
+        (_axis_defaults_byletter[letter] = copy(_axis_defaults_byletter[letter]))[key] = v
         return v
     end
     return k in _suppress_warnings || error("Unknown key: ", k)
 end
 
-function default(; reset = true, kw...)
+function default(; reset = true, check = true, kw...)
     (reset && isempty(kw)) && reset_defaults()
     kw = KW(kw)
     preprocess_attributes!(kw)
+    PlotsBase.Fonts._split_fontsize!(kw)
     for (k, v) in kw
-        default(k, v)
+        check || !ismissing(default(k)) ? default(k, v) : (_recipe_defaults[k] = v)
     end
     return
 end
@@ -803,6 +829,7 @@ end
 default(plotattributes::AKW, k::Symbol) = get(plotattributes, k, default(k))
 
 function reset_defaults()
+    empty!(_recipe_defaults)
     foreach(merge!, _all_defaults, _initial_defaults)
     merge!(_axis_defaults, _initial_axis_defaults)
     PlotsBase.Fonts.resetfontsizes()
@@ -846,7 +873,6 @@ function process_line_attr(plotattributes::AKW, arg)
         arg.color ≡ nothing ||
             (plotattributes[:fillcolor] = arg.color ≡ :auto ? :auto : plot_color(arg.color))
         arg.alpha ≡ nothing || (plotattributes[:fillalpha] = arg.alpha)
-        arg.style ≡ nothing || (plotattributes[:fillstyle] = arg.style)
 
     elseif typeof(arg) <: PlotsBase.Arrow || arg in (:arrow, :arrows)
         plotattributes[:arrow] = arg
@@ -916,7 +942,6 @@ function process_fill_attr(plotattributes::AKW, arg)
         arg.color ≡ nothing ||
             (plotattributes[:fillcolor] = arg.color ≡ :auto ? :auto : plot_color(arg.color))
         arg.alpha ≡ nothing || (plotattributes[:fillalpha] = arg.alpha)
-        arg.style ≡ nothing || (plotattributes[:fillstyle] = arg.style)
 
     elseif typeof(arg) <: Bool
         plotattributes[:fillrange] = arg ? 0 : nothing
@@ -1024,7 +1049,7 @@ function process_minor_grid_attr!(plotattributes::AKW, arg, letter)
         )
         plotattributes[get_attr_symbol(letter, :minorgrid)] = true
     else
-        @maxlog_warn "Skipped grid arg $arg."
+        @maxlog_warn "Skipped minorgrid arg $arg."
     end
 end
 
@@ -1049,7 +1074,8 @@ end
         Symbol(fontname, :color) --> arg
     elseif T <: Symbol || T <: AbstractString
         try
-            Symbol(fontname, :color) --> parse(Colorant, string(arg))
+            color = parse(Colorant, string(arg))  # outside `-->`, which skips it once a color is set
+            Symbol(fontname, :color) --> color
         catch
             Symbol(fontname, :family) --> string(arg)
         end
@@ -1103,16 +1129,15 @@ function convert_legend_value(val::Symbol)
             :inline,
         )
         val
-    elseif val ≡ :horizontal
-        -1
     else
         error("Invalid symbol for legend: $val")
     end
 end
 convert_legend_value(val::Real) = val
 convert_legend_value(val::Bool) = val ? :best : :none
-convert_legend_value(val::Nothing) = :none
-convert_legend_value(v::Union{Tuple, NamedTuple}) = convert_legend_value.(v)
+convert_legend_value(val::Nothing) = :none  # COV_EXCL_LINE
+convert_legend_value(v::Tuple) = convert_legend_value.(v)
+convert_legend_value(v::NamedTuple) = v
 convert_legend_value(v::Tuple{<:Real, <:Real}) = v
 convert_legend_value(v::Tuple{<:Real, Symbol}) = v
 convert_legend_value(v::AbstractArray) = map(convert_legend_value, v)
@@ -1164,6 +1189,10 @@ const _match_map = Dict(
     :colorbar_tick_color => :foreground_color_subplot,
     :plot_title_font_family => :font_family,
     :plot_title_font_color => :foreground_color,
+    :plot_xlabel_font_family => :font_family,
+    :plot_xlabel_font_color => :foreground_color,
+    :plot_ylabel_font_family => :font_family,
+    :plot_ylabel_font_color => :foreground_color,
     :tick_font_color => :foreground_color_text,
     :guide_font_color => :foreground_color_guide,
     :annotation_font_family => :font_family_subplot,
@@ -1199,14 +1228,16 @@ has_black_border_for_default(st::Function) =
 has_black_border_for_default(st::Symbol) =
     like_histogram(st) || st in (:hexbin, :bar, :shape)
 
-function ensure_gradient!(plotattributes::AKW, csym::Symbol, asym::Symbol)
-    return if plotattributes[csym] isa ColorPalette
-        α = nothing
-        plotattributes[asym] isa AbstractVector || (α = plotattributes[asym])
-        plotattributes[csym] = cgrad(alpha = α)
-    elseif !(plotattributes[csym] isa PlotUtils.AbstractColorList)
-        plotattributes[csym] =
-            typeof(plotattributes[asym]) <: AbstractVector ? cgrad() :
+ensure_gradient!(plotattributes::AKW, csym::Symbol, asym::Symbol) =
+if plotattributes[csym] isa ColorPalette
+    α = nothing
+    plotattributes[asym] isa AbstractVector || (α = plotattributes[asym])
+    plotattributes[csym] = cgrad(plotattributes[csym], categorical = true, alpha = α)
+elseif !(plotattributes[csym] isa ColorGradient)
+    plotattributes[csym] = if (sc = get(plotattributes, :seriescolor, nothing)) isa ColorGradient
+        sc
+    else
+        typeof(plotattributes[asym]) <: AbstractVector ? cgrad() :
             cgrad(alpha = plotattributes[asym])
     end
 end
@@ -1221,8 +1252,8 @@ end
 
 label_to_string(label::Bool, series_plotindex) =
     label ? label_to_string(:auto, series_plotindex) : ""
-label_to_string(label::Nothing, series_plotindex) = ""
-label_to_string(label::Missing, series_plotindex) = ""
+label_to_string(label::Nothing, series_plotindex) = ""  # COV_EXCL_LINE
+label_to_string(label::Missing, series_plotindex) = ""  # COV_EXCL_LINE
 label_to_string(label::Symbol, series_plotindex) =
 if label ≡ :auto
     string("y", series_plotindex)
@@ -1233,11 +1264,11 @@ else
 end
 label_to_string(label, series_plotindex) = string(label)  # Fallback to string promotion
 
-_series_index(plotattributes, sp) =
+_series_index(plotattributes, sp, group = (sp,)) =
 if haskey(plotattributes, :series_index)
     plotattributes[:series_index]::Int
 elseif get(plotattributes, :primary, true)
-    plotattributes[:series_index] = sp.primary_series_count += 1
+    plotattributes[:series_index] = sp.primary_series_count = maximum(s -> s.primary_series_count, group) + 1
 else
     plotattributes[:series_index] = sp.primary_series_count
 end
@@ -1332,13 +1363,6 @@ function _splitdef!(blk, key_dict)
                 defexpr = ei.args[2]  # defexpr
                 key_dict[var] = defexpr
                 blk.args[i] = lhs
-            elseif ei.head ≡ :(::) && ei.args[1] isa Symbol
-                # var::Typ
-                var = ei.args[1]
-                key_dict[var] = defexpr
-            elseif ei.head ≡ :block
-                # can arise with use of @static inside type decl
-                _kwdef!(ei, value_attrs, key_attrs)
             end
         end
     end

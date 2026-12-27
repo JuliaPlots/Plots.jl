@@ -1,5 +1,5 @@
 autopick_ignore_none_auto(arr::AVec, idx::Integer) =
-    _getvalue(setdiff(arr, [:none, :auto]), idx)
+    (v = setdiff(arr, [:none, :auto]); isempty(v) ? :auto : RecipesBase.cycle(v)[idx])
 autopick_ignore_none_auto(notarr, idx::Integer) = notarr
 
 function aliases_and_autopick(
@@ -66,6 +66,8 @@ add_aliases(:font_family_subplot, :fontfamily_subplot)
 for (canonical, compact) in (
         (:title_font, :titlefont),
         (:plot_title_font, :plot_titlefont),
+        (:plot_xlabel_font, :plot_xlabelfont),
+        (:plot_ylabel_font, :plot_ylabelfont),
         (:legend_title_font, :legend_titlefont),
         (:colorbar_title_font, :colorbar_titlefont),
         (:colorbar_tick_font, :colorbar_tickfont),
@@ -450,6 +452,15 @@ add_aliases(
     :cbheight,
     :cbar_height,
     :cbarheight,
+)
+add_aliases(
+    :colorbar_extend,
+    :colorbarextend,
+    :colorkey_extend,
+    :cb_extend,
+    :cbextend,
+    :cbar_extend,
+    :cbarextend,
 )
 add_aliases(
     :colorbar_tick_font,

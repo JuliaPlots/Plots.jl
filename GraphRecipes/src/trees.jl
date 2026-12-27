@@ -57,5 +57,5 @@ end
     names --> map(namefunc, nodes)
     method --> :buchheim
     root --> :top
-    GraphPlot((source, destiny))
+    GraphPlot(isempty(source) ? (spzeros(Int, 1, 1),) : (source, destiny))
 end

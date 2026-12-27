@@ -120,12 +120,9 @@ function series_annotations_shapes!(series::Series, scaletype::Symbol = :pixels)
             # get the width and height of the string (in mm)
             sw, sh = text_size(str, anns.font.pointsize)
 
-            # how much to scale the base shape?
-            # note: it's a rough assumption that the shape fills the unit box [-1, -1, 1, 1],
-            #       so we scale the length-2 shape by 1/2 the total length
-            scalar = backend() == PyPlotBackend() ? 1.7 : 1.0
-            xscale = 0.5to_pixels(sw) * scalar
-            yscale = 0.5to_pixels(sh) * scalar
+            # a shape filling the unit box [-1, -1, 1, 1] spans the marker size, here that of the text
+            xscale = to_pixels(sw)
+            yscale = to_pixels(sh)
 
             # we save the size of the larger direction to the markersize list,
             # and then re-scale a copy of baseshape to match the w/h ratio
@@ -177,7 +174,17 @@ _annotationfont(sp::Subplot) = font(;
 
 _annotation(sp::Subplot, font, lab, pos...; alphabet = "abcdefghijklmnopqrstuvwxyz") = (
     pos...,
-    lab ≡ :auto ? text("($(alphabet[sp[:subplot_index]]))", font) : _text_label(lab, font),
+    Fonts.match_color(
+        lab ≡ :auto ? text("($(alphabet[sp[:subplot_index]]))", font) : _text_label(lab, font),
+        sp[:annotation_font_color],
+    ),
+)
+
+match_color(sa::SeriesAnnotations, color) = SeriesAnnotations(
+    Fonts.match_color.(sa.strs, color),
+    Fonts.match_color(sa.font, color),
+    sa.baseshape,
+    sa.scalefactor,
 )
 
 assign_annotation_coord!(axis, x) = discrete_value!(axis, x)[1]
@@ -221,8 +228,19 @@ end
 
 # Expand arrays of coordinates, positions and labels into individual annotations
 # and make sure labels are of type PlotText
-process_annotation(sp::Subplot, ann) =
-    _process_annotation(sp, ann, is3d(sp) ? _process_annotation_3d : _process_annotation_2d)
+# the subplot is not known to be 3d until its series are added, a numeric third element
+# followed by a label (not a font) tells
+process_annotation(sp::Subplot, ann) = _process_annotation(
+    sp,
+    ann,
+    is3d(sp) || _is_3d_annotation(ann) ? _process_annotation_3d : _process_annotation_2d,
+)
+
+_is_3d_annotation(ann::Tuple) =
+    length(ann) == 4 &&
+    ann[3] isa Union{Number, AbstractVector{<:Number}} &&
+    !(ann[4] isa Union{Real, Symbol, Font})
+_is_3d_annotation(ann) = false  # COV_EXCL_LINE
 
 function _relative_position(xmin, xmax, pos::Length{:pct}, scale::Symbol)
     # !TODO Add more scales in the future (asinh, sqrt) ?

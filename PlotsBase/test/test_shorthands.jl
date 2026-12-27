@@ -94,6 +94,16 @@ end
     @test !sp[:yaxis][:showaxis]
     yaxis!(true)
     @test sp[:yaxis][:showaxis]
+    # their keywords set that axis only (#2768)
+    xaxis!(pl; formatter = x -> "", tickfontsize = 3, title = "t")
+    @test sp[:xaxis][:formatter] isa Function && sp[:yaxis][:formatter] ≡ :auto
+    @test sp[:xaxis][:tick_font_size] == 3 && sp[:yaxis][:tick_font_size] ≠ 3
+    @test sp[:title] == "t"
+    pl2 = plot(plot(1:2), plot(1:2))
+    xaxis!(pl2; link = :y)
+    @test pl2[:link] ≡ :y
+    ygrid!(pl, true; gridlinewidth = 4)
+    @test sp[:yaxis][:gridlinewidth] == 4 && sp[:xaxis][:gridlinewidth] ≠ 4
 
     pl = plot3d([1, 2], [1, 2], [1, 2])
     plot3d!(pl, [3, 4], [3, 4], [3, 4])
@@ -201,4 +211,12 @@ end
     pl = plot(IntegerVLine())
     @test length(pl.series_list) == 1
     @test all(==(3.0), filter(isfinite, xy(pl)[1]))
+end
+
+@testset "stem draws sticks (#4754)" begin
+    series(pl) = [(s[:seriestype], s[:x], s[:y]) for s in pl.series_list]
+    @test isequal(series(stem(1:3; marker = :circle)), series(sticks(1:3; marker = :circle)))
+    pl = plot(1:3)
+    stem!(pl, 1:3)
+    @test isequal(series(pl)[2:end], series(sticks(1:3)))
 end

@@ -18,11 +18,13 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
     # if only y is provided, then x will be UnitRange 1:size(y,2)
     if typeof(x) <: AbstractRange
         x = if step(x) == first(x) == 1
-            plotattributes[:series_plotindex]
+            plotattributes[:series_callindex]
         else
-            [PlotsBase.Commons._getvalue(x, plotattributes[:series_plotindex])]
+            x[plotattributes[:series_callindex]]
         end
     end
+    # a single label goes for every value
+    length(x) == 1 && (x = fill(only(x), length(y)))
     xsegs, ysegs = PlotsBase.Segments(), PlotsBase.Segments()
     texts = String[]
     glabels = sort(collect(unique(x)))
@@ -32,12 +34,20 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
     isnothing(bw) && (bw = 0.8)
     @assert whisker_width ≡ :match || whisker_width ≡ :half || whisker_width ≥ 0 "whisker_width must be :match, :half, or a positive number"
     ww = whisker_width ≡ :match ? bw : whisker_width ≡ :half ? bw / 2 : whisker_width
+    if whisker_range isa Tuple
+        length(whisker_range) == 2 && 0 ≤ first(whisker_range) ≤ last(whisker_range) ≤ 1 ||
+            throw(ArgumentError("whisker_range as a tuple takes two quantiles between 0 and 1, as (0.05, 0.95)"))
+    end
+    wts = plotattributes[:weights]
     for (i, glabel) in enumerate(sort(glabels; by = sort_labels_by))
         # filter y
-        values = y[filter(i -> PlotsBase.Commons._getvalue(x, i) == glabel, 1:length(y))]
+        inds = filter(i -> PlotsBase.Commons._getvalue(x, i) == glabel && isfinite(y[i]), 1:length(y))
+        values = y[inds]
+        isempty(values) && continue
+        sample_quantile(p) = wts ≡ nothing ? quantile(values, p) : quantile(values, weights(wts[inds]), p)
 
         # compute quantiles
-        q1, q2, q3, q4, q5 = quantile(values, range(0, stop = 1, length = 5))
+        q1, q2, q3, q4, q5 = sample_quantile(range(0, stop = 1, length = 5))
 
         # notch
         n = notch_width(q2, q4, length(values))
@@ -59,7 +69,15 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
         L, R = center - 0.5 * hw, center + 0.5 * hw
 
         # outliers
-        if Float64(whisker_range) != 0.0  # if the range is 0.0, the whiskers will extend to the data
+        if whisker_range isa Tuple
+            lo, hi = sample_quantile(collect(whisker_range))
+            q1, q5 = min(lo, q2), max(hi, q4) # whiskers cannot be inside the box
+            if outliers
+                outside = filter(v -> v < q1 || v > q5, values)
+                append!(outliers_y, outside)
+                append!(outliers_x, fill(center, length(outside)))
+            end
+        elseif Float64(whisker_range) != 0.0  # if the range is 0.0, the whiskers will extend to the data
             limit = whisker_range * (q4 - q2)
             inside = Float64[]
             for value in values
@@ -166,7 +184,6 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
         if plotattributes[:linecolor] == plotattributes[:fillcolor]
             plotattributes[:linecolor] = plotattributes[:markerstrokecolor]
         end
-        primary := true
         seriestype := :shape
         x := xsegs.pts
         y := ysegs.pts
@@ -212,10 +229,13 @@ Make a box and whisker plot.
 
 # Keyword arguments
 - `notch`: Bool. Notch the box plot? (false)
-- `whisker_range`: Real. Whiskers extend `whisker_range`*IQR below the first quartile
-           and above the third quartile. Values outside this range are shown as outliers (1.5)
+- `whisker_range`: Real or Tuple. Whiskers extend `whisker_range`*IQR below the first quartile
+           and above the third quartile. A tuple of two quantiles, as `(0.05, 0.95)`, ends the whiskers at those
+           quantiles, or at the box if they lie inside it. Values outside the whiskers are shown as outliers (1.5)
 - `outliers`: Bool. Show outliers? (true)
 - `whisker_width`: Real or Symbol. Length of whiskers; the options are `:match` to match the box width, `:half`, or a number to indicate the total length. (:half)
+- `weights`: weights of the observations, for the quartiles and the median, which are StatsBase's weighted `quantile`s,
+  where the weight of the smallest value does not count. (nothing)
 
 # Example
 ```julia-repl
@@ -228,6 +248,25 @@ julia> boxplot(repeat([1,2,3],outer=100),randn(300))
 # ------------------------------------------------------------------------------
 # Grouped Boxplot
 
+"""
+    groupedboxplot(x, y; kw...)
+    groupedboxplot!(x, y; kw...)
+    groupedboxplot(y; kw...)
+
+Draw `boxplot`s for several groups side by side at each position of `x`. The groups are given by `group`, and `x` and `y` are given as for `groupedbar`.
+
+# Keyword arguments
+- `spacing = 0.1`: fraction of each group's slot left empty between boxes, between 0 and 1.
+- `bar_width`: total width of the groups at one position; defaults to 0.8 times the spacing of `x` (0.8 for non-numeric `x`).
+- other keywords are passed on to `boxplot`.
+
+# Example
+```julia
+using StatsPlots
+n = 60
+groupedboxplot(repeat(["a", "b", "c"], outer = n), randn(3n), group = repeat(1:2, inner = 3, outer = n ÷ 2))
+```
+"""
 @userplot GroupedBoxplot
 
 recipetype(::Val{:groupedboxplot}, args...) = GroupedBoxplot(args)

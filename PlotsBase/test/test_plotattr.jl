@@ -129,8 +129,8 @@
             C._lettered_all_axis_attrs,
             C._all_magic_attrs,
         )
-        # the series' own subplot and its processed group are state rather than input
-        attrs = setdiff(attrs, (:subplot, :group))
+        # the series' own subplot and its processed group are state rather than input, as is `facet`, which splits
+        attrs = setdiff(attrs, (:subplot, :group, :facet))
         # these do not take a row of values, one per series or per subplot, yet
         rows = (:permute,)
         one(; kw...) = plot([1.0, 3.0, 2.0]; kw...)
@@ -148,4 +148,26 @@
     # a linked axis belongs to several subplots, so it answers for all of them
     pl = plot(rand(4, 2); layout = 2, link = :y, title = ["A" "B"])
     @test getattr(pl[1][:yaxis], :title) == ["A" "B"]
+end
+
+@testset "attribute examples" begin
+    gallery = PlotsBase._gallery_examples()
+    @test 1 ∈ gallery[:linewidth]  # `w = 3`
+    @test isempty(PlotsBase._used_attributes!(Set{Symbol}(), :(range(0, 1, scale = :log10))))
+    @test occursin("Gallery examples: \"Ribbons\"", PlotsBase._example_note(:ribbon))
+    @test occursin("Example: `plot(1:3, dpi = 300)`", PlotsBase._example_note(:dpi))
+
+    with(:gr) do
+        for (attribute, code) in PlotsBase._arg_examples
+            @test haskey(PlotsBase._arg_desc, attribute)
+            ex = Meta.parseall(code)
+            @test attribute ∈ PlotsBase._used_attributes!(Set{Symbol}(), ex)
+            scope = Module()
+            Core.eval(scope, :(using PlotsBase))
+            @test_logs min_level = Base.CoreLogging.Warn begin
+                Core.eval(scope, ex)
+                show(devnull, MIME"image/png"(), PlotsBase.current())
+            end
+        end
+    end
 end

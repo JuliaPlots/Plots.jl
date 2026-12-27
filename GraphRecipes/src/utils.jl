@@ -113,7 +113,7 @@ function nearest_intersection(xs, ys, xd, yd, vec_xy_d)
         t .= (A + eps() * I) \ [xs - xvec[1]; ys - yvec[1]]
         xy_d_edge .=
             [(1 - t[2]) * xvec[1] + t[2] * xvec[2], (1 - t[2]) * yvec[1] + t[2] * yvec[2]]
-        if 0 ≤ t[2] ≤ 1
+        if t[1] ≤ 0 && 0 ≤ t[2] ≤ 1
             tmp = abs2(xy_d_edge[1] - xs) + abs2(xy_d_edge[2] - ys)
             if tmp < nearest
                 ret .= xy_d_edge
@@ -136,43 +136,17 @@ function nearest_intersection(xs, ys, xd, yd, vec_xy_d::GeometryTypes.Circle)
     return xs, ys, xd, yd
 end
 
-function nearest_intersection(xs, ys, zs, xd, yd, zd, vec_xyz_d)
-    # TODO make 3d work.
-end
-
-"""
-Randomly pick a point to be the center control point of a bezier curve,
-which is both equidistant between the endpoints and normally distributed
-around the midpoint.
-"""
-function random_control_point(
-        xi,
-        xj,
-        yi,
-        yj,
-        curvature_scalar;
-        rng = rng_from_rng_or_seed(rng, nothing),
-    )
-    xmid = 0.5 * (xi + xj)
-    ymid = 0.5 * (yi + yj)
-
-    # get the angle of y relative to x
-    theta = atan((yj - yi) / (xj - xi)) + 0.5pi
-
-    # calc random shift relative to dist between x and y
-    dist = sqrt((xj - xi)^2 + (yj - yi)^2)
-    dist_from_mid = curvature_scalar * (rand(rng) - 0.5) * dist
-
-    # now we have polar coords, we can compute the position, adding to the midpoint
-    return (xmid + dist_from_mid * cos(theta), ymid + dist_from_mid * sin(theta))
-end
-
 function control_point(xi, xj, yi, yj, dist_from_mid)
     xmid = 0.5 * (xi + xj)
     ymid = 0.5 * (yi + yj)
 
     # get the angle of y relative to x
-    theta = atan((yj - yi) / (xj - xi)) + 0.5pi
+    # it must not depend on the order of the points, which `atan(±Inf)` of a vertical pair would
+    theta = if xi == xj
+        yi == yj ? 0.5pi : 0.0
+    else
+        atan((yj - yi) / (xj - xi)) + 0.5pi
+    end
 
     # dist = sqrt((xj-xi)^2 + (yj-yi)^2)
     # dist_from_mid = curvature_scalar * 0.5dist
@@ -181,15 +155,40 @@ function control_point(xi, xj, yi, yj, dist_from_mid)
     return (xmid + dist_from_mid * cos(theta), ymid + dist_from_mid * sin(theta))
 end
 
+# rough width of a glyph, in widths of a digit
+glyph_width(c) =
+    textwidth(c) == 2 ? 1.8 :
+    c in "fijlrtI.,:;'|! " ? 0.5 : c in "mwMW@%" ? 1.5 : isuppercase(c) ? 1.2 : 1.0
+
+# never less than the number of characters, so that narrow text keeps its box
+label_length(line) = max(length(line), sum(glyph_width, line; init = 0.0))
+
 function annotation_extent(p, annotation; width_scalar = 0.06, height_scalar = 0.096)
     str = string(annotation[3])
     position = annotation[1:2]
-    plot_size = get(p, :size, (600, 400))
+    # an `:auto` side is only fitted when the plot is drawn, after the recipe
+    given = get(p, :size, (600, 400))
+    width, height = map((s, d) -> s isa Real ? s : d, given ≡ :auto ? (600, 400) : given, (600, 400))
+    # the text keeps its pixel size, so wider limits need a larger box. 1.4 is the span at the default `axis_buffer`
+    xscale, yscale = map((:xlims, :ylims)) do key
+        lims = get(p, key, :auto)
+        lims isa Union{Tuple, AbstractVector} && all(x -> x isa Real && isfinite(x), lims) ?
+            max(abs(lims[2] - lims[1]) / 1.4, 1.0) : 1.0
+    end
+    # with equal axes the shorter side sets the length of a data unit on both of them
+    if get(p, :aspect_ratio, 1) in (1, :equal)
+        width, height = min(width, 1.5height), min(height, width)
+        xscale = yscale = max(xscale * height / width, yscale, 1.0)
+    end
     fontsize = annotation[4]
-    xextent_length = width_scalar * (600 / plot_size[1]) * fontsize * length(str)^0.8
-    xextent = [position[1] - xextent_length, position[1] + xextent_length]
-    yextent_length = height_scalar * (400 / plot_size[2]) * fontsize
+    lines = split(str, '\n')
+    yextent_length = yscale * height_scalar * (400 / height) * fontsize * length(lines)
     yextent = [position[2] - yextent_length, position[2] + yextent_length]
+    xextent_length =
+        xscale * width_scalar * (600 / width) * fontsize * max(maximum(label_length, lines), 1)^0.8
+    # round nodes are sized by the width alone, which has to clear the corners of the lines
+    length(lines) > 1 && (xextent_length = max(xextent_length, 1.3yextent_length))
+    xextent = [position[1] - xextent_length, position[1] + xextent_length]
 
     return [xextent, yextent]
 end
@@ -212,6 +211,8 @@ theta will have maximum distance from the points [x[i],y[i]]
 """
 function unoccupied_angle(x1, y1, x, y)
     @assert length(x) == length(y)
+
+    isempty(x) && return float(pi) / 2
 
     if length(x) == 1
         return atan(y[1] - y1, x[1] - x1) + pi
@@ -254,9 +255,16 @@ function process_edge_attribute(attr, source, destiny, weights)
             attr(si, di, wi) for
                 (i, (si, di, wi)) in enumerate(zip(source, destiny, weights))
         ][:] |> permutedims
-    elseif attr isa Dict
+    elseif attr isa AbstractDict
         attr = [attr[(si, di)] for (si, di) in zip(source, destiny)][:] |> permutedims
-    elseif all(size(attr) .!= 1)
+    elseif attr isa AbstractVector
+        length(attr) in (1, length(source)) || throw(
+            ArgumentError(
+                "a vector of edge attributes needs one value per edge, got $(length(attr)) values for $(length(source)) edges",
+            ),
+        )
+        attr = permutedims(attr)
+    elseif attr isa AbstractMatrix && all(size(attr) .!= 1)
         attr = [attr[si, di] for (si, di) in zip(source, destiny)][:] |> permutedims
     end
     return attr
@@ -265,13 +273,6 @@ end
 function PlotsBase.Shapes.partialcircle(start_θ, end_θ, circle_center::Array{T, 1}, n = 20, r = 1) where {T}
     return Tuple{Float64, Float64}[
         (r * cos(u) + circle_center[1], r * sin(u) + circle_center[2]) for
-            u in range(start_θ, stop = end_θ, length = n)
-    ]
-end
-
-function partialellipse(start_θ, end_θ, n = 20, major_axis = 2, minor_axis = 1)
-    return Tuple{Float64, Float64}[
-        (major_axis * cos(u), minor_axis * sin(u)) for
             u in range(start_θ, stop = end_θ, length = n)
     ]
 end
@@ -354,10 +355,6 @@ remove_aliases!(sym, plotattributes, graph_aliases) =
         delete!(plotattributes, alias)
     end
 end
-
-# From Plots/src/utils.jl
-isnothing(x::Nothing) = true
-isnothing(x) = false
 
 # From Plots/src/Plots.jl
 ignorenan_extrema(x) = Base.extrema(x)

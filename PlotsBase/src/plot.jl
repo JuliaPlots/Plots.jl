@@ -59,6 +59,8 @@ function Base.show(io::IO, plt::Plot)
     return
 end
 
+getplot(plt::Plot) = plt
+
 # ---------------------------------------------------------
 
 """
@@ -122,14 +124,37 @@ function plot!(
     plotattributes = KW(kw)
     PlotsBase.Commons.preprocess_attributes!(plotattributes)
 
+    Fonts._split_fontsize!(plotattributes)
+
     # build our plot vector from the args
     plts = Plot[plt1]
     plt2 isa PlaceHolder || push!(plts, plt2)
     foreach(p -> p isa PlaceHolder || push!(plts, p), plts_tail)
     n = length(plts)
 
+    # no recipe runs on the series of a plot again, so a type which needs one would not be drawn
+    for st in vcat(get(plotattributes, :seriestype, :auto))
+        st in (:auto, nothing) || seriestype_supported(st) ≡ :native || throw(
+            ArgumentError("the series of a plot cannot be made :$st, combine plots with `plot` without it"),
+        )
+    end
+
+    # a second plot given with `inset` goes into the first one, rather than beside it
+    if n == 2 && (inset = pop!(plotattributes, :inset_subplots, nothing)) ≢ nothing
+        return _inset_plot!(plt1, deepcopy(plts[2]), inset, plotattributes)
+    end
+
+    haskey(plotattributes, :subplot) && throw(
+        ArgumentError(
+            "`subplot` cannot be given with plots as arguments, a plot goes into another one as in `plot!(pl, pl2; inset_subplots = (1, bbox(0.5, 0.5, 0.4, 0.2)))`",
+        ),
+    )
+
     # compute the layout
     layout = layout_attrs(plotattributes, n)[1]
+    grid_size = haskey(plotattributes, :size) ? nothing : grid_plots_size(layout, plts)
+    # a copy of one plot keeps its `:auto` sides, unless given a size
+    auto = n == 1 && !haskey(plotattributes, :size) ? get(only(plts).attr, :auto_size, nothing) : nothing
     num_sp = sum(length(p.subplots) for p in plts)
 
     # create a new plot object, with subplot list/map made of existing subplots.
@@ -145,8 +170,28 @@ function plot!(
         plt.attr = merge(p.attr, plt.attr)  # plt.attr preempts p.attr (for `twinx`)
         plt.n += p.n
     end
-    plt[:size] = last(sort(getindex.(plts, :size), by = x -> x[1] * x[2]))
+    delete!(plt.attr.explicit, :size)
+    delete!(plt.attr.explicit, :auto_size)
+    # the plots keep their own title and labels, in the subplots they bring along
+    for name in (:plot_title, :plot_xlabel, :plot_ylabel), k in (name, Symbol(name, :index))
+        delete!(plt.attr.explicit, k)
+    end
+    # an `:auto` plot counts as one without a size, and `default(size = :auto)` makes the combined plot auto too
+    plt.attr.defaults[:size] = if is_auto_size(_plot_defaults[:size])
+        _plot_defaults[:size]
+    else
+        sizes = [get(p.attr, :auto_size, nothing) ≡ nothing ? p[:size] : _default_size() for p in plts]
+        last(sort(sizes, by = x -> x[1] * x[2]))
+    end
     _update_plot_attrs(plt, plotattributes)
+    if grid_size ≢ nothing
+        plt[:size] = grid_size
+        delete!(plt.attr.explicit, :auto_size)
+    end
+    if auto ≢ nothing
+        plt.attr[:auto_size] = auto
+        plt[:size] = _provisional_size(auto)
+    end
 
     # pass new plot to the backend
     plt.o = _create_backend_figure(plt)
@@ -167,7 +212,7 @@ function plot!(
     for (idx, sp) in enumerate(plt.subplots)
         _initialize_subplot(plt, sp)
         serieslist = series_list(sp)
-        append!(plt.inset_subplots, sp.plt.inset_subplots)
+        union!(plt.inset_subplots, sp.plt.inset_subplots)  # the subplots of one plot bring the same insets
         sp.plt = plt
         sp.attr[:subplot_index] = idx
         for series in serieslist
@@ -178,20 +223,65 @@ function plot!(
             cmdidx += 1
         end
     end
-    ttl_idx = _add_plot_title!(plt)
+    _add_plot_texts!(plt)
 
     # first apply any args for the subplots
     for (idx, sp) in enumerate(plt.subplots)
         Plots._update_subplot_attrs(
             plt,
             sp,
-            idx == ttl_idx ? KW() : plotattributes,
+            is_plot_text(sp) ? KW() : plotattributes,
             idx,
             false,
         )
+        if haskey(plotattributes, :color_palette) && !is_plot_text(sp)
+            foreach(series -> _recolor_series!(series, sp), series_list(sp))
+        end
     end
 
     # finish up
+    current(plt)
+    _do_plot_show(plt, get(plotattributes, :show, default(:show)))
+    return plt
+end
+
+# move the subplot of `src`, with its series and twins, into `plt` as an inset
+function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW)
+    sps = filter(sp -> !(sp in src.inset_subplots || is_plot_text(sp)), src.subplots)
+    length(sps) == 1 ||
+        throw(ArgumentError("only a plot with one subplot can be an inset, got $(length(sps))"))
+    sp = only(sps)
+    inset isa AbstractVector && throw(ArgumentError("a plot takes one inset, got $inset"))
+    # an empty inset, whose place the subplot of `src` takes
+    _plot_setup(plt, KW(:inset_subplots => inset), KW[])
+    empty_sp = last(plt.subplots)
+    sp.parent, sp.attr[:relative_bbox] = empty_sp.parent, empty_sp[:relative_bbox]
+    pop!(plt.subplots)
+    pop!(plt.inset_subplots)
+    moved = [sp; filter(s -> s.parent ≡ sp, src.inset_subplots)]
+    for s in moved
+        s.plt = plt
+        push!(plt.subplots, s)
+        s.attr[:subplot_index] = length(plt.subplots)
+        push!(plt.inset_subplots, s)  # `sp` first, its twins are placed within it
+    end
+
+    series_attrs = KW()
+    for (k, v) in plotattributes
+        Commons.is_series_attrs(k) && (series_attrs[k] = pop!(plotattributes, k))
+    end
+    delete!(series_attrs, :subplot)
+    _update_plot_attrs(plt, plotattributes)
+    _add_plot_texts!(plt)
+    Plots._update_subplot_attrs(plt, sp, plotattributes, sp[:subplot_index], false)
+    for (i, series) in enumerate(filter(s -> s[:subplot] in moved, src.series_list))
+        merge!(series.plotattributes, series_attrs)
+        _slice_series_attrs!(series.plotattributes, plt, series[:subplot], i)
+        series[:series_plotindex] = (plt.n += 1)
+        push!(plt.series_list, series)
+        _series_added(plt, series)
+    end
+
     current(plt)
     _do_plot_show(plt, get(plotattributes, :show, default(:show)))
     return plt
@@ -228,34 +318,51 @@ end
 function _plot!(plt::Plot, plotattributes, args)
     @nospecialize
     RecipesPipeline.recipe_pipeline!(plt, plotattributes, args)
+    isempty(args) && _update_series!(plt, plotattributes)
     current(plt)
+    _label_df_axes!(plt, args)
     _do_plot_show(plt, plt[:show])
     return plt
+end
+
+# names the axes of a plot from `@df`, leaving the labels it already has
+function _label_df_axes!(plt::Plot, args)
+    axisnames, columns, kwargs = DF.AXIS_NAMES[]
+    isempty(axisnames) && return nothing
+    # only the plot of the columns themselves, not others which `f` makes, as a `histogram` of one of them
+    args isa Tuple{Any} && hasproperty(args[1], :args) && (args = args[1].args)  # a `@userplot`
+    args === columns || return nothing
+    subplots = filter(!is_plot_text, plt.subplots)
+    length(subplots) == 1 || return nothing
+    sp = only(subplots)
+    sp[:framestyle] in (:none, false) && return nothing  # as `pie`
+    # `cols` of several columns, after which the first need not be `x`, as in `andrewsplot`
+    any(name -> name isa AbstractArray, axisnames) && return nothing
+    perm = isempty(sp.series_list) ? :none : first(sp.series_list)[:permute]
+    given = [get(Commons._keyAliases, k, k) for k in keys(kwargs)]
+    for (letter, name) in zip((:x, :y, :z), axisnames)
+        any(in(given), (:guide, get_attr_symbol(letter, :guide))) && continue  # `xlabel = ""`
+        axis = sp[get_attr_symbol(_permuted(letter, perm), :axis)]
+        axis[:guide] == "" && (axis[:guide] = string(name))
+    end
+    return nothing
 end
 
 # we're getting ready to display/output.  prep for layout calcs, then update
 # the plot object after
 function prepare_output(plt::Plot)
-    _before_layout_calcs(plt)
-
-    _wh = plt.attr[:size]
-    if length(_wh) != 2
-        throw(ArgumentError("plot size must have length = 2, got size = $_wh"))
-    end
-    w, h = _wh
-
-    plt.layout.bbox = BoundingBox(0mm, 0mm, w * px, h * px)
-
-    # One pass down and back up the tree to compute the minimum padding
-    # of the children on the perimeter.  This is an backend callback.
-    _update_min_padding!(plt.layout)
-
-    # specific to :plot_title see _add_plot_title!
-    force_minpad = get(plt, :force_minpad, ())
-    isempty(force_minpad) || for i in eachindex(plt.layout.grid)
-        plt.layout.grid[i].minpad = Tuple(
-            i ≡ nothing ? j : i for (i, j) in zip(force_minpad, plt.layout.grid[i].minpad)
-        )
+    auto = get(plt.attr, :auto_size, nothing)
+    # start from the same size each time, not from the one of the last output
+    auto ≡ nothing || (plt[:size] = _provisional_size(auto))
+    _layout_padding!(plt)
+    if auto ≢ nothing
+        # the padding depends a little on the size, so fit once more
+        for _ in 1:2
+            fitted = _fit_size(plt, auto)
+            fitted == plt[:size] && break
+            plt[:size] = fitted
+            _layout_padding!(plt)
+        end
     end
 
     # now another pass down, to update the bounding boxes
@@ -266,6 +373,136 @@ function prepare_output(plt::Plot)
 
     # the backend callback, to reposition subplots, etc
     return _update_plot_object(plt)
+end
+
+function _layout_padding!(plt::Plot)
+    _before_layout_calcs(plt)
+
+    _wh = plt.attr[:size]
+    if length(_wh) != 2
+        throw(ArgumentError("plot size must have length = 2, got size = $_wh"))
+    end
+    w, h = _wh
+
+    above = _plot_title_margin(plt)
+    plt.layout.bbox = BoundingBox(0mm, above, w * px, h * px - above)
+
+    # One pass down and back up the tree to compute the minimum padding
+    # of the children on the perimeter.  This is an backend callback.
+    _update_min_padding!(plt.layout)
+
+    return _force_text_minpad!(plt.layout)
+end
+
+is_auto_size(s) = s ≡ :auto || (s isa Tuple && :auto in s)
+
+# the size the `:auto` sides start from, also under `default(size = :auto)`
+function _default_size()
+    d = _plot_defaults[:size]
+    is_auto_size(d) && return (600, 400)
+    return map(s -> s isa Number ? s : round(Int, Commons.to_pixels(s)), d)
+end
+
+# the `:auto` sides of a size at their default
+_provisional_size(auto) = map((s, d) -> s ≡ :auto ? d : s, auto, _default_size())
+
+# the smallest plot area `size = :auto` gives a subplot
+const _min_plotarea = (40mm, 30mm)
+# the largest side `size = :auto` picks, three times it (`dpi = 300`) is still within what cairo can draw
+const _max_auto_side = 10_000
+
+has_aspect(sp::Subplot) = get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp) && !ispolar(sp)
+
+# width over height of the box an aspect ratio gives the limits
+function _box_ratio(sp)
+    ratio = (r = get_aspect_ratio(sp)) isa Number ? r : 1
+    dx, dy = map((:x, :y)) do letter
+        axis = sp[get_attr_symbol(letter, :axis)]
+        lims = axis_limits(sp, letter, limits_modifiers(axis), false)
+        lo, hi = map(_aspect_scale(sp.plt.backend, axis), lims)
+        hi - lo
+    end
+    return dx / dy / ratio
+end
+
+# GR draws the box of an aspect ratio from the limits, on a log axis too, `PythonPlot` from their logarithms
+_aspect_scale(::AbstractBackend, axis) = identity
+
+# the room a backend takes from the plot area for what is beside it, in a figure whose longer side is `side`
+_side_room(::Subplot, side) = (0mm, 0mm)
+
+# the plot area a layout needs, `avail` being what it would get at the given and default sizes
+function _needed_plotarea(sp::Subplot, perim, avail, free, side)
+    is_plot_text(sp) && return (0mm, 0mm)
+    room = _side_room(sp, side)
+    has_aspect(sp) || return map(+, _min_plotarea, room)
+    b = _box_ratio(sp)
+    isfinite(b) && b > 0 || return map(+, _min_plotarea, room)
+    avail = map((a, r, m) -> max(a - r, m), avail, room, _min_plotarea)
+    w = !free[1] ? avail[1] : !free[2] ? b * avail[2] : min(avail[1], b * avail[2])
+    return map(+, (w, w / b), room)
+end
+_needed_plotarea(::AbstractLayout, perim, avail, free, side) = (0mm, 0mm)
+
+function _needed_plotarea(layout::GridLayout, perim, avail, free, side)
+    size_needed = _needed_size(layout, perim, map(+, avail, _perim_total(perim)), free, side)
+    return map(-, size_needed, _perim_total(perim))
+end
+
+_perim_total(p) = (p[1] + p[3], p[2] + p[4])
+
+# mirrors how `update_child_bboxes!` splits a layout of size `total`
+function _needed_size(layout::GridLayout, perim, total, free, side)
+    pad_left, pad_top, pad_right, pad_bottom = _grid_paddings(layout, perim)
+    pads = (sum(pad_left) + sum(pad_right), sum(pad_top) + sum(pad_bottom))
+    avail = map((t, p, m) -> max(t - p, m), total, pads, _min_plotarea)
+    widths = map(l -> l.value, recompute_lengths(layout.widths))
+    # the heights of a plot title strip are those of the last output, derive them again
+    title = _title_subplot(layout)
+    strip = title ≡ nothing ? 0mm : _plot_title_height(title)
+    share = title ≡ nothing ? 0.0 : _plot_title_share(title, strip, avail[2])
+    heights = title ≡ nothing ? map(l -> l.value, recompute_lengths(layout.heights)) : [share, 1 - share]
+    area_w, area_h = 0mm, 0mm
+    for r in axes(layout.grid, 1), c in axes(layout.grid, 2)
+        shares = (widths[c], heights[r])
+        child_perim = (pad_left[c], pad_top[r], pad_right[c], pad_bottom[r])
+        w, h = _needed_plotarea(layout.grid[r, c], child_perim, map(*, avail, shares), free, side)
+        area_w, area_h = max(area_w, w / shares[1]), max(area_h, h / shares[2])
+    end
+    if title ≢ nothing
+        content = area_h * (1 - share)
+        area_h = max(content / (1 - title.plt[:plot_titlevspan]), min(content + strip, 2content))
+    end
+    return (area_w + pads[1], area_h + pads[2])
+end
+
+function _fit_size(plt::Plot, auto)
+    free = map(s -> s ≡ :auto, auto)
+    given = _provisional_size(auto)
+    above = _plot_title_margin(plt)
+    total = (given[1] * px, given[2] * px - above)
+    # a figure of boxes with a fixed shape shrinks to them, others only grow
+    shrink = all(has_aspect, leaf_subplots(plt.layout))
+    function fit(side)
+        needed = _needed_size(plt.layout, (0mm, 0mm, 0mm, 0mm), total, free, side * px)
+        return map(free, given, (needed[1], needed[2] + above)) do isfree, g, n
+            isfree || return Float64(g)
+            fitted = min(n / px, _max_auto_side)
+            return shrink ? fitted : max(g, fitted)
+        end
+    end
+    # the room beside a plot area can grow with the figure, solve for the longer side by Newton's method
+    side = Float64(maximum(given))
+    for _ in 1:10
+        longer = maximum(fit(side))
+        abs(longer - side) < 1 && break
+        slope = maximum(fit(side + 1)) - longer
+        # no size is enough when the room grows as fast as the figure, as with ten GR colorbars in a row
+        next = slope < 1 ? side + (longer - side) / (1 - slope) : Inf
+        next ≤ _max_auto_side || break
+        side = next
+    end
+    return map(s -> ceil(Int, s - 1.0e-6), fit(side))
 end
 
 """
@@ -312,7 +549,7 @@ function tick_padding(sp::Subplot, axis::Axis)
         0mm
     else
         vals, labs = ticks
-        isempty(labs) && return 0mm
+        all(isempty, labs) && return 0mm
         # ptsz = axis[:tick_font].pointsize * pt
         longest_label = maximum(length(lab) for lab in labs)
 
@@ -329,7 +566,7 @@ function tick_padding(sp::Subplot, axis::Axis)
         =#
 
         # get the height of the rotated label
-        text_size(longest_label, axis[:tick_font_size], rot)[2]
+        text_size(longest_label, axis[:tick_font_size] * get_category_scaling(sp, :fonts), rot)[2]
     end
 end
 

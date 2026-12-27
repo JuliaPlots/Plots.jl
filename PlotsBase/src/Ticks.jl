@@ -3,21 +3,71 @@ module Ticks
 export _has_ticks, _transform_ticks, get_minor_ticks, optimize_int_ticks
 export no_minor_intervals, num_minor_intervals, ticks_type
 
+using Base.CoreLogging: NullLogger, with_logger
 using PlotUtils: optimize_ticks
 using ..Commons
 using ..Dates
 
 const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
 
-# `(ticks, viewmin, viewmax)`: `n` ticks only fit the wider span `viewmin, viewmax`, which
-# `axis_limits` expands the limits to, else the outermost ticks are clipped
-optimize_int_ticks(smin, smax, n::Int; scale = :identity) =
-    optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+# `(ticks, viewmin, viewmax)`: round ticks within `smin, smax` if `n` of them fit there. Else, with `widen`, they only fit
+# the wider span `viewmin, viewmax`, which `axis_limits` expands the limits to, and without it fewer are kept within
+function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
+    if n > 1
+        # `k_min = n` would warn when there are no `n` such ticks, so the weight puts their number before anything else
+        ticks, = optimize_ticks(smin, smax; k_min = 2, k_max = max(n, 3), k_ideal = n, granularity_weight = 1.0e6, scale)
+        hit = length(ticks) == n && (scale ∉ _log_scales || all(isinteger, ticks))
+        # `k_max = 3` gives three for `n = 2` when there are no two
+        (hit || !widen) && return length(ticks) > n ? ticks[[1, end]] : ticks, smin, smax
+        return optimize_ticks(smin, smax; k_min = n, k_max = n, k_ideal = n, strict_span = false, scale)
+    end
+    ticks, = optimize_ticks(smin, smax; scale)
+    return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
+end
 
-ticks_type(ticks::AVec{<:Real}) = :ticks
-ticks_type(ticks::AVec{<:AbstractString}) = :labels
-ticks_type(ticks::Tuple{<:Union{AVec, Tuple}, <:Union{AVec, Tuple}}) = :ticks_and_labels
-ticks_type(ticks) = :invalid
+# splits `ticks = (steady = true, ...)` into the ticks without `steady`, `:auto` if nothing else is given, and its value
+function split_steady(ticks::NamedTuple)
+    steady = get(ticks, :steady, false)
+    steady isa Bool || throw(ArgumentError("`ticks = $ticks`: give `steady` as `true` or `false`"))
+    counts = Base.structdiff(ticks, NamedTuple{(:steady,)})
+    return isempty(counts) && !isempty(ticks) ? :auto : counts, steady
+end
+
+# the `(min, ideal, max)` numbers of ticks of `ticks = (min = ..., max = ..., ideal = ...)` or `ticks = (exact = ...,)`
+function tick_counts(ticks::NamedTuple, scale)
+    fail(why) = throw(ArgumentError("`ticks = $ticks`: $why"))
+    !isempty(ticks) && keys(ticks) ⊆ (:min, :max, :ideal, :exact) && all(v -> v isa Integer && v ≥ 0, ticks) ||
+        fail("give `min`, `max`, `ideal` or `exact` as nonnegative integers")
+    if haskey(ticks, :exact)
+        length(ticks) == 1 || fail("`exact` cannot be combined with `min`, `max` or `ideal`")
+        n = Int(ticks.exact)
+        return n, n, n
+    end
+    lo, ideal, hi = map(k -> haskey(ticks, k) ? Int(ticks[k]) : nothing, (:min, :ideal, :max))
+    issorted(filter(!isnothing, [lo, ideal, hi])) || fail("`min ≤ ideal ≤ max` is required")
+    lo = something(lo, min(scale ∈ _log_scales ? 2 : 4, cld(something(hi, 8), 2), something(ideal, 8)))
+    hi = something(hi, max(8, 2lo, something(ideal, 0) + 3))
+    return lo, something(ideal, clamp(5, lo, hi)), hi
+end
+
+# round ticks within `smin, smax` if a number of them in `lo:hi` fits, else `ideal` evenly spaced ones
+function optimize_counted_ticks(smin, smax, lo, ideal, hi; scale = :identity, steady_step = false)
+    # a log axis with a limit at 0 has no span to place ticks in
+    isfinite(smin) && isfinite(smax) || return ideal == 0 ? Float64[] : [smin, smax]
+    ideal < 2 && return first(optimize_int_ticks(smin, smax, ideal; scale))
+    lo = max(lo, 2)
+    # without such ticks, `optimize_ticks` warns and returns others
+    ticks, = with_logger(NullLogger()) do
+        optimize_ticks(smin, smax; k_min = lo, k_max = hi, k_ideal = ideal, scale, steady_step)
+    end
+    fits = lo ≤ length(ticks) ≤ hi && all(t -> smin ≤ t ≤ smax, ticks)
+    return fits ? ticks : collect(range(smin, smax, ideal))
+end
+
+ticks_type(ticks::AVec{<:Real}) = :ticks  # COV_EXCL_LINE
+ticks_type(ticks::AVec{<:AbstractString}) = :labels  # COV_EXCL_LINE
+ticks_type(ticks::Tuple{<:Union{AVec, Tuple}, <:Union{AVec, Tuple}}) = :ticks_and_labels  # COV_EXCL_LINE
+ticks_type(ticks) = :invalid  # COV_EXCL_LINE
 
 # get_ticks from axis symbol :x, :y, or :z
 
@@ -33,25 +83,42 @@ _has_ticks(v::AVec) = !isempty(v)
 _has_ticks(t::Tuple{AVec, AVec}) = !isempty(t[1])
 _has_ticks(s::Symbol) = s ≢ :none
 _has_ticks(b::Bool) = b
-_has_ticks(::Nothing) = false
-_has_ticks(::Any) = true
+_has_ticks(t::NamedTuple) = !any(k -> get(t, k, 1) == 0, (:max, :ideal, :exact))
+_has_ticks(::Nothing) = false  # COV_EXCL_LINE
+_has_ticks(::Any) = true  # COV_EXCL_LINE
 
 _transform_ticks(ticks, axis) = ticks
 _transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Dates.TimeType} =
     Dates.value.(ticks)
-_transform_ticks(ticks::NTuple{2, Any}, axis) = (_transform_ticks(ticks[1], axis), ticks[2])
+function _transform_ticks(ticks::NTuple{2, Any}, axis)
+    t = _transform_ticks(ticks[1], axis)
+    return (t isa Tuple ? first(t) : t, ticks[2])
+end
 
-function num_minor_intervals(axis)
+function num_minor_intervals(axis, step = nothing)
     n_ticks = axis[:minorticks]
     return if !(n_ticks isa Bool) && n_ticks isa Integer && n_ticks ≥ 0
         n_ticks + 1  # `n` minor ticks cut a major interval into `n + 1` pieces
     else   # `:auto` or `true`
         if (base = get(_log_scale_bases, axis[:scale], nothing)) == 10
             Int(base - 1)
+        elseif axis[:scale] ≡ :identity && step isa Real
+            _nice_minor_intervals(step)
         else
             DEFAULT_MINOR_TICKS[] + 1
         end
     end::Int
+end
+
+# the count closest to the default which cuts `step` into minor steps of 1 or 5 times a power of 10
+function _nice_minor_intervals(step)
+    n = DEFAULT_MINOR_TICKS[] + 1
+    (isfinite(step) && step > 0) || return n
+    nice = filter(2:10) do k
+        m = step / k
+        any(≈(m / exp10(floor(log10(m)))), (1, 5, 10))
+    end
+    return isempty(nice) ? n : argmin(k -> abs(k - n), nice)
 end
 
 no_minor_intervals(axis) =
@@ -92,10 +159,11 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
         lo = ticks[i - 1]
         hi = ticks[i]
         (isfinite(lo) && isfinite(hi) && hi > lo) || continue
-        if log_scaled
+        decades = log_scaled ? round(Int, log(base, hi / lo)) : 0
+        if decades > 0
             # a pair can span several decades, not all pairs the same, so the count has
             # to be taken per pair rather than once for the whole axis
-            for e in 1:round(Int, log(base, hi / lo))
+            for e in 1:decades
                 lo_ = lo * base^(e - 1)
                 hi_ = lo_ * base
                 step = (hi_ - lo_) / n_minor_intervals
@@ -105,7 +173,7 @@ function get_minor_ticks(sp, axis, ticks_and_labels)
                 append!(minorticks, collect((lo_ + step):step:(hi_ - step / 2)))
             end
         else
-            step = (hi - lo) / n_minor_intervals
+            step = (hi - lo) / num_minor_intervals(axis, hi - lo)
             append!(minorticks, collect((lo + step):step:(hi - step / 2)))
         end
     end

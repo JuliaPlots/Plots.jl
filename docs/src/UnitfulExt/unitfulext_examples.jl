@@ -128,12 +128,12 @@ plot(x, y, z)
 
 # For which colorbar limits (`clims`) can have units
 
-heatmap((1:5)u"μs", 1:4, rand(5, 4)u"m", clims = (0u"m", 2u"m"))
+heatmap((1:5)u"μs", 1:4, rand(4, 5)u"m", clims = (0u"m", 2u"m"))
 
 # To specify colorbar units and unit formatting, use `zunit`, `zunitformat`,
 # and `cbar_title`:
 
-heatmap((1:5)u"μs", 1:4, rand(5, 4)u"m", zunit = u"cm", zunitformat = :square, cbar_title = "dist")
+heatmap((1:5)u"μs", 1:4, rand(4, 5)u"m", zunit = u"cm", zunitformat = :square, cbar_title = "dist")
 
 # ## Scatter plots
 

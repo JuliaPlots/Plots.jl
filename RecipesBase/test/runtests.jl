@@ -1,9 +1,9 @@
-# Run tests with `import RecipesBase as RB` instead of `using RecipesBase`
-# or `import RecipesBase` to test that macros do not depend on the
-# namespace of the enclosing scope.
 import RecipesBase as RB
+using REPL
 using StableRNGs
 using Test
+
+println('='^20 * " RecipesBase " * '='^20)
 
 const KW = Dict{Symbol, Any}
 
@@ -11,13 +11,20 @@ include("test_api.jl")
 
 RB.is_key_supported(k::Symbol) = true
 
-for t in map(i -> Symbol(:T, i), 1:8)
+for t in map(i -> Symbol(:T, i), 1:10)
     @eval struct $t end
 end
 
 struct Dummy end
 
 RB.@recipe function plot(t::Dummy, args...) end
+
+@testset "error without a plotting package" begin
+    for f in (RB.plot, RB.plot!)
+        err = @test_throws MethodError f(Dummy())
+        @test occursin("using Plots", sprint(showerror, err.value))
+    end
+end
 
 @testset "coverage" begin
     @test !RB.group_as_matrix(nothing)
@@ -42,8 +49,15 @@ end
     grid(x, y) = (x, y)  # fake `grid` function for `Plots`
     @test RB.@layout([a b; c]) isa Matrix
     @test RB.@layout([a{0.3w}; b{0.2h}]) isa Matrix
+    @test first(RB.@layout([a{1w}; b])).width ≡ 1.0
     @test RB.@layout([a{0.3w} [grid(3, 3); b{0.2h}]]) isa Matrix
     @test RB.@layout([_ ° _; ° ° °; ° ° °]) isa Matrix
+    l = RB.@layout([a b])
+    @test RB.@layout($l) ≡ l
+    @test RB.@layout([$l])[1] ≡ l
+    @test RB.@layout([c; $l])[2] ≡ l
+    @test RB.@layout([c d; $l])[2] ≡ l
+    @test RB.@layout([c $l])[2] ≡ l
 end
 
 @testset "@recipe" begin
@@ -193,7 +207,47 @@ end
             1
         end
     end
+
+    @testset "typed keywords (#4434)" begin
+        struct T9 end
+        RB.@recipe function f(::T9, ::T = 1; n::Int = 2, v::Union{Nothing, T} = nothing, req::AbstractString) where {T}
+            [n, v, req]
+        end
+        args(kw...) = only(RB.apply_recipe(KW(kw...), T9())).args
+        @test args(:req => "a") == ([2, nothing, "a"],)
+        @test args(:req => "a", :n => 3, :v => 4) == ([3, 4, "a"],)
+        @test_throws TypeError args(:req => "a", :n => 3.0)
+        @test_throws TypeError args(:req => "a", :v => 4.0)
+        @test_throws TypeError args(:req => :a)
+        @test_throws UndefKeywordError(:req) args()
+    end
+
+    @testset "a body that ends by setting an attribute returns no arguments (#4426)" begin
+        RB.@recipe function plot(t::T9, n::Integer)
+            RB.@series begin
+                y := n
+            end
+            x := 1
+            ribbon --> 2n
+        end
+        data_list = RB.apply_recipe(KW(), T9(), 3)
+        @test [d.args for d in data_list] == [(), ()]
+        @test data_list[2].plotattributes[:ribbon] == 6
+    end
 end  # @testset "@recipe"
+
+struct T10 end
+
+@testset "a stored default of a recipe keyword" begin
+    RB.set_recipe_default!(d::KW, k::Symbol) = (k ≡ :stored10 && get!(d, k, 3); nothing)
+
+    RB.@recipe f(::T10; stored10::Int = 1, other10 = 2) = [stored10, other10]
+    RB.@recipe f(::T10, ::Int; stored10) = [stored10]
+
+    @test RB.apply_recipe(KW(), T10())[1].args == ([3, 2],)
+    @test RB.apply_recipe(KW(:stored10 => 4), T10())[1].args == ([4, 2],)
+    @test RB.apply_recipe(KW(), T10(), 1)[1].args == ([3],)
+end
 
 @testset "attribute reads" begin
     # `plotattributes` is only bound inside a recipe, so exercise the rewriter directly
@@ -219,6 +273,20 @@ end  # @testset "@recipe"
         @test plotattributes[:zrotation] == 5      # `$xrotation` was read, then written through
         @test plotattributes[:yrotation] ≡ :red    # `$mycolor` resolved to `markercolor`
         @test plotattributes[:markershape] ≡ :auto # `war <-- :markershape`
+
+        # a keyword named like an alias reads its attribute (#4427)
+        RB.@recipe function plot(t::T10; mycolor = :blue)
+            :yrotation --> mycolor
+            rand(StableRNG(1), 3)
+        end
+        for (kw, c) in (
+                (KW(:markercolor => :red), :red),
+                (KW(:mycolor => :green, :markercolor => :red), :green),
+                (KW(), :blue),
+            )
+            RB.apply_recipe(kw, T10())
+            @test kw[:yrotation] ≡ c
+        end
     end
 
     @testset "`\$` inside quoted code is left alone" begin
@@ -273,4 +341,54 @@ RB.@userplot MyPlot
     @test length(methods(myplot!)) == 2
     m = MyPlot(:my_arg)
     @test m.args ≡ :my_arg
+    @test_throws "uppercase letter" RB._userplot(:myplot)
+end
+
+module Completed
+    import RecipesBase as RB
+    import RecipesBase: plot, plot!
+    struct Orbit end
+    const orbit = Orbit()
+    RB.@recipe f(::Orbit, n::Int = 1) = [n]
+    RB.@recipe f(::Type{Orbit}, ::Orbit) = [1]
+    RB.@recipe f(::Type{Val{:orbit}}, x, y, z) = ()
+end
+
+@testset "REPL completion of recipes" begin
+    function completions(str)
+        ret = REPL.REPLCompletions.completions(str, ncodeunits(str), Completed)[1]
+        return map(REPL.REPLCompletions.completion_text, ret)
+    end
+    orbits(str) = filter(contains("Orbit"), completions(str))
+
+    for str in ("plot(", "plot(orbit, ", "plot(Orbit(), "), name in ("plot", "plot!")
+        sigs = orbits(replace(str, "plot" => name))
+        # one method for each number of arguments, and neither the type nor the series recipe
+        @test length(sigs) == 2
+        @test all(startswith("$name(::"), sigs)
+    end
+    @test only(orbits("plot(orbit, 2, ")) |> contains("n::Int")
+    @test isempty(orbits("plot(1.5, "))
+    @test isempty(orbits("sin("))
+    @test !any(contains("apply_recipe"), completions("plot("))
+    @test !any(contains("__RecipesBasePrecompileType"), completions("plot("))
+end
+
+struct Located end
+
+@testset "location of a recipe's method" begin
+    line = @__LINE__() + 1
+    RB.@recipe f(::Located) = error("here")
+    here = (basename(@__FILE__), line)
+
+    m = which(RB.apply_recipe, Tuple{KW, Located})
+    @test (basename(String(m.file)), m.line) == here
+
+    trace = try
+        RB.apply_recipe(KW(), Located())
+    catch
+        stacktrace(catch_backtrace())
+    end
+    frame = trace[findfirst(f -> f.func ≡ :apply_recipe, trace)]
+    @test (basename(String(frame.file)), frame.line) == here
 end

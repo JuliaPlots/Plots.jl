@@ -16,13 +16,9 @@ mutable struct Segments{T}
     pts::Vector{T}
 end
 
-# Segments() = Segments{Float64}(zeros(0))
-
 Segments() = Segments(Float64)
 Segments(::Type{T}) where {T} = Segments(T[])
 Segments(p::Int) = Segments(NTuple{p, Float64}[])
-
-# Segments() = Segments(zeros(0))
 
 to_nan(::Type{Float64}) = NaN
 to_nan(::Type{NTuple{2, Float64}}) = (NaN, NaN)
@@ -52,47 +48,23 @@ end
 float_extended_type(x::AbstractArray{T}) where {T} = Union{T, Float64}
 float_extended_type(x::AbstractArray{Real}) = Float64
 
-function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
-    pkg = plt.backend
-    globalIndex = plotattributes[:series_plotindex]
-    plotIndex = Commons._series_index(plotattributes, sp)
-
-    Commons.aliases_and_autopick(
-        plotattributes,
-        :linestyle,
-        Commons._styleAliases,
-        filter(s -> is_style_supported(pkg, s), Commons._all_styles),
-        plotIndex,
-    )
-    Commons.aliases_and_autopick(
-        plotattributes,
-        :markershape,
-        Commons._marker_aliases,
-        filter(m -> is_marker_supported(pkg, m), Commons._all_markers),
-        plotIndex,
-    )
-
-    # update alphas
-    for asym in (:linealpha, :markeralpha, :fillalpha)
-        if plotattributes[asym] ≡ nothing
-            plotattributes[asym] = plotattributes[:seriesalpha]
-        end
-    end
-    if plotattributes[:markerstrokealpha] ≡ nothing
-        plotattributes[:markerstrokealpha] = plotattributes[:markeralpha]
-    end
-
+function _resolve_series_colors!(plotattributes::AKW, sp::Subplot, plotIndex)
     # update series color
     scolor = plotattributes[:seriescolor]
     stype = plotattributes[:seriestype]
+    # the colors taken from the palette, which a palette given to combined plots replaces
+    from_palette = scolor ≡ :auto && !Commons.like_surface(stype) ? [:seriescolor] : Symbol[]
     plotattributes[:seriescolor] = scolor = get_series_color(scolor, sp, plotIndex, stype)
 
     # update other colors (`linecolor`, `markercolor`, `fillcolor`) <- for grep
     for s in (:line, :marker, :fill)
         csym, asym = Symbol(s, :color), Symbol(s, :alpha)
+        black_border = Commons.has_black_border_for_default(stype) && s ≡ :line
+        follows = plotattributes[csym] ≡ :match || plotattributes[csym] ≡ :auto && !black_border
+        follows && !isempty(from_palette) && push!(from_palette, csym)
         plotattributes[csym] = if plotattributes[csym] ≡ :auto
             get_series_color(
-                if Commons.has_black_border_for_default(stype) && s ≡ :line
+                if black_border
                     sp[:foreground_color_subplot]
                 else
                     scolor
@@ -109,6 +81,10 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     end
 
     # update markerstrokecolor
+    msc = plotattributes[:markerstrokecolor]
+    if msc ≡ :auto && :markercolor in from_palette || msc ≡ nothing && :seriescolor in from_palette
+        push!(from_palette, :markerstrokecolor)
+    end
     plotattributes[:markerstrokecolor] = if plotattributes[:markerstrokecolor] ≡ :match
         plot_color(sp[:foreground_color_subplot])
     elseif plotattributes[:markerstrokecolor] ≡ :auto
@@ -122,6 +98,11 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         )
     end
 
+    plotattributes[:auto_colors] = KW(k => plotattributes[k] for k in from_palette)
+    return nothing
+end
+
+function _ensure_series_gradients!(plotattributes::AKW)
     # if marker_z, fill_z or line_z are set, ensure we have a gradient
     if plotattributes[:marker_z] ≢ nothing
         Commons.ensure_gradient!(plotattributes, :markercolor, :markeralpha)
@@ -132,21 +113,185 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
     if plotattributes[:fill_z] ≢ nothing
         Commons.ensure_gradient!(plotattributes, :fillcolor, :fillalpha)
     end
+    # as are these by their `z`, where a palette gives categories
+    if plotattributes[:seriestype] in (:contour, :contour3d, :heatmap, :surface)
+        for k in (:linecolor, :fillcolor)
+            plotattributes[k] isa ColorPalette && (plotattributes[k] = Commons._as_gradient(plotattributes[k]))
+        end
+    end
+    return nothing
+end
 
-    # scatter plots don't have a line, but must have a shape
+function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
+    pkg = plt.backend
+    globalIndex = plotattributes[:series_plotindex]
+    plotIndex = Commons._series_index(plotattributes, sp, twins(sp))
+
+    Commons.aliases_and_autopick(
+        plotattributes,
+        :linestyle,
+        Commons._styleAliases,
+        filter(s -> is_style_supported(pkg, s), Commons._all_styles),
+        plotIndex,
+    )
+    # Step paths keep their marker only in the legend. Resolve :auto with the same index as the scatter.
+    shapes = (mp = sp[:marker_palette]) ≡ :auto ? Commons._all_markers : Commons._replace_markershape.(mp)
+    Commons.aliases_and_autopick(
+        plotattributes,
+        haskey(plotattributes, :legend_markershape) ? :legend_markershape : :markershape,
+        Commons._marker_aliases,
+        filter(m -> is_marker_supported(pkg, m), shapes),
+        plotIndex,
+    )
+
+    # update alphas
+    for asym in (:linealpha, :markeralpha, :fillalpha)
+        if plotattributes[asym] ≡ nothing
+            plotattributes[asym] = plotattributes[:seriesalpha]
+        end
+    end
+    if plotattributes[:markerstrokealpha] ≡ nothing
+        plotattributes[:markerstrokealpha] = plotattributes[:markeralpha]
+    end
+
+    _resolve_series_colors!(plotattributes, sp, plotIndex)
+
+    if (sa = plotattributes[:series_annotations]) isa SeriesAnnotations
+        plotattributes[:series_annotations] = Annotations.match_color(sa, sp[:annotation_font_color])
+    end
+
+    # a `missing` value gets no color, as `NaN`
+    for k in (:marker_z, :line_z, :fill_z)
+        v = plotattributes[k]
+        v isa AbstractArray && Missing <: eltype(v) && (plotattributes[k] = map(z -> ismissing(z) ? NaN : float(z), v))
+    end
+
+    _ensure_series_gradients!(plotattributes)
+
+    # scatter plots don't have a line, and have a shape unless `markershape = :none` is given
     if plotattributes[:seriestype] in (:scatter, :scatterbins, :scatterhist, :scatter3d)
         plotattributes[:linewidth] = 0
-        if plotattributes[:markershape] ≡ :none
+        if plotattributes[:markershape] ≡ :none && !is_explicit(plotattributes, :markershape)
             plotattributes[:markershape] = :circle
         end
     end
 
-    # set label
-    plotattributes[:label] = Commons.label_to_string.(plotattributes[:label], globalIndex)
+    # set label, but for the lines of a contour, which the colorbar stands for unless they are given one
+    plotattributes[:label] = if plotattributes[:seriestype] ≡ :contour && plotattributes[:label] ≡ :auto
+        ""  # COV_EXCL_LINE
+    else
+        Commons.label_to_string.(plotattributes[:label], globalIndex)
+    end
 
     Commons._replace_linewidth(plotattributes)
     return plotattributes
 end
+
+# what `plot!` without data can change on the series drawn so far, the rest goes into their data when they are made
+const _updatable_series_attrs = (
+    :label, :colorbar_entry, :hover, :arrow,
+    :seriescolor, :seriesalpha,
+    :linecolor, :linealpha, :linestyle, :linewidth,
+    :fillcolor, :fillalpha, :fillstyle,
+    :markershape, :markercolor, :markeralpha, :markersize,
+    :markerstrokecolor, :markerstrokealpha, :markerstrokestyle, :markerstrokewidth,
+)
+
+function _update_series!(plt::Plot, plotattributes::AKW)
+    isempty(plt.series_list) && return nothing
+    attrs = filter(((k, v),) -> Commons.is_series_attrs(k), plotattributes)
+    s = pop!(attrs, :subplot, :auto)
+    delete!(attrs, :smooth)  # set by the pipeline
+    for k in collect(keys(attrs))
+        k in _updatable_series_attrs && continue
+        delete!(attrs, k)
+        @maxlog_warn "`$k` of a series which is already drawn cannot be changed, ignored."
+    end
+    shape = get(plotattributes, :markershape_to_add, nothing)  # as for `marker = 10`
+    isempty(attrs) && shape ≡ nothing && return nothing
+    sps = s ≡ :auto ? plt.subplots : map(i -> get_subplot(plt, i), vcat(s))
+    targets = filter(series -> series[:subplot] in sps, plt.series_list)
+    many = count(series -> series[:primary], targets) > 1
+    i = 0
+    for series in targets
+        primary = series[:primary]
+        primary && (i += 1)
+        new = KW(k => slice_arg(v, max(i, 1)) for (k, v) in attrs)
+        # one label per series, as in a call with data
+        lab = get(new, :label, nothing)
+        (lab isa RecipesBase.CyclingAttribute || many && lab isa AVec) && (new[:label] = _getvalue(lab, max(i, 1)))
+        _update_series!(series, new, shape)
+        _series_added(plt, series)  # for a backend which keeps what it has drawn
+    end
+    return nothing
+end
+
+function _update_series!(series::Series, new::KW, shape)
+    pa, sp = series.plotattributes, series[:subplot]
+    primary, st = pa[:primary], pa[:seriestype]
+    shape ≢ nothing && !haskey(new, :markershape) && pa[:markershape] ≡ :none && (new[:markershape] = shape)
+    # the series made for another one, as error bars, have no label and keep their own shape
+    if !primary
+        delete!(new, :label)
+        pa[:markershape] in (:none, :hline, :vline) &&
+            foreach(k -> delete!(new, k), filter(k -> startswith(string(k), "marker"), collect(keys(new))))
+    elseif haskey(pa, :legend_markershape) && haskey(new, :markershape)
+        new[:legend_markershape] = pop!(new, :markershape)  # its markers are a series of their own
+    end
+
+    # whatever followed a changed attribute follows its new value
+    follow!(k, old, value) = !haskey(new, k) && pa[k] == old && (pa[k] = value)
+    (haskey(new, :markeralpha) || haskey(new, :seriesalpha) && pa[:markeralpha] == pa[:seriesalpha]) &&
+        follow!(:markerstrokealpha, pa[:markeralpha], nothing)
+    haskey(new, :seriesalpha) &&
+        foreach(k -> follow!(k, pa[:seriesalpha], nothing), (:linealpha, :markeralpha, :fillalpha))
+    old_marker = pa[:markercolor]
+    haskey(new, :seriescolor) &&
+        foreach(k -> follow!(k, pa[:seriescolor], :match), (:linecolor, :fillcolor, :markercolor))
+    (haskey(new, :markercolor) || pa[:markercolor] ≡ :match) && follow!(:markerstrokecolor, old_marker, :auto)
+
+    for k in (:markershape, :legend_markershape, :linestyle)
+        haskey(new, k) || continue
+        pkg = sp.plt.backend
+        aliases, supported = if k ≡ :linestyle
+            Commons._styleAliases, filter(x -> is_style_supported(pkg, x), Commons._all_styles)
+        else
+            shapes = (mp = sp[:marker_palette]) ≡ :auto ? Commons._all_markers : Commons._replace_markershape.(mp)
+            Commons._marker_aliases, filter(x -> is_marker_supported(pkg, x), shapes)
+        end
+        Commons.aliases_and_autopick(new, k, aliases, supported, series[:series_index])
+    end
+    haskey(new, :label) &&
+        (new[:label] = st ≡ :contour && new[:label] ≡ :auto ? "" : Commons.label_to_string.(new[:label], pa[:series_plotindex]))
+
+    auto_colors = get(pa, :auto_colors, KW())
+    merge!(pa, new)
+    for k in (:linealpha, :markeralpha, :fillalpha)
+        pa[k] ≡ nothing && (pa[k] = pa[:seriesalpha])
+    end
+    pa[:markerstrokealpha] ≡ nothing && (pa[:markerstrokealpha] = pa[:markeralpha])
+    _resolve_series_colors!(pa, sp, series[:series_index])
+    # colors left as they were are still those of the palette
+    foreach(k -> delete!(auto_colors, k), keys(new))
+    merge!(auto_colors, pa[:auto_colors])
+    pa[:auto_colors] = auto_colors
+    _ensure_series_gradients!(pa)
+    st in (:scatter, :scatterbins, :scatterhist, :scatter3d) && (pa[:linewidth] = 0)
+    Commons._replace_linewidth(pa)
+    return nothing
+end
+
+# the colors a series took from the palette of its subplot, taken again unless changed since
+function _recolor_series!(series::Series, sp::Subplot)
+    auto_colors = get(series, :auto_colors, nothing)
+    (auto_colors ≡ nothing || isempty(auto_colors)) && return nothing
+    color = get_series_color(:auto, sp, series[:series_index], series[:seriestype])
+    for (k, old) in auto_colors
+        series[k] == old && (series[k] = auto_colors[k] = color)
+    end
+    return nothing
+end
+
 """
 1-row matrices will give an element
 multi-row matrices will give a column
@@ -189,7 +334,14 @@ function _slice_series_attrs!(
         sp::Subplot,
         commandIndex::Int,
     )
+    z = get(plotattributes, :z, nothing)
+    z isa Surface && (z = z.surf)
+    is_heatmap = get(plotattributes, :seriestype, nothing) ≡ :heatmap && z isa AMat
     for k in keys(_series_defaults)
+        if is_heatmap && k in (:seriesalpha, :fillalpha) && get(plotattributes, k, nothing) isa AMat &&
+                size(plotattributes[k]) == size(z)
+            continue  # one alpha per cell
+        end
         # a ribbon matrix of several columns gives each series its own, without cycling
         # (CyclingAttribute ribbons are still sliced via slice_arg dispatch)
         if k ≡ :ribbon && (v = get(plotattributes, k, nothing)) isa AMat && size(v, 2) > 1
@@ -204,6 +356,42 @@ function _slice_series_attrs!(
     return plotattributes
 end
 # -----------------------------------------------------------------------------
+
+# transparency makes vector files slow to print, so blend it into an opaque background
+function grid_color(sp, color, α)
+    c, bg = plot_color(color, α), plot_color(sp[:background_color_inside])
+    (Colors.alpha(bg) < 1 || iszero(Colors.alpha(c))) && return c
+    # PGFPlotsX and polar GR draw the grid over these
+    any(s -> s[:seriestype] in (:heatmap, :image) || isfilledcontour(s), series_list(sp)) && return c
+    return Colors.weighted_color_mean(Colors.alpha(c), RGB{Float64}(c), RGB{Float64}(bg))
+end
+
+# the alpha of each cell, laid out as the input `z`, which GR gets transposed
+function heatmap_alpha(series, z; transposed = false)
+    a = series[:fillalpha]
+    a isa AbstractMatrix && size(a) == (transposed ? reverse(size(z)) : size(z)) ||
+        return uniform_fillalpha(series)
+    return transposed ? permutedims(a) : a
+end
+
+# the backends take ascending coordinates, so descending ones are reversed along with their cells
+function ascending_heatmap!(plotattributes)
+    for (letter, dims) in ((:x, 2), (:y, 1))
+        v = plotattributes[letter]
+        (issorted(v) || !issorted(v; rev = true)) && continue
+        z = plotattributes[:z].surf
+        for k in (:fillalpha, :seriesalpha)
+            a = plotattributes[k]
+            a isa AbstractMatrix && size(a) == size(z) && (plotattributes[k] = reverse(a; dims))
+        end
+        plotattributes[letter] = reverse(v)
+        plotattributes[:z] = RecipesPipeline.Surface(reverse(z; dims))
+    end
+    return plotattributes[:x], plotattributes[:y], plotattributes[:z]
+end
+
+# a colorbar, a resampled heatmap and the backends without per cell alpha draw with no alpha for a matrix
+uniform_fillalpha(series) = series[:fillalpha] isa AbstractMatrix ? nothing : get_fillalpha(series)
 
 function __heatmap_edges(v::AVec, isedges::Bool, ispolar::Bool)
     length(v) == 1 &&
@@ -235,6 +423,29 @@ heatmap_edges(
     isedges::Bool = false,
     ispolar::Bool = false,
 ) = _heatmap_edges(Val(scale ≡ :identity), v, scale, isedges, ispolar)
+
+# the points an `interpolate`d heatmap is colored between: the centers and edges of its cells, where `z` repeats the
+# outer values so the whole of each cell is filled, as plotly does
+function heatmap_interpolation_grid(x::AVec, xscale::Symbol, y::AVec, yscale::Symbol, z::AMat)
+    function points(v, edges, scale)
+        f, invf = scale_inverse_scale_func(scale)
+        centers = length(v) < length(edges) ? v : invf.((f.(v[1:(end - 1)]) .+ f.(v[2:end])) ./ 2)
+        nodes = zeros(float(promote_type(eltype(edges), eltype(centers))), 2length(centers) + 1)
+        nodes[1:2:end] = edges
+        nodes[2:2:end] = centers
+        return nodes
+    end
+    # the value at an edge is the mean of the finite values of the cells it joins, so only the quads
+    # inside a `NaN` cell touch a `NaN` point
+    cells(n) = map(k -> iseven(k) ? ((k ÷ 2):(k ÷ 2)) : max((k + 1) ÷ 2 - 1, 1):min((k + 1) ÷ 2, n), 1:(2n + 1))
+    xe, ye = heatmap_edges(x, xscale, y, yscale, size(z))
+    cy, cx = cells(size(z, 1)), cells(size(z, 2))
+    zi = map(Iterators.product(cy, cx)) do (r, c)
+        vals = filter(!isnan, float.(view(z, r, c)))
+        isempty(vals) ? NaN : Statistics.mean(vals)
+    end
+    return points(x, xe, xscale), points(y, ye, yscale), zi
+end
 
 function heatmap_edges(
         x::AVec,
@@ -320,11 +531,6 @@ function fakedata(rng::Random.AbstractRNG, sz...)
 end
 
 isijulia() = :IJulia in nameof.(collect(values(Base.loaded_modules)))
-isatom() = :Atom in nameof.(collect(values(Base.loaded_modules)))
-
-limsType(lims::Tuple{<:Real, <:Real}) = :limits
-limsType(lims::Symbol) = lims ≡ :auto ? :auto : :invalid
-limsType(lims) = :invalid
 
 isautop(sp::Subplot) = sp[:projection_type] ≡ :auto
 isortho(sp::Subplot) = sp[:projection_type] ∈ (:ortho, :orthographic)
@@ -335,29 +541,7 @@ recursive_merge(x::AbstractDict...) = merge(recursive_merge, x...)
 # if values are not AbstractDicts, take the last definition (as does merge)
 recursive_merge(x...) = x[end]
 
-nanpush!(a::AbstractVector, b) = (push!(a, NaN); push!(a, b); nothing)
 nanappend!(a::AbstractVector, b) = (push!(a, NaN); append!(a, b); nothing)
-
-function nansplit(v::AVec)
-    vs = Vector{eltype(v)}[]
-    while true
-        if (idx = findfirst(isnan, v)) ≡ nothing
-            # no nans
-            push!(vs, v)
-            break
-        elseif idx > 1
-            push!(vs, v[1:(idx - 1)])
-        end
-        v = v[(idx + 1):end]
-    end
-    return vs
-end
-
-function nanvcat(vs::AVec)
-    v_out = zeros(0)
-    foreach(v -> nanappend!(v_out, v), vs)
-    return v_out
-end
 
 # compute one side of a fill range from a ribbon
 function make_fillrange_side(y::AVec, rib)
@@ -371,17 +555,23 @@ end
 # turn a ribbon into a fillrange
 function make_fillrange_from_ribbon(kw::AKW)
     y, rib = kw[:y], kw[:ribbon]
-    rib = wraptuple(rib)
+    rib = rib isa AVec && length(rib) == 2 && all(r -> r isa AVec, rib) ? Tuple(rib) : wraptuple(rib)
     rib1, rib2 = -first(rib), last(rib)
     # kw[:ribbon] = nothing
     kw[:fillrange] = make_fillrange_side(y, rib1), make_fillrange_side(y, rib2)
     return (get(kw, :fillalpha, nothing) ≡ nothing) && (kw[:fillalpha] = 0.5)
 end
 
-#turn tuple of fillranges to one path
+# turn a tuple of fillranges into one path, a polygon for each run where both are finite, split by NaNs
 function concatenate_fillrange(x, y::Tuple)
-    rib1, rib2 = collect(first(y)), collect(last(y)) # collect needed until https://github.com/JuliaLang/julia/pull/37629 is merged
-    return vcat(x, reverse(x)), vcat(rib1, reverse(rib2))  # x, y
+    lo, hi = collect(first(y)), collect(last(y))
+    xs, ys = Float64[], Float64[]
+    for r in DataSeries.iter_segments(x, lo, hi)
+        isempty(xs) || (push!(xs, NaN); push!(ys, NaN))
+        append!(xs, x[r], reverse(x[r]))
+        append!(ys, lo[r], reverse(hi[r]))
+    end
+    return xs, ys
 end
 
 get_sp_lims(sp::Subplot, letter::Symbol) = axis_limits(sp, letter)
@@ -407,8 +597,14 @@ Returns the z axis limits of the current plot or subplot
 """
 zlims(sp::Subplot) = get_sp_lims(sp, :z)
 
-xlims(plt::Plot, sp_idx::Int = 1) = xlims(plt[sp_idx])
-ylims(plt::Plot, sp_idx::Int = 1) = ylims(plt[sp_idx])
+# an aspect ratio widens the limits to the plot area, which is only known once the plot is laid out
+function _layout_for_aspect_ratio(plt::Plot)
+    any(sp -> get_aspect_ratio(sp) ≢ :none && !RecipesPipeline.is3d(sp), plt.subplots) && prepare_output(plt)
+    return plt
+end
+
+xlims(plt::Plot, sp_idx::Int = 1) = xlims(_layout_for_aspect_ratio(plt)[sp_idx])
+ylims(plt::Plot, sp_idx::Int = 1) = ylims(_layout_for_aspect_ratio(plt)[sp_idx])
 zlims(plt::Plot, sp_idx::Int = 1) = zlims(plt[sp_idx])
 xlims(sp_idx::Int = 1) = xlims(current(), sp_idx)
 ylims(sp_idx::Int = 1) = ylims(current(), sp_idx)
@@ -422,9 +618,51 @@ _for_axis(v::NamedTuple, letter) = haskey(v, letter) ? Some(v[letter]) : nothing
 _for_axis(v::AbstractArray, letter) =
     all(nt -> haskey(nt, letter), v) ? Some(map(nt -> nt[letter], v)) : nothing
 
+_font_points(m::AbsoluteLength) = round(Int, Commons.to_points(m))
+_font_points(v::AbstractArray) = map(_font_points, v)
+
+const _plottext_attrs = (:title, :plot_title, :plot_xlabel, :plot_ylabel, :legend_title, :colorbar_title, :guide, :xguide, :yguide, :zguide)
+
+_font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
+const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize)
+
+# a `Char`, `Symbol` or `CategoricalValue`, unlike a number, which is drawn as it is
+_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText})
+
+# such a title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
+# defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute
+function _split_plottext!(plotattributes::AKW)
+    dflt = font()
+    for k in _plottext_attrs
+        v = get(plotattributes, k, nothing)
+        if _is_text_value(v)
+            plotattributes[k] = string(v)
+        elseif v ≡ nothing && haskey(plotattributes, k) && k ∈ (:title, :plot_title, :plot_xlabel, :plot_ylabel)
+            plotattributes[k] = ""
+        elseif v isa PlotText
+            plotattributes[k] = v.str
+            for p in _font_fields
+                getfield(v.font, p) == getfield(dflt, p) && continue
+                get!(plotattributes, _font_attr(k, p), getfield(v.font, p))
+            end
+        elseif v isa AbstractArray && any(x -> x isa PlotText || _is_text_value(x), v)
+            # not `map`, which keeps a `CategoricalArray` categorical
+            plotattributes[k] = [x isa PlotText ? x.str : _is_text_value(x) ? string(x) : x for x in v]
+            for p in _font_fields
+                sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
+                any(sets, v) || continue
+                vals = map(x -> sets(x) ? getfield(x.font, p) : default(_font_attr(k, p)), v)
+                get!(plotattributes, _font_attr(k, p), vals)
+            end
+        end
+    end
+    return plotattributes
+end
+
 "Handle all preprocessing of args... break out colors/sizes/etc and replace aliases."
 function Commons.preprocess_attributes!(plotattributes::AKW)
     Commons.replaceAliases!(plotattributes, Commons._keyAliases)
+    _split_plottext!(plotattributes)
 
     # a named tuple for a magic attribute sets the attributes it names, as `getattr` reads them
     for k in collect(keys(plotattributes))
@@ -459,6 +697,7 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
     # handle axis args common to all axis
     args = wraptuple(RecipesPipeline.pop_kw!(plotattributes, :axis, ()))
     showarg = wraptuple(RecipesPipeline.pop_kw!(plotattributes, :showaxis, ()))
+    showarg = map(a -> a isa AbstractString ? Symbol(a) : a, showarg)  # a string would be taken for a guide
     for arg in wraptuple((args..., showarg...))
         for letter in (:x, :y, :z)
             process_axis_arg!(plotattributes, arg, letter)
@@ -473,6 +712,8 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
                 process_axis_arg!(plotattributes, arg, letter)
             end
         end
+        ssym = get_attr_symbol(letter, :showaxis)
+        haskey(plotattributes, ssym) && (plotattributes[ssym] = Commons.showaxis.(plotattributes[ssym], letter))
     end
 
     # handle grid args common to all axes
@@ -562,6 +803,8 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
             :title_font,
             :legend_title_font,
             :plot_title_font,
+            :plot_xlabel_font,
+            :plot_ylabel_font,
             :colorbar_title_font,
             :colorbar_tick_font,
             :legend_font,
@@ -571,6 +814,12 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
         for arg in wraptuple(args)
             Commons.process_font_attr!(plotattributes, fontname, arg)
         end
+    end
+
+    # a font size in lengths, as `10pt` or `4mm`, is turned into points
+    for (k, v) in plotattributes
+        v isa Union{AbsoluteLength, AbstractArray{<:AbsoluteLength}} && endswith(string(k), "font_size") &&
+            (plotattributes[k] = _font_points(v))
     end
 
     # handle line args
@@ -590,14 +839,9 @@ function Commons.preprocess_attributes!(plotattributes::AKW)
         anymarker = true
     end
     RecipesPipeline.reset_kw!(plotattributes, :marker)
-    if haskey(plotattributes, :markershape)
+    if is_explicit(plotattributes, :markershape)
         plotattributes[:markershape] =
             Commons._replace_markershape(plotattributes[:markershape])
-        if plotattributes[:markershape] ≡ :none &&
-                get(plotattributes, :seriestype, :path) in
-                (:scatter, :scatterbins, :scatterhist, :scatter3d) #the default should be :auto, not :none, so that :none can be set explicitly and would be respected
-            plotattributes[:markershape] = :circle
-        end
     elseif anymarker
         plotattributes[:markershape_to_add] = :circle  # add it after _apply_recipe
     end
@@ -667,12 +911,6 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
         new_defs[:legend_position] = false
     end
 
-    # dict to store old and new keyword args for anything that changes
-    old_defs = KW()
-    for k in keys(new_defs)
-        old_defs[k] = default(k)
-    end
-
     # save the backend
     old_backend = backend_name()
 
@@ -688,16 +926,19 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
 
         k = :legend
         if arg in (k, :leg)
-            old_defs[k] = default(k)
             new_defs[k] = true
         end
 
         k = :grid
         if arg == k
-            old_defs[k] = default(k)
             new_defs[k] = true
         end
     end
+
+    # `grid` stands for the per axis `xgrid`, `ygrid`..., which are the ones to save and restore
+    preprocess_attributes!(new_defs)
+    Fonts._split_fontsize!(new_defs)
+    old_defs = KW(k => default(k) for k in keys(new_defs))
 
     # now set all those defaults
     default(; new_defs...)
@@ -881,6 +1122,13 @@ function _add_triangle!(I::Int, i::Int, j::Int, k::Int, x, y, z, X, Y, Z)
     return nothing
 end
 
+# plotly triangulates the points itself, the other backends need the triangles
+function mesh3d_check_connections(cns)
+    cns ≡ nothing &&
+        throw(ArgumentError("`mesh3d` needs the triangles as `connections` with this backend, only GR, PythonPlot and plotly find them"))
+    return nothing
+end
+
 function mesh3d_triangles(x, y, z, cns::Tuple{Array, Array, Array})
     ci, cj, ck = cns
     length(ci) == length(cj) == length(ck) ||
@@ -892,6 +1140,20 @@ function mesh3d_triangles(x, y, z, cns::Tuple{Array, Array, Array})
         _add_triangle!(I, ci[I] + 1, cj[I] + 1, ck[I] + 1, x, y, z, X, Y, Z)
     end
     return X, Y, Z
+end
+
+# without `connections` the order of the faces is unknown, so a value can only belong to a vertex
+mesh3d_by_vertex(series, nfaces) =
+    (z = series[:fill_z]) ≢ nothing && length(z) == length(series[:x]) &&
+    (series[:connections] ≡ nothing || length(z) != nfaces)
+
+# for the backends which fill a face with a single color: it takes the mean of its vertices
+function mesh3d_flat_series(series, cns)
+    faces = cns isa Tuple ? [c .+ 1 for c in zip(cns...)] : cns  # the tuple is 0-based
+    mesh3d_by_vertex(series, length(faces)) || return series
+    z, attrs = series[:fill_z], copy(series.plotattributes)
+    attrs[:fill_z] = [sum(n -> z[n], f) / length(f) for f in faces]
+    return Series(attrs)
 end
 
 # other polygons are split into triangles fanning out from their first corner
@@ -965,8 +1227,9 @@ function d_point(x, y, lim, scale)
     isnan(d) && return 0.0
     return d
 end
+# how much the points crowd each corner: bottomleft, bottomright, topleft, topright
 # Function barrier because lims are type-unstable
-function _guess_best_legend_position(xl, yl, plt, weight = 100)
+function _legend_corner_scores(xl, yl, plt, weight = 100)
     scale = (maximum(xl) - minimum(xl), maximum(yl) - minimum(yl))
     u = zeros(4)  # faster than tuple
     # quadrants where the points will be tested
@@ -977,13 +1240,12 @@ function _guess_best_legend_position(xl, yl, plt, weight = 100)
         ((0.75, 1.0), (0.75, 1.0)),   # topright
     )
     for series in plt.series_list
-        x = series[:x]
-        y = series[:y]
+        x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
         yoffset = firstindex(y) - firstindex(x)
         for (i, lim) in enumerate(Iterators.product(xl, yl))
             lim = lim ./ scale
             for ix in eachindex(x)
-                xi, yi = x[ix], _getvalue(y, ix + yoffset)
+                xi, yi = x[ix], y isa AVec ? RecipesBase.cycle(y)[ix + yoffset] : _getvalue(y, ix + yoffset)
                 # ignore y points outside quadrant visible quadrant
                 xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
                 xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue
@@ -993,6 +1255,10 @@ function _guess_best_legend_position(xl, yl, plt, weight = 100)
             end
         end
     end
+    return u
+end
+
+function _best_legend_corner(u)
     # return in the preferred order in case of draws
     ibest = findmin(u)[2]
     u[ibest] ≈ u[4] && return :topright
@@ -1007,7 +1273,9 @@ the ranges, and places the legend at the corner where the maximum distance to th
 """
 function _guess_best_legend_position(lp::Symbol, plt)
     lp ≡ :best || return lp
-    return _guess_best_legend_position(xlims(plt), ylims(plt), plt)
+    # a legend shared by twins keeps clear of the points of all of them, each in its own limits
+    sps = plt isa Subplot ? legend_group(plt) : (plt,)
+    return _best_legend_corner(sum(sp -> _legend_corner_scores(xlims(sp), ylims(sp), sp), sps))
 end
 
 _generate_doclist(attributes) =

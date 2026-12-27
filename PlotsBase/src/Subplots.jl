@@ -12,7 +12,7 @@ export Subplot,
 using PlotsBase: PlotsBase
 
 using ..RecipesPipeline: RecipesPipeline, DefaultsDict
-using ..Commons: BoundingBox
+using ..Commons: AbsoluteLength, BoundingBox
 using ..DataSeries: Series
 using ..PlotUtils
 
@@ -21,11 +21,14 @@ using ..Commons
 using ..Fonts
 using ..Ticks
 
+# whether a layout is a subplot which only displays a plot title or label, marked in its `:plot_text`
+is_plot_text(::AbstractLayout) = false
+
 # a single subplot
 mutable struct Subplot{T <: AbstractBackend} <: AbstractLayout
     parent::AbstractLayout
     series_list::Vector{Series}  # arguments for each series
-    primary_series_count::Int    # Number of primary series in the series list
+    primary_series_count::Int    # Index of the last primary series, counted across twins
     minpad::Tuple                # leftpad, toppad, rightpad, bottompad
     bbox::BoundingBox            # the canvas area which is available to this subplot
     plotarea::BoundingBox        # the part where the data goes
@@ -77,7 +80,7 @@ Commons.plotarea(sp::Subplot) = sp.plotarea
 Commons.plotarea!(sp::Subplot, bbox::BoundingBox) = (sp.plotarea = bbox)
 
 Base.size(sp::Subplot) = (1, 1)
-Base.length(sp::Subplot) = 1
+Base.length(sp::Subplot) = 1  # COV_EXCL_LINE
 Base.getindex(sp::Subplot, r::Int, c::Int) = sp
 
 RecipesPipeline.is3d(sp::Subplot) = string(sp.attr[:projection]) == "3d"
@@ -107,6 +110,8 @@ end
 
 get_series_color(c::AbstractArray, sp::Subplot, n::Int, seriestype) =
     map(x -> get_series_color(x, sp, n, seriestype), c)
+
+is_plot_text(sp::Subplot) = haskey(sp.attr, :plot_text)
 
 colorbartitlefont(sp::Subplot) = font(;
     family = sp[:colorbar_title_font_family],
@@ -164,8 +169,12 @@ function _update_subplot_periphery(sp::Subplot, anns::AVec)
     # handle legend/colorbar
     sp.attr[:legend_position] = Commons.convert_legend_value(sp.attr[:legend_position])
     sp.attr[:colorbar] = Commons.convert_legend_value(sp.attr[:colorbar])
+    (c = sp.attr[:legend_column]) isa Integer ||
+        throw(ArgumentError("`legend_column` takes a number of columns, `-1` for one row, got $(repr(c))"))
+    # the colorbar goes where the legend is, but stays when the legend is hidden
     if sp.attr[:colorbar] ≡ :legend
-        sp.attr[:colorbar] = sp.attr[:legend_position]
+        lp = sp.attr[:legend_position]
+        sp.attr[:colorbar] = lp ≡ :none ? :best : lp
     end
     return nothing
 end
@@ -173,7 +182,9 @@ end
 function _update_subplot_colors(sp::Subplot)
     # background colors
     color_or_nothing!(sp.attr, :background_color_subplot)
-    sp.attr[:color_palette] = PlotUtils.get_color_palette(sp.attr[:color_palette], 30)
+    cp = sp.attr[:color_palette]
+    sp.attr[:color_palette] =
+        PlotUtils.get_color_palette(cp isa AbstractString ? Symbol(cp) : cp, 30)
     color_or_nothing!(sp.attr, :legend_background_color)
     color_or_nothing!(sp.attr, :background_color_inside)
 
@@ -187,9 +198,39 @@ end
 _update_margins(sp::Subplot) =
     for sym in (:margin, :left_margin, :top_margin, :right_margin, :bottom_margin)
     if (margin = get(sp.attr, sym, nothing)) isa Tuple
-        # transform e.g. (1, :mm) => 1 * PlotsBase.mm
-        sp.attr[sym] = margin[1] * getfield(@__MODULE__, margin[2])
+        sp.attr[sym] = _to_length(margin)
+    elseif margin isa Real
+        throw(ArgumentError("`$sym` takes lengths such as `10mm`, got $margin"))
     end
+end
+
+# transform e.g. (1, :mm) => 1 * PlotsBase.mm
+_to_length(x::Tuple) = x[1] * getfield(@__MODULE__, x[2])
+_to_length(x) = x
+
+function _update_padding!(sp::Subplot)
+    (padding = sp.attr[:padding]) ≡ nothing && return nothing
+    # subplot attributes are taken out before the series, where the unsupported ones are warned about
+    plt = sp.plt
+    plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :padding) &&
+        @maxlog_warn "Keyword argument padding not supported with $(plt.backend)."
+    sides = (:left, :top, :right, :bottom)
+    padding isa NamedTuple && keys(padding) ⊆ sides ||
+        throw(ArgumentError("`padding` takes a `NamedTuple` with keys among $sides, got $padding"))
+    sp.attr[:padding] = map(padding) do value
+        len = value isa Tuple{Real, Symbol} ? _to_length(value) : value
+        len isa AbsoluteLength || throw(ArgumentError("`padding` takes lengths such as `30mm`, got $value"))
+        len
+    end
+    return nothing
+end
+
+function _warn_colorbar_extend(sp::Subplot)
+    plt = sp.plt
+    if sp.attr[:colorbar_extend] ∉ (:auto, :neither) && plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :colorbar_extend)
+        @maxlog_warn "Keyword argument colorbar_extend not supported with $(plt.backend)."
+    end
+    return nothing
 end
 
 needs_any_3d_axes(sp::Subplot) = any(
@@ -202,6 +243,8 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
 
     # first expand for the data
     for letter in (:x, :y, :z)
+        # the axes of a volume span its extents, not the indices filled in as its `x`
+        letter ≡ :x && plotattributes[:y] isa RecipesPipeline.Volume && continue
         data = plotattributes[letter]
         if (
                 letter ≢ :z &&
@@ -249,6 +292,13 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
         end
     end
 
+    # a quiver that the backend draws itself reaches to the tips of its arrows
+    if plotattributes[:seriestype] ≡ :quiver && (q = plotattributes[:quiver]) isa Tuple
+        for (letter, d) in zip((:x, :y, :z), q)
+            expand_extrema!(sp[get_attr_symbol(letter, :axis)], plotattributes[letter] .+ d)
+        end
+    end
+
     # expand for bar_width
     if plotattributes[:seriestype] ≡ :bar
         dsym = :x
@@ -268,6 +318,7 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
         scale(letter) = get(plotattributes, get_attr_symbol(letter, :scale), :identity)
         x, y, z = plotattributes[:x], plotattributes[:y], plotattributes[:z]
         if x isa AVec && y isa AVec && z isa RecipesPipeline.Surface
+            x, y, z = PlotsBase.ascending_heatmap!(plotattributes)
             # throws for `x` and `y` fitting `z` neither as the centers of its cells nor as their edges
             xe, ye = PlotsBase.heatmap_edges(x, scale(:x), y, scale(:y), size(z.surf))
             expand_extrema!(sp[:xaxis], xe)
@@ -297,6 +348,7 @@ end
 
 Commons.get_size(sp::Subplot) = get_size(sp.plt)
 Commons.get_thickness_scaling(sp::Subplot) = get_thickness_scaling(sp.plt)
+Commons._scaling(sp::Subplot) = Commons._scaling(sp.plt)
 
 Commons.leftpad(sp::Subplot) = sp.minpad[1]
 Commons.toppad(sp::Subplot) = sp.minpad[2]
