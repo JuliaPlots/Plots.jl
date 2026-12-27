@@ -159,6 +159,11 @@ end
         @test graphplot(g; dim = 3) isa PlotsBase.Plot
     end
 
+    @testset "range as `node_z`" begin
+        fills(node_z) = [s[:fill_z] for s in graphplot(cycle_graph(5); node_z, rng = StableRNG(1)).series_list]
+        @test isequal(fills(1:5), fills([1, 2, 3, 4, 5]))
+    end
+
     @testset "180" begin
         rng = StableRNG(1)
         mat = Symmetric(sparse(rand(rng, 0:1, 8, 8)))

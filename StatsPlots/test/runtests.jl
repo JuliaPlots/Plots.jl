@@ -401,6 +401,28 @@ end
     end
 end
 
+@testset "`marginalhist` with non-finite values and no colorbar" begin
+    rng = StableRNG(1337)
+    x, y = randn(rng, 100), randn(rng, 100)
+    x[3] = NaN
+    with(:gr) do
+        @test !PlotsBase.hascolorbar(marginalhist(y, y)[2])
+        for x in (x, replace(x, NaN => missing))
+            pl = marginalhist(x, y)
+            @test show(devnull, MIME("image/png"), pl) isa Nothing
+            @test !PlotsBase.hascolorbar(pl[2])
+        end
+        @test PlotsBase.hascolorbar(marginalhist(x, y; colorbar = true)[2])
+    end
+end
+
+@testset "`marginalscatter` keeps the points of the right strip inside it" begin
+    with(:gr) do
+        pl = marginalscatter(1:10, 1:10)
+        @test xlims(pl[3]) == ylims(pl[1]) == (0.95, 1.05)
+    end
+end
+
 @testset "marginalscatter" begin
     rng = StableRNG(1337)
     pl = marginalscatter(rand(rng, 100), rand(rng, 100))

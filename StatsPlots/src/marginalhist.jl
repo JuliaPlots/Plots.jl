@@ -36,6 +36,8 @@ marginalhist(randn(1000), randn(1000))
     legend --> false
     link := :both
     grid --> false
+    x := x  # all series need the filtered data, as their lengths have to match
+    y := y
     layout --> @layout [
         tophist _
         hist2d{0.9w, 0.9h} righthist
@@ -51,6 +53,7 @@ marginalhist(randn(1000), randn(1000))
         right_margin --> 0mm
         top_margin --> 0mm
         subplot := 2
+        colorbar --> :none
         bins := (edges1, edges2)
         xlims --> xlims
         ylims --> ylims
