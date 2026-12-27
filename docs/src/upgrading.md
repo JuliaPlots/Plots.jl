@@ -94,9 +94,9 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 | 1.x                                             | 2.0                                                |
 | :---------------------------------------------- | :------------------------------------------------- |
 | `red`, `hue`, `Gray`, `hex`, other color names  | `using Plots.Colors`                               |
-| `rotate`, `rotate!`, `translate`, `center`, ... | `using Plots.PlotsBase.Shapes`                     |
-| `Surface`, `Segments`, `Formatted`              | `using Plots.PlotsBase: Surface` etc.              |
-| `cvec`, `default_cgrad`, `optimize_ticks`       | `PlotsBase.cvec` etc.                              |
+| `rotate`, `rotate!`, `translate`, `center`, ... | `Plots.rotate` etc.                                |
+| `Surface`, `Segments`                           | `Plots.Surface` etc.                               |
+| `Formatted`, `cvec`, `optimize_ticks`, ...      | `Plots.PlotsBase.cvec` etc.                        |
 | `BezierCurve`                                   | `PlotsBase.BezierCurves.BezierCurve`               |
 | `KW`, `backend_object`, `coords`                | `Plots.KW` etc.                                    |
 | `wrap(x)`                                       | `protect(x)`                                       |

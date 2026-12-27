@@ -1351,7 +1351,7 @@
   The series types of recipes are left to read their data their own way, as `boxplot` and `violin` take one category
   for many values
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
-  cut and a shorter one threw a `BoundsError` when drawing (#4077)
+  cut and a shorter one threw a `BoundsError` when drawing (#4077). A series with `markershape = :none` takes any
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, naming the function for that format,
