@@ -82,7 +82,8 @@ jobs:
           sudo apt-get -y install gnuplot libxcb-cursor0  # Gaston
           sudo fc-cache -vr
           echo "LD_PRELOAD=$(g++ --print-file-name=libstdc++.so)" >>$GITHUB_ENV
-          echo "JULIA_GNUPLOT_EXE=gnuplot" >>$GITHUB_ENV
+          echo 'JULIA_GNUPLOT_EXE=gnuplot' >>$GITHUB_ENV
+          echo 'FONTCONFIG_PATH=/etc/fonts' >>$GITHUB_ENV  # silent Fontconfig warning: (...) invalid attribute xsi:nil
 
       - uses: julia-actions/setup-julia@v3
         with:
