@@ -478,6 +478,13 @@ Sys.isunix() && with(:plotly) do
         pl = plot([1, 1.0e-4]; yscale = :log10, yticks = [1.0e-4, 1])
         PlotsBase.prepare_output(pl)
         @test PlotsBase.plotly_layout(pl)[:yaxis][:ticktext] == ["10<sup>−4</sup>", "10<sup>0</sup>"]
+        # the markup takes no room beside the axis
+        function left_edge(ticks)
+            pl = plot(1:2; yticks = ([1, 2], ticks))
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.plotly_layout(pl)[:xaxis][:domain][1]
+        end
+        @test left_edge(["10<sup>1</sup>", "10<sup>2</sup>"]) == left_edge(["101", "102"])
     end
 
     @testset "3D subplots keep their axes" begin

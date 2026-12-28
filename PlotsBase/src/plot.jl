@@ -570,7 +570,8 @@ function tick_padding(sp::Subplot, axis::Axis)
         vals, labs = ticks
         all(isempty, labs) && return 0mm
         # ptsz = axis[:tick_font].pointsize * pt
-        longest_label = maximum(length(lab) for lab in labs)
+        # the markup of a superscript, as plotly labels have, takes no room
+        longest_label = maximum(length(replace(lab, r"</?sup>" => "")) for lab in labs)
 
         # generalize by "rotating" y labels
         rot = axis[:rotation] + (axis[:letter] ≡ :y ? 90 : 0)
