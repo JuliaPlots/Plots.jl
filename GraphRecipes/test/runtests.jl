@@ -173,6 +173,24 @@ end
         @test graphplot(g; dim = 3) isa PlotsBase.Plot
     end
 
+    @testset "vectors in `layout_kw` are not changed" begin
+        A = [0 1 0; 1 0 1; 0 1 0]
+        for (method, kw) in (
+                (:stress, (; x = [1.0, 3.0, 2.0], y = [2.0, 1.0, 4.0])),
+                (:stress, (; x = [1, 3, 2], y = [2, 1, 4])),
+                (:tree, (; positions = [1.0, 3.0, 2.0])),
+                (:tree, (; layers = [0, 1, 2])),
+            )
+            layout_kw = Dict{Symbol, Any}(pairs(kw))
+            before = deepcopy(layout_kw)
+            graphplot(A; method, layout_kw, rng = StableRNG(1))
+            @test layout_kw == before
+        end
+        x = [1.0]
+        graphplot(zeros(1, 1); layout_kw = Dict(:x => x, :y => [2.0]))
+        @test x == [1.0]
+    end
+
     @testset "180" begin
         rng = StableRNG(1)
         mat = Symmetric(sparse(rand(rng, 0:1, 8, 8)))
