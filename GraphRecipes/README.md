@@ -44,7 +44,7 @@ graphplot(g,
           nodecolor=[colorant"#389826",colorant"#CB3C33",colorant"#9558B2"],
           linewidth=10)
 ```
-![](../assets/GraphRecipes/readme_julia_logo_pun.png)
+![](https://raw.githubusercontent.com/JuliaPlots/Plots.jl/v2/assets/GraphRecipes/readme_julia_logo_pun.png)
 
 
 This repo maintains a collection of recipes for graph analysis, and is a reduced and refactored version of the previous PlotRecipes. It uses the powerful machinery of [Plots](https://github.com/JuliaPlots/Plots.jl) and [RecipesBase](https://github.com/JuliaPlots/Plots.jl/tree/master/RecipesBase) to turn simple transformations into flexible visualizations.
