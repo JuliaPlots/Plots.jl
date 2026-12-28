@@ -244,6 +244,18 @@ end
     @test isempty(pl[1][2][:y])
 end
 
+@testset "a series does not update its subplot again" begin
+    M = rand(10, 200)
+    plot(M)
+    # which takes 70 allocations for each series
+    @test (@allocations plot(M)) < 28_000
+    # but for what it brings, here from a series recipe
+    D = PlotsBase.Dates
+    pl = sticks(D.Date(2020):D.Day(1):D.Date(2020, 1, 10), rand(10); yscale = :log10)
+    @test pl[1][:yaxis][:scale] ≡ :log10
+    @test pl[1][:xaxis][:formatter] isa Function
+end
+
 @testset "annotations are cheap to process again" begin
     pl = plot(1:10)
     foreach(i -> annotate!(pl, i, 1, "a$i"), 1:200)
