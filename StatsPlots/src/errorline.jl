@@ -62,6 +62,13 @@ errorline
 # `f` of the values which are not `NaN`, if there are any
 skipping_nan(f) = v -> (w = filter(!isnan, v); isempty(w) ? NaN : f(w))
 
+function missing_to_nan(y)
+    if Missing <: eltype(y)
+        return map(v -> ismissing(v) ? NaN : float(v), y)
+    end
+    return y
+end
+
 # one row per unique `x`, the shorter ones padded with `NaN`
 function repeats_to_matrix(x, y)
     xs = sort!(unique(x))
@@ -141,11 +148,11 @@ end
     )
     group_number = 1
     if length(e.args) == 1  # If only one input is given assume it is y-values in the form [x,obs]
-        y = e.args[1]
+        y = missing_to_nan(e.args[1])
         x = 1:size(y, 1)
     else # Otherwise assume that the first two inputs are x and y
         x = e.args[1]
-        y = e.args[2]
+        y = missing_to_nan(e.args[2])
 
         # Check y orientation
         ndims(y) > 3 && error("ndims(y) > 3")

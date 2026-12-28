@@ -251,6 +251,24 @@ end
     end
 end
 
+@testset "errorline takes missing as NaN" begin
+    nans = reshape(float.(1:12), 4, 3)
+    nans[2, 2] = NaN
+    miss = replace(nans, NaN => missing)
+    x = repeat(1:4, 3)
+    ints = replace(nans, NaN => missing)
+    ints = map(v -> ismissing(v) ? v : Int(v), ints)
+    with(:gr) do
+        for (args, nargs) in (
+                ((miss,), (nans,)), ((1:4, miss), (1:4, nans)), ((x, vec(miss)), (x, vec(nans))),
+                ((ints,), (nans,)), ((x, vec(ints)), (x, vec(nans))),
+            )
+            a, b = errorline(args...)[1][1], errorline(nargs...)[1][1]
+            @test isequal(a[:y], b[:y]) && isequal(a[:ribbon], b[:ribbon])
+        end
+    end
+end
+
 @testset "errorline" begin
     @testset "input types" begin
         x = 1:10
