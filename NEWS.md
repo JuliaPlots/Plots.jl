@@ -670,6 +670,10 @@
   stayed linear (#6171)
 - `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
   `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
+- GR backend: a `scatter` with `marker_z`, or a size or color per point, draws faster, 10^5 points to `svg` in about 1 s
+  instead of 1.3 s with 40% less memory, where line colors were set for each point without a line to draw
+- GR backend: many shapes draw faster, 10^4 polygons to `svg` in 0.17 s instead of 0.26 s with half the allocations,
+  where the limits of the axes were looked up again for each shape
 - GR backend: a large `heatmap` draws faster and allocates a quarter of the memory objects, or next to none on an uneven
   grid, where it allocated 4 to 8 times per cell (#357)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed

@@ -3016,6 +3016,10 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     # draw the line(s)
     st = series[:seriestype]
     segments = series_segments(series, st; check = true)
+    # a scatter has no line and no fill, so only the warnings of the check above are needed
+    if st in (:scatter, :scatter3d)
+        return
+    end
     cbar_scale, filled = gr_colorbar_scale(series), fillrange ≢ nothing
     for segment in DataSeries.join_segments(series, segments, clims, cbar_scale; filled)
         i, rng = segment.attr_index, segment.range
@@ -3102,13 +3106,18 @@ end
 # GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
 # span, where the edges added are out of sight. On a log axis it is cut in log space, where a value the axis can't
 # show lies below the limits, as GR drops such a point and the polygon loses its corner
-function gr_clip_polygon(x, y, sp)
+function gr_clip_limits(sp)
     # a polar shape is already turned into cartesian coordinates on the unit disk
     scales = ispolar(sp) ? (:identity, :identity) : (sp[:xaxis][:scale], sp[:yaxis][:scale])
-    (xlo, xhi), (ylo, yhi) = map((:x, :y), scales) do l, s
+    lims = map((:x, :y), scales) do l, s
         a = ispolar(sp) ? (-1.0, 1.0) : RecipesPipeline.scale_func(s).(axis_limits(sp, l))
         a .+ (-1, 1) .* (a[2] - a[1])
     end
+    return scales, lims
+end
+
+# the limits are passed in, as `axis_limits` is slow to call for every shape
+function gr_clip_polygon(x, y, sp, (scales, ((xlo, xhi), (ylo, yhi))) = gr_clip_limits(sp))
     scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
     xs, ys = scaled.(x, scales[1], xlo), scaled.(y, scales[2], ylo)
     all(xi -> xlo ≤ xi ≤ xhi, xs) && all(yi -> ylo ≤ yi ≤ yhi, ys) && return x, y
@@ -3138,6 +3147,7 @@ function gr_draw_shapes(series, clims)
         scale = series[:subplot][:yaxis][:scale]
         x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims); scale)
     end
+    limits = gr_clip_limits(series[:subplot])
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
         if length(rng) > 1
@@ -3145,7 +3155,7 @@ function gr_draw_shapes(series, clims)
             rng = vcat(rng, rng[1])
 
             # get the segments
-            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot])
+            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot], limits)
             length(xseg) > 2 || continue
 
             # draw the interior
