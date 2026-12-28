@@ -89,6 +89,19 @@ scatter(1:4, 1:2)          # 1.x: y was repeated
 scatter(1:4, [1:2; 1:2])   # 2.0
 ```
 
+## Limits, formatters and defaults
+
+- With `xlims`, the automatic `ylims` fit the data drawn within them. Pass `ylims` for the 1.x limits.
+- A function `formatter` now also applies to date and time axes, where it gets a `Date` or `DateTime`:
+
+  ```julia
+  plot(dates, y; xformatter = d -> Dates.format(d, "mm/dd"))
+  ```
+
+- `default(...)` and `scalefontsizes` only change plots made after the call.
+- `theme(...)` resets `default(label = ...)`, so set the label after the theme.
+- `plot(p1, p2)` of plots which were all given a `size` is as large as they are together. Pass `size` for another one.
+
 ## Names that are no longer exported
 
 | 1.x                                             | 2.0                                                |
