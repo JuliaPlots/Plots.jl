@@ -1909,6 +1909,19 @@ end
     end
 end
 
+@testset "GR allocates little for each shape" begin
+    with(:gr) do
+        shapes(n) = plot([Shape([i, i + 1, i + 1], [0, 0, 1]) for i in 1:n])
+        draw(pl) = show(devnull, MIME("image/svg+xml"), pl)
+        a, b = map((100, 200)) do n
+            pl = shapes(n)
+            draw(pl)
+            @allocations draw(pl)
+        end
+        @test (b - a) / 100 < 100
+    end
+end
+
 @testset "`lighting = false` draws a surface in the colors of its gradient (#4790)" begin
     reds(pl) = (fn = tempname() * ".png"; png(pl, fn); filter(c -> red(c) > 0.5 && green(c) < 0.5, vec(load(fn))))
     flat(x, y, z = (x, y) -> sin(x) * sin(y); kw...) = surface(x, y, z; color = cgrad([:red, :red]), colorbar = false, kw...)
