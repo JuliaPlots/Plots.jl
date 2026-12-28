@@ -174,6 +174,7 @@ function plot!(
         plt.n += p.n
     end
     delete!(plt.attr.explicit, :size)
+    delete!(plt.attr.explicit, :size_given)
     delete!(plt.attr.explicit, :auto_size)
     # the plots keep their own title and labels, in the subplots they bring along
     for name in (:plot_title, :plot_xlabel, :plot_ylabel), k in (name, Symbol(name, :index))
@@ -189,6 +190,7 @@ function plot!(
     _update_plot_attrs(plt, plotattributes)
     if grid_size ≢ nothing
         plt[:size] = grid_size
+        plt.attr[:size_given] = true
         delete!(plt.attr.explicit, :auto_size)
     end
     if auto ≢ nothing
@@ -313,7 +315,13 @@ function plot!(args...; kw...)
 end
 
 # this adds to a specific plot... most plot commands will flow through here
-plot(plt::Plot, args...; kw...) = plot!(deepcopy(plt), PlaceHolder(), args...; kw...)
+function plot(plt::Plot, args...; kw...)
+    if isempty(args)
+        # lays the plot out anew, as with several plots
+        return plot!(deepcopy(plt), PlaceHolder(); kw...)
+    end
+    return plot!(deepcopy(plt), args...; kw...)
+end
 
 function plot!(plt::Plot, args...; kw...)
     @nospecialize
@@ -566,7 +574,8 @@ function tick_padding(sp::Subplot, axis::Axis)
         vals, labs = ticks
         all(isempty, labs) && return 0mm
         # ptsz = axis[:tick_font].pointsize * pt
-        longest_label = maximum(length(lab) for lab in labs)
+        # the markup of a superscript, as plotly labels have, takes no room
+        longest_label = maximum(length(replace(lab, r"</?sup>" => "")) for lab in labs)
 
         # generalize by "rotating" y labels
         rot = axis[:rotation] + (axis[:letter] ≡ :y ? 90 : 0)

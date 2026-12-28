@@ -21,6 +21,12 @@ Commons.get_clims(sp::Subplot)::Tuple{Float64, Float64} =
 Commons.get_clims(sp::Subplot, series::Series)::Tuple{Float64, Float64} =
     series[:colorbar_entry] ? Commons.get_clims(sp) : Commons.get_clims(series)
 
+# for the attributes of a series, as PGFPlotsX passes to `get_markercolor` and the like
+function Commons.get_clims(sp::Subplot, plotattributes::AbstractDict)
+    clims = Commons.get_clims(sp)  # which computes the range of each series
+    return plotattributes[:colorbar_entry] ? clims : plotattributes[:clims_calculated]
+end
+
 # these functions return an operator for use in `update_clims`
 process_clims(lims::Tuple{<:Number, <:Number}) =
     (zlims -> ifelse.(isfinite.(lims), lims, zlims)) ∘ Commons.ignorenan_extrema

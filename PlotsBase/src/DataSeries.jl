@@ -72,21 +72,38 @@ PlotsBase.ispolar(series::Series) = PlotsBase.ispolar(series.plotattributes[:sub
 # -------------------------------------------------------
 # operate on individual series
 
+# the number of coordinates is checked first, else some of them are added and drawing fails
+function check_coordinates(series::Series, n)
+    if RecipesPipeline.is3d(series) && n < 3
+        throw(ArgumentError("a 3d series takes `x`, `y` and `z`, got $n of them"))
+    elseif n == 3 && series[:z] ≡ nothing
+        throw(ArgumentError("a 2d series takes `x` and `y`, got `z` too"))
+    end
+    return nothing
+end
+
 function extend_series!(series::Series, yi)
+    check_coordinates(series, 1)
     y = extend_series_data!(series, yi, :y)
-    x = extend_to_length!(series[:x], length(y))
+    copy_series!(series, :x)
+    x = series[:x] = extend_to_length!(series[:x], length(y))
     expand_extrema!(series[:subplot][:xaxis], x)
     return x, y
 end
 
-extend_series!(series::Series, xi, yi) =
-    (extend_series_data!(series, xi, :x), extend_series_data!(series, yi, :y))
+function extend_series!(series::Series, xi, yi)
+    check_coordinates(series, 2)
+    return extend_series_data!(series, xi, :x), extend_series_data!(series, yi, :y)
+end
 
-extend_series!(series::Series, xi, yi, zi) = (
-    extend_series_data!(series, xi, :x),
-    extend_series_data!(series, yi, :y),
-    extend_series_data!(series, zi, :z),
-)
+function extend_series!(series::Series, xi, yi, zi)
+    check_coordinates(series, 3)
+    return (
+        extend_series_data!(series, xi, :x),
+        extend_series_data!(series, yi, :y),
+        extend_series_data!(series, zi, :z),
+    )
+end
 
 function extend_series_data!(series::Series, v, letter)
     copy_series!(series, letter)
@@ -160,7 +177,7 @@ for comp in (:line, :fill, :marker)
             return if series[$Symbol($comp_z)] ≡ nothing
                 $get_compcolor(series, 0, 1, i, s)
             else
-                $get_compcolor(series, get_clims(series[:subplot]), i, s)
+                $get_compcolor(series, get_clims(series[:subplot], series), i, s)
             end
         end
 

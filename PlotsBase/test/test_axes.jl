@@ -141,6 +141,69 @@ end
     end
 end
 
+struct Forced{K} end
+struct ForcedSeries end
+struct ForcedOuter end
+struct ForcedInner end
+struct ForcedType
+    v::Int
+end
+
+# `:=` only forces a key written out
+for k in (:ticks, :lims, :rotation, :scale, :mirror, :guide, :flip), key in (k, Symbol(:y, k))
+    @eval RecipesBase.@recipe f(::Forced{$(QuoteNode(key))}, value) = ($key := value; 1:3)
+    @eval RecipesBase.@recipe f(::Forced{$(QuoteNode(key))}, value, ::Val{:default}) = ($key --> value; 1:3)
+end
+RecipesBase.@recipe f(::Forced{:lim}, value) = (lim := value; 1:3)
+RecipesBase.@recipe function f(::ForcedSeries)
+    RecipesBase.@series begin
+        ticks := [1, 2]
+        1:3
+    end
+end
+RecipesBase.@recipe f(::ForcedOuter) = (ticks := [1, 2]; (ForcedInner(),))
+RecipesBase.@recipe f(::ForcedInner) = (yticks --> [3]; 1:3)
+RecipesBase.@recipe function f(::Type{ForcedType}, t::ForcedType)
+    guide := "r"
+    [t.v]
+end
+
+@testset "`:=` in a recipe forces an attribute given without the axis letter" begin
+    for (key, value, given) in (
+            (:ticks, [1, 2], [3]),
+            (:lims, (0, 9), (0, 5)),
+            (:rotation, 45, 10),
+            (:scale, :log10, :identity),
+            (:mirror, true, false),
+            (:guide, "r", "u"),
+            (:flip, true, false),
+        )
+        lk = Symbol(:y, key)
+        ys(pl) = pl[1][:yaxis][key]
+        for k in (key, lk)
+            @test ys(plot(Forced{key}(), value; k => given)) == value
+            @test ys(plot(Forced{key}(), value, Val(:default); k => given)) == given
+        end
+        # a lettered one forced by a recipe stays lettered
+        pl = plot(Forced{lk}(), value; key => given)
+        @test ys(pl) == value && pl[1][:xaxis][key] == given
+    end
+
+    @test plot(ForcedSeries(); yticks = [3])[1][:yaxis][:ticks] == [1, 2]
+    @test plot(ForcedOuter(); yticks = [3])[1][:yaxis][:ticks] == [1, 2]
+    @test plot(Forced{:lim}(), (0, 9); ylims = (0, 5))[1][:yaxis][:lims] == (0, 9)
+    pl = plot(Forced{:ticks}(), (x = [1], y = [2]); yticks = [3])
+    @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [2]]
+    pl = plot(Forced{:ticks}(), (x = [1],); yticks = [3])
+    @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [3]]
+    # grouping splits what is given, it does not force it
+    pl = plot(1:3, 1:3; group = [1, 1, 2], ticks = [1, 2, 3], yticks = [0, 1, 2])
+    @test pl[1][:xaxis][:ticks] != pl[1][:yaxis][:ticks]
+    # a type recipe forces its own axis only
+    pl = plot(ForcedType.(1:3); xguide = "a", yguide = "b")
+    @test [pl[1][a][:guide] for a in (:xaxis, :yaxis)] == ["a", "r"]
+end
+
 @testset "Categorical ticks" begin
     p1 = plot('A':'M', 1:13)
     p2 = plot('A':'Z', 1:26)
@@ -148,6 +211,11 @@ end
     @test PlotsBase.get_ticks(p1[1], p1[1][:xaxis])[2] == string.('A':'M')
     @test PlotsBase.get_ticks(p2[1], p2[1][:xaxis])[2] == string.('C':3:'Z')
     @test PlotsBase.get_ticks(p3[1], p3[1][:xaxis])[2] == string.('A':'Z')
+    # categories already on the axis are looked up without allocating for each value
+    axis = plot(["a", "b"], [1, 2])[1][:xaxis]
+    x = repeat(["b", "c", "a"], 10^4)
+    @test PlotsBase.discrete_value!(axis, x) == (repeat([1.5, 2.5, 0.5], 10^4), repeat([2, 3, 1], 10^4))
+    @test (@allocations PlotsBase.discrete_value!(axis, x)) < 100
 end
 
 @testset "Number of ticks as a named tuple" begin
@@ -637,6 +705,18 @@ end
     end
 end
 
+@testset "`:log` is `:log10` for every scale" begin
+    with(:gr) do
+        scales(pl) = [pl[1][a][:scale] for a in (:xaxis, :yaxis)]
+        @test_nowarn PlotsBase.prepare_output(plot(1:3; xscale = :log, yscale = :none))
+        @test scales(plot(1:3; xscale = :log)) == [:log10, :identity]
+        @test scales(plot(1:3; scale = :log)) == [:log10, :log10]
+        @test scales(plot(1:3; scale = (x = :log,))) == [:log10, :identity]
+        @test scales(plot([1:3 1:3]; layout = 2, yscale = [:log :none])) == [:identity, :log10]
+        @test heatmap([1 10; 100 1000]; colorbar_scale = :log)[1][:colorbar_scale] ≡ :log10
+    end
+end
+
 @testset "an aspect ratio does not widen a log axis to zero or below" begin
     with(:gr) do
         x = [1, 10, 100]
@@ -920,6 +1000,11 @@ end
     pl = histogram(randn(100); yformatter = v -> "$v \$")
     sp = pl[1]
     @test PlotsBase.get_ticks(sp, sp[:yaxis])[2] |> first |> endswith(" \$")
+end
+
+@testset "scientific tick labels of a log axis (formatter)" begin
+    labels(formatter) = last(PlotsBase.get_ticks(plot([1, 1.0e5]; yscale = :log10, formatter)[1], :y))
+    @test labels(:scientific) == labels(:engineering) == labels(:auto)
 end
 
 @testset "minor ticks" begin
@@ -1215,6 +1300,26 @@ end
     @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
 end
 
+@testset "date and time limits" begin
+    days = Date(2020, 1, 1):Day(1):Date(2020, 2, 1)
+    d1, d2 = Date(2020, 1, 10), Date(2020, 1, 20)
+    v1, v2 = Dates.value.((d1, d2))
+    lims(pl) = PlotsBase.axis_limits(pl[1], :x)
+    data = Dates.value.(extrema(days))
+    for (xlims, expected) in (
+            ((d1, :auto), (v1, data[2])), ((:auto, d2), (data[1], v2)), ((d1, Inf), (v1, data[2])),
+            ([d1, d2], (v1, v2)),
+        )
+        @test lims(plot(days, 1:32; xlims)) == expected
+    end
+    pl = plot(days, 1:32; xlims = (d2, d1))
+    @test lims(pl) == (v1, v2)
+    @test pl[1][:xaxis][:flip]
+    times = Time(1):Hour(1):Time(10)
+    @test lims(plot(times, 1:10; xlims = (Time(2), :auto))) ==
+        Dates.value.((Time(2), Time(10)))
+end
+
 @testset "a polar log radius starts at the data" begin
     pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10)
     lo, hi = PlotsBase.axis_limits(pl[1], :y)
@@ -1224,6 +1329,17 @@ end
         pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10, ylims = lims)
         @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (1, 100))
     end
+end
+
+@testset "limits at or below 0 on a log axis start at the data" begin
+    for lims in ((0, 1000), (-1, 1000)), scale in (:ln, :log2, :log10)
+        pl = plot([2, 20, 200]; yscale = scale, ylims = lims)
+        @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (2, 1000))
+        @test all(isfinite, first(PlotsBase.get_ticks(pl[1], :y)))
+    end
+    # limits below all of the data
+    pl = plot([200, 300]; yscale = :log10, ylims = (0, 100))
+    @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (10, 100))
 end
 
 @testset "polar plots of categories put the angles on the ticks" begin

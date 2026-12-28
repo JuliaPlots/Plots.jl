@@ -14,6 +14,9 @@ iris = dataset("datasets", "iris")
 """
 andrewsplot
 
+"The mutating version of [`andrewsplot`](@ref)."
+andrewsplot!
+
 @recipe function f(h::AndrewsPlot)
     if length(h.args) == 2  # specify x if not given
         x, y = h.args
@@ -28,7 +31,7 @@ andrewsplot
     for g in unique(x)
         @series begin
             label := "$g"
-            range(-π, stop = π, length = 200), Surface(y[g .== x, :]) #surface needed, or the array will be split into columns
+            range(-π, stop = π, length = 200), Surface(y[isequal.(x, g), :]) #surface needed, or the array will be split into columns
         end
     end
     nothing

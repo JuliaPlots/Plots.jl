@@ -20,6 +20,10 @@ marginalhist(randn(1000), randn(1000))
     x, y = plotattributes[:x], plotattributes[:y]
     i = isfinite.(x) .& isfinite.(y)
     x, y = x[i], y[i]
+    plotattributes[:x], plotattributes[:y] = x, y
+    if (weights = get(plotattributes, :weights, nothing)) ≢ nothing
+        plotattributes[:weights] = weights[i]
+    end
     bns = get(plotattributes, :bins, :auto)
     scale = get(plotattributes, :scale, :identity)
     edges1, edges2 = PlotsBase._hist_edges((x, y), bns)
@@ -36,6 +40,8 @@ marginalhist(randn(1000), randn(1000))
     legend --> false
     link := :both
     grid --> false
+    x := x  # all series need the filtered data, as their lengths have to match
+    y := y
     layout --> @layout [
         tophist _
         hist2d{0.9w, 0.9h} righthist
@@ -51,6 +57,7 @@ marginalhist(randn(1000), randn(1000))
         right_margin --> 0mm
         top_margin --> 0mm
         subplot := 2
+        colorbar --> :none
         bins := (edges1, edges2)
         xlims --> xlims
         ylims --> ylims
@@ -58,10 +65,10 @@ marginalhist(randn(1000), randn(1000))
 
     # these are common to both marginal histograms
     aspect_ratio := :auto
-    ticks := nothing
+    ticks --> nothing
     xguide := ""
     yguide := ""
-    foreground_color_border := nothing
+    foreground_color_border --> nothing
     fillcolor --> PlotsBase.fg_color(plotattributes)
     linecolor --> PlotsBase.fg_color(plotattributes)
 

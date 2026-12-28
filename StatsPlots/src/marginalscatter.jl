@@ -54,7 +54,7 @@ marginalscatter(randn(1000), randn(1000))
 
     # these are common to both marginal scatter
     aspect_ratio := :auto
-    ticks := nothing
+    ticks --> nothing
     xguide := ""
     yguide := ""
     fillcolor --> PlotsBase.fg_color(plotattributes)
@@ -98,7 +98,7 @@ marginalscatter(randn(1000), randn(1000))
             left_margin --> 0mm
             y := y
             x := ones(x |> size)
-            xlims := :auto
+            xlims := (0.95, 1.05)
         end
     end
 end

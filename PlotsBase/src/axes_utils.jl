@@ -205,7 +205,9 @@ const TICK_LABEL_BACKEND = ScopedValue{Union{Nothing, AbstractBackend}}(nothing)
 
 get_labels(formatter::Symbol, scaled_ticks, scale) =
 if formatter in (:auto, :plain, :scientific, :engineering)
-    map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, formatter))
+    # a log axis writes the exponents as the power of its base, which is scientific already
+    style = scale ∈ _log_scales && formatter ≢ :plain ? :auto : formatter
+    map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, style))
 elseif formatter ≡ :si
     map(si_label ∘ scale_inverse_scale_func(scale)[2], scaled_ticks)
 elseif formatter ≡ :latex
@@ -353,7 +355,7 @@ discrete_value!(axis::Axis, dv) =
 if (cv_idx = get(axis[:discrete_map], dv, -1)) == -1
     # not from the extrema once there are categories, as bars reach beyond the last one
     cvs = axis[:continuous_values]
-    cv = isempty(cvs) ? NaNMath.max(0.5, axis[:extrema].emax + 1) : maximum(cvs) + 1
+    cv = isempty(cvs) ? NaNMath.max(0.5, axis[:extrema].emax + 1) : last(cvs) + 1  # each one is past the previous
     expand_extrema!(axis, cv)
     push!(axis[:discrete_values], dv)
     push!(axis[:continuous_values], cv)
@@ -372,10 +374,22 @@ discrete_value!(axis::Axis, cv::Number) = (cv, -1)
 function discrete_value!(axis::Axis, v::AVec)
     cvec = zeros(axes(v))
     discrete_indices = similar(Array{Int}, axes(v))
-    for i in eachindex(v)
-        cvec[i], discrete_indices[i] = discrete_value!(axis, v[i])
-    end
+    _discrete_values!(cvec, discrete_indices, axis, axis[:discrete_map], axis[:continuous_values], v)
     return cvec, discrete_indices
+end
+
+# Function barrier: looks up the categories already on the axis without reading the untyped attributes for each value
+function _discrete_values!(cvec, discrete_indices, axis, dmap, cvals, v)
+    for i in eachindex(v)
+        dv = v[i]
+        idx = dv isa Number ? -1 : get(dmap, dv, -1)::Int
+        if idx == -1
+            cvec[i], discrete_indices[i] = discrete_value!(axis, dv)
+        else
+            cvec[i], discrete_indices[i] = cvals[idx], idx
+        end
+    end
+    return nothing
 end
 
 # add the discrete value for each item.  return the continuous values and the indices

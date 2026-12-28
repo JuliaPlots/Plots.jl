@@ -14,6 +14,12 @@ end
 
 const KW = Dict{Symbol, Any}
 
+"""
+    PlotTheme(; kw...)
+    PlotTheme(base::PlotTheme; kw...)
+
+A theme, holding the default values of attributes, or a copy of `base` with some of them changed.
+"""
 struct PlotTheme
     defaults::KW
 end
@@ -77,6 +83,11 @@ const _themes = Dict{Symbol, PlotTheme}(
     ]
 )
 
+"""
+    add_theme(name::Symbol, thm::PlotTheme)
+
+Add the theme `thm`, which `theme(name)` then applies.
+"""
 add_theme(s::Symbol, thm::PlotTheme) = _themes[s] = thm
 
 end
