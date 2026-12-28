@@ -9,6 +9,8 @@ A correlation matrix can also be created from the columns of a `DataFrame`
 using the [`@df`](@ref) macro like so:
 
 ```julia
+using Plots, StatsPlots, RDatasets
+iris = dataset("datasets", "iris")
 @df iris corrplot([:SepalLength :SepalWidth :PetalLength :PetalWidth])
 ```
 

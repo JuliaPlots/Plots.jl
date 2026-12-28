@@ -85,6 +85,11 @@ as_long(val::AbstractMatrix, y::AbstractMatrix, len) =
     size(val) == size(y) && length(val) == len ? vec(val) : val
 as_long(val::Tuple, y, len) = map(v -> as_long(v, y, len), val)
 
+"""
+    group_as_matrix(x)
+
+Whether `group` splits data of the type of `x` into the columns of a matrix, `false` by default.
+"""
 group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
 
 # split the group into 1 series per group, and set the label and idxfilter for each

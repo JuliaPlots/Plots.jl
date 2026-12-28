@@ -77,6 +77,11 @@ const PlotOrSubplot = Union{Plot, Subplot}
 struct InputWrapper{T}
     obj::T
 end
+"""
+    protect(obj)
+
+Wrap `obj`, given as an attribute, so that every series gets all of it instead of one of its elements.
+"""
 protect(obj::T) where {T} = InputWrapper{T}(obj)
 Base.isempty(::InputWrapper) = false  # COV_EXCL_LINE
 Commons._cycle(wrapper::InputWrapper, ::Int) = wrapper.obj

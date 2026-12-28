@@ -100,6 +100,11 @@ const CURRENT_BACKEND = CurrentBackend(:none)
 "returns a list of supported backends."
 @inline backends() = _supported_backends
 
+"""
+    backend_name()
+
+The name of the current backend, such as `:gr`.
+"""
 @inline backend_name() = CURRENT_BACKEND.name
 @inline backend_package_name(name::Symbol = backend_name()) =
     get(_backend_packages, name, nothing)
@@ -147,8 +152,22 @@ end
 
 # create backend init functions by hand as the corresponding structs do not exist yet
 for be in _supported_backends
+    pkg = _backend_packages[be]
+    how = if pkg ≡ nothing
+        "It needs no package."
+    elseif be ≡ :gr
+        "`using Plots` loads its package, `GR`."
+    else
+        "Its package has to be loaded first, as `import $pkg`."
+    end
+    doc = """
+        $be(; kw...)
+
+    Select the `:$be` backend, and set `kw` as defaults, as `default(; kw...)` does.
+    $how
+    """
     @eval begin
-        function $be(; kw...)
+        @doc $doc function $be(; kw...)
             default(; reset = false, kw...)
             return backend(Symbol($be))
         end
