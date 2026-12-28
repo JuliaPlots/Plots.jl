@@ -197,7 +197,7 @@ end
     @test extrema(s[:x]) == Dates.value.((first(dates), last(dates)))
     e, g = [0.1, 0.2, 0.3, 0.4], [1, 2, 1, 2]
     pl = scatter(1:4, 1:4; group = g, yerror = e, xerror = (e, 2e))
-    @test [s[:yerror] for s in pl[1] if s[:seriestype] ≡ :scatter] == [[0.1, 0.3], [0.2, 0.4]]
+    @test [s[:yerror] for s in pl.series_list if s[:seriestype] ≡ :scatter] == [[0.1, 0.3], [0.2, 0.4]]
     @test scatter(1:4, 1:4; group = g, facet = g, yerror = e)[2][end][:yerror] == [0.2, 0.4]
     @test added(plot(y; yerror = [nothing 0.5])) == [2]
     @test added(plot(y; xerror = [0.5 nothing])) == [1]

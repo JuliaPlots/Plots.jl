@@ -149,8 +149,11 @@ function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
 
     for sp in plt.subplots
         sp ≡ nothing && continue
-        # gnuplot writes an empty file for no curve at all
-        isempty(sp.o.plots) && push!(sp.o.plots, Gaston.Plot([NaN], [NaN], "w points notitle"))
+        # gnuplot draws nothing without a curve, not even the title, so it gets transparent points
+        if isempty(sp.o.plots)
+            points = ntuple(_ -> [0.0, 1.0], sp.o.is3d ? 3 : 2)
+            push!(sp.o.plots, Gaston.Plot(points..., "w points lc rgbcolor '#ff000000' notitle"))
+        end
         for ann in sp[:annotations]
             x, y, val = locate_annotation(sp, ann...)
             sp.o.settings *= "; set label $(gaston_string(val.str)) at $x,$y $(gaston_font(val.font; scale = PlotsBase.get_category_scaling(sp, :fonts)))"
@@ -346,8 +349,12 @@ function gaston_multiplot_pos_size(layout, parent_xy_wh)
             # previous position (origin)
             prev_r = r > 1 ? dat[r - 1, c] : nothing
             prev_c = c > 1 ? dat[r, c - 1] : nothing
-            prev_r isa Array && (prev_r = prev_r[end, end])
-            prev_c isa Array && (prev_c = prev_c[end, end])
+            while prev_r isa Array
+                prev_r = prev_r[end, end]
+            end
+            while prev_c isa Array
+                prev_c = prev_c[end, end]
+            end
             x = prev_c ≢ nothing ? prev_c[1] + prev_c[3] : parent_xy_wh[1]
             y = prev_r ≢ nothing ? prev_r[2] + prev_r[4] : parent_xy_wh[2]
             dat[r, c] = if l isa GridLayout
@@ -583,6 +590,14 @@ function gaston_parse_axes_attrs(
     settings = String[]
 
     polar = ispolar(sp) && dims == 2  # cannot splot in polar coordinates
+
+    # the cell of a `plot_title` or label is too small for margins, so its text is a label in the middle
+    if PlotsBase.is_plot_text(sp)
+        fnt = gaston_font(titlefont(sp); scale = PlotsBase.get_category_scaling(sp, :fonts))
+        push!(settings, "unset border", "unset tics", "unset key", "unset colorbox", "set margins 0, 0, 0, 0")
+        push!(settings, "set label $(gaston_string(sp[:title])) at graph 0.5, 0.5 $fnt")
+        return join(settings, "; ")
+    end
 
     fs = sp[:framestyle]
     for letter in (:x, :y, :z)

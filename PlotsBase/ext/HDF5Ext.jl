@@ -99,11 +99,9 @@ const _hdf5_seriestypes = [
     :shape,
     :straightline,
     :scatter,
-    :hexbin,
     :heatmap,
     :image,
     :contour,
-    :contour3d,
     :path3d,
     :scatter3d,
     :surface,
@@ -540,11 +538,15 @@ function _read_plot(grp::Group)
     end
 
     # Construct new plot, +allocate subplots:
-    plt = PlotsBase.plot(layout = length(sgrps))
+    attr = _read(KW, HDF5.open_group(grp, "attr"))
+    # only a layout given as rows and columns is written
+    layout = get(attr, :layout, nothing)
+    if !(layout isa Tuple && prod(layout) == length(sgrps))
+        layout = length(sgrps)
+    end
+    plt = PlotsBase.plot(; layout, link = get(attr, :link, :none))
     HDF5PLOT_PLOTREF.ref = plt  # Used when reading "layout"
-
-    agrp = HDF5.open_group(grp, "attr")
-    _hdf5_merge!(plt.attr, _read(KW, agrp))
+    _hdf5_merge!(plt.attr, attr)
 
     for k in (:plot_titleindex, :plot_xlabelindex, :plot_ylabelindex)
         plt.attr[k] = 0
@@ -559,6 +561,7 @@ end
 
 PlotsBase.is_marker_supported(::HDF5Backend, shape::Shape) = true  # COV_EXCL_LINE
 # kept in the file, for the backend that reads it back
+PlotsBase.should_warn_on_unsupported(::HDF5Backend) = false  # COV_EXCL_LINE
 PlotsBase.is_extra_kwarg_supported(::HDF5Backend, k) = true  # COV_EXCL_LINE
 
 # Create the window/figure for this backend.

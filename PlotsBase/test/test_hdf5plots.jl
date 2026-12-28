@@ -72,10 +72,17 @@ end
     @test pread[1][:colorbar_title] == "K"
     pread = round_trip(() -> plot(1:3; seriestype = :steppre))[2]
     @test pread[1][1][:seriestype] ≡ :path && length(pread[1][1][:x]) == 5
+    for f in (() -> hexbin([1, 1, 2], [1, 1, 2]), () -> contour3d(1:3, 1:2, Z))
+        pl, pread = round_trip(f)
+        @test length(pread.series_list) == length(pl.series_list)
+        @test all(s -> s[:seriestype] in (:shape, :path3d), pread.series_list)
+    end
     pread = round_trip(() -> plot(plot(1:3), plot(1:3); plot_title = "both"))[2]
     PlotsBase.prepare_output(pread)
     @test length(pread.subplots) == 3 && pread[3][:title] == "both"
-    pl, pread = round_trip(() -> plot(1:3))
+    pread = round_trip(() -> plot(plot(1:3), plot(4:6); layout = (1, 2), link = :y))[2]
+    @test size(pread.layout) == (1, 2) && PlotsBase.axis_limits(pread[1], :y) == PlotsBase.axis_limits(pread[2], :y)
+    @test_logs round_trip(() -> heatmap(Z; colorbar_extend = :both))
     fname = tempname() * ".hdf5"
     hdf5()
     PlotsBase.hdf5plot_write(plot(3:-1:1), fname; name = "other")

@@ -401,10 +401,11 @@
 - GR backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest or
   largest positive value instead, where the colorbar was linear and a `heatmap` of data with zeros threw
 - HDF5 backend: a file with a `heatmap`, `contour`, `surface` or `wireframe` can be read, where reading it threw
-- HDF5 backend: a plot read back keeps LaTeX strings, the units of its guides, step series, `plot_title` and custom
-  marker shapes, error bars given as integers and floats can be written, and `hdf5plot_read` takes `name`
+- HDF5 backend: a plot read back keeps LaTeX strings, the units of its guides, step, `hexbin` and `contour3d` series,
+  `plot_title`, `link` and a `layout` given as rows and columns, custom marker shapes and error bars given as integers
+  and floats can be written, `hdf5plot_read` takes `name`, and no keyword warns as unsupported
 - Gaston backend: an apostrophe or a new line in a title, guide, label or annotation is drawn, where gnuplot rejected
-  it, and an empty plot can be saved
+  it, an empty plot, `plot_title`, `plot_xlabel` and `plot_ylabel` are drawn, and the first two together no longer throw
 - Unitful: `xlims`, `ylims`, `xlims!`, `bins`, `levels`, `bar_width` and `fill_z` take quantities, where they threw or
   were ignored
 - Unitful: an error bar or ribbon of 1 K on data in °C is 1 °C, where it was -272.15 °C

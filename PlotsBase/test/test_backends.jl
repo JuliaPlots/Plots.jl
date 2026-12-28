@@ -2780,6 +2780,13 @@ end
         fn = tempname() * ".png"
         savefig(plot(), fn)
         @test filesize(fn) > 0
+        pl = plot(plot(1:2), plot(); plot_title = "both")
+        PlotsBase.prepare_output(pl)
+        @test all(ax -> !isempty(ax.plots), pl.o.axes)
+        @test any(ax -> occursin("set label 'both' at graph 0.5, 0.5", ax.settings), pl.o.axes)
+        pl = plot(plot(1:2), plot(1:2); plot_title = "title", plot_xlabel = "x")
+        savefig(pl, fn)
+        @test filesize(fn) > 0
     end
 end
 
