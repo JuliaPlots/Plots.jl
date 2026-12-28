@@ -85,6 +85,9 @@ as_long(val::AbstractMatrix, y::AbstractMatrix, len) =
     size(val) == size(y) && length(val) == len ? vec(val) : val
 as_long(val::Tuple, y, len) = map(v -> as_long(v, y, len), val)
 
+# vectors of errors are filtered with the data, so they are not to be split before that
+filtered_with_data(key, val) = key in (:xerror, :yerror, :zerror) && val isa AVec
+
 group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
 
 # split the group into 1 series per group, and set the label and idxfilter for each
@@ -97,7 +100,7 @@ group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
                 label --> string(glab)
                 idxfilter --> groupby.group_indices[i]
                 for (key, val) in plotattributes
-                    if splittable_attribute(plt, key, val, group_length)
+                    if !filtered_with_data(key, val) && splittable_attribute(plt, key, val, group_length)
                         :($key) := split_attribute(plt, key, val, groupby.group_indices[i])
                     end
                 end
@@ -178,7 +181,9 @@ end
                 end
                 idxfilter := indices
                 for (key, val) in plotattributes
-                    if splittable_attribute(plt, key, val, len)
+                    if filtered_with_data(key, val)
+                        continue
+                    elseif splittable_attribute(plt, key, val, len)
                         :($key) := split_attribute(plt, key, val, indices)
                     elseif by_group && val isa AbstractMatrix && size(val, 1) == 1 &&
                             !is_subplot_attribute(plt, key) && !is_axis_attribute(plt, key)

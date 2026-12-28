@@ -410,6 +410,7 @@
 - Unitful: an error bar or ribbon of 1 K on data in °C is 1 °C, where it was -272.15 °C
 - DynamicQuantities: `us"km"` data converts to an axis in `us"m"`, and annotations, a tuple as `ribbon` and limits with
   `:auto` take quantities, where they threw or were ignored
+- `yerror` and `xerror` vectors work with `group` and `facet`, where they threw a `BoundsError`
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
