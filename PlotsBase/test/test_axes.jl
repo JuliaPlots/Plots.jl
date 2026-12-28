@@ -660,6 +660,17 @@ end
     end
 end
 
+@testset "linked subplots compute their ticks once per output" begin
+    with(:gr) do
+        pl = plot([plot(1:10) for _ in 1:9]...; layout = (3, 3), link = :all)
+        PlotsBase.with_output_cache() do
+            PlotsBase.prepare_output(pl)
+            # one set of limits for the x axes and one for the y axes
+            @test 1 ≤ count(k -> k isa Tuple{Float64, Float64, NamedTuple}, keys(PlotsBase.Commons.OUTPUT_CACHE[])) ≤ 2
+        end
+    end
+end
+
 @testset "an aspect ratio keeps linked axes together (#1407)" begin
     # `spy` gives its limits and an aspect ratio, the line lies inside them
     spyline(; kw...) = plot(spy(rand(10, 10)), plot(2:6); kw...)

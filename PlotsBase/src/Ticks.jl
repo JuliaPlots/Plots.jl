@@ -4,11 +4,19 @@ export _has_ticks, _transform_ticks, get_minor_ticks, optimize_int_ticks
 export no_minor_intervals, num_minor_intervals, ticks_type
 
 using Base.CoreLogging: NullLogger, with_logger
-using PlotUtils: optimize_ticks
+using PlotUtils: PlotUtils
 using ..Commons
 using ..Dates
 
 const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
+
+# `PlotUtils.optimize_ticks`, run once per output for the same arguments, as linked subplots share their ticks
+function optimize_ticks(smin, smax; kw...)
+    ticks, viewmin, viewmax = output_cached((smin, smax, values(kw))) do
+        PlotUtils.optimize_ticks(smin, smax; kw...)
+    end
+    return copy(ticks), viewmin, viewmax
+end
 
 # `(ticks, viewmin, viewmax)`: round ticks within `smin, smax` if `n` of them fit there. Else, with `widen`, they only fit
 # the wider span `viewmin, viewmax`, which `axis_limits` expands the limits to, and without it fewer are kept within
