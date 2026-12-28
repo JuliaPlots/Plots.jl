@@ -993,6 +993,28 @@ end
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
     end
 end
+@testset "PythonPlot takes a `guide_position` given to both axes" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for (position, x, y) in ((:top, "top", "left"), (:right, "bottom", "right"))
+            pl = plot(1:3; guide = "g", guide_position = position)
+            show(devnull, MIME("image/png"), pl)
+            ax = pl[1].o
+            @test string(ax.xaxis.get_label_position()) == x
+            @test string(ax.yaxis.get_label_position()) == y
+        end
+    end
+end
+
+@testset "PythonPlot colors the minor grid with `foreground_color_minor_grid`" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; minorgrid = true, minorgridalpha = 1, foreground_color_minor_grid = :red)
+        show(devnull, MIME("image/png"), pl)
+        line = first(pl[1].o.xaxis.get_minor_ticks()).gridline
+        @test PythonPlot.PythonCall.pyconvert(String, PythonPlot.matplotlib.colors.to_hex(line.get_color())) == "#ff0000"
+    end
+    @test !(haskey(TEST_BACKENDS, :PythonPlot)) || with(() -> PlotsBase.is_attr_supported(:minorgrid), :pythonplot)
+end
+
 @testset "PythonPlot draws plot_xlabel and plot_ylabel" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; plot_xlabel = "shared time", plot_ylabel = "shared value")
@@ -1385,6 +1407,13 @@ end
     end
 end
 
+@testset "`foreground_color_title` colors the title" begin
+    titlecolor(; kw...) = RGB(PlotsBase.titlefont(plot(1:3; title = "t", kw...)[1]).color)
+    @test titlecolor(foreground_color_title = :red) == colorant"red"
+    @test titlecolor(foreground_color_title = :red, title_font_color = :green) == colorant"green"
+    @test titlecolor(foreground_color_subplot = :blue) == colorant"blue"
+end
+
 @testset "GR shows step markers in the legend (#4928)" begin
     with(:gr) do
         for st in (:steppre, :stepmid, :steppost)
@@ -1559,6 +1588,22 @@ end
             sum(last.(Tuple.(hot))) / length(hot)
         end
         @test cols[1] < cols[2]
+    end
+end
+
+@testset "Plotly and PythonPlot draw in the order of `z_order`" begin
+    function reordered()
+        pl = plot(1:3; label = "a")
+        return plot!(pl, 3:-1:1; label = "b", z_order = :back)
+    end
+    with(:plotly) do
+        @test [t[:name] for t in PlotsBase.Plotly.plotly_series(reordered())] == ["b", "a"]
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = reordered()
+        show(devnull, MIME("image/png"), pl)
+        a, b = [PythonPlot.PythonCall.pyconvert(Float64, l.get_zorder()) for l in pl[1].o.get_lines()]
+        @test b < a
     end
 end
 
@@ -1847,6 +1892,23 @@ end
     end
 end
 
+@testset "attributes which a backend ignores warn" begin
+    for (pkg, be) in ((:GR, :gr), (:PythonPlot, :pythonplot))
+        haskey(TEST_BACKENDS, pkg) && with(be) do
+            for kw in ((orientation = :h,), (polar = true,))
+                empty!(PlotsBase._already_warned)
+                @test_logs (:warn, r"neither an attribute") match_mode = :any bar(1:3; kw...)
+            end
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for kw in ((bar_edges = true,), (bar_position = :stack,))
+            empty!(PlotsBase._already_warned)
+            @test_logs (:warn, r"not supported") match_mode = :any bar(1:3; kw...)
+        end
+    end
+end
+
 @testset "UnicodePlots refuses a nested layout" begin
     haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
         @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
@@ -1862,6 +1924,14 @@ end
         end
         @test startswith(out, "\e]1337;File=inline=1;")
         @test startswith(String(PlotsBase.Base64.base64decode(match(r":([^:]+)\a", out)[1])), "%PDF")
+    end
+end
+
+@testset "Plotly colors the axis lines with `foreground_color_border`" begin
+    with(:plotly) do
+        pl = plot(1:3; framestyle = :box, foreground_color_border = :red)
+        layout = PlotsBase.Plotly.plotly_layout(pl)
+        @test layout[:xaxis][:linecolor] == layout[:yaxis][:linecolor] == "rgba(255, 0, 0, 1.000)"
     end
 end
 
@@ -2305,6 +2375,18 @@ end
         paths(x, y, z; kw...) = count("<path", svg(x, y, z; kw...))
         for (x, y) in ((t, c), (c, t)), fillalpha in (0.5, 1)
             @test paths(x, y, z; fillalpha) - paths(x, y, fill(NaN, 2, 5); fillalpha = 0.5) == 4
+        end
+    end
+end
+
+@testset "`marker_z` left out of the colorbar is colored by its own range" begin
+    pl = scatter(1:3; marker_z = 1:3, colorbar_entry = false)
+    series = pl[1][1]
+    @test PlotsBase.get_markercolor(series, 1) != PlotsBase.get_markercolor(series, 3)
+    for (pkg, be, mime) in ((:PythonPlot, :pythonplot, "application/pdf"), (:PGFPlotsX, :pgfplotsx, "application/x-tex"))
+        haskey(TEST_BACKENDS, pkg) && with(be) do
+            pl = scatter(1:3; marker_z = 1:3, colorbar_entry = false)
+            @test !isempty(sprint(show, MIME(mime), pl))
         end
     end
 end

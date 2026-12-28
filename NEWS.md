@@ -350,6 +350,7 @@
   `limits_modifiers = (widen = false,)`, where the axes were still widened and a misspelled name such as `wdien` was
   applied as `symmetric`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
+- PythonPlot backend: `foreground_color_minor_grid` colors the minor grid, where it took `foreground_color_grid`
 - `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
   drawing the result threw a `MethodError` (#4066)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,
@@ -535,6 +536,8 @@
 - The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`
   divide the circle into `n` equal angles, where PythonPlot labelled radians, with 0 and 2π on top of each other, GR
   ignored a count and printed given angles in radians, and PlotlyJS and PGFPlotsX put counted ticks at odd angles
+- GR and PythonPlot backends warn that `polar` is ignored, and PythonPlot also for `orientation`, and for `bar_edges`
+  and `bar_position` outside of the StatsPlots recipes, where these were dropped silently
 - GR runs the dashes on through neighboring segments of the same look in a path split for its attributes, as along
   each line of `contour3d(x, y, f; ls = :dash)`, where they started anew at each segment, so short ones looked solid
 - StatsPlots: `xlims` and `ylims` given to `marginalhist` or `marginalscatter` are those of `x` and `y`, where the counts or
@@ -552,6 +555,8 @@
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
 - A function as `z` with matrices `x` and `y`, as `surface(X, Y, f)`, is evaluated at each grid point, where it was
   flattened to a vector, which drew wrong values or threw an error
+- PythonPlot backend: `guide_position` without an axis letter, as `:top` or `:right`, moves the guide of the axis
+  which has that side, where it threw a `ValueError`
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default
@@ -559,16 +564,23 @@
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR, Plotly and UnicodePlots backends: `contour3d` takes matrices `x` and `y`, as for a sheared grid, where it threw a
   `MethodError` or `ArgumentError`
+- `foreground_color_title` sets the color of the subplot title, where no backend read it
 - `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
+- Plotly and PythonPlot backends draw the series in the order set by `z_order`, as `z_order = :back`, where they kept
+  the order in which the series were added
 - PythonPlot draws the segments of a line with a value per point, as with `line_z` or a vector `linewidth`, and shapes
   with `fill_z` or a vector `fillcolor` as one collection each, where an artist per segment or shape made 10000 points
   take 8 to 17 s to draw, and 10000 shapes 47 s, where they now take under 0.7 s
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- PythonPlot and PGFPlotsX backends: a `scatter` with `marker_z` and `colorbar_entry = false` is colored by its own range,
+  where it threw an `InexactError`
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
+- Plotly backends color the axis lines and frame with `foreground_color_border`, where they used
+  `foreground_color_axis`
 - Plotly and PlotlyJS backends: the y label of a `twinx` axis stays clear of the subplot to the right, where it was
   drawn over it
 - Plotly and PlotlyJS fill shapes and paths on polar plots, so that `fill_z` shows, where they were left unfilled
