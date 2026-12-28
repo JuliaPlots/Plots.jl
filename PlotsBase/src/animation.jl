@@ -198,7 +198,9 @@ function build_animation(
         end
     elseif file_extension(fn) in ("png", "apng")
         # FFMPEG specific command for APNG (Animated PNG) animations
-        `-v $verbose_level -framerate $framerate -i $pattern -plays $loop -f apng  -y $fn` |>
+        # apng counts how often it plays, not how often it repeats
+        plays = loop == 0 ? 0 : max(loop, 0) + 1
+        `-v $verbose_level -framerate $framerate -i $pattern -plays $plays -f apng  -y $fn` |>
             ffmpeg_exe
     else
         # yuv420p needs an even width and height, so an odd one loses its last pixel
