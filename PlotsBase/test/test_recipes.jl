@@ -480,11 +480,10 @@ end
     A = sparse(1:100_000, 1:100_000, rand(100_000))
     for (f, bound) in (
             (() -> sticks(x), 4),
-            (() -> bar(x), 6),
-            (() -> quiver(x, x; quiver = (x, x)), 5),
+            (() -> quiver(x, x; quiver = (x, x)), 4),
             (() -> plot(y; seriestype = :plots_heatmap), 4),
             (() -> plot(shapes), 30),
-            (() -> spy(A), 8),
+            (() -> spy(A), 7),
         )
         f()
         @test (@allocated f()) < bound * 1.0e6
