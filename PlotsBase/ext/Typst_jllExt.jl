@@ -189,13 +189,17 @@ ty_nums(v) = ty_array(map(ty_num, v))
 
 ty_color(c) = (a = alpha(c)) == 1 ? "rgb(\"#$(hex(color(c), :rrggbb))\")" : "rgb(\"#$(hex(RGBA(c), :rrggbbaa))\")"
 
-ty_string(s) = string('"', escape_string(s), '"')
+# Typst does not know all of the escapes of `escape_string`, and takes any other character as it is
+function ty_string(s)
+    valid = map(c -> isvalid(c) ? c : '\ufffd', s)
+    return string('"', replace(valid, '\\' => "\\\\", '"' => "\\\""), '"')
+end
 
 "the Typst code of a text, where `10^3` or `10^{3}`, as in the labels of log ticks, gets a superscript"
 function ty_text(s)
     code = map(split(texmath2unicode(string(s)), '\n')) do line
         parts, stop = String[], 1
-        for m in eachmatch(r"(?<=\d)\^(?:\{([^{}]*)\}|([-−]?\d+))", line)
+        for m in eachmatch(r"(?<=\d|^e)\^(?:\{([^{}]*)\}|([-−]?\d+))", line)
             m.offset > stop && push!(parts, "#" * ty_string(line[stop:prevind(line, m.offset)]))
             push!(parts, "#super($(ty_string(something(m[1], m[2]))))")
             stop = m.offset + ncodeunits(m.match)

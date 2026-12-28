@@ -20,6 +20,10 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test ext.ty_text("a \"b\" \\ #c") == "[#\"a \\\"b\\\" \\\\ #c\"]"
         @test ext.ty_text("a\nb") == "[#\"a\"\\ #\"b\"]"
         @test ext.ty_text("10^{-3}") == "[#\"10\"#super(\"-3\")]"
+        # as in the tick labels of a `:ln` axis
+        @test ext.ty_text("e^3") == "[#\"e\"#super(\"3\")]"
+        # escapes which Typst does not know would show in the text
+        @test ext.ty_string("\0\u200d😀") == "\"\0\u200d😀\""
     end
 
     @testset "numbers and colors" begin
