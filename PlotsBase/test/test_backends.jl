@@ -3467,6 +3467,9 @@ end
         pl = contour(rand(5, 5); levels = 3)
         contour!(pl, rand(5, 5); levels = 5)
         @test_logs (:warn, r"different levels share a colorbar") match_mode = :any png(pl)
+        # the lines take the whole gradient, whatever the range of their data
+        a, b = contour([0.1 0.2; 0.3 0.4])[1][1], contour([5 6; 7 8])[1][1]
+        @test GRExt.get_linecolor(a, (0, 1)) == GRExt.get_linecolor(b, (0, 1))
         @test_logs (:warn, r"transparency not supported") match_mode = :any png(heatmap(0:2, 0:1, rand(2, 3); proj = :polar, fillalpha = 0.5))
         for pl in (
                 heatmap([1, 2, 4], 1:2, rand(2, 3); fillalpha = 0.5),

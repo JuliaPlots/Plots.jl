@@ -157,8 +157,7 @@ for comp in (:line, :fill, :marker)
             # an empty series has no value to take its color from
             z ≢ nothing && length(z) == 0 && isempty(series[:y]) && return get(Commons.get_gradient(c), 0)
             return if z ≡ nothing
-                c = _getattr(series, $Symbol($compcolor), i)  # series[:linecolor], series[:fillcolor], series[:markercolor]
-                isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(c)
+                isa(c, PlotUtils.ColorGradient) ? c : PlotUtils.plot_color(_getattr(series, $Symbol($compcolor), i))
             else
                 grad = Commons.get_gradient(c)
                 if z isa AbstractArray && !checkbounds(Bool, z, j)
