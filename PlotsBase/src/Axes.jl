@@ -535,8 +535,8 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     plotattributes = axis.plotattributes
     foreach(arg -> process_axis_arg!(plotattributes, arg), args)
 
-    # then preprocess keyword arguments
-    PlotsBase.Commons.preprocess_attributes!(KW(kw))
+    # then preprocess keyword arguments, only to warn and throw about them
+    isempty(kw) || PlotsBase.Commons.preprocess_attributes!(KW(kw))
 
     # then override for any keywords... only those keywords that already exists in plotattributes
     for (k, v) in kw
