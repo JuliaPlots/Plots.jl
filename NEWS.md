@@ -460,6 +460,8 @@
   line at the level, where it failed with an `IndexError`
 - GR and PythonPlot backends: a formula with `\\` row breaks, as `title = L"a \\ b"`, is drawn one formula per
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
+- `push!(p, y)` adds to `x` too when it is a range, as in `p = plot(1:3); push!(p, 7)`, and a wrong series index or number
+  of coordinates throws at `push!`, where drawing the plot, or `push!` itself, threw a `BoundsError`
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
   axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
