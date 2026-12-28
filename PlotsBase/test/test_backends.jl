@@ -1441,7 +1441,7 @@ end
     with(:gr) do
         sprint(show, MIME("image/svg+xml"), plot(1:3; xflip = true, yflip = true))
         svg = sprint(show, MIME("image/svg+xml"), plot([0, π / 2], [1, 1]; projection = :polar))
-        pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+        pts = match(r"<polyline[^>]*stroke:#0173b2[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
         x0, y0, x1, y1 = parse.(Float64, pts.captures)
         # θ = 0 lies right of the center, θ = π / 2 above it
         @test x0 > x1 && y0 > y1
@@ -1476,7 +1476,7 @@ end
         for flip in (false, true)
             pl = plot([0, π / 2], [1, 1]; projection = :polar, theta_offset = π / 2, xflip = flip)
             svg = sprint(show, MIME("image/svg+xml"), pl)
-            pts = match(r"<polyline[^>]*stroke:#009af9[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
+            pts = match(r"<polyline[^>]*stroke:#0173b2[^>]* points=\"([\d.]+),([\d.]+) ([\d.]+),([\d.]+)", svg)
             x0, y0, x1, y1 = parse.(Float64, pts.captures)
             # θ = 0 lies above the center, θ = π / 2 left of it, or right of it clockwise
             @test (x0 > x1) == !flip && y0 < y1
@@ -1886,7 +1886,7 @@ end
     with(:gr) do
         pl = bar([π], [1]; projection = :polar, legend = false)
         svg = sprint(show, MIME("image/svg+xml"), pl)
-        fill = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#009af9\"", svg)[1]
+        fill = match(r"<path[^>]* d=\"([^\"]*)\"[^>]* fill=\"#0173b2\"", svg)[1]
         xs = [parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*([-\d.e]+)", fill)]
         # the bar points to the left of the center, which is about half of the 2400 wide canvas
         @test maximum(xs) < 1300
@@ -2342,7 +2342,7 @@ end
         lit = colors(; fill_z = holed, fillalpha = 0.5, lighting = true)
         @test sort(lit[:, 4]) ≈ [0; fill(0.5, 5)] && all(isfinite, lit)
         # and they still follow the color limits
-        brightness(clims) = sum(colors(; clims, lighting = true)[:, 1:3])
+        brightness(clims) = sum(colors(; clims, lighting = true, c = :inferno)[:, 1:3])
         @test brightness((0, 200)) < brightness((0, 40)) / 2
     end
 end
@@ -2420,7 +2420,7 @@ end
     with(:gr) do
         pl = plot([1000.1, -1000.1, 1000.1], [1000.1, 1000.1, -1000.1]; seriestype = :shape, lims = (-0.1, 0.1))
         svg = sprint(show, MIME("image/svg+xml"), pl)
-        d = join(m[1] for m in eachmatch(r"<path[^>]* d=\"([^\"]*)\"[^>]*fill=\"#009af9\"", svg))
+        d = join(m[1] for m in eachmatch(r"<path[^>]* d=\"([^\"]*)\"[^>]*fill=\"#0173b2\"", svg))
         @test maximum(abs, parse(Float64, m.match) for m in eachmatch(r"-?[\d.]+(e[-+]?\d+)?", d)) < 1.0e4
         # a shape within reach is drawn as it is
         x, y = [0, 1, 0], [0, 0, 1]

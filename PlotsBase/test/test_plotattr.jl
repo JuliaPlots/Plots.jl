@@ -5,8 +5,8 @@
         layout = @layout([a b; c]),
         this = :that,
         line = (5, :dash),
-        title = ["A" "B"],
-        xlims = [:auto (0, Inf)],
+        title = RecipesBase.cycle(["A" "B"]),
+        xlims = RecipesBase.cycle([:auto (0, Inf)]),
     )
     auto3 = (x = :auto, y = :auto, z = :auto)
 

@@ -283,6 +283,9 @@ function _check_data_lengths(kw)
     return
 end
 
+# named, so that `isa` does not build the type on every call
+const _Dates = Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}
+
 function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
     foreach(_check_data_lengths, kw_list)
     # determine global extrema
@@ -338,7 +341,7 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         end
         rib = get(kw, :ribbon, default(:ribbon))
         fr = get(kw, :fillrange, default(:fillrange))
-        if fr isa Union{Dates.TimeType, AbstractArray{<:Dates.TimeType}}
+        if fr isa _Dates
             kw[:fillrange] = fr = Dates.value.(fr)
         end
         # map ribbon if it's a Function
@@ -565,8 +568,9 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
                 if sps isa AbstractArray && v isa AbstractArray && length(v) == length(sps)
                     v = v[series_idx(kw_list, kw)]
                 end
+                # one given with the letter wins, in whichever order the two come up
                 for letter in (:x, :y, :z)
-                    attr[get_attr_symbol(letter, k)] = v
+                    get!(attr, get_attr_symbol(letter, k), v)
                 end
             end
         end

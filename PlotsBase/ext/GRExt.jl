@@ -819,8 +819,13 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     return nothing
 end
 
-# draw ONE symbol marker
-function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape::Symbol)
+# draw ONE Shape at each of the points `rng`
+gr_draw_marker(series, x, y, z, rng, clims, i, msize, strokewidth, shape::Shape) = foreach(rng) do j
+    gr_draw_marker(series, _getvalue(x, j), _getvalue(y, j), _getvalue(z, j), clims, i, msize, strokewidth, shape)
+end
+
+# draw the symbol markers at the points `rng`, which look alike
+function gr_draw_marker(series, x, y, z, rng, clims, i, msize, strokewidth, shape::Symbol)
     msc = get_markerstrokecolor(series, i)
     mc = get_markercolor(series, clims, i, gr_colorbar_scale(series))
     # native markers have one transparency and a solid stroke, so differing fill and stroke alphas, as of
@@ -828,14 +833,14 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     ma = something(get_markeralpha(series, i), mc isa Colorant ? alpha(mc) : 1)
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
     styled = _getattr(series, :markerstrokestyle, i) ≢ :solid
-    if zi ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
+    if z ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
         s = Shape(shape)
         if shape in (:rect, :utriangle, :dtriangle)  # GR fills a square with these, the shapes fit in a circle
             (x0, x1), (y0, y1) = extrema(s.x), extrema(s.y)
             s = Shape(@.(2(s.x - x0) / (x1 - x0) - 1), @.(2(s.y - y0) / (y1 - y0) - 1))
         end
-        return gr_draw_marker(series, xi, yi, zi, clims, i, k * msize, strokewidth, s)
+        return gr_draw_marker(series, x, y, z, rng, clims, i, k * msize, strokewidth, s)
     end
     # GR has one transparency for the whole marker, so only a fully transparent stroke can be left out,
     # and the shapes drawn as lines take their width from it
@@ -845,10 +850,12 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     gr_set_transparency(mc, get_markeralpha(series, i))
     GR.setmarkertype(gr_markertypes[shape])
     GR.setmarkersize(0.3msize / gr_nominal_size(series))
-    if zi ≡ nothing
-        GR.polymarker([xi], [yi])
-    else
-        GR.polymarker3d([xi], [yi], [zi])
+    for j in rng
+        if z ≡ nothing
+            GR.polymarker([_getvalue(x, j)], [_getvalue(y, j)])
+        else
+            GR.polymarker3d([_getvalue(x, j)], [_getvalue(y, j)], [_getvalue(z, j)])
+        end
     end
     return nothing
 end
@@ -1649,7 +1656,7 @@ function PlotsBase.labelfunc(scale::Symbol, backend::GRBackend)
     return label -> replace(texfunc(label), "-" => "−")
 end
 
-function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
+function PlotsBase._update_min_padding!(sp::Subplot{GRBackend}; update_ticks = true)
     unit = gr_unit(sp)
 
     # the margin given by the user, nothing else, so `0mm` leaves no border
@@ -1667,8 +1674,9 @@ function PlotsBase._update_min_padding!(sp::Subplot{GRBackend})
         padding.top[] += sp[:title_gap] + l * unit
     end
 
-    xaxis, yaxis, zaxis = axes = sp[:xaxis], sp[:yaxis], sp[:zaxis]
-    xticks, yticks, zticks = get_ticks.(Ref(sp), axes)
+    xaxis, yaxis, zaxis = sp[:xaxis], sp[:yaxis], sp[:zaxis]
+    xticks, yticks = get_ticks.(Ref(sp), (xaxis, yaxis); update = update_ticks)
+    zticks = gr_is3d(sp) ? get_ticks(sp, zaxis; update = update_ticks) : nothing
 
     if gr_is3d(sp)
         # add margin for x and y ticks
@@ -1883,7 +1891,10 @@ function gr_align_linked!(vp, sp, args...)
 end
 
 function gr_display(sp::Subplot{GRBackend}, w, h, vp_canvas::GRViewport)
-    PlotsBase._update_min_padding!(sp)
+    # measured again for the output drawn now, but the ticks of `prepare_output` hold, except with an aspect ratio,
+    # which fits the limits to the plot area, and for insets, not all of which it measures
+    update_ticks = sp ∈ sp.plt.inset_subplots || any(s -> get_aspect_ratio(s) ≢ :none, sp.plt.subplots)
+    PlotsBase._update_min_padding!(sp; update_ticks)
 
     # the viewports for this subplot and the whole plot
     vp_sp = gr_viewport_from_bbox(sp, bbox(sp), w, h, vp_canvas)
@@ -2083,7 +2094,7 @@ function gr_add_legend(sp, leg, viewport_area)
                 # a key sized from the legend font follows the fonts
                 msz *= get_category_scaling(series, sp[:legend_markersize] ≡ :auto ? :fonts : :markers)
                 msw *= get_category_scaling(sp, :lines)
-                gr_draw_marker(series, kx, ypos, nothing, clims, 1, msz, msw, msh)
+                gr_draw_marker(series, kx, ypos, nothing, 1:1, clims, 1, msz, msw, msh)
             end
 
             gr_set_textcolor(plot_color(sp[:legend_font_color]))
@@ -3066,19 +3077,7 @@ function gr_draw_markers(
         if !(shape isa Shape)
             shape = gr_get_markershape.(shape)
         end
-        for j in rng
-            gr_draw_marker(
-                series,
-                _getvalue(x, j),
-                _getvalue(y, j),
-                _getvalue(z, j),
-                clims,
-                i,
-                ms,
-                msw,
-                shape,
-            )
-        end
+        gr_draw_marker(series, x, y, z, rng, clims, i, ms, msw, shape)
     end
     return
 end

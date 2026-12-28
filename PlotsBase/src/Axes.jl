@@ -639,6 +639,9 @@ guidefont(ax::Axis) = font(;
     weight = ax[:guide_font_weight],
 )
 
+# named, so that `isa` does not build the type on every call
+const _RealLimits = Union{NTuple{2, Real}, AbstractVector{<:Real}}
+
 function _update_axis(
         axis::Axis,
         plotattributes_in::AKW,
@@ -667,7 +670,7 @@ function _update_axis(
     end
 
     lims = get(kw, :lims, nothing)
-    if lims isa Union{NTuple{2, Real}, AbstractVector{<:Real}} && length(lims) == 2 && all(isfinite, lims) && >(lims...)
+    if lims isa _RealLimits && length(lims) == 2 && all(isfinite, lims) && >(lims...)
         kw[:lims] = (lims[2], lims[1])
         kw[:flip] = true
     end

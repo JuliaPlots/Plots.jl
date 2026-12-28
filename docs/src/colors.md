@@ -7,12 +7,12 @@ Color attributes will accept many different types:
 - `Symbol`s or `String`s will be passed to `Colors.parse(Colorant, c)`, so `:red` is equivalent to `colorant"red"`
 - `false` or `nothing` will be converted to an invisible `RGBA(0,0,0,0)`
 - Any `Colors.Colorant`, with or without alpha/opacity
-- Any `Plots.ColorScheme`, which includes `ColorVector`, `ColorGradient`, etc
+- A `ColorScheme` of ColorSchemes.jl, a `ColorGradient` or a `ColorPalette`
 - An integer, which picks the corresponding color from the `seriescolor`
 
 In addition, there is an extensive facility for selecting and generating color maps/gradients.
 
-- A valid Symbol: `:inferno` (the default), `:heat`, `:blues`, etc
+- A valid Symbol: `:haline` (the default), `:heat`, `:blues`, etc
 - A list of colors (or anything that can be converted to a color)
 - A pre-built `ColorGradient`, which can be constructed with the `cgrad` helper function.  See [this short tutorial](https://github.com/tbreloff/ExamplePlots.jl/blob/master/notebooks/cgrad.ipynb) for example usage.
 

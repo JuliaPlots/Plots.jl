@@ -78,8 +78,8 @@ y3 = @. sin(x)^2 - 1/2
 plot!(p, x, y3)
 ```
 
-In cases where the plot variable is omitted, Plots.jl uses the global
-`Plots.CURRENT_PLOT` automatically.
+In cases where the plot variable is omitted, Plots.jl uses the current plot,
+`current()`, automatically.
 
 ### Saving Figures
 
@@ -90,12 +90,12 @@ savefig("myplot.png")      # saves the CURRENT_PLOT as a .png
 savefig(p, "myplot.pdf")   # saves the plot from p as a .pdf vector graphic
 ```
 
-There also exist convenience functions `png`, `Plots.pdf` and other
+There also exist convenience functions `Plots.png`, `Plots.pdf` and other
 unexported helpers. With these, the extension is omitted from the filename.
 The following is equivalent to the above code:
 
 ```julia
-png("myplot")
+Plots.png("myplot")
 Plots.pdf(p, "myplot")
 ```
 
@@ -143,7 +143,7 @@ xlabel!("x")
 ```
 
 Every modifier function is the name of the attribute followed by `!`. This will
-implicitly use the global `Plots.CURRENT_PLOT`. We can apply it to
+implicitly use the current plot. We can apply it to
 other plot objects via `attribute!(p, value)`, where `p` is the name
 of the plot object that wants to be modified.
 
@@ -297,10 +297,11 @@ PythonPlot and Plotly. For example, to install PythonPlot, simply type the comma
 `Pkg.add("PlotlyJS")`.
 
 We can specifically choose the backend we are plotting into by using the name
-of the backend in all lowercase as a function. Let's plot the example from
-above using Plotly and then GR:
+of the backend in all lowercase as a function, after importing its package
+(GR needs no import). Let's plot the example from above using Plotly and then GR:
 
 ```@example tutorial
+import PlotlyJS
 plotlyjs()   # set the backend to Plotly
 
 x = range(0, 10, length=100)
@@ -314,7 +315,7 @@ plot!(legend=:bottomleft)
 title!("Sine with noise, plotted with Plotly")
 xlabel!("x")
 ylabel!("y")
-png("plotlyjs_tutorial")  #hide
+savefig("plotlyjs_tutorial.png")  #hide
 ```
 ![](plotlyjs_tutorial.png)
 
@@ -333,15 +334,15 @@ ylabel!("y")
 Each plotting backend has a very different feel. Some have interactivity, some
 are faster and can deal with huge numbers of datapoints, and some can do
 3D plots. Some backends like GR can save to vector graphics and PDFs, while
-others like Plotly can only save to PNGs.
+others like Plotly save to HTML and need an extra package for images.
 
 A line through very many points is slow to draw and makes large files. With
 `decimate = n` it is cut in `n` chunks, and only the first, last and extreme points
 of each are drawn, so spikes, gaps and axis limits stay as they are:
 
 ```julia
-y = randn(10^6)
-plot(y, decimate = 2000)
+signal = randn(10^6)
+plot(signal, decimate = 2000)
 ```
 
 About 4 chunks per pixel of width look like the whole series. The points left out

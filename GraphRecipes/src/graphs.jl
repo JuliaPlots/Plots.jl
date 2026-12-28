@@ -1104,7 +1104,7 @@ more details.
             linewidth := 0
             linealpha := 0
             markercolor := nodecolor
-            series_annotations --> map(string, names)
+            series_annotations --> map(name_string, names)
             markersize --> (10 .+ (100 .* node_weights) ./ sum(node_weights))
         else
             @series begin

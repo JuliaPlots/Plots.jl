@@ -65,7 +65,7 @@ Draw a dot plot (strip plot) of the values `y`, one column of points per distinc
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 dotplot(repeat(["a", "b", "c"], outer = 50), randn(150), side = :right)
 ```
 """
@@ -110,7 +110,7 @@ Draw `dotplot`s for several groups side by side at each position of `x`. The gro
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 n = 60
 groupeddotplot(repeat(["a", "b", "c"], outer = n), randn(3n), group = repeat(1:2, inner = 3, outer = n ÷ 2))
 ```

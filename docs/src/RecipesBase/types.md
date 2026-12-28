@@ -397,10 +397,7 @@ Let's try to plot.
 yscaleseries((1:10).^2)
 ```
 ```julia
-MethodError: Cannot `convert` an object of type Int64 to an object of type Plots.Subplot{Plots.GRBackend}
-Closest candidates are:
-  convert(::Type{T}, !Matched::T) where T at essentials.jl:168
-  Plots.Subplot{Plots.GRBackend}(::Any, !Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any, !Matched::Any) where T<:RecipesBase.AbstractBackend at /home/daniel/.julia/packages/Plots/rNwM4/src/types.jl:88
+MethodError: Cannot `convert` an object of type Int64 to an object of type PlotsBase.Subplots.Subplot{GRExt.GRBackend}
 ```
 
 That is because the plot and subplots have already been built before the series recipe is applied.

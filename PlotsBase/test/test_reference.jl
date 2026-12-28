@@ -18,14 +18,14 @@ const REFERENCE_BACKENDS = Symbol.(split(get(ENV, "PLOTSBASE_REFERENCE_BACKENDS"
 
 assets_path(args...) = normpath(@__DIR__, "..", "..", "assets", "PlotsBase", args...)
 
-function reference_file(backend, version, i)
+function reference_file(backend::String, version, i)
     # NOTE: keep ref[...].png naming consistent with `PlotDocs`
-    refdir = assets_path(string(backend))
+    refdir = assets_path(backend)
     versions = isdir(refdir) ? readdir(refdir) : String[]
     fn = PlotsBase.ref_name(i) * ".png"
-    reffn = assets_path(string(backend), string(version), fn)
-    for ver in sort(VersionNumber.(versions), rev = true)
-        if (tmpfn = assets_path(string(backend), string(ver), fn)) |> isfile
+    reffn = assets_path(backend, version, fn)
+    for ver in sort(versions, by = VersionNumber, rev = true)
+        if (tmpfn = assets_path(backend, ver, fn)) |> isfile
             reffn = tmpfn
             break
         end
@@ -51,10 +51,9 @@ function image_comparison_tests(
     example = PlotsBase._examples[idx]
     @info "Testing plot: $pkg:$idx:$(example.header)"
 
-    ver = PlotsBase._version
-    ver = VersionNumber(ver.major, ver.minor, ver.patch)
-    reffn = reference_file(pkg, ver, idx)
-    newfn = assets_path(string(pkg), string(ver), PlotsBase.ref_name(idx) * ".png")
+    ver = "$(PlotsBase._version.major).$(PlotsBase._version.minor)"  # omit patch on purpose
+    reffn = reference_file(string(pkg), ver, idx)
+    newfn = assets_path(string(pkg), ver, PlotsBase.ref_name(idx) * ".png")
 
     imports = something(example.imports, :())
     exprs = quote
@@ -67,7 +66,7 @@ function image_comparison_tests(
     @debug imports exprs
 
     func = function (fn)
-        Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(png($fn))))
+        Base.eval.(Ref(TESTS_MODULE), (imports, exprs, :(PlotsBase.png($fn))))
         return flatten_png(fn)
     end
     return test_images(

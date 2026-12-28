@@ -205,7 +205,7 @@ function generate_cards(
         # """
         # this command creates the card cover file, NOT the output of the `@example` block in the `index.html` file !
         cover_cmd = if i ∈ PlotsBase._animation_examples
-            "PlotsBase.gif(anim, $(cover_path |> repr))"
+            "animate(anim, $(cover_path |> repr))"
         elseif backend ∈ svg_ready_backends
             "PlotsBase.svg($(cover_path |> repr))"
         else
@@ -213,7 +213,7 @@ function generate_cards(
         end
         # this command creates the output of the `@example` block in the `index.html` card file
         show_cmd = if i ∈ PlotsBase._animation_examples
-            "PlotsBase.gif(anim)"
+            "animate(anim)"
         elseif backend ≡ :plotlyjs
             # FIXME: failing to render the html script outputted by :plotlyjs so instead include the cover .svg file
             """
@@ -1025,7 +1025,7 @@ function main(args)
         @info "deploydocs"
         repo = "JuliaPlots/Plots.jl"
         @time "deploydocs" withenv("GITHUB_REPOSITORY" => repo) do
-            for i in 1:6
+            for i in 1:6  # failsafe for spurious network failures
                 try
                     deploydocs(;
                         root = @__DIR__,
@@ -1042,7 +1042,8 @@ function main(args)
                     break
                 catch err
                     @warn err
-                    sleep(20i)
+                    println("retrying `deploydocs(...)` in $i min")
+                    sleep(60i)
                 end
             end
         end

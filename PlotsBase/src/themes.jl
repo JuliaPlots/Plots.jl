@@ -1,3 +1,6 @@
+# `cgrad(:default)` is the gradient of the current theme
+const _default_gradient = :haline
+
 """
     theme(s::Symbol)
 
@@ -21,7 +24,7 @@ function _theme(s::Symbol, defaults::AKW; kw...)
     if haskey(defaults, :colorgradient)
         PlotUtils.default_cgrad(pop!(defaults, :colorgradient))
     else
-        PlotUtils.default_cgrad(:default)
+        PlotUtils.default_cgrad(_default_gradient)
     end
 
     # maybe overwrite the theme's gradient
@@ -60,7 +63,7 @@ _get_showtheme_attrs(thm::Symbol, func::Symbol) = thm, get(_color_functions, fun
     defaults = PlotThemes._themes[thm].defaults
 
     # get the gradient
-    gradient_colors = color_list(cgrad(get(defaults, :colorgradient, :default)))
+    gradient_colors = color_list(cgrad(get(defaults, :colorgradient, _default_gradient)))
     colorgradient = cgrad(cfunc.(RGB.(gradient_colors)))
 
     # get the palette

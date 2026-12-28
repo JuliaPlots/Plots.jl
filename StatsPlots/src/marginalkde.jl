@@ -18,7 +18,7 @@ Each density has its own bandwidth, and the axes cover all the groups.
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 marginalkde(randn(1000), randn(1000))
 marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
 ```

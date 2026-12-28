@@ -98,7 +98,7 @@ Note that the Y axis of the histogram scatter plot will not start from 0 by defa
 Two-dimensional histograms are accessed through the function `histogram2d` and its mutating variant `histogram2d!`.
 To plot them, two vectors `x` and `y` of the same length are needed.
 
-The histogram is plotted in 2D as a heatmap instead of as 3D bars. The default colormap is `:inferno`, as with contour
+The histogram is plotted in 2D as a heatmap instead of as 3D bars. The default colormap is `:haline`, as with contour
 plots and heatmaps. Bins without any count are not plotted at all by default.
 
 ```@example histogram

@@ -78,6 +78,7 @@ To address this, you can use `NaN` as a path separator. A call to `plot` would t
 
 ```@example input_data
 using Plots
+import PlotlyJS
 plotlyjs()
 
 function rectangle_from_coords(xb, yb, xt, yt)
@@ -273,10 +274,10 @@ To which layer the keywords get collected can be specified by the `extra_kwargs`
 If arguments should be passed at multiple layers in the same call or the keyword is already a valid Plots keyword, the `extra_kwargs` dictionary has to be constructed at the call site.
 ```julia
 plot(1:5, series_keyword = 5)
-# results in extra_kwargs = Dict( :series => Dict( series_keyword => 5 ) )
+# results in extra_kwargs = Dict( :series => Dict( :series_keyword => 5 ) )
 plot(1:5, colormap_width = 6, extra_kwargs = :subplot)
-# results in extra_kwargs = Dict( :subplot => Dict( colormap_width = 6 ) )
-plot(1:5, extra_kwargs = Dict( :series => Dict( series_keyword => 5 ), :subplot => Dict( colormap_width => 6 ) ) )
+# results in extra_kwargs = Dict( :subplot => Dict( :colormap_width => 6 ) )
+plot(1:5, extra_kwargs = Dict( :series => Dict( :series_keyword => 5 ), :subplot => Dict( :colormap_width => 6 ) ) )
 ```
 
 Refer to the [tracking issue](https://github.com/JuliaPlots/Plots.jl/issues/2648) to see for which backends this feature is implemented.
