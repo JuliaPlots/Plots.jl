@@ -63,6 +63,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :fillalpha,
         :fillcolor,
         :fillrange,
+        :fillstyle,
         :flip,
         :foreground_color_axis,
         :foreground_color_border,
@@ -170,6 +171,9 @@ const PREAMBLE = """
 #let circle-mark(size, fill, stroke) = _ => std.place(
   dx: -size, dy: -size, std.circle(radius: size, fill: fill, stroke: stroke),
 )
+#let hatch(paint, lines) = std.tiling(size: (6pt, 6pt), for l in lines {
+  std.place(std.line(start: l.at(0), end: l.at(1), stroke: 0.75pt + paint))
+})
 #let line-mark(lines, size, stroke) = _ => for l in lines {
   std.place(std.line(start: l.at(0).map(v => v * size), end: l.at(1).map(v => v * size), stroke: stroke))
 }
@@ -360,6 +364,26 @@ line_stroke(sp, series, i, clims) = ty_stroke(
 
 fill_color(sp, series, i, clims) =
     plot_color(get_fillcolor(series, clims, i, sp[:colorbar_scale]), get_fillalpha(series, i))
+
+# the lines of a hatched cell, the diagonal ones with the corners which the next cells continue
+const _rising = "((0pt, 6pt), (6pt, 0pt)), ((-1pt, 1pt), (1pt, -1pt)), ((5pt, 7pt), (7pt, 5pt))"
+const _falling = "((0pt, 0pt), (6pt, 6pt)), ((5pt, -1pt), (7pt, 1pt)), ((-1pt, 5pt), (1pt, 7pt))"
+const _across = "((0pt, 3pt), (6pt, 3pt))"
+const _upright = "((3pt, 0pt), (3pt, 6pt))"
+const _ty_hatches = Dict(
+    :/ => _rising,
+    :\ => _falling,
+    :x => "$_rising, $_falling",
+    :- => _across,
+    :| => _upright,
+    :+ => "$_across, $_upright",
+)
+
+function fill_code(sp, series, i, clims)
+    color = ty_color(fill_color(sp, series, i, clims))
+    (style = get_fillstyle(series, i)) ≡ nothing && return color
+    return "hatch($color, ($(get(_ty_hatches, style, _rising)),))"
+end
 
 const _line_marks = Dict(
     :+ => "(((-1, 0), (1, 0)), ((0, -1), (0, 1)))",
@@ -569,7 +593,7 @@ function add_series!(io, sp, series)
     if st ≡ :shape
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
-            draw_polygon(io, x[rng], y[rng], ty_color(fill_color(sp, series, i, clims)), line_stroke(sp, series, i, clims))
+            draw_polygon(io, x[rng], y[rng], fill_code(sp, series, i, clims), line_stroke(sp, series, i, clims))
         end
     elseif st in (:path, :straightline)
         add_path!(io, sp, series, x, y, clims)
@@ -589,7 +613,7 @@ function add_path!(io, sp, series, x, y, clims)
             length(rng) > 1 || continue
             # a log axis has no place for a bound of zero
             bound(v) = [clamp(_cycle(v, j), ymin, ymax) for j in rng]
-            draw_band(io, x[rng], bound(lo), bound(hi), ty_color(fill_color(sp, series, i, clims)))
+            draw_band(io, x[rng], bound(lo), bound(hi), fill_code(sp, series, i, clims))
         end
     end
     for segment in PlotsBase.DataSeries.join_segments(series, segments, clims)
@@ -728,7 +752,7 @@ function legend_key(sp, series)
     parts = String[]
     if st ≡ :shape || series[:fillrange] ≢ nothing
         stroke = st ≡ :shape ? line_stroke(sp, series, 1, clims) : "none"
-        push!(parts, "std.place(horizon, rect(width: 100%, height: 80%, fill: $(ty_color(fill_color(sp, series, 1, clims))), stroke: $stroke))")
+        push!(parts, "std.place(horizon, rect(width: 100%, height: 80%, fill: $(fill_code(sp, series, 1, clims)), stroke: $stroke))")
     end
     if st ≡ :contour
         level = PlotsBase.Commons.ignorenan_mean(collect(contour_levels(series, clims)))

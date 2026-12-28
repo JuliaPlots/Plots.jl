@@ -109,6 +109,16 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test !occursin("polygon(fill: rgb", src)
     end
 
+    @testset "fillstyle" begin
+        src = code(plot(1:3; fillrange = 0, fillstyle = :/, label = "a"))
+        # the area and the key of the legend
+        @test count("hatch(rgb(", src) == 2
+        for style in (:\, :|, :-, :+, :x)
+            @test occursin("fill: hatch(rgb(", code(bar(1:3; fillstyle = style)))
+        end
+        @test !occursin("fill: hatch(", code(bar(1:3)))
+    end
+
     @testset "legend" begin
         entries(; kw...) = count("std.place(horizon, line(", code(plot([1:3 2:4]; label = ["a" "b"], kw...)))
         @test entries() == 2
@@ -138,6 +148,8 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
         typ = savefig(pl, tempname() * ".typ")
         @test read(typ, String) == code(pl)
+        hatched = bar(1:6; fillstyle = [:/, :\, :|, :-, :+, :x])
+        @test startswith(sprint(show, MIME("application/pdf"), hatched), "%PDF")
         annotate!(pl, 2, 2, text("x", 0))
         @test_throws "Typst could not compile" ext.compile(IOBuffer(), pl, "nothing")
     end
