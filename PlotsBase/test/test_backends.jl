@@ -168,7 +168,7 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     !(Sys.islinux() && is_latest("release")) && continue
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
     with(be) do  # later tests use the default backend
-        PlotsBase.test_examples(be; skip, callback, disp = is_ci(), strict = true)  # `ci` display for coverage
+        PlotsBase.test_examples(be; skip, callback, disp = is_ci() && be ≢ :typst, strict = true)  # `ci` display for coverage, `typst` would open a browser
     end
     closeall()
 end

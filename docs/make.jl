@@ -16,6 +16,7 @@ import Markdown
 import DataFrames
 import PlotThemes
 import PGFPlotsX
+import Typst_jll
 import PlotlyJS
 import Unitful
 import Gaston
@@ -713,9 +714,10 @@ function main(args)
     pgfplotsx()
     unicodeplots()
     gaston()
+    typst()
 
     # NOTE: for a faster representative test build use `PLOTDOCS_PACKAGES='GR' PLOTDOCS_EXAMPLES='1'`
-    all_packages = "GR PythonPlot PlotlyJS PGFPlotsX UnicodePlots Gaston"
+    all_packages = "GR PythonPlot PlotlyJS PGFPlotsX UnicodePlots Gaston Typst"
     packages = get(ENV, "PLOTDOCS_PACKAGES", "ALL")
     packages = let val = packages == "ALL" ? all_packages : packages
         Symbol.(filter(!isempty, strip.(split(val))))
