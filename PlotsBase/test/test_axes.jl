@@ -1194,6 +1194,17 @@ end
     end
 end
 
+@testset "limits at or below 0 on a log axis start at the data" begin
+    for lims in ((0, 1000), (-1, 1000)), scale in (:ln, :log2, :log10)
+        pl = plot([2, 20, 200]; yscale = scale, ylims = lims)
+        @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (2, 1000))
+        @test all(isfinite, first(PlotsBase.get_ticks(pl[1], :y)))
+    end
+    # limits below all of the data
+    pl = plot([200, 300]; yscale = :log10, ylims = (0, 100))
+    @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (10, 100))
+end
+
 @testset "polar plots of categories put the angles on the ticks" begin
     pl = plot(["a", "b", "c"], [1, 2, 3]; proj = :polar)
     ticks = PlotsBase.get_ticks(pl[1], :x)

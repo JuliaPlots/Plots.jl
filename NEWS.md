@@ -610,6 +610,8 @@
   over the title, the x guide or the next subplot
 - PythonPlot and PGFPlotsX backends: with limits on one axis only, `steppre`, `stepmid` and `steppost` series fit the
   other axis to the steps inside them, as on GR, where it was fitted to all of the data
+- A lower limit of 0 or below on a log axis, as `ylims = (0, 100)`, starts the axis at the data, where the ticks were
+  labelled `10^{−∞}` or `10^{NaN}`
 - PythonPlot backend: a polar `heatmap` draws the part of each cell within the radial limits, where a cell reaching
   below the lower limit, or beyond the upper one with `yflip = true`, was left out entirely
 - PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes

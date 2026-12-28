@@ -161,8 +161,8 @@ function Commons.axis_limits(
             lmax ≡ :auto || @maxlog_warn "Invalid max $(letter)limit" lmax
         end
     end
-    # a log radius can't reach 0, so from limits down there it starts at the data, as with `:auto` ones
-    if letter ≡ :y && ispolar(axis.sps[1]) && axis[:scale] in _log_scales && amin ≤ 0 < amax
+    # a log axis can't reach 0, so from limits down there it starts at the data, as with `:auto` ones
+    if axis[:scale] in _log_scales && amin ≤ 0 < amax
         amin = 0 < ex.emin < amax ? ex.emin : amax / 10
     end
     if amax ≤ amin && isfinite(amin)
