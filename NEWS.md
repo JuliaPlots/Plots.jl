@@ -298,6 +298,10 @@
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
+- `legend = :best` finds its place faster, in 2 ms instead of 110 ms for a line of 10^5 points, where each point
+  allocated. Saving such a labeled line with GR as `svg` takes 60 ms instead of 170 ms
+- Categorical axes are faster, 10^5 points in 20 categories are added in 6 ms instead of 30 ms, and 10^5 distinct
+  categories in 0.15 s instead of 1.6 s, where the time grew with the square of their number
 - StatsPlots: `density`, `cdensity`, `ea_histogram`, `marginalkde`, `cornerplot` and `corrplot` leave out `NaN` and
   `missing` values, along with their weights, where they threw or left the points uncolored
 - StatsPlots: `groupedbar` of a vector draws it as a single group, where it threw a `BoundsError`
