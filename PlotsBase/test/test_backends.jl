@@ -620,6 +620,18 @@ end
     end
 end
 
+@testset "GR allocates little for each marker of its own color" begin
+    with(:gr) do
+        draw(pl) = show(devnull, MIME("image/svg+xml"), pl)
+        a, b = map((100, 200)) do n
+            pl = scatter(1:n, 1:n; marker_z = 1:n)
+            draw(pl)
+            @allocations draw(pl)
+        end
+        @test (b - a) / 100 < 40
+    end
+end
+
 @testset "PythonPlot draws no contour line where the data is flat at its minimum" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         # the number of points of the line of each level

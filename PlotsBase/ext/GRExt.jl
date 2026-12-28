@@ -2995,6 +2995,10 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     # draw the line(s)
     st = series[:seriestype]
     segments = series_segments(series, st; check = true)
+    # a scatter has no line and no fill, so only the warnings of the check above are needed
+    if st in (:scatter, :scatter3d)
+        return
+    end
     cbar_scale, filled = gr_colorbar_scale(series), fillrange ≢ nothing
     for segment in DataSeries.join_segments(series, segments, clims, cbar_scale; filled)
         i, rng = segment.attr_index, segment.range
