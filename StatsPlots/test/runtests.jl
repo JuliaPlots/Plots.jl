@@ -1117,6 +1117,21 @@ end
     end
 end
 
+@testset "groupedbar with missing values" begin
+    nans = [1.0 2.0; NaN 3.0; 4.0 5.0]
+    miss = replace(nans, NaN => missing)
+    with(:gr) do
+        a, b = groupedbar(miss; bar_position = :stack), groupedbar(nans; bar_position = :stack)
+        @test all(i -> isequal(a[1][i][:y], b[1][i][:y]), eachindex(a[1].series_list))
+        for y in (nans, miss)
+            pl = groupedbar(y; yscale = :log10)
+            shapes = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+            @test all(s -> minimum(filter(isfinite, s[:y])) == 0.01, shapes)
+        end
+        @test groupedbar(fill(missing, 3, 2); yscale = :log10) isa PlotsBase.Plot
+    end
+end
+
 @testset "ea_histogram" begin
     rng = StableRNG(1337)
     a = [randn(rng, 100); randn(rng, 100) .+ 3; randn(rng, 100) ./ 2 .+ 3]

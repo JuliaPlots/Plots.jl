@@ -477,6 +477,8 @@
 - StatsPlots: `groupedhist` leaves out `NaN` and `missing` values, along with their weights, where it threw, and gives each
   value its own weight when the groups are interleaved, where it silently used those of other values
 - StatsPlots: `errorline` takes `missing` values as `NaN`, where it threw a `MethodError`
+- StatsPlots: `groupedbar` stacks columns with `missing` values, where it threw, and fills its bars on a log axis with `NaN`
+  or `missing` values, where only their tops were drawn
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`
