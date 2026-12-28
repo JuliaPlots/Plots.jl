@@ -383,6 +383,14 @@ end
     @test isequal(scatter(1:3; marker_z = [1, missing, 3])[1][1][:marker_z], [1.0, NaN, 3.0])
 end
 
+@testset "pie leaves out slices without a value" begin
+    slices(y) = with(() -> [(s[:x], s[:y]) for s in pie(1:3, y)[1].series_list], :gr)
+    for bad in ([1.0, NaN, 3.0], [1.0, missing, 3.0], [1.0, Inf, 3.0])
+        @test slices(bad) == slices([1.0, 0.0, 3.0])
+    end
+    @test length(slices([NaN, NaN, NaN])) == 3
+end
+
 @testset "series annotations of sticks and steps stay at the given points" begin
     with(:gr) do
         x, y, a = 1:3, [2, 3, 1], ["a", "b", "c"]

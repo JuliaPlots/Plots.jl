@@ -485,6 +485,7 @@
 - StatsPlots: `ecdfplot` leaves out `NaN` and `missing` values, where the curve ended below 1, and draws nothing for no data,
   where it threw a `BoundsError`
 - StatsPlots: `andrewsplot` draws the rows with a `missing` label as a group of their own, where it threw
+- `pie` leaves out slices with a `NaN`, `Inf` or `missing` value, where it threw
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`

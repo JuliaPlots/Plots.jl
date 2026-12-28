@@ -1188,6 +1188,7 @@ end
 @recipe function f(::Type{Val{:pie}}, x, y, z)  # COV_EXCL_LINE
     framestyle --> :none
     aspect_ratio --> 1
+    y = map(v -> isfinite(v) ? v : zero(v), y)  # a slice without a value
     s = sum(y)
     θ = 0
     colors = plotattributes[:seriescolor]
