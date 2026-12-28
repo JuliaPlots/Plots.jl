@@ -11,7 +11,8 @@
         end
     end
 
-    grouplabels = sort(collect(unique(x)))
+    # a `missing` label among strings arrives as `NaN`
+    grouplabels = sort(filter(!isequal(NaN), collect(unique(x))))
     barwidth = plotattributes[:bar_width]
     barwidth == nothing && (barwidth = 0.8)
 
@@ -24,7 +25,7 @@
     for (i, grouplabel) in enumerate(grouplabels)
         # filter y
         groupy = y[filter(i -> _cycle(x, i) == grouplabel, 1:length(y))]
-        groupy = filter(!isnan, collect(skipmissing(groupy)))
+        groupy = filter(isfinite, collect(skipmissing(groupy)))
 
         center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1] + xshift
         halfwidth = 0.5_cycle(barwidth, i)
@@ -70,6 +71,9 @@ dotplot(repeat(["a", "b", "c"], outer = 50), randn(150), side = :right)
 PlotsBase.@shorthands dotplot
 
 function violinoffsets(maxwidth, y)
+    if isempty(y)
+        return zeros(0)
+    end
     normalizewidths(maxwidth, widths) =
         maxwidth * widths / PlotsBase.ignorenan_maximum(widths)
 

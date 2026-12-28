@@ -1132,6 +1132,24 @@ end
     end
 end
 
+@testset "boxplot and dotplot of empty groups and missing labels" begin
+    g, y = repeat(["a", "b", "c"], 10), randn(StableRNG(1), 30)
+    nob = findall(!=("b"), g)
+    empty_b = [gi == "b" ? missing : yi for (gi, yi) in zip(g, y)]
+    nolabel = [i == 3 ? missing : gi for (i, gi) in enumerate(g)]
+    keep = setdiff(1:30, 3)
+    with(:gr) do
+        @test sort(dotplot(g, empty_b)[1][1][:y]) == sort(dotplot(g[nob], y[nob])[1][1][:y])
+        @test isempty(dotplot(g, fill(NaN, 30))[1][1][:y])
+        for f in (boxplot, dotplot)
+            @test sort(filter(isfinite, f(nolabel, y)[1][1][:y])) ==
+                sort(filter(isfinite, f(g[keep], y[keep])[1][1][:y]))
+        end
+        nanx = [i == 3 ? NaN : 1.0 + i % 3 for i in 1:30]
+        @test length(dotplot(nanx, y)[1][1][:y]) == 29
+    end
+end
+
 @testset "ea_histogram" begin
     rng = StableRNG(1337)
     a = [randn(rng, 100); randn(rng, 100) .+ 3; randn(rng, 100) ./ 2 .+ 3]
