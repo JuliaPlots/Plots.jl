@@ -1632,7 +1632,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end
 
             # a 3d axis has no sides to put its guide on
-            if axis[:guide_position] ≢ :auto && !RecipesPipeline.is3d(sp)
+            sides = letter ≡ :x ? (:bottom, :top) : (:left, :right)  # `guide_position` is given to both axes
+            if axis[:guide_position] in sides && !RecipesPipeline.is3d(sp)
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
 

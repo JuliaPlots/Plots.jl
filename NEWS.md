@@ -492,6 +492,8 @@
 - GR backend: `savefig` writes `eps` files, at the size of the `pdf`, where it threw a `MethodError` (#649)
 - A function as `z` with matrices `x` and `y`, as `surface(X, Y, f)`, is evaluated at each grid point, where it was
   flattened to a vector, which drew wrong values or threw an error
+- PythonPlot backend: `guide_position` without an axis letter, as `:top` or `:right`, moves the guide of the axis
+  which has that side, where it threw a `ValueError`
 - PythonPlot sizes the margins of native ticks by the labels it draws, and the common factor or offset such as `1e8`,
   where labels of ticks outside the limits left the plot area much too small, as with `xticks = :native`.
 - GR and Plotly draw the lines of `contour3d` in a single color given as `c` or `linecolor`, where they drew the default

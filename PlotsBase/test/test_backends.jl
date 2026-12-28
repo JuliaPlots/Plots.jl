@@ -934,6 +934,18 @@ end
         @test minimum(parse(Float64, m[1]) for m in eachmatch(r"[ML]\s*-?[\d.]+[ ,](-?[\d.]+)", svg)) ≥ 0
     end
 end
+@testset "PythonPlot takes a `guide_position` given to both axes" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for (position, x, y) in ((:top, "top", "left"), (:right, "bottom", "right"))
+            pl = plot(1:3; guide = "g", guide_position = position)
+            show(devnull, MIME("image/png"), pl)
+            ax = pl[1].o
+            @test string(ax.xaxis.get_label_position()) == x
+            @test string(ax.yaxis.get_label_position()) == y
+        end
+    end
+end
+
 @testset "PythonPlot draws plot_xlabel and plot_ylabel" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; plot_xlabel = "shared time", plot_ylabel = "shared value")
