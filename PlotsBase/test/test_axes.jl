@@ -141,6 +141,69 @@ end
     end
 end
 
+struct Forced{K} end
+struct ForcedSeries end
+struct ForcedOuter end
+struct ForcedInner end
+struct ForcedType
+    v::Int
+end
+
+# `:=` only forces a key written out
+for k in (:ticks, :lims, :rotation, :scale, :mirror, :guide, :flip), key in (k, Symbol(:y, k))
+    @eval RecipesBase.@recipe f(::Forced{$(QuoteNode(key))}, value) = ($key := value; 1:3)
+    @eval RecipesBase.@recipe f(::Forced{$(QuoteNode(key))}, value, ::Val{:default}) = ($key --> value; 1:3)
+end
+RecipesBase.@recipe f(::Forced{:lim}, value) = (lim := value; 1:3)
+RecipesBase.@recipe function f(::ForcedSeries)
+    RecipesBase.@series begin
+        ticks := [1, 2]
+        1:3
+    end
+end
+RecipesBase.@recipe f(::ForcedOuter) = (ticks := [1, 2]; (ForcedInner(),))
+RecipesBase.@recipe f(::ForcedInner) = (yticks --> [3]; 1:3)
+RecipesBase.@recipe function f(::Type{ForcedType}, t::ForcedType)
+    guide := "r"
+    [t.v]
+end
+
+@testset "`:=` in a recipe forces an attribute given without the axis letter" begin
+    for (key, value, given) in (
+            (:ticks, [1, 2], [3]),
+            (:lims, (0, 9), (0, 5)),
+            (:rotation, 45, 10),
+            (:scale, :log10, :identity),
+            (:mirror, true, false),
+            (:guide, "r", "u"),
+            (:flip, true, false),
+        )
+        lk = Symbol(:y, key)
+        ys(pl) = pl[1][:yaxis][key]
+        for k in (key, lk)
+            @test ys(plot(Forced{key}(), value; k => given)) == value
+            @test ys(plot(Forced{key}(), value, Val(:default); k => given)) == given
+        end
+        # a lettered one forced by a recipe stays lettered
+        pl = plot(Forced{lk}(), value; key => given)
+        @test ys(pl) == value && pl[1][:xaxis][key] == given
+    end
+
+    @test plot(ForcedSeries(); yticks = [3])[1][:yaxis][:ticks] == [1, 2]
+    @test plot(ForcedOuter(); yticks = [3])[1][:yaxis][:ticks] == [1, 2]
+    @test plot(Forced{:lim}(), (0, 9); ylims = (0, 5))[1][:yaxis][:lims] == (0, 9)
+    pl = plot(Forced{:ticks}(), (x = [1], y = [2]); yticks = [3])
+    @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [2]]
+    pl = plot(Forced{:ticks}(), (x = [1],); yticks = [3])
+    @test [pl[1][a][:ticks] for a in (:xaxis, :yaxis)] == [[1], [3]]
+    # grouping splits what is given, it does not force it
+    pl = plot(1:3, 1:3; group = [1, 1, 2], ticks = [1, 2, 3], yticks = [0, 1, 2])
+    @test pl[1][:xaxis][:ticks] != pl[1][:yaxis][:ticks]
+    # a type recipe forces its own axis only
+    pl = plot(ForcedType.(1:3); xguide = "a", yguide = "b")
+    @test [pl[1][a][:guide] for a in (:xaxis, :yaxis)] == ["a", "r"]
+end
+
 @testset "Categorical ticks" begin
     p1 = plot('A':'M', 1:13)
     p2 = plot('A':'Z', 1:26)

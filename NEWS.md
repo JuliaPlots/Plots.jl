@@ -271,8 +271,13 @@
   a `plots1` colormap of its own there (#2741)
 - `colorbar_scale = :log` is `:log10`, as for the axes, where the colorbar stayed linear, and `xscale = :log` no longer
   warns that it is unsupported
+- Packages reach `partialcircle`, `translate`, `rotate`, `Surface` and others as `Plots.partialcircle` again, and
+  `PlotsBase` as `StatsPlots.Plots`, where `pzmap` of ControlSystems and the StatsPlots extension of MCMCChains failed
+- Warnings about unsupported keywords name the backend, as `gr`, where they had `GRExt.GRBackend()`
 - an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
   call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
+- `:=` in a recipe forces an axis attribute given without the axis letter, as `ticks := [1, 2]`, where a `ticks` or
+  `yticks` of the user won over it
 - GR backend: a plot with an aspect ratio and a colorbar fills the room beside the colorbar, where its plot area was
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
@@ -295,6 +300,8 @@
 - Plotly and PlotlyJS write compact data in their html output, about half the size, where it was indented. A `scatter`
   with `marker_z` of 10^4 points takes about half the time and a ninth of the memory, and saving json to a file takes
   less than half the time with JSON.jl 0.21
+- Plotly and PlotlyJS draw data with `NaN` or `Inf` with JSON.jl 1.x as well, where that threw, and a label with
+  `</script>` or `<!--` no longer breaks the html output
 - A type recipe applies to the elements of a vector which it turns into series, as `plot([MyType(a), MyType(b)])` or
   `plot([a, MyType(b)])`, where that errored with "Cannot convert MyType to series data" (#4000)
 - Plots combined with `plot(p1, p2)` or as an inset keep their own `fontfamily`, where it was that of the first plot
@@ -1370,7 +1377,7 @@
   The series types of recipes are left to read their data their own way, as `boxplot` and `violin` take one category
   for many values
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
-  cut and a shorter one threw a `BoundsError` when drawing (#4077)
+  cut and a shorter one threw a `BoundsError` when drawing (#4077). A series with `markershape = :none` takes any
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, pointing to `animate`, where

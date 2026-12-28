@@ -781,6 +781,19 @@ Sys.isunix() && with(:plotly) do
         html = sprint(show, MIME("text/html"), plot(1:3))
         # the data and the layout are not indented, so the call is a single line
         @test occursin(r"Plotly\.newPlot\(.*\);\n", html)
+        # a label cannot end the script
+        pl = plot(1:3; title = "a</script>b", label = "<!--")
+        html = sprint(show, MIME("text/html"), pl)
+        @test !occursin("a</script>", html) && !occursin("<!--", html)
+        call = match(r"newPlot\('[^']*', (.*)\);\n", html)[1]
+        data, layout = JSON.parse("[$call]")
+        @test only(data)["name"] == "<!--" && occursin("a</script>b", JSON.json(layout))
+        # json has no `NaN`
+        z = [1.0 NaN; Inf 4]
+        for mime in ("application/vnd.plotly.v1+json", "text/html")
+            @test occursin("null", sprint(show, MIME(mime), heatmap(z)))
+            @test !occursin(r"NaN|Inf", sprint(show, MIME("application/vnd.plotly.v1+json"), heatmap(z)))
+        end
     end
 
     @testset "Loading of the libraries" begin

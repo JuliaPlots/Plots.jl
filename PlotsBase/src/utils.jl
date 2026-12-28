@@ -654,6 +654,26 @@ _replace_scale_alias(scale) = scale
 _replace_scale_alias(scale::Symbol) = get(Commons._scale_aliases, scale, scale)
 _replace_scale_alias(scales::AbstractArray) = map(_replace_scale_alias, scales)
 
+function RecipesBase.force_attribute!(plotattributes::AbstractDict{Symbol, Any}, k::Symbol, v)
+    plotattributes[k] = v
+    attr = RecipesBase.canonical_key(k)
+    # the magic ones override their lettered attributes in `preprocess_attributes!`, and `link` is the plot's
+    if attr in (:link, :grid, :minorgrid, :showaxis) || !Commons.is_axis_attr_noletter(attr)
+        return v
+    end
+    # a type recipe is for one axis only
+    letter = get(plotattributes, :letter, nothing)
+    for l in (letter ≡ nothing ? (:x, :y, :z) : (letter,))
+        lk = get_attr_symbol(l, attr)
+        if !_is_per_axis(v)
+            plotattributes[lk] = v
+        elseif _for_axis(v, l) ≢ nothing  # split later, into the letters which are not there
+            RecipesPipeline.reset_kw!(plotattributes, lk)
+        end
+    end
+    return v
+end
+
 "Handle all preprocessing of args... break out colors/sizes/etc and replace aliases."
 function Commons.preprocess_attributes!(plotattributes::AKW; recipe = false)
     Commons.replaceAliases!(plotattributes, Commons._keyAliases)
