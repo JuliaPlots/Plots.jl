@@ -220,6 +220,7 @@ plottitlefont(plt::Plot) = font(;
     halign = plt[:plot_title_font_halign],
     rotation = plt[:plot_title_font_rotation],
     color = plt[:plot_title_font_color],
+    weight = plt[:plot_title_font_weight],
 )
 
 _update_plot_object(plt::Plot) = nothing
@@ -287,6 +288,25 @@ function Axes._update_axis(
     return nothing
 end
 
+# a row holds a value for each subplot, insets and twins aside
+function _check_subplot_columns(plt::Plot, sp::Subplot, plotattributes_in, subplot_index::Int)
+    # a row can only fail from the third subplot on, and this runs for every series
+    (subplot_index < 3 || is_plot_text(sp) || sp in plt.inset_subplots) && return nothing
+    n = count(s -> !(is_plot_text(s) || s in plt.inset_subplots), plt.subplots)
+    check(k, v) = PlotsBase._check_columns(k, v, n, "subplots", subplot_index)
+    for (k, v) in pairs(plotattributes_in)
+        (Commons.is_subplot_attrs(k) || Commons.is_axis_attrs(k) || Commons.is_axis_attr_noletter(k)) && check(k, v)
+    end
+    # and rows given to `default`
+    for k in keys(Commons._subplot_defaults)
+        haskey(plotattributes_in, k) || check(k, sp.attr[k])
+    end
+    for letter in (:x, :y, :z), k in Commons._all_axis_attrs
+        check(get_attr_symbol(letter, k), get(get_axis(sp, letter).plotattributes, k, nothing))
+    end
+    return nothing
+end
+
 # update a subplots args and axes
 function _update_subplot_attrs(
         plt::Plot,
@@ -295,6 +315,7 @@ function _update_subplot_attrs(
         subplot_index::Int,
         remove_pair::Bool,
     )
+    _check_subplot_columns(plt, sp, plotattributes_in, subplot_index)
     anns = RecipesPipeline.pop_kw!(sp.attr, :annotations)
 
     # grab those args which apply to this subplot

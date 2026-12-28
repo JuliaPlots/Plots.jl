@@ -1556,3 +1556,15 @@ end
     @test_throws "same length, got 3, 2 and 3" gantt(names, [1, 4], [3, 8, 9])
     @test_throws "same length, got 3, 3 and 1" gantt(names, start, [Day(1)])
 end
+
+@testset "a row does not start over in grouped and helper series" begin
+    y = [1 2 3; 4 5 6]
+    cycled = Plots.PlotsBase.cycle([:red :blue])
+    red, blue = PlotsBase.plot_color(:red), PlotsBase.plot_color(:blue)
+    colors(pl) = [s[:fillcolor] for s in pl.series_list if s[:primary]]
+    @test_throws ArgumentError groupedbar(y; color = [:red :blue])
+    @test colors(groupedbar(y; color = cycled)) == [red, blue, red]
+    @test colors(groupedbar(y; color = [:red :blue :red])) == [red, blue, red]
+    # the outliers and whiskers of a box need no column of their own
+    @test length(colors(boxplot(y; color = [:red :blue :red]))) == 3
+end

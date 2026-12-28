@@ -63,6 +63,7 @@ My favorites: `GR` for speed, `Plotly(JS)` for interactivity, `UnicodePlots` for
 | 3D plots                  | `GR, PythonPlot`, `Plotly(JS)`, `UnicodePlots`, `Gaston` |
 | a GUI window              | `GR, PythonPlot`, `PlotlyJS`, `Gaston`                   |
 | a small footprint         | `UnicodePlots`, `Plotly`                                 |
+| a Typst document          | `Typst`                                                  |
 | backend stability         | `PythonPlot`, `Gaston`                                   |
 | plot+data -> `.hdf5` file | `HDF5`                                                   |
 
@@ -221,10 +222,10 @@ plot(
     xlabel = L"\sqrt{(n_\text{c}(t|{T_\text{early}}))}",
     ylabel = L"d, r \text{ (solar radius)}",
     yformatter = :plain,
-    extra_plot_kwargs = KW(
+    extra_plot_kwargs = Dict(
         :include_mathjax => "cdn",
-        :yaxis => KW(:automargin => true),
-        :xaxis => KW(:domain => "auto")
+        :yaxis => Dict(:automargin => true),
+        :xaxis => Dict(:domain => "auto")
    ),
 )
 PlotsBase.html("plotly_mathjax")  #hide
@@ -238,7 +239,7 @@ The `html` output has the width of `size` in pixels. With `responsive` it fills 
 cell it is in, keeping the height, and follows the window when that is resized:
 
 ```julia
-plot(1:10; extra_plot_kwargs = KW(:responsive => true))
+plot(1:10; extra_plot_kwargs = Dict(:responsive => true))
 ```
 
 The window of the `PlotlyJS` backend needs no option: it opens at `size` and the plot follows it in width and height.
@@ -249,14 +250,14 @@ Arbitrary arguments are supported but one needs to be careful since no checks ar
 
 For example adding [customdata](https://plotly.com/javascript/reference/scatter/#scatter-customdata) can be done the following way `scatter(1:3, customdata=["a", "b", "c"])`.
 One can also pass multiple extra arguments to plotly.
-Entries under `:series` go to the plotly trace and entries under `:plot` go to the layout, so `:plot => KW(:scene => KW(:camera => ...))` sets `layout.scene.camera`.
+Entries under `:series` go to the plotly trace and entries under `:plot` go to the layout, so `:plot => Dict(:scene => Dict(:camera => ...))` sets `layout.scene.camera`.
 ```
 pl = scatter(
     1:3,
     rand(3),
-    extra_kwargs = KW(
-        :series => KW(:customdata => ["a", "b", "c"]),
-        :plot => KW(:legend => KW(:itemsizing => "constant"))
+    extra_kwargs = Dict(
+        :series => Dict(:customdata => ["a", "b", "c"]),
+        :plot => Dict(:legend => Dict(:itemsizing => "constant"))
     )
 )
 ```
@@ -476,6 +477,24 @@ plot!(p, 2:3, 2:3, c = :red)
 ```@example backends
 gaston(); backendplot()  #hide
 ```
+
+## [Typst](https://typst.app)
+Writes [Typst](https://typst.app) code, whose axes are drawn by the [Lilaq](https://lilaq.org) package, and compiles it to `pdf`, `svg` or `png`:
+
+```julia
+import Typst_jll
+using Plots
+typst()
+
+plot(sin, 0, 2π)
+savefig("sine.pdf")
+savefig("sine.typ")  # the code, to edit it or to include it in a document
+```
+
+Typst downloads Lilaq the first time a plot is compiled, and works offline afterwards.
+
+This backend is new: it draws lines, scatter plots, shapes such as bars and histograms, ribbons, error bars, arrows, insets, twin axes, heatmaps,
+contours and colorbars, while polar and 3D plots are not implemented yet.
 
 ## [HDF5](https://github.com/JuliaIO/HDF5.jl) (HDF5-Plots)
 Write plot + data to a *single* `HDF5` file using a human-readable structure that can easily be reverse-engineered.

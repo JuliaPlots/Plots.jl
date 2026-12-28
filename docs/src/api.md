@@ -56,7 +56,7 @@ current
 Plots.xlims
 Plots.ylims
 Plots.zlims
-backend_object
+Plots.backend_object
 plotattr
 ```
 

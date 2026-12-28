@@ -626,6 +626,7 @@ tickfont(ax::Axis) = font(;
     halign = ax[:tick_font_halign],
     rotation = ax[:tick_font_rotation],
     color = ax[:tick_font_color],
+    weight = ax[:tick_font_weight],
 )
 
 guidefont(ax::Axis) = font(;
@@ -635,6 +636,7 @@ guidefont(ax::Axis) = font(;
     halign = ax[:guide_font_halign],
     rotation = ax[:guide_font_rotation],
     color = ax[:guide_font_color],
+    weight = ax[:guide_font_weight],
 )
 
 function _update_axis(
@@ -659,7 +661,8 @@ function _update_axis(
             kw[k] = PlotsBase.slice_arg(plotattributes_in[lk], subplot_index)
         end
         # and a row given to `default`
-        haskey(kw, k) || (v = get(axis.plotattributes, k, nothing)) isa AbstractMatrix &&
+        v = get(axis.plotattributes, k, nothing)
+        haskey(kw, k) || PlotsBase._is_row(v) &&
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 

@@ -206,6 +206,16 @@ end
     pl = plot(1:3, 1:3, 1:3; annotations = (1, 2, 3, "Hej"))
     @test only(pl[1][:annotations])[1:3] == (1, 2, 3)
     @test only(pl[1][:annotations])[4].str == "Hej"
+
+    # a single text goes to all the points
+    strs(pl) = [a[end].str for a in pl[1][:annotations]]
+    pl = plot(1:3)
+    annotate!(pl, 1:3, 1:3, "a")
+    @test strs(pl) == ["a", "a", "a"]
+    @test strs(plot(1:3; annotations = (1:3, 1:3, PlotsBase.text("b", 8)))) == ["b", "b", "b"]
+    @test strs(plot(1:3, 1:3, 1:3; annotations = (1:3, 1:3, 1:3, "c"))) == ["c", "c", "c"]
+    @test_throws BoundsError annotate!(plot(1:3), 1:3, 1:3, ["a", "b"])
+    @test_throws BoundsError annotate!(plot(1:3), 1:3, 1:3, ["a"])
     pl = plot(1:3; annotations = (1, 2, 3, 12))
     @test only(pl[1][:annotations])[3].str == "3"
 
@@ -324,6 +334,8 @@ end
         for (canonical, alias) in (
                 (:font_family, :fontfamily),
                 (:font_family_subplot, :fontfamily_subplot),
+                (:font_weight, :fontweight),
+                (:annotation_font_weight, :annotationfontweight),
                 (:title_font, :titlefont),
                 (:title_font_size, :titlefontsize),
                 (:plot_title_font_color, :plot_titlefontcolor),
@@ -435,6 +447,88 @@ end
     RecipesBase.@recipe f(::Val{:own_fontsize}; fontsize = 7) = (title --> string(fontsize); 1:2)
     pl = plot(Val(:own_fontsize); fontsize = n)
     @test pl[1][:title] == string(n) && sizes(pl) == initial
+end
+
+@testset "font weight (#4131)" begin
+    weights(pl, i = 1) = map(
+        f -> f.weight, (
+            PlotsBase.titlefont(pl[i]), PlotsBase.guidefont(pl[i][:xaxis]), PlotsBase.tickfont(pl[i][:yaxis]),
+            PlotsBase.legendfont(pl[i]), PlotsBase.legendtitlefont(pl[i]), PlotsBase.colorbartitlefont(pl[i]),
+            PlotsBase.colorbartickfont(pl[i]), PlotsBase.Annotations._annotationfont(pl[i]),
+        )
+    )
+    normal, bold = ntuple(_ -> :normal, 8), ntuple(_ -> :bold, 8)
+
+    @test font().weight ≡ font(8).weight ≡ :match
+    @test font(:bold).weight ≡ font(8, :red; weight = :bold).weight ≡ text("a", :bold).font.weight ≡ :bold
+    @test font(font(:bold), 9).weight ≡ PlotsBase.Fonts.match_color(font(:bold), :red).weight ≡ :bold
+    @test PlotsBase.Font("serif", 8, :left, :top, 0.0, :match).weight ≡ :match
+    @test_throws ArgumentError font(weight = :heavy)
+
+    @test weights(plot(1:2)) == normal
+    @test weights(plot(1:2; font_weight = :bold)) == weights(plot(1:2; fontweight = :bold)) == bold
+    @test weights(plot!(plot(1:2); fontweight = :bold)) == bold
+    @test with(() -> weights(plot(1:2)); fontweight = :bold) == bold
+    pl = plot(1:2; fontweight = :bold, tickfontweight = :normal, legendfontweight = :normal)
+    @test weights(pl) == (:bold, :bold, :normal, :normal, :bold, :bold, :bold, :bold)
+    pl = plot([1:2 2:3]; layout = 2, fontweight_subplot = [:normal :bold])
+    @test weights(pl, 1) == normal && weights(pl, 2) == bold
+    # a font of another size leaves the weight to `fontweight`
+    @test weights(plot(1:2; fontweight = :bold, tickfont = font(8), titlefont = font(14))) == bold
+
+    for (i, k) in enumerate(
+            (
+                :titlefontweight, :guidefontweight, :tickfontweight, :legendfontweight, :legendtitlefontweight,
+                :colorbar_titlefontweight, :colorbar_tickfontweight, :annotationfontweight,
+            )
+        )
+        @test weights(plot(1:2; (k => :bold,)...)) == ntuple(j -> j == i ? :bold : :normal, 8)
+    end
+    for k in (:titlefont, :guidefont, :tickfont, :legendfont)
+        @test count(==(:bold), weights(plot(1:2; (k => :bold,)...))) == 1
+    end
+    # an explicit `:normal` wins, in each of the ways to give a font
+    with(; fontweight = :bold) do
+        for kw in ((; titlefont = font(14; weight = :normal)), (; titlefont = (14, :normal)), (; title = text("a", :normal)))
+            @test PlotsBase.titlefont(plot(1:2; kw...)[1]).weight ≡ :normal
+        end
+    end
+    pl = plot(1:2; title = text("a", :bold), yguide = text("y", :bold))
+    @test PlotsBase.titlefont(pl[1]).weight ≡ PlotsBase.guidefont(pl[1][:yaxis]).weight ≡ :bold
+    pl = plot(1:2; ytickfontweight = :bold)
+    @test PlotsBase.tickfont(pl[1][:xaxis]).weight ≡ :normal && PlotsBase.tickfont(pl[1][:yaxis]).weight ≡ :bold
+
+    pl = plot(plot(1:2), plot(1:2); plot_title = "t", plot_titlefontweight = :bold)
+    @test PlotsBase.titlefont(pl[pl[:plot_titleindex]]).weight ≡ PlotsBase.plottitlefont(pl).weight ≡ :bold
+    @test PlotsBase.titlefont(pl[1]).weight ≡ :normal
+
+    pl = plot(1:2; annotationfontweight = :bold, annotations = [(1, 1, "a"), (2, 2, text("b"))])
+    @test [last(a).font.weight for a in pl[1][:annotations]] == [:bold, :match]
+
+    @test_throws ArgumentError plot(1:2; fontweight = :heavy)
+    @test_throws ArgumentError plot(1:2; titlefontweight = "bold")
+    @test_throws ArgumentError plot(1:2; xtickfontweight = :light)
+    @test_throws ArgumentError default(; legendfontweight = :heavy)
+end
+
+@testset "combined plots keep their font family and weight (#4131)" begin
+    fonts(pl) = [
+        (sp[:title_font_weight], sp[:yaxis][:tick_font_weight], sp[:legend_font_family], sp[:yaxis][:guide_font_family])
+            for sp in pl.subplots
+    ]
+    plain, set = (:normal, :normal, "sans-serif", "sans-serif"), (:bold, :bold, "times", "times")
+    a, b = plot(1:2), plot(1:2; fontweight = :bold, fontfamily = "times")
+
+    @test fonts(plot(a, b)) == fonts(plot(a, b; layout = (2, 1), link = :x)) == [plain, set]
+    @test fonts(plot(b, a)) == [set, plain]
+    @test fonts(plot(a, b; inset = (1, bbox(0.5, 0.5, 0.4, 0.4)))) == [plain, set]
+    pl = plot(a, b)
+    @test fonts(plot(pl, a)) == [plain, set, plain]
+    plot!(pl, 2:3; subplot = 2)
+    @test fonts(pl) == [plain, set]
+    # the combining call wins
+    @test fonts(plot(a, b; fontweight = :normal, fontfamily = "sans-serif")) == [plain, plain]
+    @test fonts(plot(a, b; fontweight = :bold, fontfamily = "times")) == [set, set]
 end
 
 @testset "Series Annotations" begin

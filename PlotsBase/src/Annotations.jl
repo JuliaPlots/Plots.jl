@@ -13,6 +13,7 @@ export SeriesAnnotations,
 import ..PlotsBase: Series, Subplot, PlotOrSubplot, is3d, discrete_value!, plot!
 
 using ..Commons
+using ..RecipesBase: RecipesBase
 using ..Shapes
 using ..Dates
 using ..Fonts
@@ -170,6 +171,7 @@ _annotationfont(sp::Subplot) = font(;
     valign = sp[:annotation_font_valign],
     rotation = sp[:annotation_font_rotation],
     color = sp[:annotation_font_color],
+    weight = sp[:annotation_font_weight],
 )
 
 _annotation(sp::Subplot, font, lab, pos...; alphabet = "abcdefghijklmnopqrstuvwxyz") = (
@@ -221,8 +223,13 @@ _process_annotation_3d(
     font = _annotationfont(sp),
 ) = _annotation(sp, font, lab, _annotation_coords(pos))
 
+# a single value goes to all the annotations
+_annotation_values(v::Union{AVec, AMat}) = makevec(v)
+_annotation_values(v::RecipesBase.CyclingAttribute) = v
+_annotation_values(v) = RecipesBase.cycle([v])
+
 function _process_annotation(sp::Subplot, ann, annotation_processor::Function)
-    ann = makevec.(ann)
+    ann = _annotation_values.(ann)
     return [annotation_processor(sp, _getvalue.(ann, i)...) for i in 1:maximum(length.(ann))]
 end
 

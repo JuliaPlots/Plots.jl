@@ -13,8 +13,10 @@
 end :match = (
     :legend_font_family,
     :legend_font_color,
+    :legend_font_weight,
     :legend_title_font_family,
     :legend_title_font_color,
+    :legend_title_font_weight,
 )
 
 """

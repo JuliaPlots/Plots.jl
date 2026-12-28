@@ -133,6 +133,9 @@ group_as_matrix(t) = false  # COV_EXCL_LINE, used in `StatsPlots`
     end
 end
 
+_is_row(v) = v isa AbstractMatrix && size(v, 1) == 1
+_is_row(v::RecipesBase.CyclingAttribute) = _is_row(v.value)
+
 "One subplot per group of `panels`, each split further by `group`"
 struct FacetBy
     panels::GroupBy
@@ -180,10 +183,16 @@ end
                 for (key, val) in plotattributes
                     if splittable_attribute(plt, key, val, len)
                         :($key) := split_attribute(plt, key, val, indices)
-                    elseif by_group && val isa AbstractMatrix && size(val, 1) == 1 &&
+                    elseif by_group && _is_row(val) &&
                             !is_subplot_attribute(plt, key) && !is_axis_attribute(plt, key)
                         # a row holds a value per group, whichever groups this panel has
-                        :($key) := val[mod1(j, end)]
+                        row = val isa RecipesBase.CyclingAttribute ? val.value : val
+                        val isa AbstractMatrix && 1 < size(row, 2) < length(groups) && throw(
+                            ArgumentError(
+                                "`$key` has $(size(row, 2)) columns for $(length(groups)) groups, give one column for each or `cycle(...)` to start over",
+                            ),
+                        )
+                        :($key) := row[mod1(j, end)]
                     end
                 end
                 # a group looks the same in every panel, also where others are missing

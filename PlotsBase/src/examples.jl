@@ -441,7 +441,7 @@ const _examples = PlotExample[
                 rand(100),
                 layout = @layout([a b; c]),
                 group = group,
-                linetype = [:bar :scatter :steppre],
+                linetype = RecipesBase.cycle([:bar :scatter :steppre]),
                 linecolor = :match,
             )
         end,
@@ -471,7 +471,7 @@ const _examples = PlotExample[
                 layout = @layout([a b; c]),
                 title = ["A" "B" "C"],
                 titlelocation = :left,
-                left_margin = [(20, :mm) (0, :mm)],
+                left_margin = RecipesBase.cycle([(20, :mm) (0, :mm)]),
                 bottom_margin = (10, :px),
                 xrotation = 60,
             )
@@ -1376,6 +1376,19 @@ _backend_skips = Dict(
         49,  # TODO: support polar
         60,  # :perspective projection unsupported
         63,  # FXIME: twin axes misalignment
+    ],
+    :typst => [
+        24,  # 3d, as 45, 47, 50, 52, 55, 60 and 70
+        27,  # polar, as 49
+        45,
+        47,
+        49,
+        50,
+        52,
+        55,
+        60,
+        62,  # fillstyle unsupported
+        70,
     ],
 )
 _backend_skips[:plotly] = _backend_skips[:plotlyjs]

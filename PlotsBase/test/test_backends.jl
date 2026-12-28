@@ -20,7 +20,7 @@ end
         ext, concrete = PlotsBase.get_backend_module(pkg)
         @test ext ≡ PlotsBase.extension(Symbol(pkg, :Ext))
         @test nameof(ext) ≡ Symbol(pkg, :Ext)
-        @test concrete ≡ typeof(PlotsBase.backend_instance(Symbol(lowercase(string(pkg)))))
+        @test concrete ≡ typeof(PlotsBase.backend_instance(TEST_BACKENDS[pkg]))
     end
     # a non backend extension registers itself the same way
     @test nameof(PlotsBase.extension(:UnitfulExt)) ≡ :UnitfulExt
@@ -54,6 +54,9 @@ end
         for m in (Shape([(0, 0), (1, 0), (0.5, 1)]), [Shape(:hexagon), :circle, :circle])
             @test sprint(show, MIME("text/plain"), scatter(1:3; markershape = m)) == circles
         end
+
+        shapes(m) = sprint(show, MIME("text/plain"), scatter(1:4; markershape = m))
+        @test shapes(RecipesBase.cycle([:circle, :rect])) == shapes([:circle, :rect, :circle, :rect])
 
         # a single color for the values
         for f in (contour, heatmap, wireframe)
@@ -167,7 +170,9 @@ is_pkgeval() || @testset "Backends $be" for be in TEST_BACKENDS
     end
     !(Sys.islinux() && is_latest("release")) && continue
     skip = vcat(PlotsBase._backend_skips[be], skipped_examples, broken_examples)
-    PlotsBase.test_examples(be; skip, callback, disp = is_ci(), strict = true)  # `ci` display for coverage
+    with(be) do  # later tests use the default backend
+        PlotsBase.test_examples(be; skip, callback, disp = is_ci(), strict = true)  # `ci` display for coverage
+    end
     closeall()
 end
 
@@ -1136,6 +1141,58 @@ end
         font = joinpath(GR.GRPreferences.grdir[], "fonts", "DejaVuSans.ttf")
         show(devnull, MIME("image/png"), plot(1:2; title = "a", titlefontfamily = font))
         @test Base.get_extension(PlotsBase, :GRExt).gr_font_family[lowercase(font)] > 0
+    end
+end
+
+@testset "bold text on GR (#4131)" begin
+    with(:gr) do
+        png_data(; kw...) = sprint(show, MIME("image/png"), plot(1:2; title = "a", kw...))
+        @test png_data(titlefontweight = :bold) != png_data()
+        # Helvetica has no `α`, which the regular sans-serif draws
+        alpha(; kw...) = png_data(; title = "α", kw...)
+        @test alpha(titlefontweight = :bold) == alpha()
+        # nor does a formula lose characters
+        for title in ("α 10^{3}", "ж \\alpha")
+            @test png_data(; title, titlefontweight = :bold) == png_data(; title)
+        end
+        @test png_data(title = "10^{3}", titlefontweight = :bold) != png_data(title = "10^{3}")
+        cbar(label) = sprint(
+            show, MIME("image/png"),
+            heatmap([1 2; 3 4]; colorbar_ticks = ([2], [label]), colorbar_tickfontweight = :bold),
+        )
+        @test cbar("α") != cbar(" ")
+        @test_logs (:warn, r"no bold") match_mode = :any png_data(titlefontweight = :bold, titlefontfamily = "computer modern")
+    end
+end
+
+haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (#4131)" begin
+    with(:pythonplot) do
+        pl = plot(1:2; fontweight = :bold)
+        show(devnull, MIME("image/png"), pl)
+        label = first(pl[1].o.get_xticklabels())
+        @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
+        pl = plot(1:2; fontweight = :bold, label = "l", legendtitle = "lt", annotations = [(1, 1, "a")])
+        show(devnull, MIME("image/png"), pl)
+        weight(t) = string(t.get_fontweight())
+        legend = pl[1].o.get_legend()
+        @test weight(legend.get_title()) == weight(first(legend.get_texts())) == weight(first(pl[1].o.texts)) == "bold"
+        # two formulas in one label are left as they are
+        pl = plot(1:2; xticks = ([1, 2], ["\$a\$ and \$b\$", "x"]), tickfontweight = :bold)
+        show(devnull, MIME("image/png"), pl)
+        @test string(first(pl[1].o.get_xticklabels()).get_text()) == "\$a\$ and \$b\$"
+        # without a weight, the rcParams hold
+        rc = Base.get_extension(PlotsBase, :PythonPlotExt).PythonPlot.matplotlib.rcParams
+        keys = ("font.weight", "axes.labelweight")
+        old = [rc[k] for k in keys]
+        foreach(k -> rc[k] = "bold", keys)
+        try
+            pl = plot(1:2; guide = "g")
+            show(devnull, MIME("image/png"), pl)
+            @test string(pl[1].o.xaxis.label.get_fontweight()) == "bold"
+            @test string(first(pl[1].o.get_xticklabels()).get_fontweight()) == "bold"
+        finally
+            foreach((k, v) -> rc[k] = v, keys, old)
+        end
     end
 end
 

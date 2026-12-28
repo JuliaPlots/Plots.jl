@@ -21,7 +21,7 @@ _display(::Plot{NoneBackend}) =
 const _backendSymbol = Dict{DataType, Symbol}(NoneBackend => :none)
 const _backendType = Dict{Symbol, DataType}(:none => NoneBackend)
 const _extensionModule = Dict{Symbol, Module}()
-const _backend_packages = (unicodeplots = :UnicodePlots, pythonplot = :PythonPlot, pgfplotsx = :PGFPlotsX, plotlyjs = :PlotlyJS, gaston = :Gaston, plotly = nothing, none = nothing, hdf5 = :HDF5, gr = :GR)
+const _backend_packages = (unicodeplots = :UnicodePlots, pythonplot = :PythonPlot, pgfplotsx = :PGFPlotsX, plotlyjs = :PlotlyJS, gaston = :Gaston, plotly = nothing, none = nothing, hdf5 = :HDF5, gr = :GR, typst = :Typst_jll)
 const _supported_backends = keys(_backend_packages)
 const _initialized_backends = Set([:none])
 
@@ -265,10 +265,12 @@ function warn_on_unsupported(plt::Plot, plotattributes)
     get(plotattributes, :warn_on_unsupported, plt[:warn_on_unsupported]) || return
     is_seriestype_supported(pkg, plotattributes[:seriestype]) ||
         @maxlog_warn "seriestype $(plotattributes[:seriestype]) is unsupported with $pkg. Choose from: $(supported_seriestypes(pkg))"
-    is_style_supported(pkg, plotattributes[:linestyle]) ||
-        @maxlog_warn "linestyle $(plotattributes[:linestyle]) is unsupported with $pkg. Choose from: $(supported_styles(pkg))"
-    is_marker_supported(pkg, plotattributes[:markershape]) ||
-        @maxlog_warn "markershape $(plotattributes[:markershape]) is unsupported with $pkg. Choose from: $(supported_markers(pkg))"
+    uncycled(v) = v isa RecipesBase.CyclingAttribute ? v.value : v
+    style, shape = uncycled(plotattributes[:linestyle]), uncycled(plotattributes[:markershape])
+    is_style_supported(pkg, style) ||
+        @maxlog_warn "linestyle $style is unsupported with $pkg. Choose from: $(supported_styles(pkg))"
+    is_marker_supported(pkg, shape) ||
+        @maxlog_warn "markershape $shape is unsupported with $pkg. Choose from: $(supported_markers(pkg))"
     return nothing
 end
 

@@ -20,11 +20,12 @@ The reason lies in the flexibility of Julia's multiple dispatch, where every com
 can have unique behavior, when desired.
 
 ## [Columns are series](@id columns-are-series)
-In most cases, passing a (`n` × `m`) matrix of values (numbers, etc) will create `m` series, each with `n` data points.  This follows a consistent rule… vectors apply to a series, matrices apply to many series.  This rule carries into keyword arguments.  `scatter(rand(10,4), markershape = [:circle, :rect])` will create 4 series, each assigned the markershape vector `[:circle,:rect]`.  However, `scatter(rand(10,4), markershape = [:circle :rect])` will create 4 series, with series 1 and 3 having markers shaped as `:circle` and series 2 and 4 having markers shaped as `:rect` (i.e. as squares).  The difference is that in the first example, it is a length-2 column vector, and in the second example it is a (1 × 2) row vector (a `Matrix`).
+In most cases, passing a (`n` × `m`) matrix of values (numbers, etc) will create `m` series, each with `n` data points.  This follows a consistent rule… vectors apply to a series, matrices apply to many series.  This rule carries into keyword arguments.  `scatter(rand(2,4), markershape = [:circle, :rect])` will create 4 series, each assigned the markershape vector `[:circle,:rect]`.  However, `scatter(rand(10,2), markershape = [:circle :rect])` will create 2 series, the first having markers shaped as `:circle` and the second as `:rect` (i.e. as squares).  The difference is that in the first example, it is a length-2 column vector, and in the second example it is a (1 × 2) row vector (a `Matrix`).  Neither starts over when there are more points or series than values, wrap it in `cycle` for that.
 
 The flexibility and power of this can be illustrated by the following piece of code:
 ```@example input_data
 using Plots
+using Plots.PlotsBase: cycle
 
 # 10 data points in 4 series
 xs = range(0, 2π, length = 10)
@@ -34,13 +35,13 @@ data = [sin.(xs) cos.(xs) 2sin.(xs) 2cos.(xs)]
 labels = ["Apples" "Oranges" "Hats" "Shoes"]
 
 # marker shapes in a column vector: applies to data points
-markershapes = [:circle, :star5]
+markershapes = cycle([:circle, :star5])
 
 # marker colors in a matrix: applies to series and data points
-markercolors = [
+markercolors = cycle([
     :green :orange :black :purple
     :red   :yellow :brown :white
-]
+])
 
 plot(
     xs,
@@ -53,9 +54,9 @@ plot(
 ```
 This example plots the four series with different labels, marker shapes, and marker colors by combining row and column vectors to decorate the data.
 
-Data and style behave differently when their length differs from that of the series. `x`, `y`, `z` and `marker_z` need
-one value per point, and `line_z` and `fill_z` take one per point, segment or shape, so never more than one per point.
-Style attributes, as `markersize`, `linewidth` or `markercolor`, are cycled instead.
+`x`, `y`, `z` and `marker_z` need one value per point, and `line_z` and `fill_z` take one per point, segment or shape,
+so never more than one per point. Style attributes, as `markersize`, `linewidth` or `markercolor`, need one value per
+point too, or one for all of them. A shorter list only starts over as `cycle(v)`.
 
 The following example illustrates how Plots.jl handles: an array of matrices, an array of arrays of arrays and an array of tuples of arrays.
 ```@example input_data

@@ -219,7 +219,7 @@ end
 end
 
 @testset "examples" begin
-    @test test_examples(:gr, 1; disp = false) isa PlotsBase.Plot
+    @test Plots.test_examples(:gr, 1; disp = false) isa PlotsBase.Plot
 end
 
 @testset "recipes" begin
@@ -238,6 +238,18 @@ end
     end
 end
 
+@testset "the environment variable selects GR over a stored default" begin
+    mktempdir() do dir
+        # a stacked environment, so that no preferences of the user are changed
+        write(joinpath(dir, "Project.toml"), "[extras]\nPlotsBase = \"$(Base.PkgId(PlotsBase).uuid)\"\n")
+        write(joinpath(dir, "LocalPreferences.toml"), "[PlotsBase]\ndefault_backend = \"unicodeplots\"\n")
+        script = """using Plots; exit(Plots.PlotsBase.DEFAULT_BACKEND == "unicodeplots" && Plots.PlotsBase.backend_name() ≡ :gr ? 0 : 1)"""
+        cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $script`
+        load_path = join(("@", dir, "@stdlib"), Sys.iswindows() ? ';' : ':')
+        @test success(addenv(cmd, "JULIA_LOAD_PATH" => load_path, "PLOTSBASE_DEFAULT_BACKEND" => "gr"))
+    end
+end
+
 @testset "lengths and types are reachable from Plots" begin
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
@@ -252,4 +264,10 @@ end
     end
     @test sort(exported) == [Symbol("@colorant_str"), :RGB, :RGBA, :cgrad, :palette, :plot_color]
     @test Plots.Colors.red(colorant"red") == 1
+end
+
+@testset "internals are not exported (#3626)" begin
+    for name in (:KW, :PlotText, :coords, :backend_object, :test_examples, :AbstractLayout)
+        @test name ∉ names(Plots) && isdefined(Plots, name)
+    end
 end

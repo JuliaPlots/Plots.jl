@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [v2]
-    tags: '*'
+    tags: 'Plots-*'
   release:
     types: [published, released]
   pull_request:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'documentation') }}
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'documentation')) && (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'Plots-')) }}
     permissions:
       actions: write
       contents: write

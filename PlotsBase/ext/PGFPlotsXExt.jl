@@ -35,6 +35,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :annotation_font_size,
         :annotation_font_family,
         :annotation_font_color,
+        Commons._font_weight_attrs...,
         :legend_background_color,
         :background_color_inside,
         :background_color_outside,
@@ -539,7 +540,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 "title" => sp[:title],
                 "title style" => Options(
                     pgfx_get_title_pos(sp[:titlelocation])...,
-                    "font" => pgfx_font(sp[:title_font_size], pgfx_scaling(sp, :fonts)),
+                    "font" => pgfx_font(sp[:title_font_size], pgfx_scaling(sp, :fonts), pgfx_weight_font(sp[:title_font_weight])),
                     "color" => title_cstr,
                     "draw opacity" => alpha(title_cstr),
                     "rotate" => sp[:title_font_rotation],
@@ -739,7 +740,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             if sp[:legend_title] ≢ nothing
                 legtfont = legendtitlefont(sp)
                 leg_opt = Options(
-                    "font" => pgfx_font(legtfont.pointsize, pgfx_scaling(sp, :fonts)),
+                    "font" => pgfx_font(legtfont.pointsize, pgfx_scaling(sp, :fonts), pgfx_weight_font(legtfont.weight)),
                     "text" => legtfont.color,
                 )
                 theme_sp && pgfx_omit_theme!(leg_opt, _pgfplotsx_theme_options.subplot)
@@ -1476,7 +1477,7 @@ function pgfx_get_legend_style(sp)
             "fill" => cstr,
             "fill opacity" => alpha(cstr),
             "text opacity" => alpha(plot_color(sp[:legend_font_color])),
-            "font" => pgfx_font(sp[:legend_font_size], pgfx_scaling(sp, :fonts)),
+            "font" => pgfx_font(sp[:legend_font_size], pgfx_scaling(sp, :fonts), pgfx_weight_font(sp[:legend_font_weight])),
             "text" => plot_color(sp[:legend_font_color]),
             "cells" => Options(
                 "anchor" => get(
@@ -1511,7 +1512,7 @@ pgfx_get_title_pos(s::Symbol) = get(
 function pgfx_get_ticklabel_style(sp, axis)
     cstr = plot_color(axis[:tick_font_color])
     opt = Options(
-        "font" => pgfx_font(axis[:tick_font_size], pgfx_scaling(sp, :fonts)),
+        "font" => pgfx_font(axis[:tick_font_size], pgfx_scaling(sp, :fonts), pgfx_weight_font(axis[:tick_font_weight])),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
         "rotate" => axis[:tick_font_rotation],
@@ -1541,7 +1542,7 @@ end
 function pgfx_get_colorbar_ticklabel_style(sp)
     cstr = plot_color(sp[:colorbar_tick_font_color])
     return Options(
-        "font" => pgfx_font(sp[:colorbar_tick_font_size], pgfx_scaling(sp, :fonts)),
+        "font" => pgfx_font(sp[:colorbar_tick_font_size], pgfx_scaling(sp, :fonts), pgfx_weight_font(sp[:colorbar_tick_font_weight])),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
         "rotate" => sp[:colorbar_tick_font_rotation],
@@ -1550,7 +1551,7 @@ end
 function pgfx_get_colorbar_title_style(sp)
     cstr = plot_color(sp[:colorbar_title_font_color])
     return Options(
-        "font" => pgfx_font(sp[:colorbar_title_font_size], pgfx_scaling(sp, :fonts)),
+        "font" => pgfx_font(sp[:colorbar_title_font_size], pgfx_scaling(sp, :fonts), pgfx_weight_font(sp[:colorbar_title_font_weight])),
         "color" => cstr,
         "draw opacity" => alpha(cstr),
         "rotate" => sp[:colorbar_title_font_rotation],
@@ -1658,6 +1659,8 @@ function pgfx_linestyle(plotattributes, i = 1)
     return pgfx_linestyle(lw, lc, la, ls)
 end
 
+pgfx_weight_font(weight) = weight ≡ :bold ? "\\bfseries\\boldmath\\selectfont" : "\\selectfont"
+
 function pgfx_font(fontsize, scaling = 1, font = "\\selectfont")
     fs = fontsize * scaling
     return "{\\fontsize{$fs pt}{$(1.3fs) pt}$font}"
@@ -1757,7 +1760,7 @@ function pgfx_add_annotation!(
             "color" => cstr,
             "draw opacity" => float(alpha(cstr)),  # float(...): convert N0f8
             "rotate" => val.font.rotation,
-            "font" => pgfx_font(val.font.pointsize, scaling),
+            "font" => pgfx_font(val.font.pointsize, scaling, pgfx_weight_font(val.font.weight)),
         ),
         options,
     )
@@ -1961,7 +1964,7 @@ function pgfx_axis!(opt::Options, sp::Subplot, letter)
                 ispolar(sp) ? pgfx_polar_guide_pos(sp, letter) :
                     labelpos ≡ nothing ? ("at" => along, "anchor" => "near ticklabel") : (labelpos => nothing,)
             )...,
-            "font" => pgfx_font(axis[:guide_font_size], pgfx_scaling(sp, :fonts)),
+            "font" => pgfx_font(axis[:guide_font_size], pgfx_scaling(sp, :fonts), pgfx_weight_font(axis[:guide_font_weight])),
             "color" => cstr,
             "draw opacity" => alpha(cstr),
             "rotate" => axis[:guide_font_rotation] + (ispolar(sp) && letter ≡ :y ? 90 : 0),

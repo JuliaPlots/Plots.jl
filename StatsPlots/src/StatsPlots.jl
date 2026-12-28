@@ -4,7 +4,7 @@ using Reexport
 import RecipesBase: recipetype
 using RecipesPipeline
 @reexport using PlotsBase
-import PlotsBase.Commons: mm
+import PlotsBase.Commons: mm, KW
 
 using LinearAlgebra: eigen, diagm
 using Dates: DateTime, Period
