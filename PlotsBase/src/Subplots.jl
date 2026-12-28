@@ -209,7 +209,7 @@ function _update_padding!(sp::Subplot)
     # subplot attributes are taken out before the series, where the unsupported ones are warned about
     plt = sp.plt
     plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :padding) &&
-        @maxlog_warn "Keyword argument padding not supported with $(plt.backend)."
+        @maxlog_warn "Keyword argument padding not supported with $(PlotsBase.backend_name(plt.backend))."
     sides = (:left, :top, :right, :bottom)
     padding isa NamedTuple && keys(padding) ⊆ sides ||
         throw(ArgumentError("`padding` takes a `NamedTuple` with keys among $sides, got $padding"))
@@ -224,7 +224,7 @@ end
 function _warn_colorbar_extend(sp::Subplot)
     plt = sp.plt
     if sp.attr[:colorbar_extend] ∉ (:auto, :neither) && plt[:warn_on_unsupported] && !PlotsBase.is_attr_supported(plt.backend, :colorbar_extend)
-        @maxlog_warn "Keyword argument colorbar_extend not supported with $(plt.backend)."
+        @maxlog_warn "Keyword argument colorbar_extend not supported with $(PlotsBase.backend_name(plt.backend))."
     end
     return nothing
 end
