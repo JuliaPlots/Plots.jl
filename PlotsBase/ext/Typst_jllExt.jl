@@ -115,7 +115,6 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :minorticks,
         :mirror,
         :normalize,
-        :orientation,
         :overwrite_figure,
         :plot_title,
         :plot_xlabel,

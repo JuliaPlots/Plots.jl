@@ -174,7 +174,6 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :plot_ylabel_font_rotation,
         :plot_ylabel_font_size,
         :plot_ylabelhspan,
-        :polar,
         :theta_offset,
         :aspect_ratio,
         :normalize,

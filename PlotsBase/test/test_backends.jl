@@ -1831,6 +1831,23 @@ end
     end
 end
 
+@testset "attributes which a backend ignores warn" begin
+    for (pkg, be) in ((:GR, :gr), (:PythonPlot, :pythonplot))
+        haskey(TEST_BACKENDS, pkg) && with(be) do
+            for kw in ((orientation = :h,), (polar = true,))
+                empty!(PlotsBase._already_warned)
+                @test_logs (:warn, r"neither an attribute") match_mode = :any bar(1:3; kw...)
+            end
+        end
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for kw in ((bar_edges = true,), (bar_position = :stack,))
+            empty!(PlotsBase._already_warned)
+            @test_logs (:warn, r"not supported") match_mode = :any bar(1:3; kw...)
+        end
+    end
+end
+
 @testset "UnicodePlots refuses a nested layout" begin
     haskey(TEST_BACKENDS, :UnicodePlots) && with(:unicodeplots) do
         @test_throws "nested layout" show(devnull, plot(plot(1:2), plot(plot(1:2), plot(1:2))))
