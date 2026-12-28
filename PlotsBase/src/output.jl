@@ -326,7 +326,13 @@ for mime in (
             showjuno(io, m, plt)
         else
             if !hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)})
-                hint = plt.backend isa NoneBackend ? ", activate one first, e.g. `import GR; gr()`" : ""
+                hint = ""
+                if plt.backend isa NoneBackend
+                    hint = ", activate one first, e.g. `import GR; gr()`"
+                elseif plt.backend isa PlotlyBackend &&
+                        $mime in ("application/pdf", "image/eps", "image/png", "image/svg+xml")
+                    hint = ", `import PlotlyKaleido` to save images"
+                end
                 throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`$hint"))
             end
             prepare_output(plt)

@@ -285,7 +285,7 @@
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
-  of the internal `_show` (#4440)
+  of the internal `_show`, and `plotly` names `PlotlyKaleido`, which it needs to save images (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
 - Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left

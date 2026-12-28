@@ -182,6 +182,9 @@ end
         Plots.png(pl, joinpath(dir, "b"))
         @test isfile(joinpath(dir, "current.png")) && isfile(joinpath(dir, "b.png"))
     end
+    with(:plotly) do
+        @test_throws "import PlotlyKaleido" show(IOBuffer(), MIME("image/png"), plot(1:2))
+    end
 end
 
 @testset "animations" begin
