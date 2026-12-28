@@ -387,6 +387,18 @@ end
     end
 end
 
+@testset "marginalhist leaves out NaN and missing with their weights" begin
+    x, y, w = randn(StableRNG(1), 50), randn(StableRNG(2), 50), rand(StableRNG(3), 50)
+    bad = Vector{Union{Missing, Float64}}(x)
+    bad[3], bad[7] = NaN, missing
+    keep = setdiff(1:50, [3, 7])
+    with(:gr) do
+        a, b = marginalhist(bad, y; weights = w), marginalhist(x[keep], y[keep]; weights = w[keep])
+        @test all(i -> isequal(a[i][1][:y], b[i][1][:y]), 1:3)
+        @test marginalhist(fill(NaN, 50), y) isa PlotsBase.Plot
+    end
+end
+
 @testset "given limits are not those of the marginal counts" begin
     x, y = 1:100, 1:100
     with(:gr) do

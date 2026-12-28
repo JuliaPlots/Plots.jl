@@ -20,6 +20,10 @@ marginalhist(randn(1000), randn(1000))
     x, y = plotattributes[:x], plotattributes[:y]
     i = isfinite.(x) .& isfinite.(y)
     x, y = x[i], y[i]
+    plotattributes[:x], plotattributes[:y] = x, y
+    if (weights = get(plotattributes, :weights, nothing)) ≢ nothing
+        plotattributes[:weights] = weights[i]
+    end
     bns = get(plotattributes, :bins, :auto)
     scale = get(plotattributes, :scale, :identity)
     edges1, edges2 = PlotsBase._hist_edges((x, y), bns)

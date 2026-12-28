@@ -472,6 +472,8 @@
   PGFPlotsX failed on these and PythonPlot on contours
 - PGFPlotsX draws a `surface` of vectors whose points form a grid in any order, or a sheared one listed line by line,
   and says so for other points, where LaTeX failed or the mesh came out tangled (#2290)
+- StatsPlots: `marginalhist` leaves out points with a `NaN`, `Inf` or `missing` value, where it threw that `x` and `y` differ
+  in length
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`
