@@ -286,6 +286,8 @@
   for the labels out of it and the tick labels ran into each other
 - `using Plots` starts with GR when `PLOTSBASE_DEFAULT_BACKEND=gr` and another default backend is stored in the
   preferences, where no backend was loaded
+- A plot keeps the size it was made with, as one made in `with(size = (300, 200))` or before `default(size = ...)`
+  is changed, where it took the default of the moment it was drawn
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - PGFPlotsX backend: the colorbar makes room for the tick labels of a `twinx` axis, where it was drawn over them
@@ -487,6 +489,9 @@
   times as in a gif, where it played it `n` times
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
   axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
+- GR backend: the title of a colorbar keeps clear of the tick labels, which it touched as they were taken as shorter than
+  they are drawn
+- GR backend: the guides of a 3d plot raise no deprecation warning, which was an error with `--depwarn=error`
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
   PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
@@ -695,6 +700,7 @@
   `contour`
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
   legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
+- `Plots.AnimatedGif` names the type of a saved animation again, where `Plots` did not define it
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
   matplotlib got an array of colors rather than numbers and threw
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` leave a hole at the `NaN` values of `z`, where the lines

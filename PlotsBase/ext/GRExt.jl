@@ -1174,10 +1174,32 @@ function gr_colorbar_info(sp::Subplot)
     return maximum(first.(gr_text_size.(clims))), clims
 end
 
+# whether `GR.axes` picks and labels the ticks of the colorbar
+gr_cbar_native_ticks(sp) = sp[:colorbar_ticks] ≡ :native ||
+    (sp[:colorbar_ticks] isa Union{Symbol, Bool} && sp[:colorbar_formatter] ≡ :auto)
+
+gr_cbar_native_step(clims) = 0.5GR.tick(clims...)
+
+# the ticks which are drawn, to measure their labels
+function gr_cbar_drawn_ticks(sp)
+    ticks = gr_colorbar_ticks(sp)
+    lo, hi = clims = gr_clims(sp)
+    if !gr_cbar_native_ticks(sp) || sp[:colorbar_scale] ∈ _log_scales || !all(isfinite, clims)
+        return ticks
+    end
+    step = gr_cbar_native_step(clims)
+    digits = findfirst(d -> round(step; digits = d) ≈ step, 0:4)
+    if digits ≡ nothing || max(abs(lo), abs(hi)) ≥ 1.0e5  # GR writes these as powers of ten
+        return ticks
+    end
+    vals = step .* (ceil(Int, lo / step):floor(Int, hi / step))
+    return vals, [Base.Ryu.writefixed(float(v), digits - 1) for v in vals]
+end
+
 # from the far side of a colorbar to the far end of its tick labels
 function gr_cbar_labels_extent(sp)
     _has_ticks(sp[:colorbar_ticks]) || return 0.0
-    ticks = gr_colorbar_ticks(sp)  # may throw, which would leave a saved state behind
+    ticks = gr_cbar_drawn_ticks(sp)  # may throw, which would leave a saved state behind
     GR.savestate()
     gr_set_font(colorbartickfont(sp), sp)
     l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(ticks, 0))
@@ -1323,11 +1345,10 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         (zscale = sp[:colorbar_scale]) ∈ _log_scales &&
             GR.setscale((horizontal ? gr_x_log_scales : gr_y_log_scales)[zscale])
 
-        if sp[:colorbar_ticks] ≡ :native ||
-                (sp[:colorbar_ticks] isa Union{Symbol, Bool} && sp[:colorbar_formatter] ≡ :auto)
+        if gr_cbar_native_ticks(sp)
             # Preserve GR's native auto-tick appearance for the default path: `GR.axes` labels
             # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
-            z_tick = 0.5GR.tick(z_min, z_max)
+            z_tick = gr_cbar_native_step(clims)
             GR.savestate()
             gr_set_font(colorbartickfont(sp), sp)
             # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
@@ -2797,7 +2818,7 @@ function gr_label_axis_3d(sp, letter)
         gr_set_font(
             guidefont(ax),
             sp,
-            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
+            halign = (:left, :hcenter, :right)[Int(sign(rotation)) + 2],
             valign = side_flipped ? :bottom : :top,
             rotation = rotation + angle,
         )

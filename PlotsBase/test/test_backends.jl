@@ -1631,6 +1631,8 @@ end
         pts = [parse.(Float64, m.captures) for t in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg) for m in eachmatch(r"([\d.]+) ([\d.]+)", t.match)]
         (x0, x1), (y0, y1) = extrema(first.(pts)), extrema(last.(pts))
         @test y1 - y0 > 0.2(x1 - x0)  # slanted as the axis, where a level guide is as high as its letters
+        # only logged with `--depwarn=yes`, as under `Pkg.test`
+        @test_logs show(devnull, MIME("image/png"), plot(1:3, 1:3, 1:3; zguide = "z"))
     end
 end
 
@@ -2245,6 +2247,18 @@ end
         pl = heatmap(fill(3, 2, 2); colorbar_entry = false)
         heatmap!(pl, [1 2; 3 4] ./ 4; clims = (0, 1))
         @test GRExt.gr_clims(pl[1], pl[1][1]) == (0, 3)  # a flat range is widened
+    end
+end
+
+@testset "GR measures the colorbar tick labels it draws" begin
+    with(:gr) do
+        ext = Base.get_extension(PlotsBase, :GRExt)
+        labels(; kw...) = last(ext.gr_cbar_drawn_ticks(heatmap(rand(2, 2); kw...)[1]))
+        @test labels(clims = (0, 2)) == ["0.00", "0.25", "0.50", "0.75", "1.00", "1.25", "1.50", "1.75", "2.00"]
+        @test labels(clims = (0, 2), colorbar_ticks = 0:1) == ["0", "1"]
+        @test labels(clims = (0, 10)) == string.(0:10)
+        extent(; kw...) = ext.gr_cbar_labels_extent(heatmap(rand(2, 2); clims = (0, 2), kw...)[1])
+        @test extent() > extent(colorbar_ticks = 0:0.5:2)
     end
 end
 
