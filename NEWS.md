@@ -901,6 +901,8 @@
   error, and `contourf` draws their lines too, with a warning that GR can't fill them (#4405)
 - Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
+- Plotly and PlotlyJS backends: the room beside an axis fits its log or scientific tick labels as they are shown, where
+  their superscript markup was counted too and the plot area lost up to a quarter of the width
 - Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
   (#3959)
 - Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, also in the legend of a
