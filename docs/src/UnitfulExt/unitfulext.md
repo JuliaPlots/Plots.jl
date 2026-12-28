@@ -15,9 +15,6 @@ Essentially, `Unitful` recipes strips the units of your data and appends them to
 
 Pictures speak louder than words, so we wrote some examples (accessible through the links on the left) for you to get an idea of what this package does or to simply try it out for yourself!
 
-!!! note "You can run the examples!"
-    These examples are available as Jupyter notebooks (through [nbviewer](https://nbviewer.jupyter.org/) or [binder](https://mybinder.org/))!
-
 ---
 
 ### Omissions, bugs, and contributing

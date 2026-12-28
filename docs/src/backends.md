@@ -332,7 +332,7 @@ Successor backend of `PGFPlots` backend.
 Has more features and is still in development otherwise the same.
 
 !!! tip
-    To add save a standalone .tex file including a preamble use attribute `tex_output_standalone = true` in your `plot` command.
+    To save a standalone .tex file including a preamble use attribute `tex_output_standalone = true` in your `plot` command.
 
 Pros:
 
@@ -378,6 +378,10 @@ multi-subplot figure still has the axis offsets calculated for the original layo
 The default LaTeX output is intended to be included as a figure in another document and will not compile by itself.
 If you include these figures in another LaTeX document you need to have the correct preamble.
 The preamble of a plot can be shown using `PlotsBase.pgfx_preamble(pl)` or copied from the standalone output.
+
+The default font of LuaLaTeX has no Chinese, Japanese, Korean or Cyrillic glyphs, which are then left blank.
+A preamble with a font that has them shows them, as for Chinese and Japanese with
+`push!(PGFPlotsX.CUSTOM_PREAMBLE, raw"\usepackage{luatexja}")`.
 
 #### Fine tuning
 

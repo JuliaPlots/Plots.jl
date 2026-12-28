@@ -205,6 +205,13 @@ end
     series = first(first(pl2.subplots).series_list)
     @test series[:x] == x2
     @test series[:y] == y2
+
+    # data given with a plot is added to a copy of it
+    added = plot(p1, [4, 5, 6])
+    @test added[1][end][:y] == [4, 5, 6]
+    @test length(added.series_list) == 2
+    @test length(p1.series_list) == 1
+    @test plot(p1; title = "copy")[1][:title] == "copy"
 end
 
 @testset "Empty Plot / Subplots" begin

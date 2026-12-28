@@ -94,11 +94,15 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 | 1.x                                             | 2.0                                                |
 | :---------------------------------------------- | :------------------------------------------------- |
 | `red`, `hue`, `Gray`, `hex`, other color names  | `using Plots.Colors`                               |
-| `rotate`, `rotate!`, `translate`, `center`, ... | `using Plots.PlotsBase.Shapes`                     |
-| `Surface`, `Segments`, `Formatted`              | `using Plots.PlotsBase: Surface` etc.              |
-| `cvec`, `default_cgrad`, `optimize_ticks`       | `PlotsBase.cvec` etc.                              |
+| `rotate`, `rotate!`, `translate`, `center`, ... | `Plots.rotate` etc.                                |
+| `Surface`, `Segments`                           | `Plots.Surface` etc.                               |
+| `Formatted`, `cvec`, `optimize_ticks`, ...      | `Plots.PlotsBase.cvec` etc.                        |
 | `BezierCurve`                                   | `PlotsBase.BezierCurves.BezierCurve`               |
 | `KW`, `backend_object`, `coords`                | `Plots.KW` etc.                                    |
+| `curve_points`, `shape_coords`                  | `Plots.coords`                                     |
+| `aliases`                                       | `PlotsBase.Commons.aliases`                        |
+| `iter_segments`                                 | `PlotsBase.DataSeries.iter_segments`               |
+| `scalefontsize`                                 | `PlotsBase.Fonts.scalefontsize`                    |
 | `png`                                           | `savefig` or `Plots.png`                           |
 | `gif`, `mp4`, `mov`, `webm`                     | `animate`, or `Plots.gif` etc.                     |
 | `@gif`, `frame`, `Animation`                    | `@animate`, or `Plots.@gif` etc.                   |
@@ -110,7 +114,7 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 ## StatsPlots
 
 `density`, `boxplot` and `violin` come from StatsPlots, as before, so add `using Plots, StatsPlots` if you get an
-`UndefVarError`. Two calls now give a different plot:
+`UndefVarError`. Some calls now give a different plot:
 
 ```julia
 boxplot(g, y; orientation = :h)    # 1.x: horizontal, 2.0 warns and draws it upright
@@ -119,6 +123,12 @@ boxplot(g, y; permute = (:x, :y))  # 2.0
 density(a, b)   # 1.x: the density of b
 density(b)      # 2.0, as density(a, b) now draws 2D contours
 ```
+
+The other StatsPlots recipes ignore `orientation` as well. With `permute`, limits, ticks and guides swap too, so the
+`xlims` of a horizontal dendrogram become `ylims`.
+
+`groupedhist` normalizes each group on its own, the components of a mixture model are scaled by their weights, and
+`@df` labels the axes with the column names.
 
 ## Animations
 
@@ -143,6 +153,7 @@ savefig(p, "a.png")                  # 2.0
 
 ## Output that looks different
 
+- `legend = false` no longer hides the colorbar, use `colorbar = false`.
 - The default colors changed, to `:seaborn_colorblind` for series and `:haline` for gradients. Get the old ones with
   `theme(:default; palette = :plots_v1, colorgradient = :inferno)`.
 - A vector of shapes is one series, with one color and one legend entry. Pass a row of shapes, as

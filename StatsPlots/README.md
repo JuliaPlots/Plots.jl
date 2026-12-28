@@ -384,7 +384,7 @@ y = rand(Cauchy(), 100)
 plot(
  qqplot(x, y, qqline = :fit), # qqplot of two samples, show a fitted regression line
  qqplot(Cauchy, y),           # compare with a Cauchy distribution fitted to y; pass an instance (e.g. Normal(0,1)) to compare with a specific distribution
- qqnorm(x, qqline = :R)       # the :R default line passes through the 1st and 3rd quartiles of the distribution
+ qqnorm(x, qqline = :R)       # the :R line passes through the 1st and 3rd quartiles of the distribution
 )
 ```
 ![skaermbillede 2017-09-28 kl 22 46 28](https://user-images.githubusercontent.com/8429802/30989741-0c4f9dac-a49f-11e7-98ff-028192a8d5b1.png)

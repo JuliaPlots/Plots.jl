@@ -59,6 +59,9 @@ errorline(repeat(1:10, 10), vec(y); centertype = median, errortype = iqr)
 """
 errorline
 
+"The mutating version of [`errorline`](@ref)."
+errorline!
+
 # `f` of the values which are not `NaN`, if there are any
 skipping_nan(f) = v -> (w = filter(!isnan, v); isempty(w) ? NaN : f(w))
 
