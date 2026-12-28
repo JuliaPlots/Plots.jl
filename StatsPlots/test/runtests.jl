@@ -1186,6 +1186,9 @@ end
 
 @testset "andrewsplot" begin
     @df iris andrewsplot(:Species, cols(1:4), legend = :topleft)
+    # rows with a `missing` label make up a group of their own
+    pl = with(() -> andrewsplot(["a", missing, "a"], [1 2; 3 4; 5 6]), :gr)
+    @test unique(s[:label] for s in pl[1].series_list if s[:label] != "") == ["a", "missing"]
 end
 
 @testset "interaction" begin

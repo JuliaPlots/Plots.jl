@@ -28,7 +28,7 @@ andrewsplot
     for g in unique(x)
         @series begin
             label := "$g"
-            range(-π, stop = π, length = 200), Surface(y[g .== x, :]) #surface needed, or the array will be split into columns
+            range(-π, stop = π, length = 200), Surface(y[isequal.(x, g), :]) #surface needed, or the array will be split into columns
         end
     end
     nothing
