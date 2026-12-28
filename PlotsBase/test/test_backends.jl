@@ -1827,6 +1827,14 @@ end
     end
 end
 
+@testset "Plotly colors the axis lines with `foreground_color_border`" begin
+    with(:plotly) do
+        pl = plot(1:3; framestyle = :box, foreground_color_border = :red)
+        layout = PlotsBase.Plotly.plotly_layout(pl)
+        @test layout[:xaxis][:linecolor] == layout[:yaxis][:linecolor] == "rgba(255, 0, 0, 1.000)"
+    end
+end
+
 @testset "Plotly draws a volume (#3194)" begin
     with(:plotly) do
         pl = plot(collect(reshape(1:24, 2, 3, 4)), (0, 1), (0, 2), (0, 3))

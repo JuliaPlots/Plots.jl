@@ -511,6 +511,8 @@
   where it threw an `InexactError`
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
+- Plotly backends color the axis lines and frame with `foreground_color_border`, where they used
+  `foreground_color_axis`
 - Plotly and PlotlyJS backends: the y label of a `twinx` axis stays clear of the subplot to the right, where it was
   drawn over it
 - Plotly and PlotlyJS fill shapes and paths on polar plots, so that `fill_z` shows, where they were left unfilled

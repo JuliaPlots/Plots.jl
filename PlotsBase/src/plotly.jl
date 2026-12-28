@@ -397,7 +397,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :zerolinecolor => rgba_string(axis[:foreground_color_axis]),
         :showline => framestyle in (:box, :axes) && axis[:showaxis],
         :automargin => false,
-        :linecolor => rgba_string(plot_color(axis[:foreground_color_axis])),
+        :linecolor => rgba_string(plot_color(axis[:foreground_color_border])),
         :ticks =>
             axis[:tick_direction] ≡ :out ? "outside" :
             axis[:tick_direction] ≡ :in ? "inside" : "",
@@ -442,7 +442,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         ax[:tickcolor] =
             framestyle in (:zerolines, :grid) || !axis[:showaxis] ?
             rgba_string(invisible()) : rgb_string(axis[:foreground_color_axis])
-        ax[:linecolor] = rgba_string(axis[:foreground_color_axis])
+        ax[:linecolor] = rgba_string(axis[:foreground_color_border])
 
         # ticks
         if axis[:ticks] ≢ :native
