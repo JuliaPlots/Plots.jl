@@ -35,6 +35,18 @@ import DynamicQuantities as DQ
         @test guide(plot([1, 2] .* DQ.u"m^(1/2)/s^2"; ylabel = "a")) == raw"a ($\mathrm{m^{1/2}\,s^{-2}}$)"
     end
 
+    pl = plot([1, 2] .* DQ.us"m"; xunit = DQ.us"km")
+    plot!(pl, [1] .* DQ.us"km")
+    @test pl[1][2][:y] ≈ [1000]
+    pl = plot(
+        [1, 2] .* DQ.us"s", [1, 2] .* DQ.us"m";
+        ribbon = (1DQ.us"m", 50DQ.us"cm"), ylims = (0DQ.us"m", :auto), xlims = [0DQ.us"s", 3DQ.us"s"],
+    )
+    annotate!(pl, 1DQ.us"s", 150DQ.us"cm", "a")
+    @test pl[1][1][:fillrange][1] ≈ [0, 1] && pl[1][1][:fillrange][2] ≈ [1.5, 2.5]
+    @test PlotsBase.axis_limits(pl[1], :x) == (0, 3) && PlotsBase.axis_limits(pl[1], :y)[1] == 0
+    @test PlotsBase.locate_annotation(pl[1], pl[1][:annotations][1]...)[1:2] == (1, 1.5)
+
     q, r = [1, 2] .* DQ.u"m", [3, 4] .* DQ.u"s"
     pl = plot(q, r; permute = (:x, :y))
     plot!(pl, q, r; permute = (:x, :y))

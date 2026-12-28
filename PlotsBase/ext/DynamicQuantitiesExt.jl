@@ -1,7 +1,7 @@
 module DynamicQuantitiesExt
 
-import DynamicQuantities: UnionAbstractQuantity, AbstractDimensions, Quantity, dimension, ustrip
-import PlotsBase: PlotsBase, @recipe, AVec
+import DynamicQuantities: UnionAbstractQuantity, AbstractDimensions, Quantity, dimension, uexpand, ustrip
+import PlotsBase: PlotsBase, @recipe, AVec, PlotText, Subplot
 using LaTeXStrings: latexstring
 
 __init__() = PlotsBase.register_extension(@__MODULE__)
@@ -32,17 +32,32 @@ PlotsBase.Axes.latex_unit(u::AbstractDimensions) = latexstring(
         axis_unit(get(plotattributes, key, dimension(first(x))))
     end
     plotattributes[key] = u
-    unit = Quantity(1.0, u)
     for k in (letter ≡ :y ? (:yerror, :ribbon, :fillrange) : (Symbol(letter, :error),))
         v = get(plotattributes, k, nothing)
-        v isa Union{UnionAbstractQuantity, AbstractArray{<:UnionAbstractQuantity}} && (plotattributes[k] = ustrip.(unit, v))
+        if v isa Tuple
+            plotattributes[k] = map(vi -> strip_quantities(u, vi), v)
+        elseif v !== nothing
+            plotattributes[k] = strip_quantities(u, v)
+        end
     end
-    ustrip.(unit, x)
+    strip_unit(u, x)
 end
 
-strip_axis(axis, v) = ustrip.(Quantity(1.0, axis[:unit]), v)
+# expanded, so that `us"m"` data converts to an axis in `us"km"`
+strip_unit(u, x) = ustrip.(Quantity(1.0, u), uexpand.(x))
+strip_quantities(u, v) = v isa Union{UnionAbstractQuantity, AbstractArray{<:UnionAbstractQuantity}} ? strip_unit(u, v) : v
+strip_axis(axis, v) = strip_unit(axis[:unit], v)
+
 PlotsBase._transform_ticks(ticks::AbstractArray{<:UnionAbstractQuantity}, axis) = strip_axis(axis, ticks)
-PlotsBase.Axes.process_limits(lims::Tuple{<:UnionAbstractQuantity, <:UnionAbstractQuantity}, axis) = strip_axis(axis, lims)
+PlotsBase.Axes.process_limits(lims::AbstractVector{<:UnionAbstractQuantity}, axis) =
+    length(lims) == 2 ? PlotsBase.Axes.process_limits(Tuple(lims), axis) : nothing
+PlotsBase.Axes.process_limits(
+    lims::Union{Tuple{UnionAbstractQuantity, Union{UnionAbstractQuantity, Symbol}}, Tuple{Symbol, UnionAbstractQuantity}},
+    axis,
+) = map(l -> l isa Symbol ? l : strip_axis(axis, l), lims)
+
+PlotsBase.locate_annotation(sp::Subplot, x::UnionAbstractQuantity, y::UnionAbstractQuantity, label::PlotText) =
+    (strip_axis(sp[:xaxis], x), strip_axis(sp[:yaxis], y), label)
 
 @recipe f(f::Function, x::T) where {T <: AVec{<:UnionAbstractQuantity}} = x, f.(x)
 @recipe f(x::T, f::Function) where {T <: AVec{<:UnionAbstractQuantity}} = x, f.(x)

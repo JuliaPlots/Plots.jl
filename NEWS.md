@@ -408,6 +408,8 @@
 - Unitful: `xlims`, `ylims`, `xlims!`, `bins`, `levels`, `bar_width` and `fill_z` take quantities, where they threw or
   were ignored
 - Unitful: an error bar or ribbon of 1 K on data in °C is 1 °C, where it was -272.15 °C
+- DynamicQuantities: `us"km"` data converts to an axis in `us"m"`, and annotations, a tuple as `ribbon` and limits with
+  `:auto` take quantities, where they threw or were ignored
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
