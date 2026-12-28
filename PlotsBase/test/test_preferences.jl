@@ -88,7 +88,7 @@ end
             """,
         )
         DEBUG && print(read(script, String))
-        withenv("PLOTSBASE_NUM_PRECOMPILE" => "3") do
+        @time withenv("PLOTSBASE_NUM_PRECOMPILE" => "3") do
             @test run(```$(Base.julia_cmd()) $script```) |> success  # test default precompilation
         end
     end
