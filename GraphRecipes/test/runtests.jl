@@ -150,6 +150,19 @@ end
         @test_throws "got 2 values for 3 edges" graphplot(A; edgecolor = colors[1:2])
     end
 
+    @testset "node properties as ranges and views" begin
+        A = [0 1 1; 1 0 1; 1 1 0]
+        keys = (:fillcolor, :fill_z, :fillalpha, :linewidth, :linealpha, :linecolor, :linestyle, :x)
+        state(k, v) = [[s[key] for key in keys] for s in graphplot(A; k => v, rng = StableRNG(1))[1].series_list]
+        for (key, val) in (
+                :nodecolor => 1:3, :node_z => 1:3, :nodealpha => 0.2:0.2:0.6, :nodestrokewidth => 1:3,
+                :nodestrokealpha => 0.2:0.2:0.6, :nodestrokecolor => 1:3,
+                :nodestrokestyle => view([:solid, :dash, :dot], 1:3), :nodeshape => view([:circle, :rect, :hexagon], 1:3),
+            )
+            @test isequal(state(key, val), state(key, collect(val)))
+        end
+    end
+
     @testset "stress" begin
         # summed over every pair of nodes, where it used to loop over the axes of `X`
         X = ([0.0, 1.0, 3.0], [0.0, 0.0, 0.0])
@@ -158,6 +171,32 @@ end
         g = SimpleGraph(2)
         add_edge!(g, 1, 2)
         @test graphplot(g; dim = 3) isa PlotsBase.Plot
+    end
+
+    @testset "range as `node_z`" begin
+        function fills(node_z)
+            pl = graphplot(cycle_graph(5); node_z, rng = StableRNG(1))
+            return map(s -> s[:fill_z], pl.series_list)
+        end
+        @test isequal(fills(1:5), fills([1, 2, 3, 4, 5]))
+    end
+
+    @testset "vectors in `layout_kw` are not changed" begin
+        A = [0 1 0; 1 0 1; 0 1 0]
+        for (method, kw) in (
+                (:stress, (; x = [1.0, 3.0, 2.0], y = [2.0, 1.0, 4.0])),
+                (:stress, (; x = [1, 3, 2], y = [2, 1, 4])),
+                (:tree, (; positions = [1.0, 3.0, 2.0])),
+                (:tree, (; layers = [0, 1, 2])),
+            )
+            layout_kw = Dict{Symbol, Any}(pairs(kw))
+            before = deepcopy(layout_kw)
+            graphplot(A; method, layout_kw, rng = StableRNG(1))
+            @test layout_kw == before
+        end
+        x = [1.0]
+        graphplot(zeros(1, 1); layout_kw = Dict(:x => x, :y => [2.0]))
+        @test x == [1.0]
     end
 
     @testset "180" begin
@@ -190,6 +229,29 @@ end
         add_edge!(g, 1, 1)
         p = graphplot(g; curves = false, edgelabel = Dict((1, 2) => "a", (1, 1) => "b"))
         @test length(p[1][:annotations]) == 2
+    end
+
+    @testset "legend" begin
+        A = [0 1 1; 1 0 1; 1 1 0]
+        for method in (:stress, :chorddiagram)
+            pl = graphplot(
+                A; method, legend = true, label = ["a" "b" "c"], names = ["x", "y", "z"],
+                edgelabel = Dict((1, 2) => "e"), edge_label_box = method ≡ :stress,
+            )
+            entries = filter(s -> s[:primary] && !isempty(s[:label]), pl.series_list)
+            @test getindex.(entries, :label) == ["a", "b", "c"]
+            @test all(s -> s[:markershape] ≡ :none, entries)
+        end
+    end
+
+    @testset "chord diagram of three nodes is drawn whole" begin
+        pl = graphplot([0 1 1; 1 0 1; 1 1 0]; method = :chorddiagram)
+        for lims in (xlims(pl), ylims(pl))
+            @test lims[1] < -1.05 && lims[2] > 1.05
+        end
+        # arcs of 96° with a gap in between
+        arcs = filter(s -> s[:seriestype] ≡ :shape, pl.series_list)
+        @test all(s -> hypot(s[:x][1] - s[:x][15], s[:y][1] - s[:y][15]) ≈ 2.1sind(48), arcs)
     end
 
     @testset "straight self edges are loops" begin

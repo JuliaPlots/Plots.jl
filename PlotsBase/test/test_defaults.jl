@@ -90,6 +90,18 @@ end
     @test sizes(plot(1:3)) == (14, 11, 8)
 end
 
+@testset "a plot keeps the size it was made with" begin
+    pl = with(() -> plot(1:3), size = (300, 200))
+    @test pl[:size] == (300, 200)
+    plot!(pl, 1:3)
+    @test pl[:size] == (300, 200)
+    default(size = (500, 300))
+    pl = plot(1:3)
+    default()
+    @test pl[:size] == (500, 300)
+    @test plot(pl, plot(1:3))[:size] == (600, 400)
+end
+
 @testset "Legend defaults" begin
     pl = plot()
     @test pl[1][:legend_font_family] == "sans-serif"

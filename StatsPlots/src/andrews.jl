@@ -14,6 +14,9 @@ iris = dataset("datasets", "iris")
 """
 andrewsplot
 
+"The mutating version of [`andrewsplot`](@ref)."
+andrewsplot!
+
 @recipe function f(h::AndrewsPlot)
     if length(h.args) == 2  # specify x if not given
         x, y = h.args

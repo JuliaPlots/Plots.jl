@@ -1,4 +1,5 @@
 using OffsetArrays
+using SparseArrays: sparse
 
 @testset "User recipes" begin
     struct LegendPlot end
@@ -505,6 +506,23 @@ end
     pl = sticks(["a", "b", "c"], [1, 3, 2])
     @test filter(!isnan, pl[1][1][:x]) == [0.5, 0.5, 1.5, 1.5, 2.5, 2.5]
     @test pl[1][:xaxis][:discrete_values] == ["a", "b", "c"]
+end
+
+@testset "series recipes allocate little per point" begin
+    x = collect(range(0.0, 1.0, 10_000))
+    y = reshape(x, 100, 100)
+    shapes = [Shape([0, 1, 1] .+ i, [0, 0, 1]) for i in 1:10_000]
+    A = sparse(1:100_000, 1:100_000, rand(100_000))
+    for (f, bound) in (
+            (() -> sticks(x), 4),
+            (() -> quiver(x, x; quiver = (x, x)), 4),
+            (() -> plot(y; seriestype = :plots_heatmap), 4),
+            (() -> plot(shapes), 30),
+            (() -> spy(A), 7),
+        )
+        f()
+        @test (@allocated f()) < bound * 1.0e6
+    end
 end
 
 @testset "offset axes" begin

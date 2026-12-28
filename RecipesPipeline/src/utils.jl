@@ -9,6 +9,11 @@ const AKW = AbstractDict{Symbol, Any}
 # ## DefaultsDict
 # --------------------------------
 
+"""
+    DefaultsDict(explicit, defaults)
+
+A dictionary of attributes which reads from `explicit` first and then from `defaults`. Writing sets `explicit`.
+"""
 struct DefaultsDict <: AbstractDict{Symbol, Any}
     explicit::KW
     defaults::KW
@@ -58,11 +63,21 @@ RecipesBase.is_default(dd::DefaultsDict, k) = !is_explicit(dd, k) && haskey(dd.d
 Base.setindex!(dd::DefaultsDict, v, k) = dd.explicit[k] = v
 
 # Reset to default value and return dict
+"""
+    reset_kw!(d, k)
+
+Remove the value set for `k`, so that a [`DefaultsDict`](@ref) gives its default again.
+"""
 function reset_kw!(dd::DefaultsDict, k)
     is_explicit(dd, k) && delete!(dd.explicit, k)
     return dd
 end
 # Reset to default value and return old value
+"""
+    pop_kw!(d, k, [default])
+
+Remove `k` from `d` and return its value, or the default of a [`DefaultsDict`](@ref) if none was set.
+"""
 pop_kw!(dd::DefaultsDict, k) = is_explicit(dd, k) ? pop!(dd.explicit, k) : dd.defaults[k]
 pop_kw!(dd::DefaultsDict, k, default) =
     is_explicit(dd, k) ? pop!(dd.explicit, k) : get(dd.defaults, k, default)
@@ -71,13 +86,16 @@ reset_kw!(d::AKW, k) = delete!(d, k)
 pop_kw!(d::AKW, k) = pop!(d, k)
 pop_kw!(d::AKW, k, default) = pop!(d, k, default)
 
+"The keys of a [`DefaultsDict`](@ref) which have been set."
 explicitkeys(dd::DefaultsDict) = keys(dd.explicit)
+"The keys of the defaults of a [`DefaultsDict`](@ref)."
 defaultkeys(dd::DefaultsDict) = keys(dd.defaults)
 
 # --------------------------------
 # ## 3D types
 # --------------------------------
 
+"Supertype of [`Surface`](@ref)."
 abstract type AbstractSurface end
 
 "represents a contour or surface mesh"
@@ -98,6 +116,11 @@ end
 Base.copy(surf::Surface) = Surface(copy(surf.surf))
 Base.eltype(surf::Surface{T}) where {T} = eltype(T)
 
+"""
+    Volume(v, x_extents, y_extents, z_extents)
+
+A 3D array of values with the range of each dimension.
+"""
 struct Volume{T}
     v::Array{T, 3}
     x_extents::Tuple{T, T}
@@ -226,7 +249,17 @@ const SCALE_FUNCTIONS = Dict{Symbol, Function}(
 const INVERSE_SCALE_FUNCTIONS =
     Dict{Symbol, Function}(:log10 => exp10, :log2 => exp2, :ln => exp)
 
+"""
+    scale_func(scale)
+
+The function which maps values to the axis scale `scale`, such as `log10` for `:log10`.
+"""
 scale_func(scale::Symbol) = x -> get(SCALE_FUNCTIONS, scale, identity)(Float64(x))
+"""
+    inverse_scale_func(scale)
+
+The inverse of [`scale_func`](@ref).
+"""
 inverse_scale_func(scale::Symbol) =
     x -> get(INVERSE_SCALE_FUNCTIONS, scale, identity)(Float64(x))
 
@@ -234,6 +267,11 @@ inverse_scale_func(scale::Symbol) =
 # ## Unzip
 # --------------------------------
 
+"""
+    unzip(v)
+
+Turn a vector of tuples or points into one vector per component.
+"""
 unzip(v::AVec{<:Tuple}) = map(x -> getfield.(v, x), fieldnames(eltype(v)))
 
 # --------------------------------

@@ -516,14 +516,15 @@ end
     @test plot(p(300, 400), p(200, 100), p(100, 500), p(150, 300))[:size] == (300 + 200, 400 + 500)
     @test plot(p(300, 400), p(200, 100), p(100, 500); layout = (1, 3))[:size] == (600, 500)
     @test plot(p(300, 400), p(200, 100); size = (50, 60))[:size] == (50, 60)
+    @test plot(plot(p(300, 400), p(200, 100)), p(100, 100))[:size] == (600, 400)
     @test plot(p(300, 400), plot(1:3))[:size] == (600, 400)
     @test plot(p(300, 400), p(200, 100), p(100, 500); layout = @layout([a; b{0.3h}; c]))[:size] == (300, 400)
 end
 
-@testset "a size is explicit only when it was given" begin
+@testset "a size which was not given does not size a grid" begin
     pl = plot(1:3)
     plot!(pl, 1:3)
-    @test !PlotsBase.is_explicit(pl.attr, :size)
+    @test !pl.attr[:size_given]
     @test plot(plot!(twinx(plot(1:3)), 1:3), plot(1:3))[:size] == (600, 400)
 end
 
