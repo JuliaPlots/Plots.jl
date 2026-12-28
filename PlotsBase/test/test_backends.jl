@@ -2770,6 +2770,19 @@ end
     end
 end
 
+@testset "Gaston quotes its strings and saves an empty plot" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(1:2; title = "Newton's\nlaw", label = "a'b")
+        PlotsBase.prepare_output(pl)
+        ax = only(pl.o.axes)
+        @test occursin("set title 'Newton''s' . \"\\n\" . 'law' ", ax.settings)
+        @test startswith(only(ax.plots).plotline, "title 'a''b' ")
+        fn = tempname() * ".png"
+        savefig(plot(), fn)
+        @test filesize(fn) > 0
+    end
+end
+
 @testset "Gaston fills a ribbon between its bounds" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         pl = plot(1:3, [1, 2, 1]; ribbon = (0.5, 1))

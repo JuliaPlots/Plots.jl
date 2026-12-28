@@ -403,6 +403,8 @@
 - HDF5 backend: a file with a `heatmap`, `contour`, `surface` or `wireframe` can be read, where reading it threw
 - HDF5 backend: a plot read back keeps LaTeX strings, the units of its guides, step series, `plot_title` and custom
   marker shapes, error bars given as integers and floats can be written, and `hdf5plot_read` takes `name`
+- Gaston backend: an apostrophe or a new line in a title, guide, label or annotation is drawn, where gnuplot rejected
+  it, and an empty plot can be saved
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
