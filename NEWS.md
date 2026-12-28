@@ -598,6 +598,9 @@
   10^5 points each took 11 s and 6 GB, and now take up to 0.2 s and 80 MB
 - StatsPlots: `errorline` with `errorstyle = :stick` draws the sticks of each line as one series, as with 10^4 values of
   `x` it took 1.4 s and now takes 40 ms, where each stick was a series of its own
+- `sticks`, `bar`, `quiver` and `plots_heatmap` of many points are built faster, as with 10^5 values `sticks` took
+  340 ms and now takes 4 ms, `bar` 235 ms and now 26 ms, `quiver` 460 ms and now 8 ms, and `spy` of 10^6 entries and
+  a vector of 10^4 shapes allocate less than half and a thirtieth of the memory
 - StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
   per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient.
   With a `group` and no `label` the axes keep the names of the columns, where they took the name of a group and
