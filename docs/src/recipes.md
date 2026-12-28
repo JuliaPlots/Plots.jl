@@ -273,7 +273,7 @@ while a 2D histogram is really a heatmap:
 end
 ```
 
-The argument `y` is always populated, the argument `x` is populated with a call like `plot(x,y, seriestype =: histogram2d)` and correspondingly for `z`, `plot(x,y,z, seriestype =: histogram2d)`
+The argument `y` is always populated, the argument `x` is populated with a call like `plot(x,y, seriestype = :histogram2d)` and correspondingly for `z`, `plot(x,y,z, seriestype = :histogram2d)`
 
 See below where I go through a series recipe for creating boxplots.  Many of these "standard" recipes are defined in Plots, though they can be defined anywhere **without requiring the package to be dependent on Plots**.
 
@@ -516,49 +516,3 @@ My docstring
 my_plotfunc
 ```
 This can be put anywhere in the code and will appear on the call `?my_plotfunc`.
-
----
-
-### Troubleshooting
-
-Here are some common errors, and what to look out for:
-
-#### convertToAnyVector
-
-```
-ERROR: In convertToAnyVector, could not handle the argument types: <<some type>>
-    [inlined code] from ~/.julia/v0.4/Plots/src/series_new.jl:87
-    in apply_recipe at ~/.julia/v0.4/RecipesBase/src/RecipesBase.jl:237
-    in _plot! at ~/.julia/v0.4/Plots/src/plot.jl:312
-    in plot at ~/.julia/v0.4/Plots/src/plot.jl:52
-```
-
-This error occurs when the input types could not be handled by a recipe. The type `<<some type>>` cannot be processed.  Remember, there may be recursive calls to multiple recipes for a complicated plot.
-
-
-#### MethodError: `start` has no method matching start(::Void)
-
-```
-ERROR: MethodError: `start` has no method matching start(::Void)
-    in collect at ./array.jl:260
-    in collect at ./array.jl:272
-    in plotly_series at ~/.julia/v0.4/Plots/src/backends/plotly.jl:345
-    in _series_added at ~/.julia/v0.4/Plots/src/backends/plotlyjs.jl:36
-    in _apply_series_recipe at ~/.julia/v0.4/Plots/src/plot.jl:224
-    in _plot! at ~/.julia/v0.4/Plots/src/plot.jl:537
-```
-
-This error is commonly encountered when a series type expects data for `x`, `y`, or `z`, but instead was passed `nothing` (which is of type `Void`).  Check that you have a `z` value defined for 3D plots, and likewise that you have valid values for `x` and `y`.  This could also apply to attributes like `fillrange`, `marker_z`, or `line_z` if they are expected to have non-void values.
-
-#### MethodError: Cannot `convert` an object of type Float64 to an object of type RecipeData
-
-```
-ERROR: MethodError: Cannot `convert` an object of type Float64 to an object of type RecipeData
-Closest candidates are:
-  convert(::Type{T}, ::T) where T at essentials.jl:171
-  RecipeData(::Any, ::Any) at ~/.julia/packages/RecipesBase/G4s6f/src/RecipesBase.jl:57
-```
-!!! compat "RecipesBase 0.9"
-    Use of the `return` keyword in recipes requires RecipesBase 0.9
-
-This error is encountered if you use the `return` keyword in a recipe, which is not supported in RecipesBase up to v0.8.

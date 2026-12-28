@@ -6,7 +6,7 @@ The [`@recipe`](@ref) macro defines a new method for `RecipesBase.apply_recipe`.
 ```
 defines
 ```julia
-RecipesBase.apply_recipe(plotattributes, args...; kwargs...)
+RecipesBase.apply_recipe(plotattributes, args...)
 ```
 returning a `Vector{RecipeData}` where `RecipeData` holds the `plotattributes` Dict and the arguments returned in [`@recipe`](@ref) or in [`@series`](@ref).
 ```julia
@@ -27,7 +27,7 @@ This function sets and overwrites entries in `plotattributes` and possibly adds 
         end
         ```
 
-So `RecipesBase.apply_recipe(plotattributes, args...; kwargs...)` returns a `Vector{RecipeData}`.
+So `RecipesBase.apply_recipe(plotattributes, args...)` returns a `Vector{RecipeData}`.
 Plots can then recursively apply it again on the `plotattributes` and `args` of the elements of this vector, dispatching on a different signature.
 
 
@@ -71,12 +71,8 @@ The two argument version, for example, looks like this.
 
 ```julia
 @recipe function f(x, y)
-    did_replace = false
-    newx = _apply_type_recipe(plotattributes, x)
-    x === newx || (did_replace = true)
-    newy = _apply_type_recipe(plotattributes, y)
-    y === newy || (did_replace = true)
-    if did_replace
+    newx, newy = _apply_type_recipes(plotattributes, x, y)
+    if newx ≢ x || newy ≢ y
         newx, newy
     else
         SliceIt, x, y, nothing
@@ -122,7 +118,7 @@ Now the series defaults are populated and `_process_seriesrecipe` is called for 
 ```julia
 for kw in kw_list
     # merge defaults
-    series_attr = Attr(kw, _series_defaults)
+    series_attr = DefaultsDict(kw, series_defaults(plt))
     _process_seriesrecipe(plt, series_attr)
 end
 ```
@@ -138,7 +134,6 @@ plot(histogram(randn(1000)))
 ```
 ```julia
 st = :histogram
-st = :barhist
 st = :barbins
 st = :bar
 st = :shape

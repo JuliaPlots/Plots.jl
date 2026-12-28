@@ -332,7 +332,7 @@ Successor backend of `PGFPlots` backend.
 Has more features and is still in development otherwise the same.
 
 !!! tip
-    To add save a standalone .tex file including a preamble use attribute `tex_output_standalone = true` in your `plot` command.
+    To save a standalone .tex file including a preamble use attribute `tex_output_standalone = true` in your `plot` command.
 
 Pros:
 
