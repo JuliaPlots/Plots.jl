@@ -96,6 +96,19 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test count(", rect(width: ", code(contourf(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; levels = [2, 4]))) == 4
     end
 
+    @testset "pointed ends of the colorbar" begin
+        ends(; kw...) = count("#place(top + left, dx: 0.0mm, dy: 0.0mm, polygon(fill: ", code(heatmap(reshape(1:25, 5, 5); kw...)))
+        @test ends() == 0
+        @test ends(clims = (5, 20)) == 2
+        @test ends(clims = (5, 25)) == 1
+        @test ends(colorbar_extend = :max) == 1
+        @test ends(colorbar_extend = :both, colorbar = :bottom) == 2
+        @test occursin("polygon(stroke: ", code(heatmap([1 2; 3 4]; colorbar_extend = :both, colorbar_border_width = 1)))
+        # the lines of a contour have no end colors
+        src = code(contour(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; colorbar_extend = :both))
+        @test !occursin("polygon(fill: rgb", src)
+    end
+
     @testset "legend" begin
         entries(; kw...) = count("std.place(horizon, line(", code(plot([1:3 2:4]; label = ["a" "b"], kw...)))
         @test entries() == 2

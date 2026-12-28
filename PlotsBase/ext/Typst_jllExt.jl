@@ -40,6 +40,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :colorbar_border_color,
         :colorbar_border_width,
         :colorbar_entry,
+        :colorbar_extend,
         :colorbar_formatter,
         :colorbar_height,
         :colorbar_scale,
@@ -899,6 +900,19 @@ function add_colorbar!(io, sp, (x, y, w, h))
     thick = colorbar_thickness(sp, across)
     offset = axes_padding(sp, side) + _cbar_gap
     start = (horizontal ? x : y) + (along - len) / 2
+    colored = Dict{Any, Series}()
+    for s in mapreduce(series_list, vcat, PlotsBase.twins(sp))
+        (style = colorbar_style(s)) ≡ nothing || (colored[style] = s)
+    end
+    lower, upper = Colorbars.colorbar_extends(sp)
+    # the lines of a contour have no end colors to extend
+    if !haskey(colored, Colorbars.cbar_gradient) && !haskey(colored, Colorbars.cbar_fill)
+        lower = upper = false
+    end
+    # the pointed ends take part of the length, the bar between them the rest
+    tip = 0.05len
+    start += (horizontal ? lower : upper) * tip
+    len -= (lower + upper) * tip
     # the side of the bar next to the plot area, and the direction away from it
     near, out = side ≡ :right ? (x + w + offset, 1) : side ≡ :left ? (x - offset, -1) :
         side ≡ :bottom ? (y + h + offset, 1) : (y - offset, -1)
@@ -920,13 +934,21 @@ function add_colorbar!(io, sp, (x, y, w, h))
         return place("line(start: (0mm, 0mm), end: ($(ty_mm(x2 - x1)), $(ty_mm(y2 - y1))), stroke: $stroke)", x1, y1)
     end
 
-    colored = Dict{Any, Series}()
-    for s in mapreduce(series_list, vcat, PlotsBase.twins(sp))
-        (style = colorbar_style(s)) ≡ nothing || (colored[style] = s)
+    function polygon(corners, args)
+        points = ("($(ty_mm(px)), $(ty_mm(py)))" for (px, py) in (point(t, p) for (t, p) in corners))
+        return place("polygon($args, $(join(points, ", ")))", 0, 0)
     end
+    middle = (near + far) / 2
+    function pointed_ends(low_color, high_color)
+        lower && polygon(((0, near), (-tip / len, middle), (0, far)), "fill: $(ty_color(low_color))")
+        upper && polygon(((1, near), (1 + tip / len, middle), (1, far)), "fill: $(ty_color(high_color))")
+        return
+    end
+
     println(io)
     if (series = get(colored, Colorbars.cbar_gradient, nothing)) ≢ nothing
         colors = colorbar_gradient(sp, series)
+        pointed_ends(first(colors), last(colors))
         colors = horizontal ? permutedims(colors) : reshape(reverse(colors), :, 1)
         bx, by, bw, bh = box(0, near, 1, far)
         image = ty_image(colors)
@@ -935,7 +957,9 @@ function add_colorbar!(io, sp, (x, y, w, h))
     if (series = get(colored, Colorbars.cbar_fill, nothing)) ≢ nothing
         edges = band_edges(series, clims)
         t = [color_position(sp, v, clims) for v in edges]
-        for (k, c) in enumerate(band_colors(series, length(edges) - 1))
+        colors = band_colors(series, length(edges) - 1)
+        pointed_ends(first(colors), last(colors))
+        for (k, c) in enumerate(colors)
             # as the bands of the plot, an opaque one goes under the next ones
             to = alpha(c) == 1 ? t[end] : t[k + 1]
             rectangle(box(t[k], near, to, far), "fill: $(ty_color(c))")
@@ -951,7 +975,18 @@ function add_colorbar!(io, sp, (x, y, w, h))
     border_color, border_width = colorbar_border(sp)
     border_width ≡ :auto && ((border_color, border_width) = (sp[:foreground_color_subplot], 1))
     stroke = ty_stroke(plot_color(border_color), border_width * get_scaling(sp, :lines))
-    stroke == "none" || rectangle(box(0, near, 1, far), "stroke: $stroke")
+    if stroke != "none"
+        if lower || upper
+            corners = [(0.0, near)]
+            lower && push!(corners, (-tip / len, middle))
+            push!(corners, (0, far), (1, far))
+            upper && push!(corners, (1 + tip / len, middle))
+            push!(corners, (1, near))
+            polygon(corners, "stroke: $stroke")
+        else
+            rectangle(box(0, near, 1, far), "stroke: $stroke")
+        end
+    end
 
     tick_width = (lw = sp[:colorbar_tick_line_width]) ≡ :auto ? 1 : lw
     tick_stroke = ty_stroke(plot_color(sp[:colorbar_tick_color]), tick_width * get_scaling(sp, :lines))
