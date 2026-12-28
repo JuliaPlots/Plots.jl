@@ -73,7 +73,7 @@ function _series_data_vector(v::AMat{<:DataPoint}, plotattributes)
     return if is3d(plotattributes)
         [_prepare_series_data(Surface(v))]
     else
-        _one_based([_prepare_series_data(v[:, i]) for i in axes(v, 2)])
+        _one_based([_prepare_series_data(view(v, :, i)) for i in axes(v, 2)])
     end
 end
 

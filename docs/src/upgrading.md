@@ -123,6 +123,9 @@ value still applies to everything, and `color_palette` and `:auto` styles still 
 | `cvec`, `default_cgrad`, `optimize_ticks`       | `PlotsBase.cvec` etc.                              |
 | `BezierCurve`                                   | `PlotsBase.BezierCurves.BezierCurve`               |
 | `KW`, `backend_object`, `coords`                | `Plots.KW` etc.                                    |
+| `png`                                           | `savefig` or `Plots.png`                           |
+| `gif`, `mp4`, `mov`, `webm`                     | `animate`, or `Plots.gif` etc.                     |
+| `@gif`, `frame`, `Animation`                    | `@animate`, or `Plots.@gif` etc.                   |
 | `wrap(x)`                                       | `protect(x)`                                       |
 | `P"time (s)"`                                   | `"time (s)"` and `unitformat = :nounit`            |
 
@@ -143,15 +146,29 @@ density(b)      # 2.0, as density(a, b) now draws 2D contours
 
 ## Animations
 
-`gif` only writes `.gif` files:
+`animate` saves an animation in the format given by the extension of the file, and replaces the functions which are
+no longer exported:
 
 ```julia
-gif(anim, "movie.mp4") # 1.x
-mp4(anim, "movie.mp4") # 2.0
+gif(anim, "movie.mp4")               # 1.x
+animate(anim, "movie.mp4")           # 2.0
+
+gif(anim, "a.gif")                   # 1.x
+animate(anim, "a.gif")               # 2.0
+
+@gif for i in 1:10 plot(1:i) end     # 1.x
+animate(@animate for i in 1:10 plot(1:i) end)  # 2.0
+
+png(p, "a")                          # 1.x
+savefig(p, "a.png")                  # 2.0
 ```
+
+`Plots.gif` only writes `.gif` files.
 
 ## Output that looks different
 
+- The default colors changed, to `:seaborn_colorblind` for series and `:haline` for gradients. Get the old ones with
+  `theme(:default; palette = :plots_v1, colorgradient = :inferno)`.
 - A vector of shapes is one series, with one color and one legend entry. Pass a row of shapes, as
   `plot(permutedims(shapes))`, for one series per shape.
 - Series of a `twinx` or `twiny` subplot continue the color cycle instead of starting with the first color again.

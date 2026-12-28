@@ -14,6 +14,7 @@ using GeometryTypes
 using Interpolations
 
 import NetworkLayout
+import PlotsBase
 import Graphs: rng_from_rng_or_seed
 
 include("utils.jl")

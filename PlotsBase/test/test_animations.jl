@@ -42,8 +42,9 @@ end
     @test filesize(webm(anim, show_msg = false).filename) > 10_000
     @test filesize(PlotsBase.apng(anim, show_msg = false).filename) > 10_000
     # github.com/JuliaPlots/Plots.jl/issues/3764, github.com/JuliaPlots/Plots.jl/issues/3982
-    @test_throws "for .mp4 use `mp4`" gif(anim, tempname() * ".mp4")
-    @test_throws "for .png use `PlotsBase.apng`" gif(anim, tempname() * ".png")
+    @test_throws "for .mp4 use `animate`" gif(anim, tempname() * ".mp4")
+    @test_throws "for .png use `animate`" gif(anim, tempname() * ".png")
+    @test_throws "not .avi, use `animate`" gif(anim, tempname() * ".avi")
 
     @gif for i in 1:n
         circleplot(x, y, i, line_z = 1:n, cbar = false, framestyle = :zerolines)
@@ -90,6 +91,38 @@ end
     for f in (mp4, mov, webm)
         @test filesize(f(anim; show_msg = false).filename) > 0
     end
+end
+
+@testset "animate picks the format from the file name (#3626)" begin
+    anim = @animate for i in 1:3
+        plot(1:i)
+    end
+    mktempdir() do dir
+        for ext in ("gif", "mp4", "mov", "webm", "png", "apng", "MP4")
+            fn = joinpath(dir, "a_$ext.$ext")
+            agif = animate(anim, fn; fps = 5, loop = 0, show_msg = false)
+            @test agif.filename == fn && filesize(fn) > 0
+            @test sprint(show, MIME("text/html"), agif) isa String
+
+            fn = joinpath(dir, "itr_$ext.$ext")
+            @test animate(1:3, fn; show_msg = false).filename == fn && filesize(fn) > 0
+        end
+        @test endswith(animate(anim; show_msg = false).filename, ".gif")
+        @test_throws "cannot make a '.avi' file" animate(anim, joinpath(dir, "a.avi"))
+        @test_throws ArgumentError animate(anim, joinpath(dir, "a"))
+    end
+    # the macros need only their own module, however it is called
+    m = Module()
+    Core.eval(m, :(import PlotsBase as PB))
+    expr = quote
+        PB.@animate for i in 1:2
+            PB.plot(1:i)
+        end
+    end
+    @test Core.eval(m, expr) isa Animation
+    old = (:png, :gif, :mov, :mp4, :webm, :frame, :Animation, Symbol("@gif"))
+    @test isempty(old ∩ Base.names(PlotsBase))
+    @test all(∈(Base.names(PlotsBase)), (:animate, Symbol("@animate"), :savefig))
 end
 
 @testset "html" begin

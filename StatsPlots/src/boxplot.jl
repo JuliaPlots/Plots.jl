@@ -239,7 +239,7 @@ Make a box and whisker plot.
 
 # Example
 ```julia-repl
-julia> using StatsPlots
+julia> using Plots, StatsPlots
 julia> boxplot(repeat([1,2,3],outer=100),randn(300))
 ```
 """
@@ -262,7 +262,7 @@ Draw `boxplot`s for several groups side by side at each position of `x`. The gro
 
 # Example
 ```julia
-using StatsPlots
+using Plots, StatsPlots
 n = 60
 groupedboxplot(repeat(["a", "b", "c"], outer = n), randn(3n), group = repeat(1:2, inner = 3, outer = n ÷ 2))
 ```
