@@ -699,6 +699,28 @@ with(:pgfplotsx) do
         @test plot(p1, p2) isa PlotsBase.Plot
     end
 
+    @testset "A line_z line is one mesh plot" begin
+        plots(pl) = filter(x -> x isa PGFPlotsX.Plot, first(get_pgf_axes(pl)).contents)
+        y = [1.0, 3.0, 2.0, NaN, 4.0, 1.0, 2.0]
+        pl = plot(1:7, y; line_z = 1:7, label = "a")
+        # the first segment carries the legend entry
+        first_segment, mesh = plots(pl)
+        @test haskey(mesh.options.dict, "mesh")
+        @test mesh.options["shader"] == "flat corner"
+        @test mesh.options["point meta"] == "\\thisrow{meta}"
+        @test haskey(mesh.options.dict, "forget plot")
+        @test count("\\addlegendentry", String(repr("application/x-tex", pl))) == 1
+        @test length(plots(plot(1:7, 1:7, 1:7; line_z = 1:7))) == 2
+        # what a mesh can't draw stays a plot per segment
+        for kw in ((linewidth = 1:6,), (linestyle = :dash,), (markershape = :circle,), (colorbar_scale = :log10,))
+            @test length(plots(plot(1:7, 1:7; line_z = 1:7, kw...))) ≥ 6
+        end
+        # nor the colors of a gradient which the colormap of the axis is not
+        pl = plot(1:7, 1:7; line_z = 1:7, c = :viridis)
+        plot!(pl, 1:7, 2:8; line_z = 1:7, c = :plasma)
+        @test length(plots(pl)) == 2 + 6
+    end
+
     @testset "Framestyles" begin
         # TODO: support :semi
         pl = scatter(
