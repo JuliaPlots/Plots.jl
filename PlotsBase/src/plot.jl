@@ -174,6 +174,7 @@ function plot!(
         plt.n += p.n
     end
     delete!(plt.attr.explicit, :size)
+    delete!(plt.attr.explicit, :size_given)
     delete!(plt.attr.explicit, :auto_size)
     # the plots keep their own title and labels, in the subplots they bring along
     for name in (:plot_title, :plot_xlabel, :plot_ylabel), k in (name, Symbol(name, :index))
@@ -189,6 +190,7 @@ function plot!(
     _update_plot_attrs(plt, plotattributes)
     if grid_size ≢ nothing
         plt[:size] = grid_size
+        plt.attr[:size_given] = true
         delete!(plt.attr.explicit, :auto_size)
     end
     if auto ≢ nothing

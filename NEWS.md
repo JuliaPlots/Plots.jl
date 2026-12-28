@@ -277,6 +277,8 @@
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - `using Plots` starts with GR when `PLOTSBASE_DEFAULT_BACKEND=gr` and another default backend is stored in the
   preferences, where no backend was loaded
+- a plot keeps the size it was made with, as one made in `with(size = (300, 200))` or before `default(size = ...)`
+  is changed, where it took the default of the moment it was drawn
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
