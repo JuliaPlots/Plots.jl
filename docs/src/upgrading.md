@@ -114,7 +114,7 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 ## StatsPlots
 
 `density`, `boxplot` and `violin` come from StatsPlots, as before, so add `using Plots, StatsPlots` if you get an
-`UndefVarError`. Two calls now give a different plot:
+`UndefVarError`. Some calls now give a different plot:
 
 ```julia
 boxplot(g, y; orientation = :h)    # 1.x: horizontal, 2.0 warns and draws it upright
@@ -123,6 +123,12 @@ boxplot(g, y; permute = (:x, :y))  # 2.0
 density(a, b)   # 1.x: the density of b
 density(b)      # 2.0, as density(a, b) now draws 2D contours
 ```
+
+The other StatsPlots recipes ignore `orientation` as well. With `permute`, limits, ticks and guides swap too, so the
+`xlims` of a horizontal dendrogram become `ylims`.
+
+`groupedhist` normalizes each group on its own, the components of a mixture model are scaled by their weights, and
+`@df` labels the axes with the column names.
 
 ## Animations
 
@@ -147,6 +153,7 @@ savefig(p, "a.png")                  # 2.0
 
 ## Output that looks different
 
+- `legend = false` no longer hides the colorbar, use `colorbar = false`.
 - The default colors changed, to `:seaborn_colorblind` for series and `:haline` for gradients. Get the old ones with
   `theme(:default; palette = :plots_v1, colorgradient = :inferno)`.
 - A vector of shapes is one series, with one color and one legend entry. Pass a row of shapes, as

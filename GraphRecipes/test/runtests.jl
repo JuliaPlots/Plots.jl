@@ -173,6 +173,14 @@ end
         @test graphplot(g; dim = 3) isa PlotsBase.Plot
     end
 
+    @testset "range as `node_z`" begin
+        function fills(node_z)
+            pl = graphplot(cycle_graph(5); node_z, rng = StableRNG(1))
+            return map(s -> s[:fill_z], pl.series_list)
+        end
+        @test isequal(fills(1:5), fills([1, 2, 3, 4, 5]))
+    end
+
     @testset "vectors in `layout_kw` are not changed" begin
         A = [0 1 0; 1 0 1; 0 1 0]
         for (method, kw) in (
