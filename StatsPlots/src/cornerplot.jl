@@ -43,8 +43,8 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
         diagonal = false,
         upper = nothing,
     )
-    mat = to_corrplot_matrix(cp.args[1])
-    C = cor(mat)
+    mat = coalesce.(to_corrplot_matrix(cp.args[1]), NaN)
+    C = cor_complete(mat)
     @assert typeof(mat) <: AbstractMatrix
     N = size(mat, 2)
     if N > maxvariables
