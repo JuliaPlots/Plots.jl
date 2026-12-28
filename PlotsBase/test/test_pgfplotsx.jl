@@ -1289,7 +1289,7 @@ end
         z = repeat(1:2, inner = 4)
         @test paths(1:8; line_z = z, ls = :dash) == paths(1:8, 1:8, 1:8; line_z = z, ls = :dash) == 2
         @test paths(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
-        @test paths(1:8; line_z = z) == 7
+        @test paths(1:8; line_z = z) == 2  # the first segment and a mesh of the others
         @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
         @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
         # a fill follows its line, while markers and arrows stay on each segment
