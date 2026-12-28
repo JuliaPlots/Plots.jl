@@ -157,8 +157,8 @@ function _update_series_attributes!(plotattributes::AKW, plt::Plot, sp::Subplot)
         plotattributes[:series_annotations] = Annotations.match_color(sa, sp[:annotation_font_color])
     end
 
-    # a `missing` value gets no color, as `NaN`
-    for k in (:marker_z, :line_z, :fill_z)
+    # a `missing` value gets no color or marker, as `NaN`
+    for k in (:marker_z, :line_z, :fill_z, :markersize)
         v = plotattributes[k]
         v isa AbstractArray && Missing <: eltype(v) && (plotattributes[k] = map(z -> ismissing(z) ? NaN : float(z), v))
     end
