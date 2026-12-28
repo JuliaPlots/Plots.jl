@@ -624,6 +624,8 @@
   black
 - GraphRecipes: a node named with a font, as `names = [text("a", :red), "b"]`, is as wide as its text, where it covered
   the other ones
+- `using GraphRecipes` loads about 0.6 s faster, as it loads `PlotsBase` before its other dependencies, after which
+  `PlotsBase` compiled its initialisation again
 - GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
   off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
