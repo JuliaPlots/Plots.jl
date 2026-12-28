@@ -29,6 +29,7 @@ jobs:
       GKS_ENCODING: utf8
       GKS_WSTYPE: nul
       MPLBACKEND: agg
+      PYTHONWARNINGS: ignore
       # reference images compared beside the GR ones, in one job only since rendering takes time
       PLOTSBASE_REFERENCE_BACKENDS: ${{ matrix.os == 'ubuntu-latest' && matrix.version == '1' && 'pythonplot' || '' }}
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
