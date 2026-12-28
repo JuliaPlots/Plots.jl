@@ -819,18 +819,18 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             # matplotlib scales its "," marker like any other
             pixel = shape ≡ :pixel
             size_of(i) = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2
-            facecolor_of(i) = _py_color(get_markercolor(series, i, cbar_scale), get_markeralpha(series, i))
-            edgecolor_of(i) = _py_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
+            markercolor_of(i) = _py_color(get_markercolor(series, i, cbar_scale), get_markeralpha(series, i))
+            strokecolor_of(i) = _py_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
             linewidth_of(i) = pixel ? 0 : _py_scale(plt, :lines, get_markerstrokewidth(series, i))
             rng, s, facecolors, edgecolors, linewidths = if length(group) == 1
-                group[1].range, size_of(i), facecolor_of(i), edgecolor_of(i), linewidth_of(i)
+                group[1].range, size_of(i), markercolor_of(i), strokecolor_of(i), linewidth_of(i)
             else
                 inds = [segment.attr_index for segment in group]
                 (
                     [first(segment.range) for segment in group],
                     Float64[size_of(i) for i in inds],
-                    numpy.asarray(stack(facecolor_of, inds; dims = 1)),
-                    numpy.asarray(stack(edgecolor_of, inds; dims = 1)),
+                    numpy.asarray(stack(markercolor_of, inds; dims = 1)),
+                    numpy.asarray(stack(strokecolor_of, inds; dims = 1)),
                     Float64[linewidth_of(i) for i in inds],
                 )
             end
