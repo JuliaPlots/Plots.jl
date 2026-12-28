@@ -169,7 +169,7 @@ The rest is optional:
 
 | Method | Called | Without it |
 | --- | --- | --- |
-| `_show(io, ::MIME"image/png", plt)` | by `png` and `savefig` without an extension | they throw an `ArgumentError` |
+| `_show(io, ::MIME"image/png", plt)` | by `Plots.png` and `savefig` without an extension | they throw an `ArgumentError` |
 | `_show(io, mime, plt)` for other MIME types | to write that format | that format throws an `ArgumentError`, except `text/html`, which embeds the svg or png one, and `text/plain`, which prints the plot object |
 | `_display(plt)` | by `gui` and `display` | a warning |
 | `_show_pages(io, be, plts)` | to save several plots in one pdf | an `ArgumentError` |

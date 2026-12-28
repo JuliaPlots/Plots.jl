@@ -6,6 +6,8 @@ Reexport.@reexport using PlotsBase
 # not exported, but reachable as `Plots.mm`, `Plots.Plot` or `Plots.Colors`
 import PlotsBase: Plot, Subplot, Series, Axis, Colors, KW, Font, PlotText, coords, backend_object, test_examples
 import PlotsBase: AbstractBackend, AbstractLayout
+import PlotsBase: png, svg, svgz, pdf, ps, eps, tex, json, html, txt, apng, mov, webm
+import PlotsBase: gif, mp4, frame, Animation, @gif, @apng
 
 module PlotMeasures
     import PlotsBase: mm, cm, inch, pt, px, pct, w, h, BBox, BoundingBox
