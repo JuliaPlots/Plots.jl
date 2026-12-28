@@ -25,6 +25,7 @@ end
 
 import Unitful: m, s, cm, DimensionError
 import PlotsBase: SEED, KW, Plot, coords, plots_heatmap, with
+import PlotsBase: png, gif, mov, mp4, webm, frame, Animation, @gif
 import SentinelArrays: ChainedVector
 import GeometryBasics
 import OffsetArrays

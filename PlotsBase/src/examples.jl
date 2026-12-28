@@ -35,15 +35,13 @@ const _examples = PlotExample[
         xmin, xmax)` where f is a Function or AbstractVector{Function}.\n\nGet series data:
         `x, y = plt[i]`.  Set series data: `plt[i] = (x,y)`. Add to the series with
         `push!`/`append!`.\n\nEasily build animations.  (`convert` or `ffmpeg` must be available
-        to generate the animation.)  Use command `gif(anim, filename, fps=15)` to save the
+        to generate the animation.)  Use command `animate(anim, filename; fps = 15)` to save the
         animation.
         """,
         quote
             p = plot([sin, cos], zeros(0), leg = false, xlims = (0, 2π), ylims = (-1, 1))
-            anim = Animation()
-            for x in range(0, stop = 2π, length = 20)
+            anim = @animate for x in range(0, stop = 2π, length = 20)
                 push!(p, x, Float64[sin(x), cos(x)])
-                frame(anim)
             end
         end,
     ),
@@ -506,10 +504,8 @@ const _examples = PlotExample[
                 xlims = (1, 2π),
             )
 
-            anim = Animation()
-            for x in range(1, stop = 2π, length = 20)
+            anim = @animate for x in range(1, stop = 2π, length = 20)
                 plot(push!(p, x, Float64[sin(x), cos(x), atan(x), cos(x), log(x)]))
-                frame(anim)
             end
         end,
     ),
