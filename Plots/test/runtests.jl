@@ -200,6 +200,7 @@ end
         Plots.@gif for i in 1:3
             plot(1:i)
         end
+        @test Plots.gif(anim, fn; show_msg = false) isa Plots.AnimatedGif
         @test Plots.gif(anim, fn; show_msg = false).filename == fn
     end
 end

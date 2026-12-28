@@ -668,6 +668,7 @@
   `contour`
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
   legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
+- `Plots.AnimatedGif` names the type of a saved animation again, where `Plots` did not define it
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
   matplotlib got an array of colors rather than numbers and threw
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` leave a hole at the `NaN` values of `z`, where the lines
