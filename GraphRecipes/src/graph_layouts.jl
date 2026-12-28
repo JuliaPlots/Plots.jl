@@ -211,6 +211,7 @@ function by_axis_local_stress_graph(
         maxiter = 1000,
         kw...,
     )
+    x, y, z = float.(x), float.(y), float.(z)  # not to move the vectors of the caller
     n = length(node_weights)
     n < 2 && return dim == 2 ? (x, y, nothing) : (x, y, z)  # nothing to place a node against
     adjmat = make_symmetric(adjmat)

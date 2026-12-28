@@ -7,9 +7,22 @@ function violin_coords(
         y;
         wts = nothing,
         trim::Bool = false,
-        bandwidth = KernelDensity.default_bandwidth(y),
+        bandwidth = nothing,
         kernel = Normal,
     )
+    ok = isfinite.(y)
+    if !all(ok)
+        y = y[ok]
+        if wts ≢ nothing
+            wts = wts[ok]
+        end
+    end
+    if isempty(y)
+        return Float64[], Float64[]
+    end
+    if bandwidth ≡ nothing
+        bandwidth = KernelDensity.default_bandwidth(y)
+    end
     # 200 points over values far apart would be too coarse to show the density of each bunch
     lo, hi = PlotsBase.ignorenan_extrema(y)
     fine = 4(hi - lo) / bandwidth

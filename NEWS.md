@@ -289,6 +289,12 @@
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
+- StatsPlots: `density`, `cdensity`, `ea_histogram`, `marginalkde`, `cornerplot` and `corrplot` leave out `NaN` and
+  `missing` values, along with their weights, where they threw or left the points uncolored
+- StatsPlots: `groupedbar` of a vector draws it as a single group, where it threw a `BoundsError`
+- GraphRecipes: `graphplot` takes a range or a view for the node properties, as `nodecolor = 1:5`, where these were
+  ignored or threw
+- GraphRecipes: `graphplot` leaves the vectors given in `layout_kw` as they are, where it moved their values
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where

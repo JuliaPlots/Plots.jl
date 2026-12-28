@@ -54,6 +54,17 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
         gpl = with(() -> groupedhist(data; group = grp, bins = 1:0.5:3.5, normalize), :none)
         @test [binwidth * sum(s[:y]) for s in gpl[1].series_list] ≈ totals
     end
+    # a vector is a single group
+    with(:gr) do
+        for kw in ((;), (; bar_position = :stack), (; yscale = :log10))
+            a = groupedbar(["a", "b", "c"], [1, 2, 3]; kw...)[1]
+            b = groupedbar(["a", "b", "c"], reshape([1, 2, 3], :, 1); kw...)[1]
+            @test length(a.series_list) == length(b.series_list)
+            @test isequal(a[1][:x], b[1][:x]) && isequal(a[1][:y], b[1][:y])
+        end
+        @test isequal(groupedbar([1, 2, 3])[1][1][:y], bar([1, 2, 3])[1][1][:y])
+    end
+
     data = [10 12; 1 1; 0.25 0.25]
     gplr = groupedbar(data)
     @test NaNMath.maximum(gplr[1][1][:y]) == 10
@@ -496,6 +507,23 @@ end
         @test [s[:linecolor] for s in gpl[1].series_list] ==
             [s[:linecolor] for s in gpl[2].series_list]
     end
+    # pairs with a `NaN` or `missing` are left out, with their weights
+    with(:gr) do
+        a = Vector{Union{Missing, Float64}}(x)
+        b = copy(y)
+        a[3], b[7] = missing, NaN
+        keep = setdiff(eachindex(x), [3, 7])
+        w = rand(StableRNG(6), length(x))
+        g = repeat(["a", "b"], 512)
+        for (kw, kept) in (((;), (;)), ((; weights = w), (; weights = w[keep])), ((; group = g), (; group = g[keep])))
+            p, q = marginalkde(a, b; kw...), marginalkde(x[keep], y[keep]; kept...)
+            @test xlims(p[2]) == xlims(q[2]) && ylims(p[2]) == ylims(q[2])
+            for i in 1:3, (s, r) in zip(p[i].series_list, q[i].series_list)
+                @test s[:x] == r[:x] && s[:y] == r[:y]
+            end
+        end
+    end
+
     # github.com/JuliaPlots/Plots.jl/issues/5384
     @test_throws "has only 1 subplot" marginalkde!(plot(), x, y)
     @test marginalkde!(pl, x, y) isa PlotsBase.Plot
@@ -602,6 +630,28 @@ end
             @test density(y; kernel)[1][1][:y] ≈ StatsPlots.KernelDensity.kde(y; kernel, npoints = 200).density
         end
         @test violin(y; kernel = Uniform)[1][1][:x] != violin(y)[1][1][:x]
+    end
+
+    # `NaN` and `missing` are left out, with their weights
+    with(:gr) do
+        y, w = randn(StableRNG(4), 50), rand(StableRNG(5), 50)
+        bad = Vector{Union{Missing, Float64}}(y)
+        bad[3], bad[7] = NaN, missing
+        keep = setdiff(1:50, [3, 7])
+        for f in (density, cdensity, ea_histogram)
+            @test isequal(f(bad)[1][1][:y], f(y[keep])[1][1][:y])
+        end
+        for f in (density, cdensity)
+            @test f(bad; weights = w)[1][1][:y] == f(y[keep]; weights = w[keep])[1][1][:y]
+        end
+        a, b = density(bad, y; weights = w)[1][1], density(y[keep], y[keep]; weights = w[keep])[1][1]
+        @test a[:x] == b[:x] && a[:z].surf == b[:z].surf
+        @test isempty(density([NaN, NaN])[1][1][:y])
+        @test isempty(cdensity([NaN, NaN])[1][1][:y])
+        @test cornerplot([bad y]; seriestype = :density) isa PlotsBase.Plot
+        # the points are colored by the correlation of the complete rows
+        color(pl) = pl[3][1][:markercolor]
+        @test color(corrplot([bad y])) == color(corrplot([y[keep] y[keep]]))
     end
 
     # the axis of the samples takes the formatter or unit of their type (#5637)
