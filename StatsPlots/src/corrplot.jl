@@ -41,11 +41,11 @@ to_corrplot_matrix(x) = x
 to_corrplot_matrix(x::AbstractVector{<:AbstractVector}) = reduce(hcat, x)
 
 function update_ticks_guides(d::KW, labs, i, j, n)
-    # d[:title]  = (i==1 ? _cycle(labs,j) : "")
+    # d[:title]  = (i==1 ? PlotsBase.Commons._getvalue(labs,j) : "")
     # d[:xticks] = (i==n)
-    d[:xguide] = (i == n ? _cycle(labs, j) : "")
+    d[:xguide] = (i == n ? PlotsBase.Commons._getvalue(labs, j) : "")
     # d[:yticks] = (j==1)
-    return d[:yguide] = (j == 1 ? _cycle(labs, i) : "")
+    return d[:yguide] = (j == 1 ? PlotsBase.Commons._getvalue(labs, i) : "")
 end
 
 is_single_color(color) = color isa Union{PlotsBase.Colorant, AbstractString}
@@ -75,6 +75,7 @@ end
     n = size(mat, 2)
     C = cor_complete(mat)
     labs = column_labels!(plotattributes, [""])
+    labs == [""] && (labs = PlotsBase.RecipesBase.cycle(labs))
 
     link := :x  # need custom linking for y
     by_cor = color_by_correlation(plotattributes, size(mat, 1))

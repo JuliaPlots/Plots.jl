@@ -813,7 +813,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                 # add series annotations
                 anns = series[:series_annotations]
                 for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
-                    pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
+                    pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _getvalue(series[:z], i)) : (xi, yi)
                     # a node at a NaN coordinate fails the LaTeX run
                     all(isfinite, pos) || continue
                     ispolar(sp) && (pos = (rad2deg(pos[1]), pos[2]))
@@ -876,7 +876,7 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         segment_opt = pgfx_linestyle(opt, i)
         series[:seriestype] ≡ :shape && (segment_opt = merge(segment_opt, pgfx_fillstyle(opt, i)))
         if opt[:markershape] ≢ :none
-            if (marker = _cycle(opt[:markershape], i)) isa Shape
+            if (marker = _getattr(opt, :markershape, i)) isa Shape
                 # in units of the mark size, as a coordinate without one is taken in axis units
                 pts = map((x, y) -> "\\pgfqpoint{$(round(x, digits = 4))\\pgfplotmarksize}{$(round(y, digits = 4))\\pgfplotmarksize}", marker.x, marker.y)
                 path = "\\pgfpathmoveto{$(first(pts))}" * prod(p -> "\\pgfpathlineto{$p}", pts[2:end]; init = "")
@@ -897,10 +897,10 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
             # an infinite fillrange goes to the edge of the plot area, where pgfplots leaves its points out
             lo, hi = axis_limits(series[:subplot], RecipesPipeline.is3d(series) ? :z : :y)
             edge(v) = isinf(v) && !ispolar(series) ? (v > 0 ? hi : lo) : v
-            if sf isa Number || sf isa AVec
-                pgfx_fillrange_series!(axis, series, series_func, i, edge.(_cycle(sf, rng)), rng)
+            if sf isa Union{Number, AVec, RecipesBase.CyclingAttribute}
+                pgfx_fillrange_series!(axis, series, series_func, i, edge.(_getvalues(sf, rng)), rng)
             elseif sf isa Tuple
-                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> edge.(_cycle(f, rng)), sf), rng)
+                pgfx_fillrange_series!(axis, series, series_func, i, map(f -> edge.(_getvalues(f, rng)), sf), rng)
             end
             if (
                     i == 1 &&
@@ -956,11 +956,12 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
     end  # for segments
 
     # get that last marker, which the segments of a line stop short of
-    if !isnothing(opt[:y]) && !any(isnan, opt[:y]) && opt[:markershape] isa AVec && length(segments) < length(opt[:y])
+    if !isnothing(opt[:y]) && !any(isnan, opt[:y]) && opt[:markershape] isa Union{AVec, RecipesBase.CyclingAttribute} &&
+            length(segments) < length(opt[:y])
         push!(
             axis,
             PGFPlotsX.PlotInc(  # additional plot
-                pgfx_marker(opt, length(segments) + 1),
+                pgfx_marker(opt, length(opt[:y])),
                 PGFPlotsX.Coordinates(tuple((last(opt[:x]), last(opt[:y])))),
             ),
         )
@@ -1694,7 +1695,7 @@ pgfx_shape_mark(plotattributes, i) =
     "PlotsShape$(plotattributes[:subplot][:subplot_index])-$(plotattributes[:series_plotindex])-$i"
 
 function pgfx_marker(plotattributes, i = 1)
-    shape = _cycle(plotattributes[:markershape], i)
+    shape = _getattr(plotattributes, :markershape, i)
     cstr = plot_color(
         single_color(get_markercolor(plotattributes, i)),
         get_markeralpha(plotattributes, i),
@@ -1707,9 +1708,10 @@ function pgfx_marker(plotattributes, i = 1)
     mark_size =
         pgfx_scaling(plotattributes, :markers) *
         0.75 *
-        _cycle(plotattributes[:markersize], i)
-    mark_freq = if !any(isnan, plotattributes[:y]) && plotattributes[:markershape] isa AVec
-        length(plotattributes[:markershape])
+        _getattr(plotattributes, :markersize, i)
+    ms = plotattributes[:markershape]
+    mark_freq = if !any(isnan, plotattributes[:y]) && (ms isa AVec || ms isa RecipesBase.CyclingAttribute)
+        length(ms)
     else
         1
     end
@@ -1725,7 +1727,7 @@ function pgfx_marker(plotattributes, i = 1)
             "line width" =>
                 pgfx_scaling(plotattributes, :lines) *
                 0.75 *
-                _cycle(plotattributes[:markerstrokewidth], i),
+                _getattr(plotattributes, :markerstrokewidth, i),
             "rotate" => if shape ≡ :dtriangle
                 180
             elseif shape ≡ :rtriangle
@@ -1735,7 +1737,7 @@ function pgfx_marker(plotattributes, i = 1)
             else
                 0
             end,
-            pgfx_get_linestyle(_cycle(plotattributes[:markerstrokestyle], i)) =>
+            pgfx_get_linestyle(_getattr(plotattributes, :markerstrokestyle, i)) =>
                 nothing,
         ),
     )
@@ -1798,7 +1800,12 @@ end
 function pgfx_fillrange_attrs(fillrange, x, y)
     n = length(x)
     x_fill = [x; x[n:-1:1]; x[1]]
-    y_fill = [y; _cycle(fillrange, n:-1:1); y[1]]
+    fr_vals = if fillrange isa Number
+        fill(fillrange, n)
+    else
+        _getvalue(fillrange, n:-1:1)
+    end
+    y_fill = [y; fr_vals; y[1]]
     return PGFPlotsX.Coordinates(x_fill, y_fill)
 end
 
@@ -1806,7 +1813,7 @@ function pgfx_fillrange_attrs(fillrange, x, y, z)
     n = length(x)
     x_fill = [x; x[n:-1:1]; x[1]]
     y_fill = [y; y[n:-1:1]; y[1]]
-    z_fill = [z; _cycle(fillrange, n:-1:1); z[1]]
+    z_fill = [z; _getvalues(fillrange, n:-1:1); z[1]]
     return PGFPlotsX.Coordinates(x_fill, y_fill, z_fill)
 end
 

@@ -4,7 +4,7 @@ using Reexport
 import RecipesBase: recipetype
 using RecipesPipeline
 @reexport using PlotsBase
-import PlotsBase.Commons: _cycle, mm, KW
+import PlotsBase.Commons: mm, KW
 
 # packages reach `StatsPlots.Plots.mm` or `StatsPlots.Plots.Plot`
 const Plots = PlotsBase

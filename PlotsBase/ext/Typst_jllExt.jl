@@ -1,6 +1,6 @@
 module Typst_jllExt
 
-import PlotsBase: PlotsBase, PrecompileTools, _cycle, is_2tuple, texmath2unicode
+import PlotsBase: PlotsBase, PrecompileTools, is_2tuple, texmath2unicode
 import Typst_jll
 import Contour
 
@@ -405,11 +405,11 @@ const _line_marks = Dict(
     :vline => "(((0, -1), (0, 1)),)",
 )
 
-function marker_code(sp, series, i, clims, size = _cycle(series[:markersize], i))
+function marker_code(sp, series, i, clims, size = _getvalue(series[:markersize], i))
     size isa Tuple && (size = sqrt(prod(size)))
     # as `bar`, whose markers only carry the hover labels
     size > 0 || return
-    shape = _cycle(series[:markershape], i)
+    shape = _getvalue(series[:markershape], i)
     scale = get_scaling(sp, :markers)
     fill = plot_color(get_markercolor(series, clims, i, sp[:colorbar_scale]), get_markeralpha(series, i))
     stroke = ty_stroke(
@@ -636,7 +636,7 @@ function add_path!(io, sp, series, x, y, clims)
             i, rng = segment.attr_index, segment.range
             length(rng) > 1 || continue
             # a log axis has no place for a bound of zero
-            bound(v) = [clamp(_cycle(v, j), ymin, ymax) for j in rng]
+            bound(v) = [clamp(_getvalue(v, j), ymin, ymax) for j in rng]
             draw_band(io, x[rng], bound(lo), bound(hi), fill_code(sp, series, i, clims))
         end
     end

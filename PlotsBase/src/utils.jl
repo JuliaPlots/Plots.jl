@@ -63,15 +63,18 @@ function _resolve_series_colors!(plotattributes::AKW, sp::Subplot, plotIndex)
         follows = plotattributes[csym] ≡ :match || plotattributes[csym] ≡ :auto && !black_border
         follows && !isempty(from_palette) && push!(from_palette, csym)
         plotattributes[csym] = if plotattributes[csym] ≡ :auto
-            plot_color(
+            get_series_color(
                 if black_border
                     sp[:foreground_color_subplot]
                 else
                     scolor
-                end
+                end,
+                sp,
+                plotIndex,
+                stype,
             )
         elseif plotattributes[csym] ≡ :match
-            plot_color(scolor)
+            get_series_color(scolor, sp, plotIndex, stype)
         else
             get_series_color(plotattributes[csym], sp, plotIndex, stype)
         end
@@ -208,14 +211,18 @@ function _update_series!(plt::Plot, plotattributes::AKW)
     isempty(attrs) && shape ≡ nothing && return nothing
     sps = s ≡ :auto ? plt.subplots : map(i -> get_subplot(plt, i), vcat(s))
     targets = filter(series -> series[:subplot] in sps, plt.series_list)
-    many = count(series -> series[:primary], targets) > 1
+    n = count(series -> series[:primary], targets)
+    foreach(((k, v),) -> _check_columns(k, v, n, "series"), pairs(attrs))
     i = 0
     for series in targets
         primary = series[:primary]
         primary && (i += 1)
         new = KW(k => slice_arg(v, max(i, 1)) for (k, v) in attrs)
         # one label per series, as in a call with data
-        many && (lab = get(new, :label, nothing)) isa AVec && (new[:label] = _cycle(lab, max(i, 1)))
+        lab = get(new, :label, nothing)
+        if lab isa RecipesBase.CyclingAttribute || n > 1 && lab isa AVec
+            new[:label] = _getvalue(lab, max(i, 1))
+        end
         _update_series!(series, new, shape)
         _series_added(plt, series)  # for a backend which keeps what it has drawn
     end
@@ -300,8 +307,32 @@ function slice_arg(v::AMat, idx::Int)
     return size(v, 1) == 1 ? v[first(m), n[c]] : v[:, n[c]]
 end
 slice_arg(wrapper::InputWrapper, idx) = wrapper.obj
-slice_arg(v::NTuple{2, AMat}, idx::Int) = slice_arg(v[1], idx), slice_arg(v[2], idx)
+slice_arg(v::NTuple{2, Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}}, idx::Int) = slice_arg(v[1], idx), slice_arg(v[2], idx)
+function slice_arg(v::RecipesBase.CyclingAttribute{<:AMat}, idx::Int)
+    x = slice_arg(v.value, idx)
+    return x isa AbstractArray ? RecipesBase.cycle(x) : x  # a single value goes to all points anyway
+end
+slice_arg(v::RecipesBase.CyclingAttribute, idx) = v
 slice_arg(v, idx) = v
+
+# cheaper at run time than `isa Union{AMat, CyclingAttribute{<:AMat}}`, which counts for many series
+_is_row(v) = v isa AMat || v isa RecipesBase.CyclingAttribute && v.value isa AMat
+
+# a row or a matrix with several columns does not start over, unlike `cycle(v)`
+function _check_columns(k::Symbol, v::AMat, n::Union{Int, Function}, what::String, i::Int = n)
+    ncols = size(v, 2)
+    1 < ncols < i || return nothing
+    total = n isa Function ? n() : n
+    ncols < total && throw(
+        ArgumentError(
+            "`$k` has $ncols columns for $total $what, give one column for each or `cycle(...)` to start over",
+        ),
+    )
+    return nothing
+end
+_check_columns(k::Symbol, v::NTuple{2, Union{AMat, RecipesBase.CyclingAttribute{<:AMat}}}, args...) =
+    foreach(x -> _check_columns(k, x, args...), v)
+_check_columns(k::Symbol, v, args...) = nothing
 
 """
 given an argument key `k`, extract the argument value for this index,
@@ -327,6 +358,7 @@ function _slice_series_attrs!(
         plt::Plot,
         sp::Subplot,
         commandIndex::Int,
+        nseries::Union{Int, Function} = 0,  # of the call, to check the columns of attributes, `0` for no check
     )
     z = get(plotattributes, :z, nothing)
     z isa Surface && (z = z.surf)
@@ -335,9 +367,14 @@ function _slice_series_attrs!(
         if is_heatmap && k in (:seriesalpha, :fillalpha) && get(plotattributes, k, nothing) isa AMat &&
                 size(plotattributes[k]) == size(z)
             continue  # one alpha per cell
-        elseif haskey(plotattributes, k)
+        end
+        # the first two series never fail, skip the dispatch for the others' many single values
+        row = get(plotattributes, k, _series_defaults[k])
+        commandIndex > 2 && (row isa AMat || row isa Tuple) && _check_columns(k, row, nseries, "series", commandIndex)
+        v = _series_defaults[k]
+        if haskey(plotattributes, k)
             slice_arg!(plotattributes, plotattributes, k, commandIndex, false)
-        elseif (v = _series_defaults[k]) isa AMat  # a row given to `default`
+        elseif _is_row(v)  # a row given to `default`
             plotattributes[k] = slice_arg(v, commandIndex)
         end
     end
@@ -535,7 +572,7 @@ nanappend!(a::AbstractVector, b) = (push!(a, NaN); append!(a, b); nothing)
 function make_fillrange_side(y::AVec, rib)
     frs = zeros(axes(y))
     for (i, yi) in pairs(y)
-        frs[i] = yi + _cycle(rib, i)
+        frs[i] = yi + _getvalue(rib, i)
     end
     return frs
 end
@@ -618,7 +655,7 @@ _font_attr(k, p) = Symbol(k, :_font_, p == :pointsize ? :size : p)
 const _font_fields = (:family, :halign, :valign, :rotation, :color, :pointsize, :weight)
 
 # a `Char`, `Symbol` or `CategoricalValue`, unlike a number, which is drawn as it is
-_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText})
+_is_text_value(x) = !(x isa Union{AbstractString, Number, Nothing, Missing, Tuple, NamedTuple, AbstractArray, PlotText, RecipesBase.CyclingAttribute{<:AMat}})
 
 # such a title or guide is a string, a `PlotText` one is its string with the font attributes its font sets off the
 # defaults, and a row of them (one per subplot) is a row of strings with a row for each font attribute
@@ -955,9 +992,6 @@ function with(f::Function, args...; scalefonts = nothing, kw...)
     for arg in args
         # change backend ?
         arg isa Symbol && if arg ∈ backends()
-            if (pkg = backend_package_name(arg)) ≢ nothing  # :plotly
-                @eval Main import $pkg
-            end
             Base.invokelatest(backend, arg)
         end
 
@@ -1282,6 +1316,7 @@ function _legend_corner_scores(xl, yl, plt, weight = 100)
     )
     for series in plt.series_list
         x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
+        y isa AVec && (y = RecipesBase.cycle(y))
         _add_corner_scores!(u, x, y, xl, yl, scale, quadrants, weight)
     end
     return u
@@ -1293,7 +1328,7 @@ function _add_corner_scores!(u, x, y, xl, yl, scale, quadrants, weight)
     for (i, lim) in enumerate(Iterators.product(xl, yl))
         lim = lim ./ scale
         for ix in eachindex(x)
-            xi, yi = x[ix], _cycle(y, ix + yoffset)
+            xi, yi = x[ix], _getvalue(y, ix + yoffset)
             # ignore y points outside quadrant visible quadrant
             xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
             xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue

@@ -203,8 +203,8 @@ end
     # an error bar takes the values of its data point (#5097)
     eb = plot(1:3; yerror = 1, linecolor = [:red, :green, :blue], seriesalpha = [0.2, 0.6, 1])[1][2]
     idx = [s.attr_index for s in PlotsBase.DataSeries.series_segments(eb)]
-    @test PlotsBase._cycle.(Ref(eb[:linecolor]), idx) == PlotsBase.plot_color.([:red, :green, :blue])
-    @test PlotsBase._cycle.(Ref(eb[:linealpha]), idx) == [0.2, 0.6, 1]
+    @test PlotsBase.Commons._getvalue.(Ref(eb[:linecolor]), idx) == PlotsBase.plot_color.([:red, :green, :blue])
+    @test PlotsBase.Commons._getvalue.(Ref(eb[:linealpha]), idx) == [0.2, 0.6, 1]
 
     # markerstrokecolor colors the bar and caps over linecolor, which it takes when not set
     eb = plot(1:3; yerror = 1, linecolor = :red, markerstrokecolor = :blue)[1][2]
@@ -1139,7 +1139,7 @@ end
     @test length.(last.(xy.(Ref(plot([y y]; decimate = [10 1000])), 1:2))) == [length(xy(plot(y; decimate = 10))[2]), 1000]
     @test with(() -> length(xy(plot(y))[2]), :gr; decimate = 10) ≤ 40
 
-    grouped = plot(y; group = isodd.(x), label = ["odd"], decimate = 10).series_list
+    grouped = plot(y; group = isodd.(x), label = RecipesBase.cycle(["odd"]), decimate = 10).series_list
     @test all(s -> length(s[:y]) ≤ 40, grouped)
 
     # left as they are

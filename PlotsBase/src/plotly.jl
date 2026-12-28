@@ -693,7 +693,7 @@ function plotly_layout(plt::Plot)
             for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(anns, series[:x], series[:y]))
                 if RecipesPipeline.is3d(sp) && z isa AVec
                     scene = plotattributes_out[plotly_scene(sp)]
-                    push!(get!(scene, :annotations, KW[]), plotly_scene_annotation_dict(xi, yi, _cycle(z, i), PlotText(str, fnt); scale = get_category_scaling(sp, :fonts)))
+                    push!(get!(scene, :annotations, KW[]), plotly_scene_annotation_dict(xi, yi, _getvalue(z, i), PlotText(str, fnt); scale = get_category_scaling(sp, :fonts)))
                     continue
                 end
                 push!(
@@ -1285,7 +1285,7 @@ function plotly_series(plt::Plot, series::Series)
             :symbol =>
                 get_plotly_marker(series[:markershape], string(series[:markershape])),
             # :opacity => series[:markeralpha],
-            :size => 2get_category_scaling(series, :markers) * _cycle(series[:markersize], inds),
+            :size => 2get_category_scaling(series, :markers) * _getattr(series, :markersize, inds),
             :color => rgba_string.(
                 plot_color.(get_markercolor.(series, inds), get_markeralpha.(series, inds)),
             ),
@@ -1296,7 +1296,7 @@ function plotly_series(plt::Plot, series::Series)
                         get_markerstrokealpha.(series, inds),
                     ),
                 ),
-                :width => get_category_scaling(series, :lines) * _cycle(series[:markerstrokewidth], inds),
+                :width => get_category_scaling(series, :lines) * _getattr(series, :markerstrokewidth, inds),
             ),
         )
     end
@@ -1420,7 +1420,7 @@ function plotly_series_shapes(plt::Plot, series::Series, clims)
         plotattributes_out[:showlegend] = k == 1 ? should_add_to_legend(series) : false
         plotly_legendrank!(plotattributes_out, series)
         plotly_polar!(plotattributes_out, series)
-        plotly_adjust_hover_label!(plotattributes_out, _cycle(series[:hover], i))
+        plotly_adjust_hover_label!(plotattributes_out, _getattr(series, :hover, i))
         plotattributes_outs[k] = merge(plotattributes_out, series[:extra_kwargs])
     end
     if series[:fill_z] ≢ nothing
@@ -1469,7 +1469,7 @@ function plotly_merge_points(traces)
 end
 
 # plotly draws a `:vline` marker of size 0, as the caps of error bars with `errorbar_capsize = 0`
-plotly_hasmarker(series, isscatter) = isscatter || series[:markershape] ≢ :none && any(>(0), series[:markersize])
+plotly_hasmarker(series, isscatter) = isscatter || series[:markershape] ≢ :none && any(>(0), _getvalue(series[:markersize]))
 
 function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z, clims)
     st = series[:seriestype]
@@ -1547,21 +1547,22 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 mcolor
             end
             # plotly draws `:vline` and `:hline` with their outline only, which takes the marker color as on the other backends
-            stroke(j, mc) = _cycle(series[:markershape], j) in (:vline, :hline) ? mc :
+            stroke(j, mc) = _getattr(series, :markershape, j) in (:vline, :hline) ? mc :
                 rgba_string(plot_color(get_markerstrokecolor(series, j), get_markerstrokealpha(series, j)))
-            lcolor, lcolor_next = stroke(i, mcolor), stroke(i + 1, mcolor_next)
+            lcolor = stroke(i, mcolor)
+            lcolor_next = needs_scatter_fix ? stroke(i + 1, mcolor_next) : lcolor
 
             plotattributes_out[:marker] = KW(
                 :symbol => get_plotly_marker(
-                    _cycle(series[:markershape], i),
-                    string(_cycle(series[:markershape], i)),
+                    _getattr(series, :markershape, i),
+                    string(_getattr(series, :markershape, i)),
                 ),
                 # :opacity => needs_scatter_fix ? [1, 0] : 1,
-                :size => 2get_category_scaling(series, :markers) * _cycle(series[:markersize], i),
+                :size => 2get_category_scaling(series, :markers) * _getattr(series, :markersize, i),
                 :color => needs_scatter_fix ? [mcolor, mcolor_next] : mcolor,
                 :line => KW(
                     :color => needs_scatter_fix ? [lcolor, lcolor_next] : lcolor,
-                    :width => get_category_scaling(series, :lines) * _cycle(series[:markerstrokewidth], i),
+                    :width => get_category_scaling(series, :lines) * _getattr(series, :markerstrokewidth, i),
                 ),
             )
         end
@@ -1578,7 +1579,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             )
         end
 
-        plotly_adjust_hover_label!(plotattributes_out, _cycle(series[:hover], rng))
+        plotly_adjust_hover_label!(plotattributes_out, _getvalues(series[:hover], rng))
 
         if hasfillrange
             # if hasfillrange is true, return two dictionaries (one for original
@@ -1592,7 +1593,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             ymin, ymax = axis_limits(sp, :y)
             edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
             if !isa(fr, Tuple)
-                plotattributes_out_fillrange[:y] = edge.(_cycle(fr, rng))
+                plotattributes_out_fillrange[:y] = edge.(_getvalues(fr, rng))
                 plotattributes_out_fillrange[:hoverinfo] = "skip"
                 delete!(plotattributes_out_fillrange, :fill)
                 delete!(plotattributes_out_fillrange, :fillcolor)
@@ -1600,7 +1601,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
                 # if fillrange is a tuple with upper and lower limit, plotattributes_out_fillrange
                 # is the series that will do the filling
                 plotattributes_out_fillrange[:x], plotattributes_out_fillrange[:y] =
-                    PlotsBase.concatenate_fillrange(x[rng], map(f -> edge.(_cycle(f, rng)), fr))
+                    PlotsBase.concatenate_fillrange(x[rng], map(f -> edge.(_getvalues(f, rng)), fr))
                 plotattributes_out_fillrange[:fill] = "toself"
                 delete!(plotattributes_out, :fill)
                 delete!(plotattributes_out, :fillcolor)
@@ -1624,7 +1625,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         (plotattributes_outs = plotly_merge_points(plotattributes_outs))
 
     # the markers of a path of steps are a series of their own, so a trace without points shows them in the legend
-    if (msh = _cycle(get(series.plotattributes, :legend_markershape, :none), 1)) ≢ :none &&
+    if (msh = _getvalue(get(series.plotattributes, :legend_markershape, :none), 1)) ≢ :none &&
             (j = findfirst(d -> get(d, :showlegend, false), plotattributes_outs)) ≢ nothing
         key = deepcopy(plotattributes_outs[j])
         plotattributes_outs[j][:showlegend] = false
@@ -1633,11 +1634,11 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
         mc = rgba_string(plot_color(get_markercolor(series, clims, 1), get_markeralpha(series, 1)))
         key[:marker] = KW(
             :symbol => get_plotly_marker(msh, string(msh)),
-            :size => 2get_category_scaling(series, :markers) * first(series[:markersize]),
+            :size => 2get_category_scaling(series, :markers) * first(_getvalue(series[:markersize])),
             :color => mc,
             :line => KW(
                 :color => msh in (:vline, :hline) ? mc : rgba_string(plot_color(get_markerstrokecolor(series, 1), get_markerstrokealpha(series, 1))),
-                :width => get_category_scaling(series, :lines) * first(series[:markerstrokewidth]),
+                :width => get_category_scaling(series, :lines) * first(_getvalue(series[:markerstrokewidth])),
             ),
         )
         insert!(plotattributes_outs, j + 1, key)

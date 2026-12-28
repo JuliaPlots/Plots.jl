@@ -36,7 +36,7 @@ function series_subplots(plotattributes, n)
         # a `:` in the layout makes a subplot for each series
         sps = 1:(plt.init ? length(plt) : layout isa Tuple && any(==(:), layout) ? n : PlotsBase.layout_attrs(layout)[2])
     end
-    return [sps isa AbstractArray ? _cycle(vec(sps), i) : sps for i in 1:n]
+    return [sps isa AbstractArray ? PlotsBase.RecipesBase.cycle(vec(sps))[i] : sps for i in 1:n]
 end
 
 @recipe function f(g::GroupedBar; spacing = 0)
@@ -74,7 +74,7 @@ end
         # each subplot shares the width among its own columns
         nslots = [count(==(sps[c]), sps) for c in 1:nc]
         slot = [count(==(sps[c]), sps[1:c]) for c in 1:nc]
-        bws = [_cycle(plotattributes[:bar_width], r) / nslots[c] for r in 1:nr, c in 1:nc]
+        bws = [PlotsBase.Commons._getvalue(plotattributes[:bar_width], r) / nslots[c] for r in 1:nr, c in 1:nc]
         bar_width := bws .* clamp(1 - spacing, 0, 1)
         xnums .+ bws .* (slot' .- 0.5 .- nslots' ./ 2)
     end
@@ -93,9 +93,13 @@ end
     # compute fillrange
     y, fr =
         isstack ? groupedbar_fillrange(y, sps) :
-        (y, get(plotattributes, :fillrange, [fill_bottom]))
+        (y, get(plotattributes, :fillrange, fill_bottom))
     if isylog
-        replace!(fr, 0 => fill_bottom)
+        if fr isa AbstractArray
+            replace!(fr, 0 => fill_bottom)
+        elseif fr == 0
+            fr = fill_bottom
+        end
     end
     fillrange := fr
 

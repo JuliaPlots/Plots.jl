@@ -668,7 +668,8 @@ function _update_axis(
             kw[k] = PlotsBase.slice_arg(plotattributes_in[lk], subplot_index)
         end
         # and a row given to `default`
-        haskey(kw, k) || (v = get(axis.plotattributes, k, nothing)) isa AbstractMatrix &&
+        v = get(axis.plotattributes, k, nothing)
+        haskey(kw, k) || PlotsBase._is_row(v) &&
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
@@ -771,6 +772,7 @@ PlotsBase.expand_extrema!(axis::Axis, v::Number) =
 # these shouldn't impact the extrema
 PlotsBase.expand_extrema!(axis::Axis, ::Nothing) = axis[:extrema]
 PlotsBase.expand_extrema!(axis::Axis, ::Bool) = axis[:extrema]
+PlotsBase.expand_extrema!(axis::Axis, v::PlotsBase.RecipesBase.CyclingAttribute) = expand_extrema!(axis, v.value)
 
 function PlotsBase.expand_extrema!(
         axis::Axis,

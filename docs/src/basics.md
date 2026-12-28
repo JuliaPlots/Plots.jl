@@ -31,7 +31,7 @@ plot(1:10, Any[rand(10), sin])               # 2 series: rand(10) and map(sin,x)
 
 - Many arguments have aliases which are [replaced during preprocessing](@ref step-1-replace-aliases).  `c` is the same as `color`, `m` is the same as `marker`, etc.  You can choose a verbosity that you are comfortable with.
 - There are some [special arguments](@ref step-2-handle-magic-arguments) which magically set many related things at once.
-- If the argument is a "matrix-type", then [each column will map to a series](@ref columns-are-series), cycling through columns if there are fewer columns than series.  In this sense, a vector is treated just like an "nx1 matrix".
+- If the argument is a "matrix-type", then [each column will map to a series](@ref columns-are-series), so it needs a column for each series, or one for all of them.  In this sense, a vector is treated just like an "nx1 matrix".
 - Many arguments accept many different types... for example the color (also markercolor, fillcolor, etc) argument will accept strings or symbols with a color name, or any Colors.Colorant, or a ColorScheme, or a symbol representing a ColorGradient, or an AbstractVector of colors/symbols/etc...
 
 ---

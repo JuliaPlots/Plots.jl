@@ -352,6 +352,8 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         # convert a ribbon into a fillrange
         if rib ≢ nothing
             make_fillrange_from_ribbon(kw)
+            # # unwrap CyclingAttribute after processing
+            rib isa RecipesBase.CyclingAttribute && (kw[:ribbon] = rib.value)
             # map fillrange if it's a Function
         elseif fr ≢ nothing && fr isa Function
             kw[:fillrange] = map(fr, kw[:x])
@@ -549,7 +551,7 @@ function _subplot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
             error("subplot $sps displays the plot title or a plot label")
         sp = get_subplot(
             plt,
-            _cycle(sps ≡ :auto ? data_sps : plt.subplots[sps], series_idx(kw_list, kw)),
+            RecipesBase.cycle(makevec(sps ≡ :auto ? data_sps : plt.subplots[sps]))[series_idx(kw_list, kw)],
         )
         kw[:subplot] = sp
 
@@ -712,10 +714,15 @@ function RecipesPipeline.slice_series_attributes!(plt::Plot, kw_list, kw)
     sp::Subplot = kw[:subplot]
     # in series attributes given as vector with one element per series,
     # select the value for current series
-    _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw))
+    # a series made for another one, as error bars or the edges of a graph, may start over
+    primary(k) = slice_arg(get(k, :primary, true), series_idx(kw_list, k)) ≢ false
+    # counted only for a short row, as it goes over all the series
+    nseries() = primary(kw) ? count(primary, kw_list) : 0
+    _slice_series_attrs!(kw, plt, sp, series_idx(kw_list, kw), nseries)
     # a vector of labels gives each series of the call its own, but for a single series, which PGFPlotsX labels by segment
-    if (lab = get(kw, :label, nothing)) isa AVec && count(k -> get(k, :primary, true), kw_list) > 1
-        kw[:label] = _cycle(lab, series_idx(kw_list, kw))
+    lab = get(kw, :label, nothing)
+    if lab isa RecipesBase.CyclingAttribute || lab isa AVec && count(k -> get(k, :primary, true), kw_list) > 1
+        kw[:label] = _getvalue(lab, series_idx(kw_list, kw))
     end
     return nothing
 end
@@ -781,7 +788,7 @@ function _add_permuted_fill(plt::Plot, sp::Subplot, plotattributes::AKW)
     x, y = plotattributes[:x], plotattributes[:y]
     lo, hi = fr isa Tuple ? fr : (y, fr)
     n = length(y)
-    px, py = concatenate_fillrange(x, (_cycle(lo, 1:n), _cycle(hi, 1:n)))
+    px, py = concatenate_fillrange(x, (_getvalues(lo, 1:n), _getvalues(hi, 1:n)))
     Commons._series_index(plotattributes, sp, twins(sp))  # the fill takes the color of the line
     fill = copy(plotattributes)
     fill[:permute] = :none

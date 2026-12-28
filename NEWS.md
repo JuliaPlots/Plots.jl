@@ -1460,6 +1460,10 @@
   the shorter one cycled, PythonPlot drew both, and the other backends threw a `BoundsError` when drawing (#2980).
   The series types of recipes are left to read their data their own way, as `boxplot` and `violin` take one category
   for many values
+- Values no longer start over on their own: a vector needs one value per point or series, and a row or a matrix of
+  several columns one column per series or, for subplot and axis attributes, per subplot, where the shorter one was
+  cycled. Wrap it as `cycle(v)`, from `using Plots.PlotsBase: cycle`, to start over. A single value, a row or vector
+  of one included for rows, still goes to all, also a single text given to `annotate!` for several points (#5195)
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
   cut and a shorter one threw a `BoundsError` when drawing (#4077). A series with `markershape = :none` takes any
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored

@@ -89,6 +89,30 @@ scatter(1:4, 1:2)          # 1.x: y was repeated
 scatter(1:4, [1:2; 1:2])   # 2.0
 ```
 
+## Nothing starts over on its own
+
+A vector shorter than the points, or a row shorter than the series or subplots, used to start over. Now it throws, wrap
+it in `cycle` to get the old plot:
+
+```julia
+using Plots.PlotsBase: cycle
+
+# vectors: one value per point
+scatter(1:4; mc = [:red, :blue])        # 1.x
+scatter(1:4; mc = cycle([:red, :blue])) # 2.0
+
+# rows: one column per series
+plot(rand(10, 3); lw = [1 2])        # 1.x
+plot(rand(10, 3); lw = cycle([1 2])) # 2.0
+
+# and per subplot
+plot(rand(10, 3); layout = 3, title = ["a" "b"])        # 1.x
+plot(rand(10, 3); layout = 3, title = cycle(["a" "b"])) # 2.0
+```
+
+The series of a call are counted, so with `group` a row needs a column for each group and each column of `y`. A single
+value still applies to everything, and `color_palette` and `:auto` styles still start over.
+
 ## Limits, formatters and defaults
 
 - With `xlims`, the automatic `ylims` fit the data drawn within them. Pass `ylims` for the 1.x limits.

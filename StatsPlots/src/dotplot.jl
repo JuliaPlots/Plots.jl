@@ -7,9 +7,11 @@
         if step(x) == first(x) == 1
             x = plotattributes[:series_callindex]
         else
-            x = [getindex(x, plotattributes[:series_callindex])]
+            x = x[plotattributes[:series_callindex]]
         end
     end
+    # a single label goes for every value
+    length(x) == 1 && (x = fill(only(x), length(y)))
 
     # a `missing` label among strings arrives as `NaN`
     grouplabels = sort(filter(!isequal(NaN), collect(unique(x))))
@@ -29,7 +31,7 @@
         groupy = filter(isfinite, collect(skipmissing(groupy)))
 
         center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1] + xshift
-        halfwidth = 0.5_cycle(barwidth, i)
+        halfwidth = 0.5PlotsBase.Commons._getvalue(barwidth, i)
 
         offsets = getoffsets(halfwidth, groupy)
 
@@ -148,7 +150,7 @@ recipetype(::Val{:groupeddotplot}, args...) = GroupedDotplot(args)
         bar_width := bws * clamp(1 - spacing, 0, 1)
         for i in 1:n
             groupinds = idxs[i]
-            Δx = _cycle(bws, i) * (i - (n + 1) / 2)
+            Δx = PlotsBase.Commons._getvalue(bws, i) * (i - (n + 1) / 2)
             x[groupinds] .+= Δx
         end
     end

@@ -212,6 +212,9 @@ function plot!(
     # do we need to link any axes together?
     link_axes!(plt.layout, plt[:link])
 
+    nseries = count(s -> s[:primary], mapreduce(series_list, vcat, plt.subplots; init = Series[]))
+    foreach(((k, v),) -> _check_columns(k, v, nseries, "series"), pairs(series_attrs))
+
     # initialize the subplots
     cmdidx = 1
     for (idx, sp) in enumerate(plt.subplots)
@@ -281,7 +284,10 @@ function _inset_plot!(plt::Plot, src::Plot, inset, plotattributes::AKW, given)
     _update_plot_attrs(plt, plotattributes)
     _add_plot_texts!(plt)
     Plots._update_subplot_attrs(plt, sp, plotattributes, sp[:subplot_index], false)
-    for (i, series) in enumerate(filter(s -> s[:subplot] in moved, src.series_list))
+    moved_series = filter(s -> s[:subplot] in moved, src.series_list)
+    nseries = count(s -> s[:primary], moved_series)
+    foreach(((k, v),) -> _check_columns(k, v, nseries, "series"), pairs(series_attrs))
+    for (i, series) in enumerate(moved_series)
         merge!(series.plotattributes, series_attrs)
         _slice_series_attrs!(series.plotattributes, plt, series[:subplot], i)
         series[:series_plotindex] = (plt.n += 1)

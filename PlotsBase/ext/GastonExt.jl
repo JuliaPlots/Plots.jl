@@ -390,7 +390,7 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
             i, rng = seg.attr_index, seg.range
             # a filled path takes the two bounds of its fill after the data, as `gaston_seriesconf!` reads them
             lo, hi = (fr = series[:fillrange]) isa Tuple ? fr : (y, fr)
-            cols = fr ≡ nothing || st ∉ (:path, :straightline) ? (_cycle(fr, rng),) : (edge.(_cycle(lo, rng)), edge.(_cycle(hi, rng)))
+            cols = fr ≡ nothing ? () : st ∉ (:path, :straightline) ? (_getvalues(fr, rng),) : (edge.(_getvalues(lo, rng)), edge.(_getvalues(hi, rng)))
             for sc in gaston_seriesconf!(sp, series, n == 1, i)
                 push!(gsp.plots, Gaston.Plot(x[rng], y[rng], cols..., sc))
             end
@@ -888,7 +888,7 @@ function gaston_mk_ms_mc(series::Series, clims, i::Int)
     else
         gaston_color(get_markercolor(series, clims, i, gaston_cb_scale(series[:subplot], clims)), ma)
     end
-    return gaston_marker(_cycle(series[:markershape], i), ma), 0.2PlotsBase.get_category_scaling(series, :markers) * _cycle(series[:markersize], i), mc
+    return gaston_marker(_getattr(series, :markershape, i), ma), 0.2PlotsBase.get_category_scaling(series, :markers) * _getattr(series, :markersize, i), mc
 end
 
 # the lines of the frame have gnuplot's own width, which is only spelled out to scale it

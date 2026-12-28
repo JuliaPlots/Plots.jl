@@ -54,7 +54,7 @@ marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
     # the limits fit the edge densities, so they take the same keywords, which can be rows with a value per group
     peak(v) = maximum(enumerate(kept)) do (i, g)
         keys = filter(k -> haskey(plotattributes, k), (:bandwidth, :kernel))
-        kw = (; (k => _cycle(plotattributes[k], i) for k in keys)...)
+        kw = (; (k => PlotsBase.Commons._getvalue(plotattributes[k], i) for k in keys)...)
         maximum(KernelDensity.kde(v[g]; kw...).density)
     end
     xpeak, ypeak = peak(x), peak(y)
@@ -63,7 +63,7 @@ marginalkde(randn(1000), randn(1000); group = rand(["a", "b"], 1000))
         i = findfirst(==(idx), groups)
         # a row such as `label = ["A" "B"]` has one value per group, not one per series
         for (key, val) in plotattributes
-            val isa AbstractMatrix && size(val, 1) == 1 && (plotattributes[key] = _cycle(val, i))
+            val isa AbstractMatrix && size(val, 1) == 1 && (plotattributes[key] = PlotsBase.Commons._getvalue(val, i))
         end
         # a contour takes a gradient unless it is given a color
         plt = plotattributes[:plot_object]

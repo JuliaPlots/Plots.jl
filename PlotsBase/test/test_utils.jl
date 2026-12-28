@@ -217,7 +217,7 @@ end
     @test segments([nan10; 1:5]) == [11:15]
     @test segments([1:5; nan10]) == [1:5]
     @test segments([nan10; 1:5; nan10; 1:5; nan10]) == [11:15, 26:30]
-    @test segments([NaN; 1], 1:10) == [2:2, 4:4, 6:6, 8:8, 10:10]
+    @test segments(RecipesBase.cycle([NaN; 1]), 1:10) == [2:2, 4:4, 6:6, 8:8, 10:10]
     @test segments([nan10; 1:15], [1:15; nan10]) == [11:15]
 end
 
@@ -246,7 +246,7 @@ end
     @test length(X) == length(Y) == length(Z) == 4length(i)
 end
 
-@testset "SentinelArrays - _cycle" begin
+@testset "SentinelArrays" begin
     # discourse.julialang.org/t/plots-borking-on-sentinelarrays-produced-by-csv-read/89505
     # `CSV` produces `SentinelArrays` data
     @test scatter(ChainedVector([[1, 2], [3, 4]]), 1:4) isa Plot
@@ -416,14 +416,16 @@ end
     @test pl[1][1][:markerstrokecolor] == pl[1][1][:markercolor]
 end
 
-@testset "Commons cycles a matrix by column and a color list by index" begin
+@testset "RecipesBase.cycle cycles a matrix by column" begin
     C = PlotsBase.Commons
-    m = [1 2 3; 4 5 6]
-    @test C._cycle(m, 4) == [1, 4] && C._cycle(m, 0) == [3, 6]
-    @test C._cycle(m, [1, 2, 4]) == [[1, 4], [2, 5], [1, 4]]
-    @test C._cycle([1 2 3], 5) == 2
+    m = RecipesBase.cycle([1 2 3; 4 5 6])
+    @test m[:, 4] == [1, 4] && m[:, 0] == [3, 6]
+    @test [m[:, i] for i in (1, 2, 4)] == [[1, 4], [2, 5], [1, 4]]
+    @test RecipesBase.cycle([1 2 3])[5] == 2
+    @test_throws BoundsError C._getvalue([1, 2], 3)
+    @test C._getvalues(0, 1:3) == [0, 0, 0]
     cl = PlotsBase.palette([:red, :green])
-    @test C._cycle(cl, [1, 2, 3]) == [cl[1], cl[2], cl[1]]
+    @test C._getattr(PlotsBase.KW(:c => cl), :c, 3) == cl[1]
 end
 
 @testset "Commons turns palettes into gradients" begin

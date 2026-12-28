@@ -4,6 +4,7 @@ import PlotsBase  # first: loaded after the packages below, its `__init__` compi
 using Graphs
 using PlotUtils         # ColorGradient
 using RecipesBase
+using PlotsBase: PlotsBase, partialcircle
 
 using InteractiveUtils  # subtypes
 using LinearAlgebra

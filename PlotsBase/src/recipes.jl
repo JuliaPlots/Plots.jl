@@ -77,15 +77,15 @@ const POTENTIAL_VECTOR_ARGUMENTS = [
     # sort vector arguments
     for arg in POTENTIAL_VECTOR_ARGUMENTS
         if typeof(plotattributes[arg]) <: AVec
-            plotattributes[arg] = _cycle(plotattributes[arg], indices)
+            plotattributes[arg] = _getattr(plotattributes, arg, indices)
         end
     end
 
     # a tuple as fillrange has to be handled differently
     if typeof(plotattributes[:fillrange]) <: Tuple
         lower, upper = plotattributes[:fillrange]
-        typeof(lower) <: AVec && (lower = _cycle(lower, indices))
-        typeof(upper) <: AVec && (upper = _cycle(upper, indices))
+        typeof(lower) <: AVec && (lower = _getvalue(lower, indices))
+        typeof(upper) <: AVec && (upper = _getvalue(upper, indices))
         plotattributes[:fillrange] = (lower, upper)
     end
 
@@ -476,9 +476,9 @@ function _stick_points!(newx, newy, newz, x, y, z, fr, n)
         newx[j + 2] = newy[j + 2] = NaN
         if z ≢ nothing
             newy[j] = newy[j + 1] = yi
-            newz[j], newz[j + 1], newz[j + 2] = _cycle(fr, i), zi, NaN
+            newz[j], newz[j + 1], newz[j + 2] = _getvalue(fr, i), zi, NaN
         else
-            newy[j], newy[j + 1] = _cycle(fr, i), yi
+            newy[j], newy[j + 1] = _getvalue(fr, i), yi
         end
     end
     return
@@ -490,8 +490,8 @@ function _bar_points!(xseg, yseg, procx, procy, hw, fillto, n)
         yi = procy[i]
         center = procx[i]
         isfinite(center) && isfinite(yi) || continue
-        hwi = _cycle(hw, i)
-        fi = _cycle(fillto, i)
+        hwi = _getvalue(hw, i)
+        fi = _getvalue(fillto, i)
         push!(xseg, center - hwi, center - hwi, center + hwi, center + hwi, center - hwi)
         push!(yseg, yi, fi, fi, yi, yi)
     end
@@ -543,16 +543,16 @@ end
     for rng in DataSeries.iter_segments(args...)
         length(rng) < 2 && continue
         ts = range(0, stop = 1, length = npoints)
-        nanappend!(newx, map(t -> bezier_value(_cycle(x, rng), t), ts))
-        nanappend!(newy, map(t -> bezier_value(_cycle(y, rng), t), ts))
+        nanappend!(newx, map(t -> bezier_value(_getvalue(x, rng), t), ts))
+        nanappend!(newy, map(t -> bezier_value(_getvalue(y, rng), t), ts))
         if z ≢ nothing
-            nanappend!(newz, map(t -> bezier_value(_cycle(z, rng), t), ts))
+            nanappend!(newz, map(t -> bezier_value(_getvalue(z, rng), t), ts))
         end
         if fr ≢ nothing
-            nanappend!(newfr, map(t -> bezier_value(_cycle(fr, rng), t), ts))
+            nanappend!(newfr, map(t -> bezier_value(_getvalues(fr, rng), t), ts))
         end
         if newlz ≢ nothing
-            nanappend!(newlz, map(t -> bezier_value(_cycle(lz, rng), t), ts))
+            nanappend!(newlz, map(t -> bezier_value(_getvalues(lz, rng), t), ts))
         end
     end
 
@@ -620,7 +620,7 @@ _scale(plotattributes, letter) = get(
             1
         end
     else
-        map(i -> 0.5_cycle(bw, i), eachindex(procx))
+        map(i -> 0.5 * _getvalue(bw, i), eachindex(procx))
     end
 
     # make fillto a vector... default fills to 0
@@ -896,24 +896,30 @@ end
 
     # create a secondary series for the markers
     if plotattributes[:markershape] ≢ :none
+        # create the primary path series first
         @series begin
-            seriestype := :scatter
-            x := _bin_centers(edge)
-            y := weights
-            fillrange := nothing
-            label := ""
-            primary := false
+            x := xpts
+            y := ypts
+            seriestype := :path
+            markershape := :none
+            xerror := :none
+            yerror := :none
             ()
         end
-        markershape := :none
-        xerror := :none
-        yerror := :none
+        # then the non-primary scatter series for markers
+        seriestype := :scatter
+        x := _bin_centers(edge)
+        y := weights
+        fillrange := nothing
+        label := ""
+        primary := false
+        ()
+    else
+        x := xpts
+        y := ypts
+        seriestype := :path
+        ()
     end
-
-    x := xpts
-    y := ypts
-    seriestype := :path
-    ()
 end
 @deps stepbins path
 
@@ -1186,7 +1192,8 @@ end
             # a vector gives each bin a value of its own, running along x first
             for attr in _segmenting_vector_attributes
                 v = plotattributes[attr]
-                v isa AVec && (plotattributes[attr] = _cycle(v, LinearIndices(w)[i, j]))
+                v isa Union{AVec, RecipesBase.CyclingAttribute{<:AVec}} &&
+                    (plotattributes[attr] = v[LinearIndices(w)[i, j]])
             end
             primary := n == 1
             x := [cx[k] for f in faces for k in f]
@@ -1220,7 +1227,7 @@ end
         θ_new = iszero(s) ? θ : θ + 2π * y[i] / s
         coords = [(0.0, 0.0); partialcircle(θ, θ_new, 50)]
         @series begin
-            seriescolor := _cycle(colors, i)
+            seriescolor := _getvalue(colors, i)
             seriestype := :shape
             label --> string(x[i])
             x := first.(coords)
@@ -1295,7 +1302,7 @@ end
         # a vector gives each polygon a value, as for a shape in 2d, which its triangles share
         for attr in (_segmenting_vector_attributes..., :fill_z)
             (v = get(plotattributes, attr, nothing)) isa AVec || continue
-            plotattributes[attr] = [_cycle(v, k) for (k, t) in enumerate(tris) for _ in t]
+            plotattributes[attr] = [_getvalue(v, k) for (k, t) in enumerate(tris) for _ in t]
         end
         seriestype := :mesh3d
         connections := connections
@@ -1505,10 +1512,10 @@ function error_coords(errorbar, errordata, otherdata...)
     od = map(odi -> Vector{float_extended_type(odi)}(undef, 0), otherdata)
     for (i, edi) in enumerate(errordata)
         for (j, odj) in enumerate(otherdata)
-            odi = _cycle(odj, i)
+            odi = _getvalue(odj, i)
             nanappend!(od[j], [odi, odi])
         end
-        e = error_tuple(_cycle(errorbar, i))
+        e = error_tuple(_getvalue(errorbar, i))
         # a `missing` error leaves the point without a bar
         e1, e2 = any(ismissing, e) ? (NaN, NaN) : e
         nanappend!(ed, [edi - e1, edi + e2])
@@ -1520,7 +1527,7 @@ end
 function error_attributes!(plotattributes, n)
     for attr in _segmenting_vector_attributes
         (v = get(plotattributes, attr, nothing)) isa AVec || continue
-        plotattributes[attr] = [_cycle(v, i) for i in 1:n for _ in 1:3]
+        plotattributes[attr] = [_getvalue(v, i) for i in 1:n for _ in 1:3]
     end
     return
 end
@@ -1644,7 +1651,7 @@ function quiver_components(plotattributes::AKW)
     (q = plotattributes[:quiver]) isa Tuple{Vararg{AbstractVector}} && return q
     letters = plotattributes[:z] ≡ nothing ? (:x, :y) : (:x, :y, :z)
     pts = zip((plotattributes[l] for l in letters)...)
-    vs = [_quiver_vector(_cycle(error_zipit(q), i), pt...) for (i, pt) in enumerate(pts)]
+    vs = [_quiver_vector(_getvalue(error_zipit(q), i), pt...) for (i, pt) in enumerate(pts)]
     return ntuple(k -> getindex.(vs, k), length(letters))
 end
 
@@ -1652,16 +1659,16 @@ end
 function _quiver_points!(x, y, z, lz, xorig, yorig, zorig, velocity, line_z, n)
     for i in 1:n
         # get the starting position
-        xi = _cycle(xorig, i)
-        yi = _cycle(yorig, i)
-        zi = z ≡ nothing ? 0 : _cycle(zorig, i)
-        v = _quiver_vector(_cycle(velocity, i), (z ≡ nothing ? (xi, yi) : (xi, yi, zi))...)
+        xi = _getvalue(xorig, i)
+        yi = _getvalue(yorig, i)
+        zi = z ≡ nothing ? 0 : _getvalue(zorig, i)
+        v = _quiver_vector(_getvalue(velocity, i), (z ≡ nothing ? (xi, yi) : (xi, yi, zi))...)
         # add the points
         push!(x, NaN, xi, xi + v[1], NaN)
         push!(y, NaN, yi, yi + v[2], NaN)
         z ≡ nothing || push!(z, NaN, zi, zi + v[3], NaN)
         if lz ≢ nothing
-            c = _cycle(line_z, i)
+            c = _getvalue(line_z, i)
             push!(lz, NaN, c, c, NaN)
         end
     end
@@ -1768,8 +1775,12 @@ end
     seriestype --> :shape
     # one series of the shapes, apart by NaN, where a row or a column of an attribute gives each shape its value
     for attr in union(_segmenting_array_attributes, _segmenting_vector_attributes)
-        if (v = get(plotattributes, attr, nothing)) isa AMat && size(v, 1) == 1
-            plotattributes[attr] = vec(v)
+        v = get(plotattributes, attr, nothing)
+        if v isa AMat && size(v, 1) == 1
+            _check_columns(attr, v, length(shapes), "shapes")
+            plotattributes[attr] = length(v) == 1 ? only(v) : vec(v)
+        elseif v isa RecipesBase.CyclingAttribute{<:AMat} && size(v.value, 1) == 1
+            plotattributes[attr] = RecipesBase.cycle(vec(v.value))
         end
     end
     x, y = coords(shapes)

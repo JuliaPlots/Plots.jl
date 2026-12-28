@@ -29,6 +29,7 @@ _prepare_series_data(s::Surface{<:AMat{<:MaybeNumber}}) =
 _prepare_series_data(s::Surface) = s  # non-numeric Surface, such as an image
 _prepare_series_data(v::Volume) =
     Volume(_prepare_series_data(v.v), v.x_extents, v.y_extents, v.z_extents)
+_prepare_series_data(c::RecipesBase.CyclingAttribute) = c
 
 _nan_missing(v) = v
 _nan_missing(::Missing) = NaN

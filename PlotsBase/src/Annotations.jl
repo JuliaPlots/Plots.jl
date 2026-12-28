@@ -13,6 +13,7 @@ export SeriesAnnotations,
 import ..PlotsBase: Series, Subplot, PlotOrSubplot, is3d, discrete_value!, plot!
 
 using ..Commons
+using ..RecipesBase: RecipesBase
 using ..Shapes
 using ..Dates
 using ..Fonts
@@ -115,7 +116,7 @@ function series_annotations_shapes!(series::Series, scaletype::Symbol = :pixels)
         msize = Float64[]
         shapes = Vector{Shape}(undef, length(anns.strs))
         for i in eachindex(anns.strs)
-            str = _cycle(anns.strs, i)
+            str = _getvalue(anns.strs, i)
 
             # get the width and height of the string (in mm)
             sw, sh = text_size(str, anns.font.pointsize)
@@ -128,7 +129,7 @@ function series_annotations_shapes!(series::Series, scaletype::Symbol = :pixels)
             # and then re-scale a copy of baseshape to match the w/h ratio
             maxscale = max(xscale, yscale)
             push!(msize, maxscale)
-            baseshape = _cycle(anns.baseshape, i)
+            baseshape = _getvalue(anns.baseshape, i)
             shapes[i] =
                 scale(baseshape, msw * xscale / maxscale, msh * yscale / maxscale, (0, 0))
         end
@@ -147,13 +148,13 @@ end
 function Base.iterate(ea::EachAnn, i = 1)
     (ea.anns ≡ nothing || isempty(ea.anns.strs) || i > length(ea.y)) && return
 
-    tmp = _cycle(ea.anns.strs, i)
+    tmp = _getvalue(ea.anns.strs, i)
     str, fnt = if isa(tmp, PlotText)
         tmp.str, tmp.font
     else
         tmp, ea.anns.font
     end
-    return (_cycle(ea.x, i), _cycle(ea.y, i), str, fnt), i + 1
+    return (_getvalue(ea.x, i), _getvalue(ea.y, i), str, fnt), i + 1
 end
 
 # -----------------------------------------------------------------------
@@ -222,9 +223,14 @@ _process_annotation_3d(
     font = _annotationfont(sp),
 ) = _annotation(sp, font, lab, _annotation_coords(pos))
 
+# a single value goes to all the annotations
+_annotation_values(v::Union{AVec, AMat}) = makevec(v)
+_annotation_values(v::RecipesBase.CyclingAttribute) = v
+_annotation_values(v) = RecipesBase.cycle([v])
+
 function _process_annotation(sp::Subplot, ann, annotation_processor::Function)
-    ann = makevec.(ann)
-    return [annotation_processor(sp, _cycle.(ann, i)...) for i in 1:maximum(length.(ann))]
+    ann = _annotation_values.(ann)
+    return [annotation_processor(sp, _getvalue.(ann, i)...) for i in 1:maximum(length.(ann))]
 end
 
 # Expand arrays of coordinates, positions and labels into individual annotations

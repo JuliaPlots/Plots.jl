@@ -377,7 +377,9 @@ function addUnicodeSeries!(
     elseif st in (:scatter, :scatter3d) || series[:markershape] ≢ :none
         func = UnicodePlots.scatterplot!
         # UnicodePlots scatters 3d data as pixels only
-        series_kw = (; marker = plot_3d ? :pixel : up_marker(series[:markershape]))
+        shape = series[:markershape]
+        shape isa PlotsBase.RecipesBase.CyclingAttribute && (shape = _getvalues(shape, eachindex(x)))
+        series_kw = (; marker = plot_3d ? :pixel : up_marker(shape))
     else
         throw(ArgumentError("PlotsBase(UnicodePlots): series type $st not supported"))
     end
@@ -385,7 +387,7 @@ function addUnicodeSeries!(
     label = addlegend ? series[:label] : ""
 
     # as the invisible scatter which `bar` adds for its hover labels and annotations
-    hidden = func ≡ UnicodePlots.scatterplot! && !any(>(0), series[:markersize])
+    hidden = func ≡ UnicodePlots.scatterplot! && !any(>(0), _getvalue(series[:markersize]))
     for (n, segment) in enumerate(hidden ? () : series_segments(series, st; check = true))
         i, rng = segment.attr_index, segment.range
         lc = get_linecolor(series, i)
@@ -405,7 +407,9 @@ function addUnicodeSeries!(
     end
 
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
-        plot_3d && series[:z] isa AVec && ((xi, yi) = up_project(up, xi, yi, _cycle(series[:z], i)))
+        if plot_3d && series[:z] isa AVec
+            xi, yi = up_project(up, xi, yi, _getvalue(series[:z], i))
+        end
         up = UnicodePlots.annotate!(
             up,
             xi,

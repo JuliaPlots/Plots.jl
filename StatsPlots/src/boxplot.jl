@@ -11,7 +11,7 @@ _group_key(v::AbstractFloat) = iszero(v) ? zero(v) : v
 function points_by_group(x, n)
     groups = Dict{x isa AbstractArray ? eltype(x) : typeof(x), Vector{Int}}()
     for i in 1:n
-        push!(get!(() -> Int[], groups, _group_key(_cycle(x, i))), i)
+        push!(get!(() -> Int[], groups, _group_key(PlotsBase.Commons._getvalue(x, i))), i)
     end
     return groups
 end
@@ -41,9 +41,11 @@ end
         x = if step(x) == first(x) == 1
             plotattributes[:series_callindex]
         else
-            [getindex(x, plotattributes[:series_callindex])]
+            x[plotattributes[:series_callindex]]
         end
     end
+    # a single label goes for every value
+    length(x) == 1 && (x = fill(only(x), length(y)))
     xsegs, ysegs = PlotsBase.Segments(), PlotsBase.Segments()
     texts = String[]
     # a `missing` label among strings arrives as `NaN`
@@ -81,8 +83,8 @@ end
 
         # make the shape
         center = PlotsBase.discrete_value!(plotattributes, :x, glabel)[1] + xshift
-        hw = 0.5_cycle(bw, i) # Box width
-        HW = 0.5_cycle(ww, i) # Whisker width
+        hw = 0.5 * PlotsBase.Commons._getvalue(bw, i) # Box width
+        HW = 0.5 * PlotsBase.Commons._getvalue(ww, i) # Whisker width
         l, m, r = center - hw, center, center + hw
         lw, rw = center - HW, center + HW
 
@@ -318,7 +320,7 @@ recipetype(::Val{:groupedboxplot}, args...) = GroupedBoxplot(args)
         bar_width := bws * clamp(1 - spacing, 0, 1)
         for i in 1:n
             groupinds = idxs[i]
-            Δx = _cycle(bws, i) * (i - (n + 1) / 2)
+            Δx = PlotsBase.Commons._getvalue(bws, i) * (i - (n + 1) / 2)
             x[groupinds] .+= Δx
         end
     end

@@ -67,6 +67,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     if labs != [""] && length(labs) != N
         error("Number of labels not identical to number of datasets")
     end
+    labs == [""] && (labs = PlotsBase.RecipesBase.cycle(labs))
 
     # build a grid layout, where the histogram sizes are a fixed percentage, and we
     scatterpcts = ones(n - h) * (1 - histpct) / (n - h)
@@ -150,7 +151,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
     wts = get(plotattributes, :weights, nothing)
     # a row holds a value per group, and a tuple is the `bandwidth` of the 2D density
     keys = filter(k -> !(get(plotattributes, k, ()) isa Tuple), (:bandwidth, :kernel))
-    kde_kw = (; (k => _cycle(plotattributes[k], i_group) for k in keys)...)
+    kde_kw = (; (k => PlotsBase.Commons._getvalue(plotattributes[k], i_group) for k in keys)...)
     for (i, sp, flip) in marginals
         v = view(mat, :, i)
         # densities and quantiles are computed here, from the rows of the group
@@ -165,7 +166,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             if diagonal && i == N
                 xticks := :auto
                 xformatter := :auto
-                xguide := _cycle(labs, i)
+                xguide := PlotsBase.Commons._getvalue(labs, i)
             end
             foreach(k -> delete!(plotattributes, k), used)
             if density
@@ -194,7 +195,7 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             if diagonal && i == N
                 xticks := :auto
                 xformatter := :auto
-                xguide := _cycle(labs, i)
+                xguide := PlotsBase.Commons._getvalue(labs, i)
             end
             # or the last series of the panel sets the limits back
             density && (flip ? (xlims := (0, 1.05)) : (ylims := (0, 1.05)))
@@ -224,11 +225,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
                     zticks --> :auto
                     if i == N
                         xformatter := :auto
-                        xguide := _cycle(labs, j)
+                        xguide := PlotsBase.Commons._getvalue(labs, j)
                     end
                     if j == 1
                         yformatter := :auto
-                        yguide := _cycle(labs, i)
+                        yguide := PlotsBase.Commons._getvalue(labs, i)
                     end
                     seriestype := st
                     st ≡ :density || foreach(k -> delete!(plotattributes, k), used)

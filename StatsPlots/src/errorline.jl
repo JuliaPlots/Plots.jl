@@ -216,7 +216,7 @@ end
         idx[findall(x -> x == 0, idx)] .= length(palette(color_palette))
         groupcolor = palette(color_palette)[idx]
     elseif group_number > 1
-        groupcolor = [_cycle(groupcolor, group_number)]
+        groupcolor = [PlotsBase.Commons._getvalue(groupcolor, group_number)]
     end
 
     if errorstyle ≡ :plume && numsecondarylines > size(y, 2) # Override numsecondarylines

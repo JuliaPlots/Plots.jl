@@ -53,7 +53,7 @@ If `leg` is a (::Real,::Real) tuple, keep it as is.
 legend_markersize(sp, series) = if (s = sp[:legend_markersize]) ≡ :auto
     0.8sp[:legend_font_size]
 else
-    s ≡ :series ? first(series[:markersize]) : s
+    s ≡ :series ? first(Commons._getvalue(series[:markersize])) : s
 end
 
 # the width of the line in the legend key of a series, `auto` being that of the backend. A series without a line gets none

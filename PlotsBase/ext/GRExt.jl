@@ -1,6 +1,6 @@
 module GRExt
 
-import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline, _cycle
+import PlotsBase: PlotsBase, PrecompileTools, RecipesPipeline
 
 import NaNMath
 import Contour
@@ -409,11 +409,15 @@ function gr_recycle_color()
     return gr_recycled_color[] = ind
 end
 
-gr_set_linecolor(c) = GR.setlinecolorind(gr_getcolorind(_cycle(c, 1)))
-gr_set_fillcolor(c) = GR.setfillcolorind(gr_getcolorind(_cycle(c, 1)))
-gr_set_markercolor(c) = GR.setmarkercolorind(gr_getcolorind(_cycle(c, 1)))
-gr_set_bordercolor(c) = GR.setbordercolorind(gr_getcolorind(_cycle(c, 1)))
-gr_set_textcolor(c) = GR.settextcolorind(gr_getcolorind(_cycle(c, 1)))
+# a gradient, as of a series without `clims`, draws what takes one color with its first one
+gr_first_color(c::Colorant) = c
+gr_first_color(c::PlotsBase.PlotUtils.AbstractColorList) = c[1]
+
+gr_set_linecolor(c) = GR.setlinecolorind(gr_getcolorind(gr_first_color(c)))
+gr_set_fillcolor(c) = GR.setfillcolorind(gr_getcolorind(gr_first_color(c)))
+gr_set_markercolor(c) = GR.setmarkercolorind(gr_getcolorind(gr_first_color(c)))
+gr_set_bordercolor(c) = GR.setbordercolorind(gr_getcolorind(gr_first_color(c)))
+gr_set_textcolor(c) = GR.settextcolorind(gr_getcolorind(gr_first_color(c)))
 gr_set_transparency(α::Real) = GR.settransparency(clamp(α, 0, 1))
 gr_set_transparency(::Nothing) = GR.settransparency(1)
 gr_set_transparency(c, α) = gr_set_transparency(α)
@@ -720,7 +724,7 @@ function gr_polaraxes(rmin::Real, rmax::Real, sp::Subplot)
     # draw radial ticks
     yaxis[:showaxis] && for i in eachindex(rtick_values)
         r = (rtick_values[i] - rmin) / (rmax - rmin)
-        (r ≤ 1 && r ≥ 0) && gr_text(GR.wctondc(0.05, r)..., _cycle(rtick_labels, i))
+        (r ≤ 1 && r ≥ 0) && gr_text(GR.wctondc(0.05, r)..., _getvalue(rtick_labels, i))
     end
 
     # the guides stand clear of the circle and of its angle labels
@@ -807,7 +811,7 @@ function gr_draw_marker(series, xi, yi, zi, clims, i, msize, strokewidth, shape:
     # draw the shapes
     msc = get_markerstrokecolor(series, i)
     # `strokewidth` comes scaled already
-    gr_set_line(strokewidth / get_scaling(series, :lines), _cycle(series[:markerstrokestyle], i), msc, series)
+    gr_set_line(strokewidth / get_scaling(series, :lines), _getattr(series, :markerstrokestyle, i), msc, series)
     gr_set_transparency(msc, get_markerstrokealpha(series, i))
     (first(xs), first(ys)) == (last(xs), last(ys)) || (push!(xs, first(xs)); push!(ys, first(ys)))
     strokewidth > 0 && GR.polyline(xs, ys)
@@ -817,7 +821,7 @@ end
 
 # draw ONE Shape at each of the points `rng`
 gr_draw_marker(series, x, y, z, rng, clims, i, msize, strokewidth, shape::Shape) = foreach(rng) do j
-    gr_draw_marker(series, _cycle(x, j), _cycle(y, j), _cycle(z, j), clims, i, msize, strokewidth, shape)
+    gr_draw_marker(series, _getvalue(x, j), _getvalue(y, j), _getvalue(z, j), clims, i, msize, strokewidth, shape)
 end
 
 # draw the symbol markers at the points `rng`, which look alike
@@ -828,7 +832,7 @@ function gr_draw_marker(series, x, y, z, rng, clims, i, msize, strokewidth, shap
     # `markercolor = :transparent`, or another stroke style, are drawn as shapes
     ma = something(get_markeralpha(series, i), mc isa Colorant ? alpha(mc) : 1)
     msa = something(get_markerstrokealpha(series, i), msc isa Colorant ? alpha(msc) : 1)
-    styled = _cycle(series[:markerstrokestyle], i) ≢ :solid
+    styled = _getattr(series, :markerstrokestyle, i) ≢ :solid
     if z ≡ nothing && (ma != msa || styled) && msa > 0 && gr_markertypes[shape] < 0 && haskey(Shapes._shapes, shape)
         k = 0.9sum(get_size(series)) / maximum(get_size(series))  # match the size of native markers
         s = Shape(shape)
@@ -848,9 +852,9 @@ function gr_draw_marker(series, x, y, z, rng, clims, i, msize, strokewidth, shap
     GR.setmarkersize(0.3msize / gr_nominal_size(series))
     for j in rng
         if z ≡ nothing
-            GR.polymarker([_cycle(x, j)], [_cycle(y, j)])
+            GR.polymarker([_getvalue(x, j)], [_getvalue(y, j)])
         else
-            GR.polymarker3d([_cycle(x, j)], [_cycle(y, j)], [_cycle(z, j)])
+            GR.polymarker3d([_getvalue(x, j)], [_getvalue(y, j)], [_getvalue(z, j)])
         end
     end
     return nothing
@@ -2087,7 +2091,7 @@ function gr_add_legend(sp, leg, viewport_area)
             for es in PlotsBase.errorbar_series(series)
                 gr_set_line((lfps / 8) * clamp(get_linewidth(es), min_lw, max_lw), :solid, get_linecolor(es), sp)
                 gr_set_transparency(get_linecolor(es), get_linealpha(es))
-                c, caps = 0.5leg.base_factor, first(es[:markersize]) > 0
+                c, caps = 0.5leg.base_factor, first(_getvalue(es[:markersize])) > 0
                 if es[:markershape] ≡ :hline
                     GR.polyline(key([0, 0], [-ht, ht])...)
                     caps && foreach(v -> GR.polyline(key([-c, c], [v, v])...), (-ht, ht))
@@ -2098,10 +2102,10 @@ function gr_add_legend(sp, leg, viewport_area)
             end
 
             if (msh = get(series, :legend_markershape, series[:markershape])) ≢ :none
-                msz = max(first(series[:markersize]), 0)
-                msh = _cycle(msh, 1)
+                msz = max(first(_getvalue(series[:markersize])), 0)
+                msh = _getvalue(msh, 1)
                 msh isa Shape || (msh = gr_get_markershape(msh))
-                msw = max(first(series[:markerstrokewidth]), 0)
+                msw = max(first(_getvalue(series[:markerstrokewidth])), 0)
                 if sp[:legend_markersize] ≡ :auto
                     mfac = PlotsBase.legend_markersize(sp, series) / (msz + 0.5 * msw + 1.0e-20)
                     msz, msw = min(max_markersize, mfac * msz), min(max_markersize, mfac * msw)
@@ -2966,7 +2970,7 @@ function gr_add_series(sp, series)
             GR.savestate()
             GR.setwindow(-1, 1, -1, 1)
             GR.setscale(0)
-            p = gr_w3tondc(gr_point3d(sp, xi, yi, _cycle(z, i))...)
+            p = gr_w3tondc(gr_point3d(sp, xi, yi, _getvalue(z, i))...)
             GR.restorestate()
             p
         else
@@ -3031,11 +3035,11 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
             gr_set_fillstyle(get_fillstyle(series, i))
             gr_set_transparency(fc, get_fillalpha(series, i))
             # one polygon for each run where the fill is finite, else the gaps get joined across
-            xlo, xhi = fillx ≡ nothing ? (_cycle(x, rng), _cycle(x, rng)) : (_cycle(fillx[1], rng), _cycle(fillx[2], rng))
+            xlo, xhi = fillx ≡ nothing ? (_getvalues(x, rng), _getvalues(x, rng)) : (_getvalues(fillx[1], rng), _getvalues(fillx[2], rng))
             # an infinite fill goes to the edge of the plot area, where GR leaves out an infinite top
             ymin, ymax = gr_y_axislims(series[:subplot])
             edge(v) = isinf(v) && !ispolar(series) ? (v > 0 ? ymax : ymin) : v
-            lo, hi = edge.(_cycle(fr_from, rng)), edge.(_cycle(fr_to, rng))
+            lo, hi = edge.(_getvalues(fr_from, rng)), edge.(_getvalues(RecipesBase.cycle(fr_to), rng))
             for r in DataSeries.iter_segments(xlo, xhi, lo, hi)
                 GR.fillarea(vcat(xlo[r], reverse(xhi[r])), vcat(lo[r], reverse(hi[r])))
             end
@@ -3091,10 +3095,10 @@ function gr_draw_markers(
         rng = intersect(eachindex(IndexLinear(), x), segment.range)
         isempty(rng) && continue
         i = segment.attr_index
-        ms = get_scaling(series, :markers) * _cycle(msize, i)
-        msw = get_scaling(series, :lines) * _cycle(strokewidth, i)
+        ms = get_scaling(series, :markers) * _getvalue(msize, i)
+        msw = get_scaling(series, :lines) * _getvalue(strokewidth, i)
         iszero(ms) && continue
-        shape = _cycle(shapes, i)
+        shape = _getvalue(shapes, i)
         if !(shape isa Shape)
             shape = gr_get_markershape.(shape)
         end
@@ -3315,7 +3319,7 @@ function gr_draw_surface(series, x, y, z, clims)
         end
         fillalpha = get_fillalpha(series)
         flat = PlotsBase.mesh3d_flat_series(series, [@view(c[2:end]) for c in cns])
-        facecolor = map(i -> set_RGBA_alpha(fillalpha, _cycle(get_fillcolor(flat, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
+        facecolor = map(i -> set_RGBA_alpha(fillalpha, _getvalue(get_fillcolor(flat, clims, i, gr_colorbar_scale(series)), 1)), eachindex(cns))
         GR.setborderwidth(get_category_scaling(series, :lines) * get_linewidth(series))
         gr_set_bordercolor(get_linecolor(series))
         gr_polygonmesh3d(series[:subplot], x, y, z, vcat(cns...), facecolor)

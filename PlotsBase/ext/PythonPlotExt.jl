@@ -251,6 +251,7 @@ _py_handle_surface(z::Surface) = z.surf
 _py_color(s) = _py_color(parse(Colorant, string(s)))
 _py_color(c::Colorant) = [red(c), green(c), blue(c), alpha(c)]  # NOTE: returning a tuple fails `PythonPlot`
 _py_color(cs::AVec) = map(_py_color, cs)
+_py_color(c::PlotsBase.RecipesBase.CyclingAttribute) = _py_color(c.value)
 _py_color(grad::PlotUtils.AbstractColorList) = _py_color(PlotUtils.color_list(grad))
 _py_color(c::Colorant, α) = _py_color(plot_color(c, α))
 # a gradient without values to look up takes its middle color
@@ -721,7 +722,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     label = series[:label]
 
     # add lines ?
-    if st ∈ _py_line_series && maximum(series[:linewidth]) > 0
+    if st ∈ _py_line_series && maximum(_getvalue(series[:linewidth])) > 0
         segments = series_segments(series, st; check = true)
         segments = DataSeries.join_segments(series, segments, clims, cbar_scale)
         color_of(i) = _py_color(single_color(get_linecolor(series, clims, i, cbar_scale)), get_linealpha(series, i))
@@ -805,14 +806,14 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             end
             args = x[rng], y[rng]
             RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
-            shape = _cycle(series[:markershape], i)
+            shape = _getattr(series, :markershape, i)
             # matplotlib scales its "," marker like any other
             pixel = shape ≡ :pixel
             ax.scatter(
                 args...;
                 zorder = zorder + 0.5,
                 marker = _py_marker(shape),
-                s = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2,
+                s = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _getattr(series, :markersize, i)) .^ 2,
                 facecolors = _py_color(
                     get_markercolor(series, i, cbar_scale),
                     get_markeralpha(series, i),
@@ -822,7 +823,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
                     get_markerstrokealpha(series, i),
                 ),
                 linewidths = pixel ? 0 : _py_scale(plt, :lines, get_markerstrokewidth(series, i)),
-                linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
+                linestyles = _py_linestyle(st, _getattr(series, :markerstrokestyle, i)),
                 label,
                 extrakw...,
             ) |> push_h
@@ -1199,10 +1200,10 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             # an infinite fill goes to the edge of the plot area, where matplotlib leaves it out
             ymin, ymax = axis_limits(sp, :y)
             edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
-            args = if typeof(fillrange) <: Union{Real, AVec}
-                dim1, edge.(_cycle(fillrange, rng)), dim2
+            args = if typeof(fillrange) <: Union{Real, AVec, PlotsBase.RecipesBase.CyclingAttribute}
+                dim1, edge.(_getvalues(fillrange, rng)), dim2
             elseif is_2tuple(fillrange)
-                dim1, edge.(_cycle(fillrange[1], rng)), edge.(_cycle(fillrange[2], rng))
+                dim1, edge.(_getvalues(fillrange[1], rng)), edge.(_getvalues(fillrange[2], rng))
             end
 
             la = get_linealpha(series, i)
@@ -1229,7 +1230,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # this is all we need to add the series_annotations text
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
-        pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _cycle(series[:z], i)) : (xi, yi)
+        pos = RecipesPipeline.is3d(sp) && series[:z] isa AVec ? (xi, yi, _getvalue(series[:z], i)) : (xi, yi)
         _py_add_annotations(sp, pos..., PlotText(str, fnt))
     end
 
@@ -2163,7 +2164,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
         elseif series[:seriestype] ∈ _py_legend_series
             has_line = get_linewidth(series) > 0
             # a path whose markers are a series of their own, as steps or `markevery`, keeps them in its key
-            marker = _py_marker(_cycle(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
+            marker = _py_marker(_getvalue(get(series.plotattributes, :legend_markershape, series[:markershape]), 1))
             mc = _py_color(
                 single_color(get_markercolor(series, clims, 1, cbar_scale)),
                 get_markeralpha(series),
@@ -2199,7 +2200,7 @@ function _py_add_legend(plt::Plot, sp::Subplot, ax)
                 markeredgewidth = _py_scale(
                     plt, :lines,
                     get_markerstrokewidth(series) * (
-                        sp[:legend_markersize] ≡ :auto ? 0.8sp[:legend_font_size] / first(series[:markersize]) : 1
+                        sp[:legend_markersize] ≡ :auto ? 0.8sp[:legend_font_size] / first(_getvalue(series[:markersize])) : 1
                     ),
                 ),   # retain the markersize/markerstroke ratio from the markers on the plot, unless the size is given
             )

@@ -1,4 +1,5 @@
 using Test, PlotsBase, Unitful, LaTeXStrings
+using RecipesBase: cycle
 const PGFPlotsX = PlotsBase.get_backend_module(:PGFPlotsX)[1].PGFPlotsX
 
 function create_plot(args...; kwargs...)
@@ -912,9 +913,9 @@ with(:pgfplotsx) do
     @testset "Markers and Paths" begin
         pl = plot(
             5 .- ones(9),
-            markershape = [:utriangle, :rect],
+            markershape = cycle([:utriangle, :rect]),
             markersize = 8,
-            color = [:red, :black],
+            color = cycle([:red, :black]),
         )
         axis_contents = first(get_pgf_axes(pl)).contents
         plots = filter(x -> x isa PGFPlotsX.Plot, axis_contents)
@@ -939,7 +940,7 @@ with(:pgfplotsx) do
             rand(100),
             layout = @layout([a b; c]),
             group = group,
-            linetype = [:bar :scatter :steppre],
+            linetype = cycle([:bar :scatter :steppre]),
             linecolor = :match,
         )
         axis_contents = first(get_pgf_axes(pl)).contents
@@ -1266,10 +1267,10 @@ end
         paths(args...; kw...) = length(collect(eachmatch(r"\\addplot", String(last(create_plot(args...; kw...))))))
         z = repeat(1:2, inner = 4)
         @test paths(1:8; line_z = z, ls = :dash) == paths(1:8, 1:8, 1:8; line_z = z, ls = :dash) == 2
-        @test paths(1:8; lc = [:red, :red, :blue], ls = :dot) == 5
+        @test paths(1:8; lc = RecipesBase.cycle([:red, :red, :blue]), ls = :dot) == 5
         @test paths(1:8; line_z = z) == 7
         @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
-        @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+        @test paths(1:8; ls = RecipesBase.cycle([:dash, :dash, :dot, :dot])) == 4
         # a fill follows its line, while markers and arrows stay on each segment
         @test paths(1:8; line_z = z, ls = :dash, fillrange = 0) == 2paths(1:8; line_z = z, ls = :dash)
         @test paths(1:8; line_z = z, ls = :dash, marker = :circle) == paths(1:8; line_z = z, marker = :circle)

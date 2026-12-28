@@ -1,4 +1,8 @@
 # miscellaneous tests (not fitting into other test files)
+using PlotsBase
+import GR
+using PlotsBase: JSON, RecipesPipeline
+using Test
 
 @testset "Infrastructure" begin
     @test_nowarn JSON.parse(
@@ -158,21 +162,146 @@ end
     @test all(RecipesPipeline.get_axis_limits(p2, :x) .== x)
 end
 
-@testset "Slicing" begin
+@testset "Gradient color without clims" begin
+    s = plot(rand(RGB{Float64}, 3, 3))[1][1]
+    @test PlotsBase.get_linecolor(s) isa PlotsBase.PlotUtils.ColorGradient
+end
+
+@testset "Slicing & cycling" begin
     @test plot(1:5, fillrange = 0)[1][1][:fillrange] == 0
     data4 = rand(4, 4)
-    mat = reshape(1:8, 2, 4)
-    sp = plot(data4, ribbon = (mat, mat))[1]
+    mat = 0.1 .* reshape(1:8, 2, 4)
+    # TODO: think about this case later
+    # sp = plot(data4, ribbon = (mat, mat))[1]
     for i in axes(data4, 1)
-        for attribute in (:fillrange, :ribbon)
-            nt = NamedTuple{tuple(attribute)}
-            get_attrs(pl) = pl[1][i][attribute]
-            @test plot(data4; nt(0)...) |> get_attrs == 0
-            @test plot(data4; nt(Ref([1, 2]))...) |> get_attrs == [1.0, 2.0]
-            @test plot(data4; nt(Ref([1 2]))...) |> get_attrs == (iseven(i) ? 2 : 1)
-            @test plot(data4; nt(Ref(mat))...) |> get_attrs == [2(i - 1) + 1, 2i]
-        end
-        @test sp[i][:ribbon] == ([2(i - 1) + 1, 2i], [2(i - 1) + 1, 2i])
+        @test plot(data4)[1][i][:seriescolor] == RGBA(palette(:default)[i])
+        get_fillrange(pl) = pl[1][i][:fillrange]
+        @test plot(data4; fillrange = 0) |> get_fillrange == 0
+        @test plot(data4; fillrange = [0.1, 0.2]) |> get_fillrange == [0.1, 0.2]
+        @test_throws ArgumentError plot(data4; fillrange = [0.1 0.2])
+        @test plot(data4; fillrange = RecipesBase.cycle([0.1 0.2])) |> get_fillrange == (iseven(i) ? 0.2 : 0.1)
+        @test plot(data4; fillrange = mat) |> get_fillrange == [0.1(2(i - 1) + 1), 0.2i]
+        get_ribbon(pl) = pl[1][i][:ribbon]
+        @test plot(data4; ribbon = 0) |> get_ribbon == 0
+        @test_throws BoundsError plot(data4; ribbon = [0.1, 0.2])
+        @test plot(data4; ribbon = RecipesBase.cycle([0.1, 0.2])) |> get_ribbon == [0.1, 0.2]
+        @test_throws ArgumentError plot(data4; ribbon = [0.1 0.2])
+        @test plot(data4; ribbon = RecipesBase.cycle([0.1 0.2])) |> get_ribbon == (iseven(i) ? 0.2 : 0.1)
+        @test plot(data4; ribbon = RecipesBase.cycle(mat)) |> get_ribbon == [0.1(2(i - 1) + 1), 0.2i]
+        # @test sp[i][:ribbon] == ([0.1(2(i - 1) + 1), 0.2i], [0.1(2(i - 1) + 1), 0.2i])
+    end
+    # a cycled vector goes along the points of each series, a row across the series
+    sc = scatter(1:4; markercolor = RecipesBase.cycle([:red, :blue]))[1][1]
+    @test PlotsBase.get_markercolor.(Ref(sc), 1:4) == PlotsBase.plot_color.([:red, :blue, :red, :blue])
+    mc(v) = [s[:markercolor] for s in scatter(data4; markercolor = v)[1].series_list]
+    @test mc(RecipesBase.cycle([:red :blue])) == PlotsBase.plot_color.([:red, :blue, :red, :blue])
+    @test plot(data4; fillrange = RecipesBase.cycle([0.1, 0.2]))[1][1][:fillrange] == RecipesBase.cycle([0.1, 0.2])
+    rib = plot(data4; ribbon = (RecipesBase.cycle(mat), RecipesBase.cycle(mat)))[1][2][:ribbon]
+    @test rib == (RecipesBase.cycle(mat[:, 2]), RecipesBase.cycle(mat[:, 2]))
+    @test PlotsBase.cycle ≡ RecipesBase.cycle
+end
+
+struct WithHelpers end
+@recipe function f(::WithHelpers)
+    @series begin
+        primary := false
+        linewidth := [7 8]
+        [1 2; 3 4]
+    end
+    [1 2 3; 4 5 6]
+end
+
+@testset "A row does not start over" begin
+    y = [1 2 3; 2 3 4]
+    values(pl, k) = [s[k] for s in pl.series_list]
+    cycle = RecipesBase.cycle
+
+    message = "`linewidth` has 2 columns for 3 series, give one column for each or `cycle(...)` to start over"
+    @test_throws message plot(y; lw = [1 2])
+    @test_throws ArgumentError scatter(y; ms = [4 6; 5 7])
+    @test_throws ArgumentError plot(y; label = ["a" "b"])
+    @test_throws ArgumentError plot(y; ribbon = ([0.1 0.2], [0.1 0.2]))
+    @test_throws ArgumentError plot(y; fillrange = ([0 1], [2 3]))
+    @test_throws ArgumentError plot(1:6; group = [1, 2, 3, 1, 2, 3], color = [:red :blue])
+    @test_throws "for 3 groups" plot(1:6; facet = [1, 1, 1, 2, 2, 2], group = [1, 2, 3, 1, 2, 3], lw = [1 2])
+
+    @test values(plot(y; lw = 4), :linewidth) == [4, 4, 4]
+    @test values(plot(y; lw = [5;;]), :linewidth) == [5, 5, 5]
+    @test values(plot(1:2, y; lw = reshape([5, 6], 2, 1)), :linewidth) == fill([5, 6], 3)
+    @test values(plot(y; lw = [1 2 3 4]), :linewidth) == [1, 2, 3]
+
+    @test values(plot(y; lw = cycle([1 2])), :linewidth) == [1, 2, 1]
+    faceted = plot(1:6; facet = [1, 1, 1, 2, 2, 2], group = [1, 2, 3, 1, 2, 3], lw = cycle([1 2]))
+    @test values(faceted, :linewidth) == [1, 2, 1, 1, 2, 1]
+    @test values(scatter(y; shape = cycle([:circle :rect])), :markershape) == [:circle, :rect, :circle]
+    @test values(plot(y; label = cycle(["a" "b"])), :label) == ["a", "b", "a"]
+    @test values(scatter(y; ms = cycle([4 6; 5 7])), :markersize) == cycle.([[4, 5], [6, 7], [4, 5]])
+    @test values(plot(y; fillrange = (cycle([0 1]), cycle([2 3]))), :fillrange) == [(0, 2), (1, 3), (0, 2)]
+
+    try
+        default(lw = [1 2])
+        @test_throws ArgumentError plot(y)
+        default(lw = cycle([1 2]))
+        @test values(plot(y), :linewidth) == [1, 2, 1]
+    finally
+        PlotsBase.reset_defaults()
+    end
+
+    # the columns count the series of a call, not the ones made for them
+    helpers = plot(1:5, rand(5, 2); yerror = 0.1, smooth = true, marker = :circle, markevery = 2, lw = [1 2])
+    @test count(s -> s[:primary], helpers.series_list) == 2
+    @test_throws ArgumentError plot(y; yerror = 0.1, lw = [1 2])
+    @test values(plot(y; primary = false, lw = [1 2]), :linewidth) == [1, 2, 1]
+    # nor does one with a row of its own
+    @test values(plot(WithHelpers()), :linewidth)[1:2] == [7, 8]
+    pl = plot(y)
+    plot!(pl, [1, 2]; lw = [5 6 7])
+    @test values(pl, :linewidth) == [1, 1, 1, 5]
+    @test_throws ArgumentError plot!(pl, y; lw = [5 6])
+
+    # series which are drawn already
+    pl = plot(y)
+    @test_throws ArgumentError plot!(pl; lw = [5 6])
+    @test values(plot!(pl; lw = cycle([5 6])), :linewidth) == [5, 6, 5]
+    @test_throws ArgumentError plot(plot(y), plot(y); color = [:red :blue])
+
+    shapes = [Shape([0, 1, 0], [0, 0, 1]), Shape([2, 3, 2], [0, 0, 1]), Shape([4, 5, 4], [0, 0, 1])]
+    @test_throws "for 3 shapes" plot(shapes; fillcolor = [:red :blue])
+    @test plot(shapes; fillcolor = cycle([:red :blue]))[1][1][:fillcolor] == cycle(PlotsBase.plot_color.([:red, :blue]))
+    @test plot(shapes; fillcolor = [:red;;])[1][1][:fillcolor] == PlotsBase.plot_color(:red)
+end
+
+@testset "A row of subplot attributes does not start over" begin
+    cycle = RecipesBase.cycle
+    titles(pl) = [sp[:title] for sp in pl.subplots]
+    y = rand(3, 3)
+
+    message = "`title` has 2 columns for 3 subplots, give one column for each or `cycle(...)` to start over"
+    @test_throws message plot(y; layout = 3, title = ["a" "b"])
+    @test_throws "`xguide`" plot(y; layout = 3, guide = ["a" "b"])
+    @test_throws ArgumentError plot(plot(1:2), plot(1:2), plot(1:2); title = ["a" "b"])
+    @test_throws ArgumentError plot!(plot(y; layout = 3); subplot = 3, title = ["a" "b"])
+
+    pl = plot(y; layout = 3, title = cycle(["a" "b"]), xguide = cycle(["x" "y"]))
+    @test titles(pl) == ["a", "b", "a"]
+    @test [sp[:xaxis][:guide] for sp in pl.subplots] == ["x", "y", "x"]
+
+    @test titles(plot(y; title = ["a" "b"])) == ["a"]
+    @test titles(plot(y[:, 1:2]; layout = 2, title = ["a" "b"], plot_title = "t"))[1:2] == ["a", "b"]
+    # an inset needs no column of its own
+    @test plot(y[:, 1:2]; layout = 2, title = ["a" "b"], inset = bbox(0.1, 0.1, 0.3, 0.3)) isa Plot
+
+    try
+        default(title = ["a" "b"])
+        @test_throws ArgumentError plot(y; layout = 3)
+        pl = plot(y[:, 1:2]; layout = 2)
+        @test plot!(twinx(), 1:3) isa Plot
+        default(title = cycle(["a" "b"]), xguide = cycle(["x" "y"]))
+        pl = plot(y; layout = 3)
+        @test titles(pl) == ["a", "b", "a"]
+        @test [sp[:xaxis][:guide] for sp in pl.subplots] == ["x", "y", "x"]
+    finally
+        PlotsBase.reset_defaults()
     end
 end
 

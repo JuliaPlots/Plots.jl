@@ -197,7 +197,7 @@ function polar_angle_ticks(ticks, formatter)
     end
     # a full turn lands on the first tick again
     keep = unique(i -> round.(Int, 1.0e6 .* sincos(vals[i])), eachindex(vals))
-    return vals[keep], [_cycle(labs, i) for i in keep]
+    return vals[keep], [_getvalue(labs, i) for i in keep]
 end
 
 # the backend whose labels the ticks get, that of their plot rather than the current one
