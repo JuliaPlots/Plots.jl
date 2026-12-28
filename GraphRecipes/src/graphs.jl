@@ -205,7 +205,7 @@ get_adjacency_matrix(
 get_adjacency_list(g::Graphs.AbstractGraph) = g.fadjlist
 
 function format_nodeproperty(prop, n_edges, edge_boxes = 0; fill_value = nothing)
-    return prop isa Array ?
+    return prop isa AbstractArray ?
         permutedims(vcat(fill(fill_value, edge_boxes + n_edges), vec(prop), fill_value)) : prop
 end
 # -----------------------------------------------------
@@ -387,7 +387,7 @@ more details.
     )
     for (markerproperty, nodeproperty) in marker_node_collection
         # Make sure that the node properties are row vectors.
-        nodeproperty isa Array && (nodeproperty = permutedims(vec(nodeproperty)))
+        nodeproperty isa AbstractArray && (nodeproperty = permutedims(vec(nodeproperty)))
         plotattributes[markerproperty] = nodeproperty
     end
 
@@ -396,7 +396,7 @@ more details.
     # fact that we override the default behavior. Custom nodehapes are incompatible
     # with the backend's markershapes and thus replaced.
     if nodeshape isa Function ||
-            nodeshape isa Array && any([s isa Function for s in nodeshape])
+            nodeshape isa AbstractArray && any([s isa Function for s in nodeshape])
         plotattributes[:markershape] = :circle
     end
 
@@ -496,7 +496,7 @@ more details.
     node_vec_vec_xy = []
     nodewidth = 0.0
     nodewidth_array = Vector{Float64}(undef, length(x))
-    if !(nodeshape isa Array)
+    if !(nodeshape isa AbstractArray)
         nodeshape = repeat([nodeshape], length(x))
     end
     if !is3d
