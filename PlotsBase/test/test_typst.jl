@@ -46,6 +46,14 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test_logs (:warn, r"polar plots are not implemented") match_mode = :any code(plot(0:3, 1:4; projection = :polar))
     end
 
+    @testset "log axes" begin
+        # values without a place on the axis leave the plot area, instead of breaking the compilation
+        src = code(plot(-2:5, -2:5; yscale = :log10, ylims = (1, 10), annotations = (1, 0, "off")))
+        @test occursin("lq.plot((-2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0,), (0.001, 0.001, 0.001, 1.0,", src)
+        @test !occursin("#\"off\"", src)
+        @test occursin("(2.0, 0.001)", code(plot(Shape([1, 2, 2], [1, 0, 2]); yscale = :log10, ylims = (1, 10))))
+    end
+
     @testset "heatmap" begin
         src = code(heatmap([1 2; NaN 4]))
         # an image with a row for each y, whose `NaN` cell has no color

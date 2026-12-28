@@ -576,6 +576,16 @@ end
 
 # ---------------------------------------------------------------------------------
 
+# whether a log axis has no place for `v`
+off_log_axis(sp, letter, v) =
+    sp[get_attr_symbol(letter, :axis)][:scale] in PlotsBase.Commons._log_scales && v isa Real && v <= 0
+
+# lines and shapes leave the plot area towards such values, as with Matplotlib
+function on_axis(sp, letter, v)
+    below = first(axis_limits(sp, letter)) / 1000
+    return map(t -> off_log_axis(sp, letter, t) ? below : t, v)
+end
+
 function add_series!(io, sp, series)
     st = series[:seriestype]
     clims = color_limits(sp, series)
@@ -590,13 +600,14 @@ function add_series!(io, sp, series)
     end
     (x ≡ nothing || isempty(x)) && return
 
+    xl, yl = on_axis(sp, :x, x), on_axis(sp, :y, y)
     if st ≡ :shape
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
-            draw_polygon(io, x[rng], y[rng], fill_code(sp, series, i, clims), line_stroke(sp, series, i, clims))
+            draw_polygon(io, xl[rng], yl[rng], fill_code(sp, series, i, clims), line_stroke(sp, series, i, clims))
         end
     elseif st in (:path, :straightline)
-        add_path!(io, sp, series, x, y, clims)
+        add_path!(io, sp, series, xl, yl, clims)
     end
     st ≢ :shape && series[:markershape] ≢ :none && add_markers!(io, sp, series, x, y, clims)
     return add_series_annotations!(io, sp, series, x, y)
@@ -649,10 +660,11 @@ function add_markers!(io, sp, series, x, y, clims)
     return flush()
 end
 
-add_annotation!(io, sp, x, y, str, font) = draw_text(
-    io, x, y, "$(ty_halign(font.halign)) + $(ty_valign(font.valign))",
-    ty_rotate(ty_text(str, font, get_category_scaling(sp, :fonts)), font.rotation),
-)
+function add_annotation!(io, sp, x, y, str, font)
+    (off_log_axis(sp, :x, x) || off_log_axis(sp, :y, y)) && return
+    align = "$(ty_halign(font.halign)) + $(ty_valign(font.valign))"
+    return draw_text(io, x, y, align, ty_rotate(ty_text(str, font, get_category_scaling(sp, :fonts)), font.rotation))
+end
 
 add_series_annotations!(io, sp, series, x, y) =
     for (xi, yi, str, font) in EachAnn(series[:series_annotations], x, y)
