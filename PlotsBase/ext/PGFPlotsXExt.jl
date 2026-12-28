@@ -251,6 +251,8 @@ Base.@kwdef mutable struct PGFPlotsXPlot
     the_plot::PGFPlotsX.TikzDocument = PGFPlotsX.TikzDocument()
     function PGFPlotsXPlot(is_created, was_shown, the_plot)
         pgfx_plot = new(is_created, was_shown, the_plot)
+        # for symbols such as `ℝ` in labels, unless a custom preamble has a math font with them
+        PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\ifdefined\\mathbb\\else\\usepackage{amssymb}\\fi")
         # tikz libraries
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{arrows.meta}")
         PGFPlotsX.push_preamble!(pgfx_plot.the_plot, "\\usetikzlibrary{backgrounds}")
@@ -1823,7 +1825,9 @@ function pgfx_sanitize_string(s::AbstractString)
         if isascii(c)
             c
         else
-            Latexify.latexify(c; parse = false)
+            # one without a LaTeX command stays text, to be set in the font of the document
+            tex = Latexify.latexify(c; parse = false)
+            any(isascii, chop(tex; head = 1, tail = 1)) ? tex : c
         end
     end |> join |> LaTeXString
 end

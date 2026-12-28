@@ -379,6 +379,10 @@ The default LaTeX output is intended to be included as a figure in another docum
 If you include these figures in another LaTeX document you need to have the correct preamble.
 The preamble of a plot can be shown using `PlotsBase.pgfx_preamble(pl)` or copied from the standalone output.
 
+The default font of LuaLaTeX has no Chinese, Japanese, Korean or Cyrillic glyphs, which are then left blank.
+A preamble with a font that has them shows them, as for Chinese and Japanese with
+`push!(PGFPlotsX.CUSTOM_PREAMBLE, raw"\usepackage{luatexja}")`.
+
 #### Fine tuning
 
 It is possible to use more features of `PGFPlotsX` via the [`extra_kwargs`](@ref extra_kwargs) mechanism.

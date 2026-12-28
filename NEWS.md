@@ -287,6 +287,8 @@
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
+- PGFPlotsX backend: labels with `ℝ` and other symbols of `amssymb` compile, and characters without a LaTeX command,
+  as Chinese ones, are set in the font of the document, where they were put in math mode
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where

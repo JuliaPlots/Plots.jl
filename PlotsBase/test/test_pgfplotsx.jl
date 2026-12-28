@@ -1051,6 +1051,10 @@ with(:pgfplotsx) do
             raw"Interpola$\textnormal{\c{c}}$$\tilde{a}$o polynomial"
         @test PlotsBase.pgfx_sanitize_string("∫∞ ∂x") == raw"$\int$$\infty$ $\partial$x"
 
+        # without a LaTeX command, left to the font of the document
+        @test PlotsBase.pgfx_sanitize_string("中 ℝ") == raw"中 $\mathbb{R}$"
+        @test occursin(raw"\usepackage{amssymb}", PlotsBase.pgfx_preamble(plot(1:2)))
+
         # special LaTeX characters
         @test PlotsBase.pgfx_sanitize_string("this is #3").s == raw"this is \#3"
         @test PlotsBase.pgfx_sanitize_string("10% increase").s == raw"10\% increase"
