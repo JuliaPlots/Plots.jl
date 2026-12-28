@@ -211,6 +211,11 @@ end
     @test PlotsBase.get_ticks(p1[1], p1[1][:xaxis])[2] == string.('A':'M')
     @test PlotsBase.get_ticks(p2[1], p2[1][:xaxis])[2] == string.('C':3:'Z')
     @test PlotsBase.get_ticks(p3[1], p3[1][:xaxis])[2] == string.('A':'Z')
+    # categories already on the axis are looked up without allocating for each value
+    axis = plot(["a", "b"], [1, 2])[1][:xaxis]
+    x = repeat(["b", "c", "a"], 10^4)
+    @test PlotsBase.discrete_value!(axis, x) == (repeat([1.5, 2.5, 0.5], 10^4), repeat([2, 3, 1], 10^4))
+    @test (@allocations PlotsBase.discrete_value!(axis, x)) < 100
 end
 
 @testset "Number of ticks as a named tuple" begin
