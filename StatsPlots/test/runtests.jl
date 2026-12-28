@@ -305,7 +305,11 @@ end
             @test errorline(y)[1][1][:x] == 1:10
             @test errorline(1:5, y)[1][1][:x] == 1:5  # y transposed to match x
             sticks = errorline(1:10, y; errorstyle = :stick, secondarycolor = :red)[1].series_list
-            @test length(sticks) == 11 && sticks[2][:linecolor] == plot_color(:red)
+            @test length(sticks) == 2 && sticks[1][:linecolor] == plot_color(:red)
+            # one series holds all the sticks, apart by NaN, except with dates
+            @test count(isnan, sticks[1][:x]) == 10
+            dates = Date(2020, 1, 1):Day(1):Date(2020, 4, 10)
+            @test length(errorline(dates, rand(101, 3); errorstyle = :stick)[1].series_list) == 102
             @test length(errorline(1:10, y; errorstyle = :plume, numsecondarylines = 2)[1].series_list) == 3
             @test length(errorline(1:10, cat(y, y; dims = 3); groupcolor = :red)[1].series_list) == 2
             @test_throws "2 colors given for a matrix with 3 groups" errorline(1:10, cat(y, y, y; dims = 3); groupcolor = [:red, :blue])
@@ -1063,6 +1067,15 @@ end
             s = dotplot(["a"], y; mode = :none)[1][1]
             @test sort(s[:y]) == [1.0, 2.0, 2.5, 3.0]
             @test length(s[:x]) == 4
+        end
+    end
+
+    # the points of the groups are found in one pass, many groups took seconds
+    with(:gr) do
+        g, y = repeat(1:500, 100), repeat(1.0:100, inner = 500)
+        for f in (boxplot, violin, dotplot)
+            f(g, y)
+            @test (@allocated f(g, y)) < 200_000_000
         end
     end
 
