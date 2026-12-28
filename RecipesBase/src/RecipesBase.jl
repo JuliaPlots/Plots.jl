@@ -62,6 +62,10 @@ function grid end
 # `plotattributes`, as `default(; check = false, key = value)` does in PlotsBase
 set_recipe_default!(plotattributes, key) = nothing
 
+# `key := value` in a recipe. Downstream packages add a method for attributes standing for others, as `ticks` does for
+# `xticks`, so that those the user gave are replaced as well
+force_attribute!(plotattributes, key, value) = plotattributes[key] = value
+
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.group_as_matrix(t)
 group_as_matrix(t) = false  # COV_EXCL_LINE
@@ -266,8 +270,10 @@ function _node!(e::Expr, quoted::Bool, dollars::Bool, arrows::Bool)
         end
 
         set_expr = if force
-            # forced override user settings
-            :(plotattributes[$k] = $v)
+            # forced override user settings. A computed key is only assigned: it comes up in loops over
+            # `plotattributes`, to which `force_attribute!` could add keys
+            k isa QuoteNode ? :($RecipesBase.force_attribute!(plotattributes, $k, $v)) :
+                :(plotattributes[$k] = $v)
         else
             # if the user has set this keyword, use theirs
             :($RecipesBase.is_explicit(plotattributes, $k) || (plotattributes[$k] = $v))
