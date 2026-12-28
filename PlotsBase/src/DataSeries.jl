@@ -184,25 +184,34 @@ end
 function shape_fill_z(series, i)
     z = series[:fill_z]
     series[:seriestype] ≡ :shape && z isa AVec && 2length(z) > length(series[:y]) || return z, i
-    m = _corner_mean(series[:x], series[:y], z, i)
-    return m ≡ nothing ? (z, i) : ((m,), 1)
+    means = output_cached((:fill_z, series)) do
+        _corner_means(series[:x], series[:y], z)
+    end
+    return means ≢ nothing && checkbounds(Bool, means, i) ? ((means[i],), 1) : (z, i)
 end
 
-# a single pass without allocations, as this runs for every shape of a series
-function _corner_mean(x, y, z, i)
-    corners = shapes = found = 0
-    total, gap = 0.0, true
+# the mean of the corners of each shape, or `nothing` unless `z` has one value per corner
+function _corner_means(x, y, z)
+    means = (Missing <: eltype(z) ? Union{Missing, Float64} : Float64)[]
+    corners = found = 0
+    total = 0.0
     for (a, b) in zip(x, y)
         if isfinite(a) && isfinite(b)
-            gap && (shapes += 1)
-            gap = false
-            (corners += 1) ≤ length(z) || return nothing
-            shapes == i && (total += z[corners]; found += 1)
-        else
-            gap = true
+            corners += 1
+            if corners > length(z)
+                return nothing
+            end
+            total += z[corners]
+            found += 1
+        elseif found > 0
+            push!(means, total / found)
+            total, found = 0.0, 0
         end
     end
-    return corners == length(z) != shapes && found > 0 ? total / found : nothing
+    if found > 0
+        push!(means, total / found)
+    end
+    return corners == length(z) != length(means) ? means : nothing
 end
 
 get_linewidth(series, i::Integer = 1) = _cycle(series[:linewidth], i)

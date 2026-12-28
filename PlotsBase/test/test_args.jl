@@ -418,6 +418,29 @@ end
     @test histogram([1, 2]; bins = 0:4, fill_z = 1:4) isa PlotsBase.Plot
 end
 
+struct CountingVector <: AbstractVector{Float64}
+    values::Vector{Float64}
+    reads::Base.RefValue{Int}
+end
+Base.size(v::CountingVector) = size(v.values)
+Base.getindex(v::CountingVector, i::Int) = (v.reads[] += 1; v.values[i])
+
+@testset "`fill_z` per corner reads the shapes a few times, not once per shape" begin
+    n = 200
+    shapes() = plot([Shape([i, i + 1, i + 1, i], [0, 0, 1, 1]) for i in 1:n]; fill_z = permutedims(collect(1:4n)), legend = false)
+    svg(pl) = replace(sprint(show, MIME("image/svg+xml"), pl), r"clip\d+" => "clip")
+    pl = shapes()
+    reads = Ref(0)
+    pl[1][1][:x] = CountingVector(pl[1][1][:x], reads)
+    before = svg(pl)
+    @test reads[] < 50length(pl[1][1][:x])
+    # the colors follow data changed in place for the next output
+    reverse!(pl[1][1][:fill_z])
+    fresh = shapes()
+    reverse!(fresh[1][1][:fill_z])
+    @test svg(pl) == svg(fresh) != before
+end
+
 @testset "line, fill and legend shorthands" begin
     @test plot(1:3; line = arrow())[1][1][:arrow] isa PlotsBase.Arrow
     @test plot(1:3; line = :arrow)[1][1][:arrow] isa PlotsBase.Arrow

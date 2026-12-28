@@ -363,7 +363,9 @@ end
 
 # we're getting ready to display/output.  prep for layout calcs, then update
 # the plot object after
-function prepare_output(plt::Plot)
+prepare_output(plt::Plot) = with_output_cache(() -> _prepare_output(plt))
+
+function _prepare_output(plt::Plot)
     auto = get(plt.attr, :auto_size, nothing)
     # start from the same size each time, not from the one of the last output
     auto ≡ nothing || (plt[:size] = _provisional_size(auto))
