@@ -259,6 +259,17 @@ with(:pgfplotsx) do
         @test len(inset["width"]) ≈ 0.4 * (len(parent["width"]) - 45 * 25.4 / 72)
     end
 
+    @testset "Colorbar goes past the ticks of a twin" begin
+        pl = heatmap(rand(3, 3))
+        @test !haskey(first(get_pgf_axes(pl))["colorbar style"], "xshift")
+        plot!(twinx(pl), 1:3, [100, 200, 300])
+        PlotsBase.prepare_output(pl)
+        axis, twin = get_pgf_axes(pl)
+        @test haskey(axis["colorbar style"], "xshift")
+        @test axis["width"] == twin["width"]
+        @test PlotsBase.rightpad(pl[1]) > 0 * PlotsBase.mm
+    end
+
     @testset "Surface with NaN" begin
         opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
         @test opts["unbounded coords"] == "jump"

@@ -631,6 +631,10 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
                     )
                 end
 
+                if (room = pgfx_twin_colorbar_room(sp)) > 0mm
+                    push!(colorbar_style, "xshift" => string(room))
+                end
+
                 if sp[:colorbar] ≡ :top
                     # above the title, whose node is drawn before the colorbar
                     at = if isempty(sp[:title])
@@ -2177,7 +2181,29 @@ end
 # Set the (left, top, right, bottom) minimum padding around the plot area
 # to fit ticks, tick labels, guides, colorbars, etc.
 PlotsBase._update_min_padding!(sp::Subplot{PGFPlotsXBackend}) =
-    sp.minpad = (0mm, 0mm, pgfx_outer_right_legend_room(sp), 0mm)
+    sp.minpad = (0mm, 0mm, pgfx_outer_right_legend_room(sp) + pgfx_twin_colorbar_room(sp), 0mm)
+
+# the width of the tick labels and guide of a twin on the right, past which the colorbar goes
+function pgfx_twin_colorbar_room(sp)
+    if PlotsBase.istwin(sp) || !hascolorbar(sp) || sp[:colorbar] in (:left, :top, :bottom)
+        return 0mm
+    end
+    room = 0mm
+    for twin in PlotsBase.twins(sp)
+        axis = twin[:yaxis]
+        if twin ≡ sp || !axis[:mirror] || !axis[:showaxis]
+            continue
+        end
+        ticks = get_ticks(twin, axis)
+        chars = ticks ≡ nothing ? 0 : maximum(length ∘ string, ticks[2]; init = 0)
+        w = 0.55 * chars * axis[:tick_font_size] * pt
+        if !isempty(axis[:guide])
+            w += 1.5 * axis[:guide_font_size] * pt
+        end
+        room = max(room, w * pgfx_scaling(sp, :fonts))
+    end
+    return room
+end
 
 # LaTeX sets the real width of an outer legend on the right, so this is an estimate which errs on the wide side
 function pgfx_outer_right_legend_room(sp)

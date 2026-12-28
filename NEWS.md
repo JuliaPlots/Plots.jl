@@ -281,6 +281,7 @@
   preferences, where no backend was loaded
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
+- PGFPlotsX backend: the colorbar makes room for the tick labels of a `twinx` axis, where it was drawn over them
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
