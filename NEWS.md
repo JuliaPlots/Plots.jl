@@ -504,6 +504,8 @@
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
+- PythonPlot and PGFPlotsX backends: a `scatter` with `marker_z` and `colorbar_entry = false` is colored by its own range,
+  where it threw an `InexactError`
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
 - Plotly and PlotlyJS backends: the y label of a `twinx` axis stays clear of the subplot to the right, where it was

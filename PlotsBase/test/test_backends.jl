@@ -2222,6 +2222,18 @@ end
     end
 end
 
+@testset "`marker_z` left out of the colorbar is colored by its own range" begin
+    pl = scatter(1:3; marker_z = 1:3, colorbar_entry = false)
+    series = pl[1][1]
+    @test PlotsBase.get_markercolor(series, 1) != PlotsBase.get_markercolor(series, 3)
+    for (pkg, be) in ((:PythonPlot, :pythonplot), (:PGFPlotsX, :pgfplotsx))
+        haskey(TEST_BACKENDS, pkg) && with(be) do
+            pl = scatter(1:3; marker_z = 1:3, colorbar_entry = false)
+            @test !isempty(sprint(show, MIME("application/pdf"), pl))
+        end
+    end
+end
+
 @testset "GR colors a series left out of the colorbar by its own range (#1669)" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)
