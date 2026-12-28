@@ -243,6 +243,12 @@ _is_3d_annotation(ann::Tuple) =
     !(ann[4] isa Union{Real, Symbol, Font})
 _is_3d_annotation(ann) = false  # COV_EXCL_LINE
 
+# one annotation with a font of its own, as those of earlier calls, which every series and call processes again
+process_annotation(sp::Subplot, (x, y, lab)::Tuple{Real, Real, PlotText}) =
+    (_process_annotation_2d(sp, x, y, lab, nothing),)
+process_annotation(sp::Subplot, (x, y, z, lab)::Tuple{Real, Real, Real, PlotText}) =
+    (_process_annotation_3d(sp, x, y, z, lab, nothing),)
+
 function _relative_position(xmin, xmax, pos::Length{:pct}, scale::Symbol)
     # !TODO Add more scales in the future (asinh, sqrt) ?
     return if scale ≡ :log || scale ≡ :ln

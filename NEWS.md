@@ -309,7 +309,9 @@
   ignored or threw
 - GraphRecipes: `graphplot` leaves the vectors given in `layout_kw` as they are, where it moved their values
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
-  of the internal `_show` (#4440)
+  of the internal `_show`, and `plotly` names `PlotlyKaleido`, which it needs to save images (#4440)
+- each backend selected before its package is loaded warns, as `pgfplotsx()` after `pythonplot()`, where only the
+  first warned and the plot was silently drawn with the previous backend
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
 - Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left
@@ -574,6 +576,12 @@
   of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
   `:scientific` set how they are written, where they were always written by matplotlib (#1595)
+- A plot with many series or subplots is made faster, 0.24 s to 0.08 s for `plot(rand(100, 2000))` and 24 ms to
+  8 ms for a 10x10 layout, where every series updated the attributes of its subplot again
+- `annotate!` in a loop is faster, 0.46 s to 0.11 s for 400 calls, where every call built a font for each
+  annotation added before
+- A plot with a `group` of many values is made faster, 5 s to 0.12 s for `scatter(x, y; group = g)` with 10^6 rows
+  in 1000 groups and 0.18 s to 0.03 s in 3 groups, where every group converted all the rows
 - PythonPlot backend: the colorbar spans a plot with a numeric `aspect_ratio`, where it was as long as with
   `aspect_ratio = :equal`, taller than a wide plot and far from a narrow one
 - GR backend: a surface on a log `zscale` is colored by the scale of its colorbar, as a heatmap is, where it was
@@ -628,6 +636,8 @@
   `theme(:dark)` sets, where they were drawn black (#2707)
 - PythonPlot backend: a plot with a log axis, an `aspect_ratio` and a colorbar keeps the shape it has without the
   colorbar, with the colorbar along it, where its plot area collapsed
+- Date and time limits can be one-sided, as `xlims = (Date(2020, 1, 10), :auto)`, or reversed to flip the axis, where
+  the first was ignored with a warning and reversed dates gave a range of one day
 - GR backend: a `surface` or `wireframe` on a log axis leaves out the cells touching nonpositive values and draws the
   rest, where it drew nothing or stray lines, and the z limits of a surface on a log z axis ignore nonpositive values
 - A series recipe giving `seriestype = :scatter`, as `dotplot` does, draws circle markers, where it drew none unless
@@ -683,8 +693,12 @@
   over the title, the x guide or the next subplot
 - PythonPlot and PGFPlotsX backends: with limits on one axis only, `steppre`, `stepmid` and `steppost` series fit the
   other axis to the steps inside them, as on GR, where it was fitted to all of the data
+- A lower limit of 0 or below on a log axis, as `ylims = (0, 100)`, starts the axis at the data, where the ticks were
+  labelled `10^{−∞}` or `10^{NaN}`
 - PythonPlot backend: a polar `heatmap` draws the part of each cell within the radial limits, where a cell reaching
   below the lower limit, or beyond the upper one with `yflip = true`, was left out entirely
+- `formatter = :scientific` and `:engineering` label a log axis with powers of its base, as `10^{3}`, where the
+  exponent was written in scientific notation too, as `10^{3.0×10⁰}`
 - PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
   and pushed a colorbar under the next subplot (#2424)
 - Unitful and DynamicQuantities: `plot!` with `permute = (:x, :y)` converts the data to the units of the axes it goes

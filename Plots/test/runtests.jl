@@ -114,7 +114,7 @@ end
     @test current() ≡ pl
     @test sp[:title] == "title"
     @test sp[:xaxis][:guide] == "x" && sp[:yaxis][:guide] == "y"
-    @test xlims(pl) == (0, 5) && ylims(pl) == (-1, 6)
+    @test xlims(pl) == (0, 5) && ylims(pl) == (1, 6)  # a log axis starts at the data
     @test xticks(pl)[1] == ([1, 2], ["a", "b"])
     @test sp[:xaxis][:flip] && !sp[:xaxis][:grid]
     @test sp[:yaxis][:scale] ≡ :log10
@@ -181,6 +181,9 @@ end
         savefig(joinpath(dir, "current.png"))
         Plots.png(pl, joinpath(dir, "b"))
         @test isfile(joinpath(dir, "current.png")) && isfile(joinpath(dir, "b.png"))
+    end
+    with(:plotly) do
+        @test_throws "import PlotlyKaleido" show(IOBuffer(), MIME("image/png"), plot(1:2))
     end
 end
 
@@ -254,6 +257,14 @@ end
         load_path = join(("@", dir, "@stdlib"), Sys.iswindows() ? ';' : ':')
         @test success(addenv(cmd, "JULIA_LOAD_PATH" => load_path, "PLOTSBASE_DEFAULT_BACKEND" => "gr"))
     end
+end
+
+@testset "each backend which is not loaded warns" begin
+    @test_logs (:warn, r"import PGFPlotsX") (:warn, r"import Gaston") match_mode = :any begin
+        PlotsBase.pgfplotsx()
+        PlotsBase.gaston()
+    end
+    @test backend_name() ≡ :gr
 end
 
 @testset "lengths and types are reachable from Plots" begin

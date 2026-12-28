@@ -970,6 +970,11 @@ end
     @test PlotsBase.get_ticks(sp, sp[:yaxis])[2] |> first |> endswith(" \$")
 end
 
+@testset "scientific tick labels of a log axis (formatter)" begin
+    labels(formatter) = last(PlotsBase.get_ticks(plot([1, 1.0e5]; yscale = :log10, formatter)[1], :y))
+    @test labels(:scientific) == labels(:engineering) == labels(:auto)
+end
+
 @testset "minor ticks" begin
     # `minorticks = n` asks for `n` minor ticks between two major ticks
     for minorticks in (:auto, :none, nothing, false, true, 0, 1, 2, 3, 4, 5)
@@ -1263,6 +1268,26 @@ end
     @test !lf(plot(1:10; xlims = (:auto, 5)), :x)[2]
 end
 
+@testset "date and time limits" begin
+    days = Date(2020, 1, 1):Day(1):Date(2020, 2, 1)
+    d1, d2 = Date(2020, 1, 10), Date(2020, 1, 20)
+    v1, v2 = Dates.value.((d1, d2))
+    lims(pl) = PlotsBase.axis_limits(pl[1], :x)
+    data = Dates.value.(extrema(days))
+    for (xlims, expected) in (
+            ((d1, :auto), (v1, data[2])), ((:auto, d2), (data[1], v2)), ((d1, Inf), (v1, data[2])),
+            ([d1, d2], (v1, v2)),
+        )
+        @test lims(plot(days, 1:32; xlims)) == expected
+    end
+    pl = plot(days, 1:32; xlims = (d2, d1))
+    @test lims(pl) == (v1, v2)
+    @test pl[1][:xaxis][:flip]
+    times = Time(1):Hour(1):Time(10)
+    @test lims(plot(times, 1:10; xlims = (Time(2), :auto))) ==
+        Dates.value.((Time(2), Time(10)))
+end
+
 @testset "a polar log radius starts at the data" begin
     pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10)
     lo, hi = PlotsBase.axis_limits(pl[1], :y)
@@ -1272,6 +1297,17 @@ end
         pl = plot(range(0, 2π, 50), exp10.(range(0, 2, 50)); proj = :polar, yscale = :log10, ylims = lims)
         @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (1, 100))
     end
+end
+
+@testset "limits at or below 0 on a log axis start at the data" begin
+    for lims in ((0, 1000), (-1, 1000)), scale in (:ln, :log2, :log10)
+        pl = plot([2, 20, 200]; yscale = scale, ylims = lims)
+        @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (2, 1000))
+        @test all(isfinite, first(PlotsBase.get_ticks(pl[1], :y)))
+    end
+    # limits below all of the data
+    pl = plot([200, 300]; yscale = :log10, ylims = (0, 100))
+    @test all(PlotsBase.axis_limits(pl[1], :y) .≈ (10, 100))
 end
 
 @testset "polar plots of categories put the angles on the ticks" begin
