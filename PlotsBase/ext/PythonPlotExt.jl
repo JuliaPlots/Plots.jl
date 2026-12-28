@@ -116,8 +116,6 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :fillstyle,
         :bins,
         :bar_width,
-        :bar_edges,
-        :bar_position,
         :title,
         :titlelocation,
         :title_font,
@@ -146,6 +144,12 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :foreground_color_minor_grid,
+        :minorgrid,
+        :minorgridalpha,
+        :minorgridlinewidth,
+        :minorgridstyle,
+        :minorticks,
         :border_width,
         :tick_line_width,
         :legend_position,
@@ -194,9 +198,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :ribbon,
         :quiver,
         :arrow,
-        :orientation,
         :overwrite_figure,
-        :polar,
         :theta_offset,
         :normalize,
         :weights,
@@ -716,7 +718,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     linestyles = linestyle = _py_linestyle(st, get_linestyle(series))
     edgecolor = edgecolors = _py_color(get_linecolor(series, 1, cbar_scale))
     facecolor = facecolors = _py_color(series[:fillcolor])
-    zorder = series[:series_plotindex]
+    zorder = findfirst(s -> s ≡ series, series_list(sp))  # as ordered by `z_order`
     alpha = get_fillalpha(series)
     label = series[:label]
 
@@ -1711,7 +1713,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end
 
             # a 3d axis has no sides to put its guide on
-            if axis[:guide_position] ≢ :auto && !RecipesPipeline.is3d(sp)
+            sides = letter ≡ :x ? (:bottom, :top) : (:left, :right)  # `guide_position` is given to both axes
+            if axis[:guide_position] in sides && !RecipesPipeline.is3d(sp)
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
 
@@ -1828,7 +1831,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
-            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",

@@ -177,7 +177,7 @@ for comp in (:line, :fill, :marker)
             return if series[$Symbol($comp_z)] ≡ nothing
                 $get_compcolor(series, 0, 1, i, s)
             else
-                $get_compcolor(series, get_clims(series[:subplot]), i, s)
+                $get_compcolor(series, get_clims(series[:subplot], series), i, s)
             end
         end
 

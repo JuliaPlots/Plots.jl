@@ -397,7 +397,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :zerolinecolor => rgba_string(axis[:foreground_color_axis]),
         :showline => framestyle in (:box, :axes) && axis[:showaxis],
         :automargin => false,
-        :linecolor => rgba_string(plot_color(axis[:foreground_color_axis])),
+        :linecolor => rgba_string(plot_color(axis[:foreground_color_border])),
         :ticks =>
             axis[:tick_direction] ≡ :out ? "outside" :
             axis[:tick_direction] ≡ :in ? "inside" : "",
@@ -442,7 +442,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         ax[:tickcolor] =
             framestyle in (:zerolines, :grid) || !axis[:showaxis] ?
             rgba_string(invisible()) : rgb_string(axis[:foreground_color_axis])
-        ax[:linecolor] = rgba_string(axis[:foreground_color_axis])
+        ax[:linecolor] = rgba_string(axis[:foreground_color_border])
 
         # ticks
         if axis[:ticks] ≢ :native
@@ -1736,9 +1736,15 @@ function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
     return nothing
 end
 
+# the series of each subplot in its drawing order, set by `z_order`, in the places which they take among those of the plot
+function plotly_drawing_order(plt::Plot)
+    queues = Dict(sp => Iterators.Stateful(series_list(sp)) for sp in plt.subplots)
+    return Series[popfirst!(queues[series[:subplot]]) for series in plt.series_list]
+end
+
 # get a list of dictionaries, each representing the series params
 function plotly_series(plt::Plot)
-    series_traces = mapreduce(vcat, plt.series_list; init = KW[]) do series
+    series_traces = mapreduce(vcat, plotly_drawing_order(plt); init = KW[]) do series
         traces = plotly_series(plt, series)
         (name = plotly_legend_name(series[:subplot])) == "legend" || foreach(t -> t[:legend] = name, traces)
         traces
