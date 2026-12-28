@@ -319,7 +319,9 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         end
 
         mz, y = get(kw, :marker_z, nothing), get(kw, :y, nothing)
-        if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y)
+        # a recipe may turn off the markers of one of its series, which still gets the `marker_z` of the call
+        no_markers = get(kw, :markershape, nothing) ≡ :none
+        if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y) && !no_markers
             throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
         end
 

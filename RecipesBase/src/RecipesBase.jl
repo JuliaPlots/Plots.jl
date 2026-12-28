@@ -13,8 +13,11 @@ export @recipe,
     AbstractLayout
 
 # Common abstract types for the Plots ecosystem
+"Supertype of the plotting backends."
 abstract type AbstractBackend end
+"Supertype of plots, as given to plot recipes."
 abstract type AbstractPlot{T <: AbstractBackend} end
+"Supertype of subplot layouts."
 abstract type AbstractLayout end
 
 const KW = Dict{Symbol, Any}
@@ -62,6 +65,10 @@ function grid end
 # `plotattributes`, as `default(; check = false, key = value)` does in PlotsBase
 set_recipe_default!(plotattributes, key) = nothing
 
+# `key := value` in a recipe. Downstream packages add a method for attributes standing for others, as `ticks` does for
+# `xticks`, so that those the user gave are replaced as well
+force_attribute!(plotattributes, key, value) = plotattributes[key] = value
+
 # a placeholder to establish the name so that other packages (Plots.jl for example)
 # can add their own definition of RecipesBase.group_as_matrix(t)
 group_as_matrix(t) = false  # COV_EXCL_LINE
@@ -78,7 +85,11 @@ function is_default end
 
 # --------------------------------------------------------------------------
 
-# this holds the data and attributes of one series, and is returned from apply_recipe
+"""
+    RecipeData(plotattributes, args)
+
+The attributes and arguments of one series, as returned by `apply_recipe`.
+"""
 struct RecipeData
     plotattributes::AbstractDict{Symbol, Any}
     args::Tuple
@@ -266,8 +277,10 @@ function _node!(e::Expr, quoted::Bool, dollars::Bool, arrows::Bool)
         end
 
         set_expr = if force
-            # forced override user settings
-            :(plotattributes[$k] = $v)
+            # forced override user settings. A computed key is only assigned: it comes up in loops over
+            # `plotattributes`, to which `force_attribute!` could add keys
+            k isa QuoteNode ? :($RecipesBase.force_attribute!(plotattributes, $k, $v)) :
+                :(plotattributes[$k] = $v)
         else
             # if the user has set this keyword, use theirs
             :($RecipesBase.is_explicit(plotattributes, $k) || (plotattributes[$k] = $v))
@@ -515,7 +528,7 @@ Pass the series type (as a symbol) to the macro.
 
 ```julia
 # define some series type
-@recipe function f(::Type{Val{:myseriestype}}, x, y)
+@recipe function f(::Type{Val{:myseriestype}}, x, y, z)
     # some implementation here
 end
 # docstrings are forwarded
@@ -549,6 +562,7 @@ Use this function to refer to type recipes by their symbol, without taking a dep
 # Example
 
 ```julia
+using StatsPlots
 import RecipesBase: recipetype
 recipetype(:groupedbar, 1:10, rand(10, 2))
 ```
