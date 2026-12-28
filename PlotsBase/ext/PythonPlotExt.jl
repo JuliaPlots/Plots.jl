@@ -146,6 +146,12 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :foreground_color_minor_grid,
+        :minorgrid,
+        :minorgridalpha,
+        :minorgridlinewidth,
+        :minorgridstyle,
+        :minorticks,
         :border_width,
         :tick_line_width,
         :legend_position,
@@ -1750,7 +1756,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
-            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",

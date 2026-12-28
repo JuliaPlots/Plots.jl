@@ -318,6 +318,7 @@
   `limits_modifiers = (widen = false,)`, where the axes were still widened and a misspelled name such as `wdien` was
   applied as `symmetric`
 - UnicodePlots draws `bar` and `histogram` without a marker on top of every bar, where each bar had a `⚬` (#4313)
+- PythonPlot backend: `foreground_color_minor_grid` colors the minor grid, where it took `foreground_color_grid`
 - `subplot` with plots as arguments, as `plot!(pl, pl2; subplot = 2)`, throws an `ArgumentError` which says so, where
   drawing the result threw a `MethodError` (#4066)
 - GR mirrors `mesh3d`, `histogram3d`, curvilinear surfaces, `Shape` markers, annotations and arrows on flipped 3d axes,

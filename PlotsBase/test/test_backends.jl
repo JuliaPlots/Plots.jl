@@ -946,6 +946,16 @@ end
     end
 end
 
+@testset "PythonPlot colors the minor grid with `foreground_color_minor_grid`" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = plot(1:3; minorgrid = true, minorgridalpha = 1, foreground_color_minor_grid = :red)
+        show(devnull, MIME("image/png"), pl)
+        line = first(pl[1].o.xaxis.get_minor_ticks()).gridline
+        @test PythonPlot.PythonCall.pyconvert(String, PythonPlot.matplotlib.colors.to_hex(line.get_color())) == "#ff0000"
+    end
+    @test !(haskey(TEST_BACKENDS, :PythonPlot)) || with(() -> PlotsBase.is_attr_supported(:minorgrid), :pythonplot)
+end
+
 @testset "PythonPlot draws plot_xlabel and plot_ylabel" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(1:3; plot_xlabel = "shared time", plot_ylabel = "shared value")
