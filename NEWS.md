@@ -280,10 +280,15 @@
   also shorter than that of the plot next to it (#2424)
 - GR backend: a colorbar and an outer legend leave room for a guide across the plot from its tick labels, as with
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
+- PGFPlotsX backend: an inset fills its box, as with `inset = bbox(...)` or `lens!`, where pgfplots also took the room
+  for the labels out of it and the tick labels ran into each other
 - `using Plots` starts with GR when `PLOTSBASE_DEFAULT_BACKEND=gr` and another default backend is stored in the
   preferences, where no backend was loaded
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
+- PGFPlotsX backend: the colorbar makes room for the tick labels of a `twinx` axis, where it was drawn over them
+- PGFPlotsX backend: labels with `ℝ` and other symbols of `amssymb` compile, and characters without a LaTeX command,
+  as Chinese ones, are set in the font of the document, where they were put in math mode
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
