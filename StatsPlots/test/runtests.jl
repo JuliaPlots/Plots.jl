@@ -394,6 +394,20 @@ end
     @test show(devnull, pl) isa Nothing
 end
 
+@testset "qqplot leaves out NaN and missing" begin
+    x, y = randn(StableRNG(1), 50), randn(StableRNG(2), 40)
+    bad = Union{Missing, Float64}[x; NaN; missing; Inf]
+    with(:gr) do
+        for (args, kept) in (((bad, y), (x, y)), ((y, bad), (y, x)))
+            a, b = qqplot(args...; qqline = :fit), qqplot(kept...; qqline = :fit)
+            @test all(i -> a[1][i][:x] == b[1][i][:x] && a[1][i][:y] == b[1][i][:y], 1:2)
+        end
+        @test qqnorm(bad)[1][2][:y] == qqnorm(x)[1][2][:y]
+        @test_throws "at least one finite value" qqnorm([NaN])
+        @test_throws "at least one finite value" qqplot(x, Float64[])
+    end
+end
+
 @testset "marginalhist" begin
     rng = StableRNG(1337)
     pl = marginalhist(rand(rng, 100), rand(rng, 100))
