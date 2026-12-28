@@ -316,6 +316,10 @@
   both were left out
 - Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left
   them out and the others took them as cartesian coordinates
+- PythonPlot draws the markers of a series with `marker_z` or a vector of sizes or colors with one `scatter` call, where
+  a call for each point took 200 s for 10^4 points (now 0.3 s) and 7.9 s for a `bar` with 1000 colored bars (now 0.8 s).
+  PGFPlotsX converts polar angles and shapes once per series, where it did so for each segment (10^4 polar points with
+  `marker_z`: 0.53 s and 875 MB, now 0.23 s and 92 MB).
 - Plotly and PlotlyJS write compact data in their html output, about half the size, where it was indented. A `scatter`
   with `marker_z` of 10^4 points takes about half the time and a ninth of the memory, and saving json to a file takes
   less than half the time with JSON.jl 0.21

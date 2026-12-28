@@ -494,6 +494,17 @@ end
     end
 end
 
+@testset "PythonPlot draws the markers of a series with one scatter per shape" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        handles(pl) = (show(IOBuffer(), MIME("image/png"), pl); pl[1][1][:serieshandle])
+        dots = only(handles(scatter(1:30; marker_z = 1:30, markersize = 1:30)))
+        @test length(dots.get_sizes()) == 30
+        @test size(PythonPlot.pyconvert(Matrix{Float64}, dots.get_facecolors())) == (30, 4)
+        @test length(handles(scatter(1:6; markershape = [:circle, :circle, :rect]))) == 4
+        @test length(handles(scatter(1:4; markersize = Real[3, 4.5, 3, 4.5]))) == 1
+    end
+end
+
 @testset "PythonPlot fills a heatmap with a single color" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = heatmap(rand(2, 3); c = :blue)

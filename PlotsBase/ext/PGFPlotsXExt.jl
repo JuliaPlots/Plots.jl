@@ -871,6 +871,8 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         filled = opt[:fillrange] ≢ nothing
         segments = DataSeries.join_segments(series, segments, get_clims(series[:subplot]); filled)
     end
+    # once for all segments, as polar angles and shapes are converted as a whole
+    args = isempty(segments) ? () : pgfx_series_arguments(series, opt)
     for (k, segment) in enumerate(segments)
         i, rng = segment.attr_index, segment.range
         segment_opt = pgfx_linestyle(opt, i)
@@ -949,7 +951,7 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
             push!(axis, arrow_plot)
             Table(map(c -> c[ip], cols)...)
         else
-            Table(pgfx_series_arguments(series, opt, rng)...)
+            Table(map(a -> a[rng], args)...)
         end
         push!(axis, series_func(merge(series_opt, segment_opt), coordinates))
         pgfx_add_legend!(axis, series, opt, k)
@@ -1312,8 +1314,6 @@ function pgfx_add_legend!(axis, series, opt, i = 1)
     return nothing
 end
 
-pgfx_series_arguments(series, opt, range) =
-    map(a -> a[range], pgfx_series_arguments(series, opt))
 pgfx_series_arguments(series, opt) =
 if (st = series[:seriestype]) in (:contour, :contour3d)
     map(handle_surface, (opt[:x], opt[:y], opt[:z]))
@@ -1708,7 +1708,8 @@ function pgfx_marker(plotattributes, i = 1)
         pgfx_scaling(plotattributes, :markers) *
         0.75 *
         _cycle(plotattributes[:markersize], i)
-    mark_freq = if !any(isnan, plotattributes[:y]) && plotattributes[:markershape] isa AVec
+    # the scan of `y` last, as this runs for each point of a series with a value per point
+    mark_freq = if plotattributes[:markershape] isa AVec && !any(isnan, plotattributes[:y])
         length(plotattributes[:markershape])
     else
         1

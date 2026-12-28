@@ -798,31 +798,53 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # add markers ?
     if series[:markershape] ≢ :none && st ∈ _py_marker_series
+        # points which share a shape and a stroke style go to one `scatter`, as a call for each is slow.
+        # Not in 3d, where each call has its own depth shading
+        look(i) = _cycle(series[:markershape], i), _cycle(series[:markerstrokestyle], i)
+        groups = Vector{DataSeries.SeriesSegment}[]
         for segment in series_segments(series, :scatter)
-            i, rng = segment.attr_index, segment.range
-            if !isfinite(_cycle(series[:markersize], i))
+            if !isfinite(_cycle(series[:markersize], segment.attr_index))
                 continue  # matplotlib fails to draw it
+            end
+            if length(segment.range) == 1 && !isempty(groups) && !RecipesPipeline.is3d(sp) &&
+                    length(last(groups)[1].range) == 1 && look(last(groups)[1].attr_index) == look(segment.attr_index)
+                push!(last(groups), segment)
+            else
+                push!(groups, [segment])
+            end
+        end
+        for group in groups
+            i = group[1].attr_index
+            shape, strokestyle = look(i)
+            # matplotlib scales its "," marker like any other
+            pixel = shape ≡ :pixel
+            size_of(i) = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2
+            markercolor_of(i) = _py_color(get_markercolor(series, i, cbar_scale), get_markeralpha(series, i))
+            strokecolor_of(i) = _py_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
+            linewidth_of(i) = pixel ? 0 : _py_scale(plt, :lines, get_markerstrokewidth(series, i))
+            rng, s, facecolors, edgecolors, linewidths = if length(group) == 1
+                group[1].range, size_of(i), markercolor_of(i), strokecolor_of(i), linewidth_of(i)
+            else
+                inds = [segment.attr_index for segment in group]
+                (
+                    [first(segment.range) for segment in group],
+                    Float64[size_of(i) for i in inds],
+                    numpy.asarray(stack(markercolor_of, inds; dims = 1)),
+                    numpy.asarray(stack(strokecolor_of, inds; dims = 1)),
+                    Float64[linewidth_of(i) for i in inds],
+                )
             end
             args = x[rng], y[rng]
             RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
-            shape = _cycle(series[:markershape], i)
-            # matplotlib scales its "," marker like any other
-            pixel = shape ≡ :pixel
             ax.scatter(
                 args...;
                 zorder = zorder + 0.5,
                 marker = _py_marker(shape),
-                s = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2,
-                facecolors = _py_color(
-                    get_markercolor(series, i, cbar_scale),
-                    get_markeralpha(series, i),
-                ),
-                edgecolors = _py_color(
-                    get_markerstrokecolor(series, i),
-                    get_markerstrokealpha(series, i),
-                ),
-                linewidths = pixel ? 0 : _py_scale(plt, :lines, get_markerstrokewidth(series, i)),
-                linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
+                s,
+                facecolors,
+                edgecolors,
+                linewidths,
+                linestyles = _py_linestyle(st, strokestyle),
                 label,
                 extrakw...,
             ) |> push_h
