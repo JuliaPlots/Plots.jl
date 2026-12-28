@@ -126,6 +126,7 @@ end
 # --------------------------------------------------------------------
 
 # ensure we dispatch to the slicer
+"Returned by a recipe in place of the data, to have `x`, `y` and `z` sliced into series."
 struct SliceIt end
 
 # the axis keeps the formatter of the type, its default, and the inverse to call a

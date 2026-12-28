@@ -77,6 +77,11 @@ const PlotOrSubplot = Union{Plot, Subplot}
 struct InputWrapper{T}
     obj::T
 end
+"""
+    protect(obj)
+
+Wrap `obj`, given as an attribute, so that every series gets all of it instead of one of its elements.
+"""
 protect(obj::T) where {T} = InputWrapper{T}(obj)
 Base.isempty(::InputWrapper) = false  # COV_EXCL_LINE
 Commons._cycle(wrapper::InputWrapper, ::Int) = wrapper.obj
@@ -87,22 +92,30 @@ Commons._cycle(wrapper::InputWrapper, ::AVec{Int}) = wrapper.obj
 # -------------------------------------------------------
 # push/append for one series
 
+function _series(plt::Plot, i::Integer)
+    if !checkbounds(Bool, plt.series_list, i)
+        n = length(plt.series_list)
+        throw(ArgumentError("no series $i in a plot with $n series, an `Int` given first is the series index"))
+    end
+    return plt.series_list[i]
+end
+
 # the indexed methods take at least one argument, else `push!(plt, 4)` would read the `4` as a
 # series index and push nothing
 Base.push!(plt::Plot, args::Real...) = push!(plt, 1, args...)
 Base.push!(plt::Plot, i::Integer, arg::Real, args::Real...) =
-    push!(plt.series_list[i], arg, args...)
+    push!(_series(plt, i), arg, args...)
 # the un-indexed `append!` also takes at least one argument, else the `Real` and the
 # `AbstractVector` method would both match `append!(plt)` and be ambiguous
 Base.append!(plt::Plot, arg::Real, args::Real...) = append!(plt, 1, arg, args...)
 Base.append!(plt::Plot, i::Integer, arg::Real, args::Real...) =
-    append!(plt.series_list[i], arg, args...)
+    append!(_series(plt, i), arg, args...)
 
 # a collection per coordinate: `append!(plt, ys)` or `append!(plt, xs, ys)`
 Base.append!(plt::Plot, arg::AbstractVector, args::AbstractVector...) =
     append!(plt, 1, arg, args...)
 Base.append!(plt::Plot, i::Integer, arg::AbstractVector, args::AbstractVector...) =
-    append!(plt.series_list[i], arg, args...)
+    append!(_series(plt, i), arg, args...)
 
 # tuples
 Base.push!(plt::Plot, t::Tuple) = push!(plt, 1, t...)

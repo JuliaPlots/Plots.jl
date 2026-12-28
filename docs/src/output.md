@@ -65,16 +65,19 @@ When not using `savefig`, the default output format depends on the environment (
 Note: not all backends support every output file format !
 A simple table showing which format is supported by which backend
 
-| format   | backends                                                              |
-| :------- | :-------------------------------------------------------------------- |
-| `eps`    | `gr`, `plotlyjs`, `pythonplot`                                        |
-| `html`   | `plotly`, `plotlyjs `                                                 |
-| `json`   | `plotly`, `plotlyjs`                                                  |
-| `pdf`    | `gr`, `pythonplot`, `plotlyjs`, `pgfplotsx`, `gaston`                 |
-| `png`    | `gr`, `pythonplot`, `unicodeplots`, `plotlyjs`, `pgfplotsx`, `gaston` |
-| `ps `    | `gr`, `pythonplot`                                                    |
-| `svg`    | `gr`, `pythonplot`, `pgfplotsx`, `plotlyjs`, `gaston`                 |
-| `tex`    | `pythonplot`, `pgfplotsx`                                             |
-| `text`   | `unicodeplots`, `hdf5`                                                |
+| format   | backends                                                                              |
+| :------- | :------------------------------------------------------------------------------------ |
+| `eps`    | `gr`, `pythonplot`, `plotlyjs`, `plotly` (1), `gaston`                                |
+| `html`   | all but `hdf5`                                                                        |
+| `json`   | `plotly`, `plotlyjs`                                                                  |
+| `pdf`    | `gr`, `pythonplot`, `plotlyjs`, `plotly` (1), `pgfplotsx`, `gaston`, `typst`          |
+| `png`    | `gr`, `pythonplot`, `plotlyjs`, `plotly` (1), `pgfplotsx`, `gaston`, `typst`, `unicodeplots` |
+| `ps`     | `gr`, `pythonplot`, `gaston`                                                          |
+| `svg`    | `gr`, `pythonplot`, `plotlyjs`, `plotly` (1), `pgfplotsx`, `gaston`, `typst`          |
+| `tex`    | `pythonplot`, `pgfplotsx`                                                             |
+| `txt`    | `unicodeplots`                                                                        |
+| `typ`    | `typst`                                                                               |
+
+(1) after `import PlotlyKaleido`.
 
 Supported file formats can be written to an `IO` stream via, for example, `Plots.png(myplot, pipebuffer::IO)`, so the image file can be passed via a PipeBuffer to other functions, eg. `Cairo.read_from_png(pipebuffer::IO)`.

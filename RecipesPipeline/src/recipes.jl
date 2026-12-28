@@ -12,12 +12,27 @@ end
 
 epochdays2epochms(x) = Dates.datetime2epochms(epochdays2datetime(x))
 
+"""
+    dateformatter(x)
+
+The label of `x`, a number of days as `Dates.value` of a `Date`. A fraction of a day gives a `DateTime`.
+"""
 dateformatter(dt::Integer) = string(Date(Dates.UTD(dt)))
 
 dateformatter(dt::Real) =
     isinteger(dt) ? dateformatter(Int(dt)) : string(DateTime(Dates.UTM(epochdays2epochms(dt))))
 
+"""
+    datetimeformatter(x)
+
+The label of `x`, a number of milliseconds as `Dates.value` of a `DateTime`.
+"""
 datetimeformatter(dt) = string(DateTime(Dates.UTM(round(dt))))
+"""
+    timeformatter(x)
+
+The label of `x`, a number of nanoseconds as `Dates.value` of a `Time`.
+"""
 timeformatter(t) = string(Dates.Time(Dates.Nanosecond(round(t))))
 
 # a tick between two days is a `DateTime`

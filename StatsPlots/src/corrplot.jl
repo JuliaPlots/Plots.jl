@@ -9,6 +9,8 @@ A correlation matrix can also be created from the columns of a `DataFrame`
 using the [`@df`](@ref) macro like so:
 
 ```julia
+using Plots, StatsPlots, RDatasets
+iris = dataset("datasets", "iris")
 @df iris corrplot([:SepalLength :SepalWidth :PetalLength :PetalWidth])
 ```
 
@@ -59,6 +61,9 @@ function color_by_correlation(plotattributes, nrows)
     return group ≡ nothing || color ≢ nothing
 end
 
+# the correlations over the rows without `NaN`
+cor_complete(mat) = cor(mat[vec(all(isfinite, mat; dims = 2)), :])
+
 # the names of the columns: `group` labels each group of series with its own name, which is not one
 function column_labels!(plotattributes, default)
     labs = pop!(plotattributes, :label, default)
@@ -66,9 +71,9 @@ function column_labels!(plotattributes, default)
 end
 
 @recipe function f(cp::CorrPlot)
-    mat = to_corrplot_matrix(cp.args[1])
+    mat = coalesce.(to_corrplot_matrix(cp.args[1]), NaN)
     n = size(mat, 2)
-    C = cor(mat)
+    C = cor_complete(mat)
     labs = column_labels!(plotattributes, [""])
 
     link := :x  # need custom linking for y
@@ -84,7 +89,7 @@ end
     end
     colorbar := :none
     legend := false
-    foreground_color_border := nothing
+    foreground_color_border --> nothing
     margin --> 1mm
     title_font := font(11)
     linecolor --> PlotsBase.fg_color(plotattributes)
@@ -165,7 +170,7 @@ end
             colorbar := cbar
             colorbar_ticks --> -1:0.5:1
             framestyle := :none
-            ticks := nothing
+            ticks --> nothing
             [NaN], [NaN]
         end
     end

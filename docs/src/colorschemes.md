@@ -38,7 +38,7 @@ palette([:purple, :green], 7)
 ```
 
 ### ColorGradient
-For `heatmap`, `surface`, `contour` or `line_z`, `marker_z` and `line_z` Plots.jl chooses colors from a `ColorGradient`.
+For `heatmap`, `surface`, `contour`, `line_z`, `marker_z` and `fill_z` Plots.jl chooses colors from a `ColorGradient`.
 If not specified, the default `ColorGradient` `:haline` is used.
 A different gradient can be selected by passing a symbol for a colorscheme name to the `seriescolor` attribute.
 For more detailed configuration, the color attributes also accept a `ColorGradient` object.

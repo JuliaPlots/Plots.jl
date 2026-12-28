@@ -7,7 +7,7 @@
         y,
         z;
         trim = false,
-        bandwidth = KernelDensity.default_bandwidth(y),
+        bandwidth = nothing,
         bivariate = false,
         kernel = Normal,
     )
@@ -18,6 +18,13 @@
         y := newy
         seriestype := :path
     else  # the contours of the 2D density of `x` and `y`
+        ok = isfinite.(x) .& isfinite.(y)
+        if !all(ok)
+            x, y = x[ok], y[ok]
+            if wts ≢ nothing
+                wts = wts[ok]
+            end
+        end
         kw = bandwidth isa Tuple ? (; bandwidth, kernel) : (; kernel)
         wts ≡ nothing || (kw = (; kw..., weights = weights(wts)))
         k = KernelDensity.kde((x, y); kw...)
@@ -67,11 +74,11 @@ julia> density(randn(100_000))
 @shorthands density
 
 # samples of two variables give their 2D density, where `seriestype = :density` reads the samples from `y`
-density(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+density(x::AbstractVector{<:Union{Missing, Real}}, y::AbstractVector{<:Union{Missing, Real}}; kw...) =
     plot(x, y; kw..., seriestype = :density, bivariate = true)
-density!(x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+density!(x::AbstractVector{<:Union{Missing, Real}}, y::AbstractVector{<:Union{Missing, Real}}; kw...) =
     plot!(x, y; kw..., seriestype = :density, bivariate = true)
-density!(plt::PlotsBase.AbstractPlot, x::AbstractVector{<:Real}, y::AbstractVector{<:Real}; kw...) =
+density!(plt::PlotsBase.AbstractPlot, x::AbstractVector{<:Union{Missing, Real}}, y::AbstractVector{<:Union{Missing, Real}}; kw...) =
     plot!(plt, x, y; kw..., seriestype = :density, bivariate = true)
 
 # ---------------------------------------------------------------------------
@@ -84,14 +91,16 @@ density!(plt::PlotsBase.AbstractPlot, x::AbstractVector{<:Real}, y::AbstractVect
         z;
         trim = false,
         npoints = 200,
-        bandwidth = KernelDensity.default_bandwidth(y),
+        bandwidth = nothing,
         kernel = Normal,
     )
     newy, newx =
         violin_coords(y, trim = trim, wts = plotattributes[:weights], bandwidth = bandwidth, kernel = kernel)
 
     newy = cumsum(float(yi) for yi in newy)
-    newy ./= newy[end]
+    if !isempty(newy)
+        newy ./= newy[end]
+    end
 
     x := newx
     y := newy
@@ -108,8 +117,9 @@ ea_binnumber(y, bin::Int) = bin
 ea_binnumber(y, bin::Symbol) = PlotsBase._auto_binning_nbins((y,), 1, mode = bin)
 
 @recipe function f(::Type{Val{:ea_histogram}}, x, y, z)
-    bin = ea_binnumber(y, plotattributes[:bins])
-    bins := quantile(y, range(0, stop = 1, length = bin + 1))
+    sample = filter(isfinite, y)
+    bin = ea_binnumber(sample, plotattributes[:bins])
+    bins := quantile(sample, range(0, stop = 1, length = bin + 1))
     normalize := :density
     seriestype := :barhist
     ()

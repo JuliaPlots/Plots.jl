@@ -73,7 +73,7 @@ end
 
 Let's walk through this recipe step by step.
 First, the function signature in the recipe definition determines the recipe type, in this case a user recipe.
-The function name `f` in is irrelevant and can be replaced by any other function name.
+The function name `f` is irrelevant and can be replaced by any other function name.
 [`@recipe`](@ref) does not use it.
 In the recipe body we can set default values for [Plots attributes](https://docs.juliaplots.org/latest/attributes/).
 ```
