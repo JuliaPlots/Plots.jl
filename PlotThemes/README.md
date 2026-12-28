@@ -28,6 +28,7 @@ Currently the following themes are available:
 - `:vibrant`
 - `:mute`
 - `:dao`
+- `:boxed`
 - `:dracula`
 - `:rose_pine`
 - `:rose_pine_dawn`

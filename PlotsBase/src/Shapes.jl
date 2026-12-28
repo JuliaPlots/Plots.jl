@@ -36,8 +36,8 @@ struct Shape{X <: Number, Y <: Number}
 end
 
 """
-    shape(x, y)
-    shape(vertices)
+    Shape(x, y)
+    Shape(vertices)
 
 Construct a polygon to be plotted
 """

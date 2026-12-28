@@ -504,7 +504,7 @@ Type recipes are a very convenient way to plot a specialized type which
 requires no more intervention!
 
 ### Using Plot Recipes
-StatsPlots.jl adds the `marginhist` multiplot via a plot recipe. For our data,
+StatsPlots.jl adds the `marginalhist` multiplot via a plot recipe. For our data,
 we will pull in the famous `iris` dataset from RDatasets:
 
 ```@example tutorial

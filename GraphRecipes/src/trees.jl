@@ -11,18 +11,19 @@ Wrap a tree-like object for plotting. Uses `AbstractTrees.children()` to recursi
 # Example
 
 ```julia
-using AbstractTrees, GraphRecipes
-@eval AbstractTrees children(d::AnstractDict) = [p for p in d]
-@eval AbstractTrees children(p::Pair) = AbstractTrees.children(p[2])
-@eval AbstractTrees  function printnode(io::IO, p::Pair)
-    str = isempty(children(p[2])) ? string(p[1], ": ", p[2]) : string(p[1], ": ")
+using GraphRecipes, Plots, AbstractTrees
+
+AbstractTrees.children(d::Dict) = [p for p in d]
+AbstractTrees.children(p::Pair) = AbstractTrees.children(p[2])
+function AbstractTrees.printnode(io::IO, p::Pair)
+    str = isempty(AbstractTrees.children(p[2])) ? string(p[1], ": ", p[2]) : string(p[1], ": ")
     print(io, str)
 end
 
-d = Dict(:a => 2,:d => Dict(:b => 4,:c => "Hello"),:e => 5.0)
+d = Dict(:a => 2, :d => Dict(:b => 4, :c => "Hello"), :e => 5.0)
 
-plot(TreePlot(d))
-````
+plot(TreePlot(d), method = :tree)
+```
 """
 struct TreePlot{T}
     root::T

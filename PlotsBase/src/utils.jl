@@ -920,7 +920,7 @@ end
 """
 Allows temporary setting of backend and defaults for PlotsBase. Settings apply only for the `do` block.  Example:
 ```
-with(:gr, size=(400,400), type=:histogram) do
+with(:gr, size=(400,400), seriestype=:histogram) do
   plot(rand(10))
   plot(rand(10))
 end

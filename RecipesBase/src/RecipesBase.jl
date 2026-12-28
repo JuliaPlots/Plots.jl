@@ -13,8 +13,11 @@ export @recipe,
     AbstractLayout
 
 # Common abstract types for the Plots ecosystem
+"Supertype of the plotting backends."
 abstract type AbstractBackend end
+"Supertype of plots, as given to plot recipes."
 abstract type AbstractPlot{T <: AbstractBackend} end
+"Supertype of subplot layouts."
 abstract type AbstractLayout end
 
 const KW = Dict{Symbol, Any}
@@ -82,7 +85,11 @@ function is_default end
 
 # --------------------------------------------------------------------------
 
-# this holds the data and attributes of one series, and is returned from apply_recipe
+"""
+    RecipeData(plotattributes, args)
+
+The attributes and arguments of one series, as returned by `apply_recipe`.
+"""
 struct RecipeData
     plotattributes::AbstractDict{Symbol, Any}
     args::Tuple
@@ -521,7 +528,7 @@ Pass the series type (as a symbol) to the macro.
 
 ```julia
 # define some series type
-@recipe function f(::Type{Val{:myseriestype}}, x, y)
+@recipe function f(::Type{Val{:myseriestype}}, x, y, z)
     # some implementation here
 end
 # docstrings are forwarded
@@ -555,6 +562,7 @@ Use this function to refer to type recipes by their symbol, without taking a dep
 # Example
 
 ```julia
+using StatsPlots
 import RecipesBase: recipetype
 recipetype(:groupedbar, 1:10, rand(10, 2))
 ```

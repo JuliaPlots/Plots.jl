@@ -1,7 +1,7 @@
 using FFMPEG
 
 """
-    Animation(dir = mktempdir()))
+    Animation(dir = mktempdir())
 
 Represents an animation object
 
@@ -338,10 +338,10 @@ Builds an `Animation` using one frame per loop iteration, then create an animate
 Example:
 
 ```
-  p = plot(1)
-  @apng for x=0:0.1:5
+p = plot(1)
+Plots.@apng for x=0:0.1:5
     push!(p, 1, sin(x))
-  end
+end
 ```
 This macro supports additional parameters, that may be added after the main loop body.
 - Add `fps=n` with positive Integer n, to specify the desired frames per second.
