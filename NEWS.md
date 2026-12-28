@@ -463,6 +463,8 @@
 - `push!(p, y)` adds to `x` too when it is a range, as in `p = plot(1:3); push!(p, 7)`, and a wrong series index or number
   of coordinates throws at `push!`, where drawing the plot, or `push!` itself, threw a `BoundsError`
 - `plot(p, data)` adds the data to a copy of the plot `p`, where it threw `Cannot convert PlaceHolder to series data`
+- `animate(anim, "a.apng"; loop = -1)` plays the animation once, where `ffmpeg` failed, and `loop = n` repeats it `n`
+  times as in a gif, where it played it `n` times
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
   axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
