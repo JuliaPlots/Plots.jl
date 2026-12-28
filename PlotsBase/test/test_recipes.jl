@@ -231,6 +231,19 @@ end
     pl = scatter(["a", missing, "c"], [1, 2, 3])
     @test pl[1][:xaxis][:discrete_values] == ["a", "c"] && isnan(pl[1][1][:x][2])
 end
+@testset "a group converts only its own rows" begin
+    n = 10^5
+    x, y, g = collect(1.0:n), collect(n:-1.0:1), repeat(1:100, n ÷ 100)
+    pl = scatter(x, y; group = g)
+    @test pl[1][2][:x] == x[2:100:n]
+    @test scatter(y; group = g)[1][2][:x] == 2:100:n
+    # converting all the rows for every group takes 160 MB
+    @test (@allocated scatter(x, y; group = g)) < 60_000_000
+    # a group without rows is left empty
+    pl = scatter(1:3; group = Dict("a" => [1, 2, 3], "b" => Int[]))
+    @test isempty(pl[1][2][:y])
+end
+
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
     x = 1:10
