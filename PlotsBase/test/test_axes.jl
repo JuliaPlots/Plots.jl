@@ -660,6 +660,27 @@ end
     end
 end
 
+@testset "many ticks are placed at round steps without `optimize_ticks`" begin
+    f = PlotsBase.Ticks.optimize_int_ticks
+    # the calls of `optimize_ticks` are the entries of the cache
+    PlotsBase.with_output_cache() do
+        f(0.0, 10.0, 200)
+        @test isempty(PlotsBase.Commons.OUTPUT_CACHE[])
+        f(0.0, 10.0, 7)
+        @test length(PlotsBase.Commons.OUTPUT_CACHE[]) == 1
+    end
+    ticks, viewmin, viewmax = f(0.0, 10.0, 200)
+    @test (viewmin, viewmax) == (0.0, 10.0)
+    @test ticks == 0:0.1:10
+    @test f(-1.0, 1.0, 10_000)[1] == -1:0.0005:1
+    # the limits of a log axis are exponents, of which only whole ones are ticks
+    @test f(0.0, 5.0, 100; scale = :log10)[1] == 0:5
+    with(:gr) do
+        @test 900 < length(first(xticks(plot(1:10; xticks = 1000))[1])) ≤ 1000
+        @test length(first(xticks(plot(1:10; xticks = (exact = 1000,)))[1])) == 1000
+    end
+end
+
 @testset "linked subplots compute their ticks once per output" begin
     with(:gr) do
         pl = plot([plot(1:10) for _ in 1:9]...; layout = (3, 3), link = :all)

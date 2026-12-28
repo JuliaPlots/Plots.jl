@@ -503,6 +503,8 @@
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
+- More than 50 ticks, as with `xticks = 10000`, are placed at round steps, or evenly with `(exact = n,)`, which writes
+  `plot(1:10; xticks = 10000)` to svg on GR in 1.6 s, where it did not return after minutes
 - Ticks of the same limits are computed once per output, which writes a 10x10 `link = :all` layout to html on Plotly
   in 0.12 s, where every subplot computed them again and it took 0.23 s
 - A `fill_z` with a value for each corner of many shapes is averaged once per output, which writes 10^4 shapes to svg
