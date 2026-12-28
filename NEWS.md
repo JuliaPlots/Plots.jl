@@ -881,6 +881,9 @@
   as the x grid lines of a transparent plot, where they came out opaque (#4992)
 - PGFPlotsX and UnicodePlots backends: a surface or wireframe of matrix `x` and `y`, such as a sphere, is drawn,
   where it threw an error
+- GraphRecipes: the legend of a `graphplot` has the color of each node, without black dots and an empty entry, a row of
+  labels goes to the nodes in order, and a chord diagram of three or four nodes is drawn whole, without
+  overlapping arcs
 - GraphRecipes: `graphplot` given `z` draws in 3d unless `dim` says otherwise, where `z` was left out (#5242)
 - GraphRecipes: `method = :spectral` lays out a graph of three nodes or fewer in 2d, where it threw a `BoundsError`,
   and `plot` of a `Graph` draws each edge once, as `graphplot` does, where it drew every edge twice

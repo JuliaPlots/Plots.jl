@@ -525,7 +525,7 @@ isortho(sp::Subplot) = sp[:projection_type] ∈ (:ortho, :orthographic)
 ispersp(sp::Subplot) = sp[:projection_type] ∈ (:persp, :perspective)
 
 # recursively merge kw-dicts, e.g. for merging extra_kwargs / extra_plot_kwargs in plotly)
-recursive_merge(x::AbstractDict...) = merge(recursive_merge, x...)
+recursive_merge(x::AbstractDict...) = mergewith(recursive_merge, x...)
 # if values are not AbstractDicts, take the last definition (as does merge)
 recursive_merge(x...) = x[end]
 
