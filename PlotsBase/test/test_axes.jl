@@ -746,7 +746,7 @@ end
     PlotsBase.with_output_cache() do
         f(0.0, 10.0, 200)
         @test isempty(PlotsBase.Commons.OUTPUT_CACHE[])
-        f(0.0, 10.0, 7)
+        f(0.0, 10.0, 6)
         @test length(PlotsBase.Commons.OUTPUT_CACHE[]) == 1
     end
     ticks, viewmin, viewmax = f(0.0, 10.0, 200)
