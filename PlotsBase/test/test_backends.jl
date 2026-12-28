@@ -2237,6 +2237,18 @@ end
     end
 end
 
+@testset "GR measures the colorbar tick labels it draws" begin
+    with(:gr) do
+        ext = Base.get_extension(PlotsBase, :GRExt)
+        labels(; kw...) = last(ext.gr_cbar_drawn_ticks(heatmap(rand(2, 2); kw...)[1]))
+        @test labels(clims = (0, 2)) == ["0.00", "0.25", "0.50", "0.75", "1.00", "1.25", "1.50", "1.75", "2.00"]
+        @test labels(clims = (0, 2), colorbar_ticks = 0:1) == ["0", "1"]
+        @test labels(clims = (0, 10)) == string.(0:10)
+        extent(; kw...) = ext.gr_cbar_labels_extent(heatmap(rand(2, 2); clims = (0, 2), kw...)[1])
+        @test extent() > extent(colorbar_ticks = 0:0.5:2)
+    end
+end
+
 @testset "GR draws the colorbar tick labels in their own font (#4413)" begin
     with(:gr) do
         function img(; kw...)

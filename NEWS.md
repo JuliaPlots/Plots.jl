@@ -277,7 +277,7 @@
   `yguide_position = :right`, where the colorbar was drawn against the guide and the legend over the tick labels
 - `using Plots` starts with GR when `PLOTSBASE_DEFAULT_BACKEND=gr` and another default backend is stored in the
   preferences, where no backend was loaded
-- a plot keeps the size it was made with, as one made in `with(size = (300, 200))` or before `default(size = ...)`
+- A plot keeps the size it was made with, as one made in `with(size = (300, 200))` or before `default(size = ...)`
   is changed, where it took the default of the moment it was drawn
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
@@ -464,6 +464,8 @@
   line, where GR drew nothing and PythonPlot failed with a matplotlib parse error (#3883)
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
   axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
+- GR backend: the title of a colorbar keeps clear of the tick labels, which it touched as they were taken as shorter than
+  they are drawn
 - GR backend: the guides of a 3d plot raise no deprecation warning, which was an error with `--depwarn=error`
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
