@@ -510,6 +510,24 @@
   PGFPlotsX failed on these and PythonPlot on contours
 - PGFPlotsX draws a `surface` of vectors whose points form a grid in any order, or a sheared one listed line by line,
   and says so for other points, where LaTeX failed or the mesh came out tangled (#2290)
+- StatsPlots: `marginalhist` leaves out points with a `NaN`, `Inf` or `missing` value, where it threw that `x` and `y` differ
+  in length
+- StatsPlots: `groupedhist` leaves out `NaN` and `missing` values, along with their weights, where it threw, and gives each
+  value its own weight when the groups are interleaved, where it silently used those of other values
+- StatsPlots: `errorline` takes `missing` values as `NaN`, where it threw a `MethodError`
+- StatsPlots: `groupedbar` stacks columns with `missing` values, where it threw, and fills its bars on a log axis with `NaN`
+  or `missing` values, where only their tops were drawn
+- StatsPlots: `dotplot` takes a group without values, and `dotplot` and `boxplot` leave out points with a `missing` label,
+  where they threw
+- StatsPlots: `qqplot` and `qqnorm` leave out `NaN`, `Inf` and `missing` values, where they threw
+- StatsPlots: `ecdfplot` leaves out `NaN` and `missing` values, where the curve ended below 1, and draws nothing for no data,
+  where it threw a `BoundsError`
+- StatsPlots: `andrewsplot` draws the rows with a `missing` label as a group of their own, where it threw
+- `pie` leaves out slices with a `NaN`, `Inf` or `missing` value, where it threw
+- `smooth = true` draws no line when no point is finite, where it threw
+- A `markersize` vector takes `missing`, where GR and PythonPlot threw, and PythonPlot takes `NaN` and `Inf` sizes, where it
+  threw
+- PythonPlot backend: `hexbin` without finite points is empty, where it drew a black rectangle
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`

@@ -46,7 +46,8 @@ end
     end
     xsegs, ysegs = PlotsBase.Segments(), PlotsBase.Segments()
     texts = String[]
-    glabels = sort(collect(unique(x)))
+    # a `missing` label among strings arrives as `NaN`
+    glabels = sort(filter(!isequal(NaN), collect(unique(x))))
     warning = false
     outliers_x, outliers_y = zeros(0), zeros(0)
     bw = plotattributes[:bar_width]

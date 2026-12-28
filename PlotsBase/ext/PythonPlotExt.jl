@@ -800,12 +800,12 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     if series[:markershape] ≢ :none && st ∈ _py_marker_series
         # points which share a shape and a stroke style go to one `scatter`, as a call for each is slow.
         # Not in 3d, where each call has its own depth shading
-        look(i) = (
-            _cycle(series[:markershape], i), _cycle(series[:markerstrokestyle], i),
-            isfinite(_cycle(series[:markersize], i)),  # matplotlib drops these, but not their edge colors
-        )
+        look(i) = _cycle(series[:markershape], i), _cycle(series[:markerstrokestyle], i)
         groups = Vector{DataSeries.SeriesSegment}[]
         for segment in series_segments(series, :scatter)
+            if !isfinite(_cycle(series[:markersize], segment.attr_index))
+                continue  # matplotlib fails to draw it
+            end
             if length(segment.range) == 1 && !isempty(groups) && !RecipesPipeline.is3d(sp) &&
                     length(last(groups)[1].range) == 1 && look(last(groups)[1].attr_index) == look(segment.attr_index)
                 push!(last(groups), segment)
@@ -815,7 +815,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         end
         for group in groups
             i = group[1].attr_index
-            shape, strokestyle, _ = look(i)
+            shape, strokestyle = look(i)
             # matplotlib scales its "," marker like any other
             pixel = shape ≡ :pixel
             size_of(i) = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2
@@ -1051,7 +1051,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             push_h
     elseif st ≡ :hexbin
         sekw = series[:extra_kwargs]
-        extrakw[:mincnt] = get(sekw, :mincnt, nothing)
+        # without data matplotlib draws the edges of all the empty cells
+        extrakw[:mincnt] = get(sekw, :mincnt, any(isfinite, x .+ y) ? nothing : 1)
         extrakw[:edgecolors] = get(sekw, :edgecolors, edgecolor)
         ax.hexbin(
             x,

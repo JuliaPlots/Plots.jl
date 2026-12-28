@@ -1212,6 +1212,7 @@ end
 @recipe function f(::Type{Val{:pie}}, x, y, z)  # COV_EXCL_LINE
     framestyle --> :none
     aspect_ratio --> 1
+    y = map(v -> isfinite(v) ? v : zero(v), y)  # a slice without a value
     s = sum(y)
     θ = 0
     colors = plotattributes[:seriescolor]
@@ -1592,7 +1593,10 @@ end
     sx, sy = fx.(x), fy.(y)
     ok = isfinite.(sx) .& isfinite.(sy)
     seriestype := :path
-    if (smoother = plotattributes[:smooth]) isa Function
+    if !any(ok)
+        x := empty(x)
+        y := empty(y)
+    elseif (smoother = plotattributes[:smooth]) isa Function
         f = smoother(float.(x[ok]), float.(y[ok]))
         # the way through the scale and back can leave the range of the data, where `f` may not be defined
         xs = clamp.(ix.(range(extrema(sx[ok])...; length = 200)), extrema(x[ok])...)
