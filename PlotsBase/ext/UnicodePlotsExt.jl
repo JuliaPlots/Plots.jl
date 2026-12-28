@@ -407,7 +407,9 @@ function addUnicodeSeries!(
     end
 
     for (i, (xi, yi, str, fnt)) in enumerate(EachAnn(series[:series_annotations], x, y))
-        plot_3d && series[:z] isa AVec && ((xi, yi) = up_project(up, xi, yi, _getvalue(series[:z], i)))
+        if plot_3d && series[:z] isa AVec
+            xi, yi = up_project(up, xi, yi, _getvalue(series[:z], i))
+        end
         up = UnicodePlots.annotate!(
             up,
             xi,

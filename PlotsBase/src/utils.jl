@@ -220,7 +220,9 @@ function _update_series!(plt::Plot, plotattributes::AKW)
         new = KW(k => slice_arg(v, max(i, 1)) for (k, v) in attrs)
         # one label per series, as in a call with data
         lab = get(new, :label, nothing)
-        (lab isa RecipesBase.CyclingAttribute || n > 1 && lab isa AVec) && (new[:label] = _getvalue(lab, max(i, 1)))
+        if lab isa RecipesBase.CyclingAttribute || n > 1 && lab isa AVec
+            new[:label] = _getvalue(lab, max(i, 1))
+        end
         _update_series!(series, new, shape)
         _series_added(plt, series)  # for a backend which keeps what it has drawn
     end

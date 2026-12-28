@@ -108,11 +108,7 @@ function Base.getindex(c::CyclingAttribute, args...)
 end
 function Base.getindex(c::CyclingAttribute{<:CyclingContainerTypes}, args...)
     args = map(enumerate(args)) do (i, arg)
-        if arg isa Number
-            return mod1(arg, size(c.value, i))
-        else
-            return arg
-        end
+        return arg isa Number ? mod1(arg, size(c.value, i)) : arg
     end
     return Base.getindex(c.value, args...)
 end

@@ -392,7 +392,9 @@ more details.
     for (markerproperty, nodeproperty) in marker_node_collection
         # Make sure that the node properties are row vectors.
         # they also reach the series drawn after the nodes, so they have to start over
-        nodeproperty isa AbstractArray && (nodeproperty = RecipesBase.cycle(permutedims(vec(nodeproperty))))
+        if nodeproperty isa AbstractArray
+            nodeproperty = nodeproperty |> vec |> permutedims |> RecipesBase.cycle
+        end
         plotattributes[markerproperty] = nodeproperty
     end
 
