@@ -503,6 +503,9 @@
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
+- PythonPlot draws the segments of a line with a value per point, as with `line_z` or a vector `linewidth`, and shapes
+  with `fill_z` or a vector `fillcolor` as one collection each, where an artist per segment or shape made 10000 points
+  take 8 to 17 s to draw, and 10000 shapes 47 s, where they now take under 0.7 s
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
