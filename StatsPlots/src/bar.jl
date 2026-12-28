@@ -4,7 +4,7 @@
     groupedbar(y; kw...)
 
 Draw grouped bars. Each row of the matrix `y` is one position on the x axis (given by `x`, or `1:size(y, 1)` if omitted) and each column is one group (series), drawn side by side or stacked.
-With `group`, the values in `y` are split into one column per group.
+A vector `y` is a single group. With `group`, the values in `y` are split into one column per group.
 
 # Keyword arguments
 - `bar_position = :dodge`: `:dodge` draws the groups side by side, `:stack` stacks them.
@@ -41,6 +41,9 @@ end
 
 @recipe function f(g::GroupedBar; spacing = 0)
     x, y = grouped_xy(g.args...)
+    if y isa AbstractVector
+        y = reshape(y, :, 1)
+    end
 
     nr, nc = size(y)
     isstack = pop!(plotattributes, :bar_position, :dodge) ≡ :stack
@@ -77,10 +80,12 @@ end
     end
 
     fill_bottom = if isylog
+        heights = [v for v in skipmissing(y) if isfinite(v)]
+        bottom = isempty(heights) ? 0.01 : minimum(heights) / 100
         if isfinite(the_ylims[1])
-            min(minimum(y) / 100, the_ylims[1])
+            min(bottom, the_ylims[1])
         else
-            minimum(y) / 100
+            bottom
         end
     else
         0
@@ -112,7 +117,7 @@ function groupedbar_fillrange(y)
     nr, nc = size(y)
     # bar series fills from y[nr, nc] to fr[nr, nc], y .≥ fr
     fr = zeros(nr, nc)
-    y = copy(y)
+    y = coalesce.(y, 0)
     y[.!isfinite.(y)] .= 0
     for r in 1:nr
         y_neg = 0

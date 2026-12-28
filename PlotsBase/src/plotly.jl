@@ -397,7 +397,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         :zerolinecolor => rgba_string(axis[:foreground_color_axis]),
         :showline => framestyle in (:box, :axes) && axis[:showaxis],
         :automargin => false,
-        :linecolor => rgba_string(plot_color(axis[:foreground_color_axis])),
+        :linecolor => rgba_string(plot_color(axis[:foreground_color_border])),
         :ticks =>
             axis[:tick_direction] ≡ :out ? "outside" :
             axis[:tick_direction] ≡ :in ? "inside" : "",
@@ -442,7 +442,7 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
         ax[:tickcolor] =
             framestyle in (:zerolines, :grid) || !axis[:showaxis] ?
             rgba_string(invisible()) : rgb_string(axis[:foreground_color_axis])
-        ax[:linecolor] = rgba_string(axis[:foreground_color_axis])
+        ax[:linecolor] = rgba_string(axis[:foreground_color_border])
 
         # ticks
         if axis[:ticks] ≢ :native
@@ -1445,8 +1445,13 @@ function plotly_merge_points(traces)
     per_point(f) = (v = map(f, traces); allequal(v) ? first(v) : reduce(vcat, fill.(v, n)))
     merged = copy(first(traces))
     foreach(k -> haskey(merged, k) && (merged[k] = reduce(vcat, [t[k] for t in traces])), data)
-    haskey(merged, :text) &&
-        (merged[:text] = reduce(vcat, [t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m) for (t, m) in zip(traces, n)]))
+    if haskey(merged, :text)
+        texts = map(traces, n) do t, m
+            # one text stands for all points of its trace
+            t[:text] isa AbstractVector ? t[:text] : fill(t[:text], m)
+        end
+        merged[:text] = reduce(vcat, texts)
+    end
     merged[:marker] = merge(
         merged[:marker],
         KW(
@@ -1731,9 +1736,15 @@ function plotly_adjust_hover_label!(plotattributes_out::KW, hover)
     return nothing
 end
 
+# the series of each subplot in its drawing order, set by `z_order`, in the places which they take among those of the plot
+function plotly_drawing_order(plt::Plot)
+    queues = Dict(sp => Iterators.Stateful(series_list(sp)) for sp in plt.subplots)
+    return Series[popfirst!(queues[series[:subplot]]) for series in plt.series_list]
+end
+
 # get a list of dictionaries, each representing the series params
 function plotly_series(plt::Plot)
-    series_traces = mapreduce(vcat, plt.series_list; init = KW[]) do series
+    series_traces = mapreduce(vcat, plotly_drawing_order(plt); init = KW[]) do series
         traces = plotly_series(plt, series)
         (name = plotly_legend_name(series[:subplot])) == "legend" || foreach(t -> t[:legend] = name, traces)
         traces
@@ -1742,8 +1753,20 @@ function plotly_series(plt::Plot)
     return series_traces
 end
 
+# JSON.jl 1.x throws for the values json lacks, where 0.21 wrote `null`
+const _json_kw = if pkgversion(JSON) < v"1"
+    (;)
+else
+    (; allownan = true, nan = "null", inf = "null", ninf = "null")
+end
+
+plotly_json(x) = JSON.json(x; _json_kw...)
+
+# `</script>` or `<!--` in a label would end the script or hide the rest of it
+plotly_js(x) = replace(plotly_json(x), "</" => "<\\/", "<!--" => "\\u003c!--")
+
 # get json string for a list of dictionaries, each representing the series params
-plotly_series_json(plt::Plot) = JSON.json(plotly_series(plt))
+plotly_series_json(plt::Plot) = plotly_js(plotly_series(plt))
 
 # ----------------------------------------------------------------
 
@@ -1805,12 +1828,12 @@ function js_body(plt::Plot, unique_tag; responsive = false)
         delete!(layout, :width)
         config = ", {responsive: true}"
     end
-    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(JSON.json(layout))$config);"
+    return "Plotly.newPlot('$unique_tag', $(plotly_series_json(plt)), $(plotly_js(layout))$config);"
 end
 
 # one `write`, since `JSON.print` to a file is slow with its many small ones
 plotly_show_js(io::IO, plot::Plot) =
-    write(io, JSON.json(Dict(:data => plotly_series(plot), :layout => plotly_layout(plot))))
+    write(io, plotly_json(Dict(:data => plotly_series(plot), :layout => plotly_layout(plot))))
 
 # ----------------------------------------------------------------
 

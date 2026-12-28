@@ -16,7 +16,7 @@
 #### An implementation of the recipe pipeline from Plots
 This package was factored out of Plots.jl to allow any other plotting package to use the recipe pipeline. In short, the extremely lightweight RecipesBase.jl package can be depended on by any package to define "recipes": plot specifications of user-defined types, as well as custom plot types. RecipesPipeline.jl contains the machinery to translate these recipes to full specifications for a plot.
 
-The package is intended to be used by consumer plotting packages, and is currently used by [Plots.jl](https://github.com/JuliaPlots/Plots.jl) (v.1.1.0 and above) and [MakieRecipes.jl](https://github.com/JuliaPlots/Makie.jl/tree/master/MakieRecipes), a package that bridges RecipesBase recipes to [Makie.jl](https://github.com/JuliaPlots/Makie.jl).
+The package is intended to be used by consumer plotting packages, and is currently used by [Plots.jl](https://github.com/JuliaPlots/Plots.jl) (v1.1.0 and above).
 
 Current functionality:
 ```julia
@@ -34,8 +34,6 @@ RecipesBase.@recipe function plot(::T, n = 1; customcolor = :green)
     rand(10,n)                   # return the arguments (input data) for the next recipe
 end
 
-using Makie, MakieRecipes
-recipeplot(T(), 3; markersize = 3)
-
+using Plots
+plot(T(), 3; markersize = 3)
 ```
-<img width="639" alt="Screenshot 2020-04-05 at 16 36 46" src="https://user-images.githubusercontent.com/8429802/78501571-3ea63d00-775c-11ea-9f6e-0c3651553bca.png">

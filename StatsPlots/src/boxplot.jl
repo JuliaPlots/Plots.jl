@@ -3,6 +3,27 @@
 
 notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
 
+# `0.0` and `-0.0` are one group, as they are equal
+_group_key(v) = v
+_group_key(v::AbstractFloat) = iszero(v) ? zero(v) : v
+
+# the indices of each group of `x`, found in one pass over the data
+function points_by_group(x, n)
+    groups = Dict{x isa AbstractArray ? eltype(x) : typeof(x), Vector{Int}}()
+    for i in 1:n
+        push!(get!(() -> Int[], groups, _group_key(_cycle(x, i))), i)
+    end
+    return groups
+end
+
+function group_points(groups, label)
+    # a `NaN` equals nothing, not even itself
+    if label == label
+        return get(groups, _group_key(label), Int[])
+    end
+    return Int[]
+end
+
 @recipe function f(
         ::Type{Val{:boxplot}},
         x,
@@ -25,7 +46,8 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
     end
     xsegs, ysegs = PlotsBase.Segments(), PlotsBase.Segments()
     texts = String[]
-    glabels = sort(collect(unique(x)))
+    # a `missing` label among strings arrives as `NaN`
+    glabels = sort(filter(!isequal(NaN), collect(unique(x))))
     warning = false
     outliers_x, outliers_y = zeros(0), zeros(0)
     bw = plotattributes[:bar_width]
@@ -37,9 +59,10 @@ notch_width(q2, q4, N) = 1.58 * (q4 - q2) / sqrt(N)
             throw(ArgumentError("whisker_range as a tuple takes two quantiles between 0 and 1, as (0.05, 0.95)"))
     end
     wts = plotattributes[:weights]
+    groups = points_by_group(x, length(y))
     for (i, glabel) in enumerate(sort(glabels; by = sort_labels_by))
         # filter y
-        inds = filter(i -> _cycle(x, i) == glabel && isfinite(y[i]), 1:length(y))
+        inds = filter(i -> isfinite(y[i]), group_points(groups, glabel))
         values = y[inds]
         isempty(values) && continue
         sample_quantile(p) = wts ≡ nothing ? quantile(values, p) : quantile(values, weights(wts[inds]), p)
