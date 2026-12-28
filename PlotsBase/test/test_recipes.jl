@@ -391,6 +391,15 @@ end
     @test length(slices([NaN, NaN, NaN])) == 3
 end
 
+@testset "smooth of no finite points" begin
+    with(:gr) do
+        for smooth in (true, (x, y) -> identity)
+            pl = scatter([NaN, NaN], [1, 2]; smooth)
+            @test isempty(pl[1][2][:x]) && isempty(pl[1][2][:y])
+        end
+    end
+end
+
 @testset "series annotations of sticks and steps stay at the given points" begin
     with(:gr) do
         x, y, a = 1:3, [2, 3, 1], ["a", "b", "c"]
