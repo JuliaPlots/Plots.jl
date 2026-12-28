@@ -478,6 +478,13 @@ Sys.isunix() && with(:plotly) do
         pl = plot([1, 1.0e-4]; yscale = :log10, yticks = [1.0e-4, 1])
         PlotsBase.prepare_output(pl)
         @test PlotsBase.plotly_layout(pl)[:yaxis][:ticktext] == ["10<sup>−4</sup>", "10<sup>0</sup>"]
+        # the markup takes no room beside the axis
+        function left_edge(ticks)
+            pl = plot(1:2; yticks = ([1, 2], ticks))
+            PlotsBase.prepare_output(pl)
+            return PlotsBase.plotly_layout(pl)[:xaxis][:domain][1]
+        end
+        @test left_edge(["10<sup>1</sup>", "10<sup>2</sup>"]) == left_edge(["101", "102"])
     end
 
     @testset "3D subplots keep their axes" begin
@@ -781,6 +788,19 @@ Sys.isunix() && with(:plotly) do
         html = sprint(show, MIME("text/html"), plot(1:3))
         # the data and the layout are not indented, so the call is a single line
         @test occursin(r"Plotly\.newPlot\(.*\);\n", html)
+        # a label cannot end the script
+        pl = plot(1:3; title = "a</script>b", label = "<!--")
+        html = sprint(show, MIME("text/html"), pl)
+        @test !occursin("a</script>", html) && !occursin("<!--", html)
+        call = match(r"newPlot\('[^']*', (.*)\);\n", html)[1]
+        data, layout = JSON.parse("[$call]")
+        @test only(data)["name"] == "<!--" && occursin("a</script>b", JSON.json(layout))
+        # json has no `NaN`
+        z = [1.0 NaN; Inf 4]
+        for mime in ("application/vnd.plotly.v1+json", "text/html")
+            @test occursin("null", sprint(show, MIME(mime), heatmap(z)))
+            @test !occursin(r"NaN|Inf", sprint(show, MIME("application/vnd.plotly.v1+json"), heatmap(z)))
+        end
     end
 
     @testset "Loading of the libraries" begin

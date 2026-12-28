@@ -5,9 +5,13 @@ Reexport.@reexport using PlotsBase
 
 # not exported, but reachable as `Plots.mm`, `Plots.Plot` or `Plots.Colors`
 import PlotsBase: Plot, Subplot, Series, Axis, Colors, KW, Font, PlotText, coords, backend_object, test_examples
-import PlotsBase: AbstractBackend, AbstractLayout
+import PlotsBase: AbstractBackend, AbstractLayout, Surface, Segments
+import PlotsBase.Shapes: partialcircle, from_polar, center, rotate, rotate!, scale, scale!, translate, translate!
 import PlotsBase: png, svg, svgz, pdf, ps, eps, tex, json, html, txt, apng, mov, webm
 import PlotsBase: gif, mp4, frame, Animation, @gif, @apng
+
+# importing the deprecated binding would warn on loading
+const AnimatedGif = PlotsBase.AnimationFile
 
 module PlotMeasures
     import PlotsBase: mm, cm, inch, pt, px, pct, w, h, BBox, BoundingBox

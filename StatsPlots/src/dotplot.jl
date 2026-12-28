@@ -11,7 +11,8 @@
         end
     end
 
-    grouplabels = sort(collect(unique(x)))
+    # a `missing` label among strings arrives as `NaN`
+    grouplabels = sort(filter(!isequal(NaN), collect(unique(x))))
     barwidth = plotattributes[:bar_width]
     barwidth == nothing && (barwidth = 0.8)
 
@@ -21,10 +22,11 @@
 
     points_x, points_y = zeros(0), zeros(0)
 
+    groups = points_by_group(x, length(y))
     for (i, grouplabel) in enumerate(grouplabels)
         # filter y
-        groupy = y[filter(i -> _cycle(x, i) == grouplabel, 1:length(y))]
-        groupy = filter(!isnan, collect(skipmissing(groupy)))
+        groupy = y[group_points(groups, grouplabel)]
+        groupy = filter(isfinite, collect(skipmissing(groupy)))
 
         center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1] + xshift
         halfwidth = 0.5_cycle(barwidth, i)
@@ -70,14 +72,17 @@ dotplot(repeat(["a", "b", "c"], outer = 50), randn(150), side = :right)
 PlotsBase.@shorthands dotplot
 
 function violinoffsets(maxwidth, y)
+    if isempty(y)
+        return zeros(0)
+    end
     normalizewidths(maxwidth, widths) =
         maxwidth * widths / PlotsBase.ignorenan_maximum(widths)
 
     function getlocalwidths(widths, centers, y)
-        upperbounds =
-            [violincenters[violincenters .> yval] for yval in y] .|> findmin .|> first
-        lowercenters = findmax.([violincenters[violincenters .≤ yval] for yval in y])
-        lowerbounds, lowerindexes = first.(lowercenters), last.(lowercenters)
+        # the centers are sorted, so those around each value are found by bisection
+        lowerindexes = [searchsortedlast(centers, yval; lt = <) for yval in y]
+        lowerbounds = centers[lowerindexes]
+        upperbounds = centers[lowerindexes .+ 1]
         δs = (y .- lowerbounds) ./ (upperbounds .- lowerbounds)
 
         itp = interpolate(widths, BSpline(Quadratic(Reflect(OnCell()))))

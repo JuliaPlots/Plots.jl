@@ -42,6 +42,7 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :foreground_color_axis,
         :foreground_color_text,
         :foreground_color_border,
+        :foreground_color_title,
         :label,
         :seriescolor,
         :seriesalpha,
@@ -173,7 +174,6 @@ const _gr_attrs = PlotsBase.merge_with_base_supported(
         :plot_ylabel_font_rotation,
         :plot_ylabel_font_size,
         :plot_ylabelhspan,
-        :polar,
         :theta_offset,
         :aspect_ratio,
         :normalize,
@@ -1174,10 +1174,32 @@ function gr_colorbar_info(sp::Subplot)
     return maximum(first.(gr_text_size.(clims))), clims
 end
 
+# whether `GR.axes` picks and labels the ticks of the colorbar
+gr_cbar_native_ticks(sp) = sp[:colorbar_ticks] ≡ :native ||
+    (sp[:colorbar_ticks] isa Union{Symbol, Bool} && sp[:colorbar_formatter] ≡ :auto)
+
+gr_cbar_native_step(clims) = 0.5GR.tick(clims...)
+
+# the ticks which are drawn, to measure their labels
+function gr_cbar_drawn_ticks(sp)
+    ticks = gr_colorbar_ticks(sp)
+    lo, hi = clims = gr_clims(sp)
+    if !gr_cbar_native_ticks(sp) || sp[:colorbar_scale] ∈ _log_scales || !all(isfinite, clims)
+        return ticks
+    end
+    step = gr_cbar_native_step(clims)
+    digits = findfirst(d -> round(step; digits = d) ≈ step, 0:4)
+    if digits ≡ nothing || max(abs(lo), abs(hi)) ≥ 1.0e5  # GR writes these as powers of ten
+        return ticks
+    end
+    vals = step .* (ceil(Int, lo / step):floor(Int, hi / step))
+    return vals, [Base.Ryu.writefixed(float(v), digits - 1) for v in vals]
+end
+
 # from the far side of a colorbar to the far end of its tick labels
 function gr_cbar_labels_extent(sp)
     _has_ticks(sp[:colorbar_ticks]) || return 0.0
-    ticks = gr_colorbar_ticks(sp)  # may throw, which would leave a saved state behind
+    ticks = gr_cbar_drawn_ticks(sp)  # may throw, which would leave a saved state behind
     GR.savestate()
     gr_set_font(colorbartickfont(sp), sp)
     l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(ticks, 0))
@@ -1323,11 +1345,10 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         (zscale = sp[:colorbar_scale]) ∈ _log_scales &&
             GR.setscale((horizontal ? gr_x_log_scales : gr_y_log_scales)[zscale])
 
-        if sp[:colorbar_ticks] ≡ :native ||
-                (sp[:colorbar_ticks] isa Union{Symbol, Bool} && sp[:colorbar_formatter] ≡ :auto)
+        if gr_cbar_native_ticks(sp)
             # Preserve GR's native auto-tick appearance for the default path: `GR.axes` labels
             # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
-            z_tick = 0.5GR.tick(z_min, z_max)
+            z_tick = gr_cbar_native_step(clims)
             GR.savestate()
             gr_set_font(colorbartickfont(sp), sp)
             # signature: gr.axes(x_tick, y_tick, x_org, y_org, major_x, major_y, tick_size)
@@ -2797,7 +2818,7 @@ function gr_label_axis_3d(sp, letter)
         gr_set_font(
             guidefont(ax),
             sp,
-            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
+            halign = (:left, :hcenter, :right)[Int(sign(rotation)) + 2],
             valign = side_flipped ? :bottom : :top,
             rotation = rotation + angle,
         )
@@ -2995,6 +3016,10 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
     # draw the line(s)
     st = series[:seriestype]
     segments = series_segments(series, st; check = true)
+    # a scatter has no line and no fill, so only the warnings of the check above are needed
+    if st in (:scatter, :scatter3d)
+        return
+    end
     cbar_scale, filled = gr_colorbar_scale(series), fillrange ≢ nothing
     for segment in DataSeries.join_segments(series, segments, clims, cbar_scale; filled)
         i, rng = segment.attr_index, segment.range
@@ -3081,13 +3106,18 @@ end
 # GR draws a polygon reaching far out of the plot area wrongly, so it is cut down to the limits widened by their
 # span, where the edges added are out of sight. On a log axis it is cut in log space, where a value the axis can't
 # show lies below the limits, as GR drops such a point and the polygon loses its corner
-function gr_clip_polygon(x, y, sp)
+function gr_clip_limits(sp)
     # a polar shape is already turned into cartesian coordinates on the unit disk
     scales = ispolar(sp) ? (:identity, :identity) : (sp[:xaxis][:scale], sp[:yaxis][:scale])
-    (xlo, xhi), (ylo, yhi) = map((:x, :y), scales) do l, s
+    lims = map((:x, :y), scales) do l, s
         a = ispolar(sp) ? (-1.0, 1.0) : RecipesPipeline.scale_func(s).(axis_limits(sp, l))
         a .+ (-1, 1) .* (a[2] - a[1])
     end
+    return scales, lims
+end
+
+# the limits are passed in, as `axis_limits` is slow to call for every shape
+function gr_clip_polygon(x, y, sp, (scales, ((xlo, xhi), (ylo, yhi))) = gr_clip_limits(sp))
     scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
     xs, ys = scaled.(x, scales[1], xlo), scaled.(y, scales[2], ylo)
     all(xi -> xlo ≤ xi ≤ xhi, xs) && all(yi -> ylo ≤ yi ≤ yhi, ys) && return x, y
@@ -3117,6 +3147,7 @@ function gr_draw_shapes(series, clims)
         scale = series[:subplot][:yaxis][:scale]
         x, y = gr_convert_to_polar(gr_polar_theta(series[:subplot], x), y, lims, first(lims); scale)
     end
+    limits = gr_clip_limits(series[:subplot])
     for segment in series_segments(series, :shape)
         i, rng = segment.attr_index, segment.range
         if length(rng) > 1
@@ -3124,7 +3155,7 @@ function gr_draw_shapes(series, clims)
             rng = vcat(rng, rng[1])
 
             # get the segments
-            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot])
+            xseg, yseg = gr_clip_polygon(x[rng], y[rng], series[:subplot], limits)
             length(xseg) > 2 || continue
 
             # draw the interior

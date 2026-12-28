@@ -319,7 +319,9 @@ function RecipesPipeline.process_sliced_series_attributes!(::Plot, kw_list)
         end
 
         mz, y = get(kw, :marker_z, nothing), get(kw, :y, nothing)
-        if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y)
+        # a recipe may turn off the markers of one of its series, which still gets the `marker_z` of the call
+        no_markers = get(kw, :markershape, nothing) ≡ :none
+        if mz isa AbstractVector && y isa AbstractVector && length(mz) != length(y) && !no_markers
             throw(ArgumentError("`marker_z` has $(length(mz)) values for $(length(y)) points"))
         end
 
@@ -796,13 +798,28 @@ function _add_permuted_fill(plt::Plot, sp::Subplot, plotattributes::AKW)
     return nothing
 end
 
+# whether a series has anything its subplot or axes take, as set by a series recipe
+function _has_subplot_attrs(plotattributes::DefaultsDict)
+    for dict in (plotattributes.explicit, plotattributes.defaults), k in keys(dict)
+        k ≡ :extra_kwargs && continue
+        if haskey(Commons._subplot_defaults, k) || k in Commons._all_axis_attrs ||
+                k in Commons._lettered_all_axis_attrs || k in (:x_formatted, :y_formatted, :z_formatted)
+            return true
+        end
+    end
+    return false
+end
+
 # getting ready to add the series... last update to subplot from anything
 # that might have been added during series recipes
 function _prepare_subplot(plt::Plot{T}, plotattributes::AKW) where {T}
     st::Symbol = plotattributes[:seriestype]
     sp::Subplot{T} = plotattributes[:subplot]
     sp_idx = Plots.get_subplot_index(plt, sp)
-    Plots._update_subplot_attrs(plt, sp, plotattributes, sp_idx, true)
+    # `_subplot_setup` has done the rest, so this is only needed for what the series brings, and takes most of its time
+    if _has_subplot_attrs(plotattributes)
+        Plots._update_subplot_attrs(plt, sp, plotattributes, sp_idx, true)
+    end
 
     st = _override_seriestype_check(plotattributes, st)
 

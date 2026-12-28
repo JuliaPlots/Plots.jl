@@ -17,6 +17,7 @@ Pages = ["api.md"]
 ### Plot specification
 ```@docs
 plot
+plot!
 bbox
 grid
 @layout
@@ -27,13 +28,13 @@ with
 ```
 
 ```@autodocs
-Modules = [Plots]
-Pages   = ["components.jl"]
-Order   = [:function]
+Modules = [PlotsBase, PlotsBase.Shapes, PlotsBase.Fonts, PlotsBase.Annotations, PlotsBase.Arrows, PlotsBase.Strokes]
+Pages   = ["Shapes.jl", "Fonts.jl", "Annotations.jl", "Arrows.jl", "Strokes.jl"]
+Order   = [:type, :function]
 ```
 
 ```@autodocs
-Modules = [Plots]
+Modules = [PlotsBase]
 Pages   = ["shorthands.jl"]
 ```
 
@@ -66,6 +67,6 @@ display
 ```
 
 ```@autodocs
-Modules = [Plots]
+Modules = [PlotsBase]
 Pages   = ["output.jl"]
 ```

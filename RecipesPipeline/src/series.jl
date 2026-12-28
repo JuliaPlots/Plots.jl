@@ -126,6 +126,7 @@ end
 # --------------------------------------------------------------------
 
 # ensure we dispatch to the slicer
+"Returned by a recipe in place of the data, to have `x`, `y` and `z` sliced into series."
 struct SliceIt end
 
 # the axis keeps the formatter of the type, its default, and the inverse to call a
@@ -134,6 +135,16 @@ function _unformat!(plotattributes, letter, f::Formatted)
     plotattributes[Symbol(letter, :_formatted)] = Formatted(nothing, f.formatter, f.inverse)
     return f.data
 end
+
+# a vector which converts value by value
+_is_data_column(::Nothing) = true
+_is_data_column(v::Union{AVec{<:MaybeNumber}, AVec{<:AbstractString}}) = !Base.has_offset_axes(v)
+_is_data_column(v) = false
+
+# the rows `idx` of `_prepare_series_data(v)`
+_prepare_rows(::Nothing, idx) = nothing
+_prepare_rows(v::AbstractRange, idx) = v[idx]
+_prepare_rows(v, idx) = _prepare_series_data(v[idx])
 
 # The `SliceIt` recipe finishes user and type recipe processing.
 # It splits processed data into individual series data, stores in copied `plotattributes`
@@ -149,9 +160,15 @@ end
         (y = _unformat!(plotattributes, treats_y_as_x(plotattributes) ? :x : :y, y))
     typeof(z) <: Formatted && (z = _unformat!(plotattributes, :z, z))
 
-    xs = _series_data_vector(x, plotattributes)
-    ys = _series_data_vector(y, plotattributes)
-    zs = _series_data_vector(z, plotattributes)
+    idx = get(plotattributes, :idxfilter, nothing)
+    xs, ys, zs = if idx ≢ nothing && y ≢ nothing && all(_is_data_column, (x, y, z))
+        # take the rows of the group first, else every group converts all the rows
+        columns = (x ≡ nothing ? axes(y, 1) : x, y, z)
+        _filter_input_data!(plotattributes)
+        map(v -> [_prepare_rows(v, idx)], columns)
+    else
+        map(v -> _series_data_vector(v, plotattributes), (x, y, z))
+    end
 
     mx = length(xs)
     my = length(ys)

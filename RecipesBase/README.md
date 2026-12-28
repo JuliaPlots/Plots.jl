@@ -39,7 +39,7 @@ methods of visualizing that structure and data.  This package solves the difficu
 build generic visualizations of user-defined data types, without adding bulky dependencies on complex
 graphics packages.
 
-This package is as lightweight as possible.  It exports two macros, and defines only a few internal methods.
+This package is as lightweight as possible.  It exports a few macros, and defines only a few internal methods.
 It has **zero dependencies**.
 
 However, although it is lightweight, it enables a lot.  The entirety of the Plots framework becomes available
@@ -57,8 +57,8 @@ I challenge you to create the pictures that are worth a thousand words.
 
 For more information about Plots, see [the docs](http://juliaplots.github.io/), and be sure to reference
 the [supported keywords](https://docs.juliaplots.org/stable/generated/supported/#Keyword-Arguments).
-For additional examples of recipes in the wild, see [PlotRecipes](https://github.com/JuliaPlots/PlotRecipes.jl).
-Ask questions on [gitter](https://gitter.im/tbreloff/Plots.jl) or in the issues.
+For additional examples of recipes in the wild, see [StatsPlots](https://github.com/JuliaPlots/Plots.jl/tree/v2/StatsPlots) and [GraphRecipes](https://github.com/JuliaPlots/Plots.jl/tree/v2/GraphRecipes).
+Ask questions on [zulip](https://julialang.zulipchat.com/#narrow/stream/236493-plots) or in the issues.
 
 ## Hello world
 

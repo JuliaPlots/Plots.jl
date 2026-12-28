@@ -53,6 +53,11 @@ struct Brush
     alpha
 end
 
+"""
+    brush(args...; alpha = nothing)
+
+Define a fill from a size, a color and an alpha, given in any order.
+"""
 function brush(args...; alpha = nothing)
     size = 1
     color = :black

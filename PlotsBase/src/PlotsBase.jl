@@ -137,6 +137,18 @@ const _compat = _project["compat"]
 include("Commons/Commons.jl")
 using .Commons
 Commons.@generic_functions attr attr! annotate!
+
+@doc """
+    attr!(obj; kw...)
+
+Change attributes of a series, a subplot, a text or a font in place.
+""" attr!
+
+@doc """
+    plot!([plt,] args...; kw...)
+
+The mutating version of [`plot`](@ref): add to `plt`, or to the current plot.
+""" plot!
 include("DF.jl")
 using .DF
 include("Fonts.jl")

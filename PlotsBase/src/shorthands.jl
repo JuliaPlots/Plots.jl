@@ -50,6 +50,8 @@ julia> bar((A=5, B=8, C=3, D=5, E=8, F=10, G=3))
 Make a horizontal bar plot of `y` vs `x`, as `bar` with `permute = (:x, :y)`.
 """
 barh(args...; kw...) = bar(args...; permute = (:x, :y), kw...)
+
+"The mutating version of [`barh`](@ref)."
 barh!(args...; kw...) = bar!(args...; permute = (:x, :y), kw...)
 export barh, barh!
 
@@ -306,6 +308,12 @@ julia> contour(x, y, (x, y) -> x^2 + y^2)
 "An alias for `contour` with fill = true."
 @shorthands contourf
 
+"""
+    contour3d(x,y,z)
+    contour3d!(x,y,z)
+
+Draw the contour lines of the surface `z` at their height in a 3D plot.
+"""
 @shorthands contour3d
 
 """
@@ -446,6 +454,8 @@ pie(x, y, title="The Julia Community")
 
 "Plot with seriestype :path3d"
 plot3d(args...; kw...) = plot(args...; kw..., seriestype = :path3d)
+
+"The mutating version of [`plot3d`](@ref)."
 plot3d!(args...; kw...) = plot!(args...; kw..., seriestype = :path3d)
 
 "Add title to an existing plot"
@@ -475,7 +485,7 @@ for letter in ("x", "y", "z")
 
         # Examples
         ```julia-repl
-        julia> plot(1:10)
+        julia> $($letter == "z" ? "plot3d(1:10, 1:10, 1:10)" : "plot(1:10)")
         julia> $($letter)lims!(0, 20)
         ```
         """
@@ -501,7 +511,7 @@ for letter in ("x", "y", "z")
 
         # Examples
         ```julia-repl
-        julia> plot(1:10)
+        julia> $($letter == "z" ? "plot3d(1:10, 1:10, 1:10)" : "plot(1:10)")
         julia> $($letter)ticks!(0:2:10)
         julia> $($letter)ticks!([1, 5, 10], ["one", "five", "ten"])
         ```
@@ -582,4 +592,5 @@ julia> areaplot(1:3, [1 2 3; 7 8 9; 4 5 6], seriescolor = [:red :green :blue], f
 Magnify a region of a plot given by `x` and `y`.
 `sp_index` is the index of the subplot and `x1`, `x2`, `y1` and `y2` should be between `0` and `1`.
 """ lens!
+@doc "The mutating version of [`areaplot`](@ref)." areaplot!
 @specialize
