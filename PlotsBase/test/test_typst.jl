@@ -58,9 +58,12 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test occursin("(2.0, 0.001)", code(plot(Shape([1, 2, 2], [1, 0, 2]); yscale = :log10, ylims = (1, 10))))
     end
 
-    @testset "dashes" begin
+    @testset "dashes and scaled text" begin
         @test occursin("dash: (\"dot\", 2.0pt,)", code(plot(1:3; linestyle = :dot)))
         @test occursin("dash: (9.0pt, 9.0pt,)", code(plot(1:3; linestyle = :dash, linewidth = 3)))
+        @test occursin("size: 28.0pt", code(plot(1:3; title = "a", titlefontsize = 14, thickness_scaling = 2)))
+        padding(t) = (pl = plot(1:3; xlabel = "x", thickness_scaling = t); PlotsBase.prepare_output(pl); pl[1].minpad[4].value)
+        @test padding(2) ≈ 2padding(1)
     end
 
     @testset "heatmap" begin

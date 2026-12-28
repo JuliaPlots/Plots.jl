@@ -554,7 +554,7 @@ function add_contour_label!(io, sp, lines, str)
     x, y = argmax(line -> length(first(line)), lines)
     mid = cld(length(x), 2)
     font = tickfont(sp[:xaxis])
-    text = ty_text(str, font, get_category_scaling(sp, :fonts))
+    text = ty_text(str, font, get_scaling(sp, :fonts))
     bg = ty_color(plot_color(sp[:background_color_inside]))
     return draw_text(io, x[mid], y[mid], "center + horizon", "box(fill: $bg, inset: 1pt, $text)")
 end
@@ -670,7 +670,7 @@ end
 function add_annotation!(io, sp, x, y, str, font)
     (off_log_axis(sp, :x, x) || off_log_axis(sp, :y, y)) && return
     align = "$(ty_halign(font.halign)) + $(ty_valign(font.valign))"
-    return draw_text(io, x, y, align, ty_rotate(ty_text(str, font, get_category_scaling(sp, :fonts)), font.rotation))
+    return draw_text(io, x, y, align, ty_rotate(ty_text(str, font, get_scaling(sp, :fonts)), font.rotation))
 end
 
 add_series_annotations!(io, sp, series, x, y) =
@@ -686,7 +686,7 @@ const _bare_frames = :none, :grid, :zerolines
 # what `draw_axis` needs to know of an axis
 function axis_info(sp, letter)
     axis = sp[get_attr_symbol(letter, :axis)]
-    frame, fonts = sp[:framestyle], get_category_scaling(sp, :fonts)
+    frame, fonts = sp[:framestyle], get_scaling(sp, :fonts)
     lims = axis_limits(sp, letter)
     sides = letter ≡ :x ? ("bottom", "top") : ("left", "right")
     ticks = PlotsBase.get_ticks(sp, axis)
@@ -767,7 +767,7 @@ const _key_width = 20  # pt, of the line next to a label
 function legend_key(sp, series)
     clims = color_limits(sp, series)
     st = series[:seriestype]
-    size = sp[:legend_font_size] * get_category_scaling(sp, :fonts)
+    size = sp[:legend_font_size] * get_scaling(sp, :fonts)
     parts = String[]
     if st ≡ :shape || series[:fillrange] ≢ nothing
         stroke = st ≡ :shape ? line_stroke(sp, series, 1, clims) : "none"
@@ -799,9 +799,9 @@ end
 function legend_size(sp)
     labels = [string(s[:label]) for s in PlotsBase.legend_series_list(sp)]
     ncols = PlotsBase.legend_ncols(sp, length(labels))
-    size = sp[:legend_font_size] * get_category_scaling(sp, :fonts)
+    size = sp[:legend_font_size] * get_scaling(sp, :fonts)
     title = sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title])
-    title_size = isempty(title) ? 0 : sp[:legend_title_font_size] * get_category_scaling(sp, :fonts)
+    title_size = isempty(title) ? 0 : sp[:legend_title_font_size] * get_scaling(sp, :fonts)
     w = max(ncols * (_key_width + 10 + 0.55size * maximum(length, labels)), 0.6title_size * length(title)) + 10
     h = cld(length(labels), ncols) * 1.5size + 1.5title_size + 6
     return w * 25.4 / 72, h * 25.4 / 72
@@ -809,7 +809,7 @@ end
 
 function add_legend!(io, sp, (x, y, w, h))
     shows_legend(sp) || return
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     series = PlotsBase.legend_series_list(sp)
     ncols = PlotsBase.legend_ncols(sp, length(series))
     cells = String[]
@@ -871,7 +871,7 @@ function axes_padding(sp, side)
         (side ≡ (axis[:mirror] ? (letter ≡ :y ? :right : :top) : (letter ≡ :y ? :left : :bottom))) || return 0.0
         # Lilaq puts the guide of a horizontal axis further out than `guide_padding` reckons
         spare = letter ≡ :x && !isempty(PlotsBase.get_guide(axis)) ? 2.0 : 0.0
-        (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
+        max(get_thickness_scaling(s), 1) * (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
     end
 end
 
@@ -889,7 +889,7 @@ colorbar_title(sp) = (title = sp[:colorbar_title]) isa PlotsBase.PlotText ? (tit
 
 # estimated, since Typst measures the text: the width and height of a label in mm
 function label_size(sp, str, font, angle)
-    size = font.pointsize * get_category_scaling(sp, :fonts) * 25.4 / 72
+    size = font.pointsize * get_scaling(sp, :fonts) * 25.4 / 72
     w = 0.55size * length(replace(str, r"[\^{}$]" => ""))
     s, c = abs.(sincosd(angle))
     return w * c + 1.2size * s, w * s + 1.2size * c
@@ -903,7 +903,7 @@ function colorbar_text_sizes(sp)
     across = horizontal ? last : first
     labels = maximum(t -> across(label_size(sp, last(t), font, font.rotation)), ticks; init = 0.0)
     str, tfont = colorbar_title(sp)
-    title = isempty(str) ? 0.0 : 1.2tfont.pointsize * get_category_scaling(sp, :fonts) * 25.4 / 72
+    title = isempty(str) ? 0.0 : 1.2tfont.pointsize * get_scaling(sp, :fonts) * 25.4 / 72
     return labels, title
 end
 
@@ -1034,7 +1034,7 @@ function add_colorbar!(io, sp, (x, y, w, h))
     tick_width = (lw = sp[:colorbar_tick_line_width]) ≡ :auto ? 1 : lw
     tick_stroke = ty_stroke(plot_color(sp[:colorbar_tick_color]), tick_width * get_scaling(sp, :lines))
     font = PlotsBase.colorbartickfont(sp)
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     labels, title = colorbar_text_sizes(sp)
     text_at = far + out * (_cbar_tick + _cbar_space)
     for (t, label) in colorbar_ticks(sp)
@@ -1074,7 +1074,7 @@ end
 
 function add_title!(io, sp, (x, _, w, _))
     isempty(sp[:title]) && return
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     bb = PlotsBase.bbox(sp)
     halign = get((left = "left", right = "right"), sp[:titlelocation], "center")
     top = PlotsBase.top(bb).value + sp[:top_margin].value
@@ -1085,7 +1085,7 @@ end
 function add_plot_text!(io, sp)
     bb = PlotsBase.bbox(sp)
     area = map(f -> f(bb).value, (PlotsBase.left, PlotsBase.top, PlotsBase.width, PlotsBase.height))
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     isempty(sp[:title]) || ty_place(io, area..., "center + horizon", ty_rotate(ty_text(sp[:title], PlotsBase.titlefont(sp), scale), sp[:title_font_rotation]))
     for (letter, angle) in ((:x, 0), (:y, 90))
         axis = sp[get_attr_symbol(letter, :axis)]
@@ -1119,6 +1119,8 @@ end
 
 function PlotsBase._update_min_padding!(sp::Subplot{TypstBackend})
     invoke(PlotsBase._update_min_padding!, Tuple{Subplot}, sp)
+    # which does not know that `thickness_scaling` enlarges the texts
+    sp.minpad = map(p -> max(get_thickness_scaling(sp), 1) * p, sp.minpad)
     add_colorbar_padding!(sp)
     pos = sp[:legend_position]
     (shows_legend(sp) && !(is_2tuple(pos) && pos[2] isa Real) && legend_angle(sp)[2] ≡ :outer) || return sp.minpad
