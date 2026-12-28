@@ -971,6 +971,15 @@ end
         end
     end
 
+    # the points of the groups are found in one pass, many groups took seconds
+    with(:gr) do
+        g, y = repeat(1:500, 100), repeat(1.0:100, inner = 500)
+        for f in (boxplot, violin, dotplot)
+            f(g, y)
+            @test (@allocated f(g, y)) < 200_000_000
+        end
+    end
+
     # weighted quartiles and median (#5514)
     with(:gr) do
         y, w = 1.0:10, [ones(9); 10]

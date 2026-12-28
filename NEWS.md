@@ -593,6 +593,9 @@
   cells took the default gradient
 - GR backend: a polar plot with a log radius places it by its log, where it drew the radius linearly under log labels
 - GraphRecipes: `graphplot` draws the loops of self edges with `curves = false`, where only an arrowhead showed
+- StatsPlots: `boxplot`, `violin` and `dotplot` of many groups are built much faster, as their data is gone through once
+  instead of once per group, and a `dotplot` of many points allocates a tenth of the memory, where with 1000 groups of
+  10^5 points each took 11 s and 6 GB, and now take up to 0.2 s and 80 MB
 - StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
   per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient.
   With a `group` and no `label` the axes keep the names of the columns, where they took the name of a group and

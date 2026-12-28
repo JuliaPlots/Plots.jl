@@ -60,8 +60,9 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
     bw = plotattributes[:bar_width]
     bw == nothing && (bw = 0.8)
     msc = plotattributes[:markerstrokecolor]
+    groups = points_by_group(x, length(y))
     for (i, glabel) in enumerate(glabels)
-        inds = filter(i -> _cycle(x, i) == glabel && isfinite(y[i]), 1:length(y))
+        inds = filter(i -> isfinite(y[i]), group_points(groups, glabel))
         isempty(inds) && continue
         fy = y[inds]
         wts = plotattributes[:weights]
