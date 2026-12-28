@@ -503,6 +503,8 @@
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
+- Plotly and PythonPlot backends draw the series in the order set by `z_order`, as `z_order = :back`, where they kept
+  the order in which the series were added
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - PythonPlot and PGFPlotsX backends: a `scatter` with `marker_z` and `colorbar_entry = false` is colored by its own range,
   where it threw an `InexactError`

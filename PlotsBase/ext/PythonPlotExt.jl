@@ -716,7 +716,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     linestyles = linestyle = _py_linestyle(st, get_linestyle(series))
     edgecolor = edgecolors = _py_color(get_linecolor(series, 1, cbar_scale))
     facecolor = facecolors = _py_color(series[:fillcolor])
-    zorder = series[:series_plotindex]
+    zorder = findfirst(s -> s ≡ series, series_list(sp))  # as ordered by `z_order`
     alpha = get_fillalpha(series)
     label = series[:label]
 

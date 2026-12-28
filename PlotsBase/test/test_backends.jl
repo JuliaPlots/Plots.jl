@@ -1503,6 +1503,22 @@ end
     end
 end
 
+@testset "Plotly and PythonPlot draw in the order of `z_order`" begin
+    function reordered()
+        pl = plot(1:3; label = "a")
+        return plot!(pl, 3:-1:1; label = "b", z_order = :back)
+    end
+    with(:plotly) do
+        @test [t[:name] for t in PlotsBase.Plotly.plotly_series(reordered())] == ["b", "a"]
+    end
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        pl = reordered()
+        show(devnull, MIME("image/png"), pl)
+        a, b = [PythonPlot.PythonCall.pyconvert(Float64, l.get_zorder()) for l in pl[1].o.get_lines()]
+        @test b < a
+    end
+end
+
 @testset "GR draws the stroke of a marker without fill (#4616)" begin
     with(:gr) do
         svg = sprint(show, MIME("image/svg+xml"), scatter(1:5; markercolor = :transparent, markerstrokecolor = :red))
