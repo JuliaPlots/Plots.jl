@@ -1183,10 +1183,10 @@ gr_cbar_native_step(clims) = 0.5GR.tick(clims...)
 # the ticks which are drawn, to measure their labels
 function gr_cbar_drawn_ticks(sp)
     ticks = gr_colorbar_ticks(sp)
-    if !gr_cbar_native_ticks(sp) || sp[:colorbar_scale] ∈ _log_scales
+    lo, hi = clims = gr_clims(sp)
+    if !gr_cbar_native_ticks(sp) || sp[:colorbar_scale] ∈ _log_scales || !all(isfinite, clims)
         return ticks
     end
-    lo, hi = clims = gr_clims(sp)
     step = gr_cbar_native_step(clims)
     digits = findfirst(d -> round(step; digits = d) ≈ step, 0:4)
     if digits ≡ nothing || max(abs(lo), abs(hi)) ≥ 1.0e5  # GR writes these as powers of ten
