@@ -181,6 +181,14 @@ end
     end
 end
 
+@testset "PythonPlot leaves out markers without a size" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        for s in ([4.0, NaN, 8.0], [4.0, missing, 8.0], [NaN, NaN, NaN])
+            @test sprint(show, MIME("image/png"), scatter(1:3; markersize = s)) isa String
+        end
+    end
+end
+
 @testset "GR colorbar_ticks horizontal" begin
     with(:gr) do
         p = heatmap(rand(10, 10); colorbar = :top, colorbar_ticks = [0.3, 0.6, 0.9])

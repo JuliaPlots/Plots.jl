@@ -391,6 +391,14 @@ end
     @test length(slices([NaN, NaN, NaN])) == 3
 end
 
+@testset "markersize of NaN or missing" begin
+    with(:gr) do
+        for s in ([4.0, NaN, 8.0], [4.0, missing, 8.0])
+            @test isequal(scatter(1:3; markersize = s)[1][1][:markersize], [4.0, NaN, 8.0])
+        end
+    end
+end
+
 @testset "smooth of no finite points" begin
     with(:gr) do
         for smooth in (true, (x, y) -> identity)

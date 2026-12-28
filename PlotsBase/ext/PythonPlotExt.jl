@@ -775,6 +775,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     if series[:markershape] ≢ :none && st ∈ _py_marker_series
         for segment in series_segments(series, :scatter)
             i, rng = segment.attr_index, segment.range
+            if !isfinite(_cycle(series[:markersize], i))
+                continue  # matplotlib fails to draw it
+            end
             args = x[rng], y[rng]
             RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
             shape = _cycle(series[:markershape], i)
