@@ -58,6 +58,11 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test occursin("(2.0, 0.001)", code(plot(Shape([1, 2, 2], [1, 0, 2]); yscale = :log10, ylims = (1, 10))))
     end
 
+    @testset "dashes" begin
+        @test occursin("dash: (\"dot\", 2.0pt,)", code(plot(1:3; linestyle = :dot)))
+        @test occursin("dash: (9.0pt, 9.0pt,)", code(plot(1:3; linestyle = :dash, linewidth = 3)))
+    end
+
     @testset "heatmap" begin
         src = code(heatmap([1 2; NaN 4]))
         # an image with a row for each y, whose `NaN` cell has no color

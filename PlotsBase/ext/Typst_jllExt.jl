@@ -218,19 +218,22 @@ ty_font(f::Font, scale) =
 ty_text(s, f::Font, scale) = "text($(ty_font(f, scale)), $(ty_text(s)))"
 ty_rotate(code, angle) = iszero(angle) ? code : "rotate($(-Float64(angle))deg, reflow: true, $code)"
 
+# the lengths of dashes and gaps in pt for lines of a width up to 1, where 0 is a dot
 const _ty_dashes = Dict(
-    :solid => "\"solid\"",
-    :auto => "\"solid\"",
-    :dash => "\"dashed\"",
-    :dot => "\"dotted\"",
-    :dashdot => "\"dash-dotted\"",
-    :dashdotdot => "(3pt, 2pt, 0.7pt, 2pt, 0.7pt, 2pt)",
+    :dash => (3, 3),
+    :dot => (0, 2),
+    :dashdot => (3, 2, 0, 2),
+    :dashdotdot => (3, 2, 0.7, 2, 0.7, 2),
 )
+
+function ty_dash(style, width)
+    (lengths = get(_ty_dashes, style, nothing)) ≡ nothing && return "\"solid\""
+    return ty_array(map(l -> l == 0 ? "\"dot\"" : ty_pt(l * max(width, 1)), lengths))
+end
 
 # a line width of 1 is 0.75pt, a pixel at 96 dpi
 ty_stroke(c, width, style = :solid) = if width > 0 && alpha(c) > 0
-    dash = get(_ty_dashes, style, "\"solid\"")
-    "(paint: $(ty_color(c)), thickness: $(ty_pt(0.75width)), dash: $dash)"
+    "(paint: $(ty_color(c)), thickness: $(ty_pt(0.75width)), dash: $(ty_dash(style, width)))"
 else
     "none"
 end
