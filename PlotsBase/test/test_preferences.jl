@@ -31,6 +31,8 @@ end
 )
 
 const DEBUG = false
+const NUM = 1
+
 @testset "persistent backend - restart" begin
     # this test mimics a restart, which is needed after a preferences change
     PlotsBase.set_default_backend!(:unicodeplots)
@@ -60,7 +62,9 @@ const DEBUG = false
         """,
     )
     DEBUG && print(read(script, String))
-    @test run(```$(Base.julia_cmd()) $script```) |> success
+    @time withenv("PLOTSBASE_NUM_PRECOMPILE" => string(NUM)) do
+        @test run(```$(Base.julia_cmd()) $script```) |> success
+    end
     delete_preferences!(PlotsBase, "savefig_overwrite"; force = true)
 end
 
@@ -88,7 +92,9 @@ end
             """,
         )
         DEBUG && print(read(script, String))
-        @test run(```$(Base.julia_cmd()) $script```) |> success  # test default precompilation
+        @time withenv("PLOTSBASE_NUM_PRECOMPILE" => string(NUM)) do
+            @test run(```$(Base.julia_cmd()) $script```) |> success  # test default precompilation
+        end
     end
 end
 

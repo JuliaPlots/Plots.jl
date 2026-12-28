@@ -125,7 +125,11 @@ macro precompile_backend(backend_package)
             backend($abstract_backend())
             __init__()  # call extension module init !!
             @debug PlotsBase.backend_package_name()
-            n = length(PlotsBase._examples)
+            n = if (val = get(ENV, "PLOTSBASE_NUM_PRECOMPILE", nothing)) ≢ nothing
+                parse(Int, val)
+            else
+                length(PlotsBase._examples)
+            end
             imports = sizehint!(Expr[], n)
             examples = sizehint!(Expr[], 10n)
             scratch_dir = mktempdir(PlotsBase.tmpdir_name())

@@ -29,6 +29,7 @@ jobs:
       GKS_ENCODING: utf8
       GKS_WSTYPE: nul
       MPLBACKEND: agg
+      PYTHONWARNINGS: ignore
       # reference images compared beside the GR ones, in one job only since rendering takes time
       PLOTSBASE_REFERENCE_BACKENDS: ${{ matrix.os == 'ubuntu-latest' && matrix.version == '1' && 'pythonplot' || '' }}
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
@@ -81,7 +82,8 @@ jobs:
           sudo apt-get -y install gnuplot libxcb-cursor0  # Gaston
           sudo fc-cache -vr
           echo "LD_PRELOAD=$(g++ --print-file-name=libstdc++.so)" >>$GITHUB_ENV
-          echo "JULIA_GNUPLOT_EXE=gnuplot" >>$GITHUB_ENV
+          echo 'JULIA_GNUPLOT_EXE=gnuplot' >>$GITHUB_ENV
+          echo 'FONTCONFIG_PATH=/etc/fonts' >>$GITHUB_ENV  # silent Fontconfig warning: (...) invalid attribute xsi:nil
 
       - uses: julia-actions/setup-julia@v3
         with:
