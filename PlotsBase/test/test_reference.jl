@@ -23,9 +23,9 @@ function reference_file(backend::String, version, i)
     refdir = assets_path(backend)
     versions = isdir(refdir) ? readdir(refdir) : String[]
     fn = PlotsBase.ref_name(i) * ".png"
-    reffn = assets_path(backend, string(version), fn)
-    for ver in sort(VersionNumber.(versions), rev = true)
-        if (tmpfn = assets_path(backend, string(ver), fn)) |> isfile
+    reffn = assets_path(backend, version, fn)
+    for ver in sort(versions, by = VersionNumber, rev = true)
+        if (tmpfn = assets_path(backend, ver, fn)) |> isfile
             reffn = tmpfn
             break
         end
@@ -51,11 +51,9 @@ function image_comparison_tests(
     example = PlotsBase._examples[idx]
     @info "Testing plot: $pkg:$idx:$(example.header)"
 
-    ver = let ver = PlotsBase._version
-        VersionNumber(ver.major, ver.minor)  # omit patch on purpose
-    end
+    ver = "$(PlotsBase._version.major).$(PlotsBase._version.minor)"  # omit patch on purpose
     reffn = reference_file(string(pkg), ver, idx)
-    newfn = assets_path(string(pkg), string(ver), PlotsBase.ref_name(idx) * ".png")
+    newfn = assets_path(string(pkg), ver, PlotsBase.ref_name(idx) * ".png")
 
     imports = something(example.imports, :())
     exprs = quote
