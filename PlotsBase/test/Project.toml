@@ -47,8 +47,6 @@ Zlib_jll = "83775a58-1f1d-513f-b197-d71354ab007a"
 
 [sources]
 PlotsBase = {path = ".."}
-RecipesBase = {path = "../../RecipesBase"}
-RecipesPipeline = {path = "../../RecipesPipeline"}
 
 [compat]
 UnicodePlots = "3.8"
