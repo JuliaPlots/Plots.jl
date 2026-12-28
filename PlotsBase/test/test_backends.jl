@@ -1631,6 +1631,8 @@ end
         pts = [parse.(Float64, m.captures) for t in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg) for m in eachmatch(r"([\d.]+) ([\d.]+)", t.match)]
         (x0, x1), (y0, y1) = extrema(first.(pts)), extrema(last.(pts))
         @test y1 - y0 > 0.2(x1 - x0)  # slanted as the axis, where a level guide is as high as its letters
+        # only logged with `--depwarn=yes`, as under `Pkg.test`
+        @test_logs show(devnull, MIME("image/png"), plot(1:3, 1:3, 1:3; zguide = "z"))
     end
 end
 

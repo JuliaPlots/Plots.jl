@@ -2797,7 +2797,7 @@ function gr_label_axis_3d(sp, letter)
         gr_set_font(
             guidefont(ax),
             sp,
-            halign = (:left, :hcenter, :right)[sign(rotation) + 2],
+            halign = (:left, :hcenter, :right)[Int(sign(rotation)) + 2],
             valign = side_flipped ? :bottom : :top,
             rotation = rotation + angle,
         )
