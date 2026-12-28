@@ -170,13 +170,14 @@ PlotsBase.group_as_matrix(g::GroupedHist) = true  # COV_EXCL_LINE
 
 @recipe function f(p::GroupedHist)
     _, v = grouped_xy(p.args...)
+    v = coalesce.(v, NaN)
     group = get(plotattributes, :group, nothing)
     bins = get(plotattributes, :bins, :auto)
     normed = get(plotattributes, :normalize, false)
     weights = get(plotattributes, :weights, nothing)
 
-    # compute edges from ungrouped data
-    h = PlotsBase._make_hist((vec(copy(v)),), bins; normed = normed, weights = weights)
+    # compute edges from ungrouped data, without weights as these are split into columns with `group`
+    h = PlotsBase._make_hist((vec(v),), bins; normed, weights = group ≡ nothing ? weights : nothing)
     nbins = length(h.weights)
     edges = h.edges[1]
     bar_width --> mean(map(i -> edges[i + 1] - edges[i], 1:nbins))
@@ -186,16 +187,15 @@ PlotsBase.group_as_matrix(g::GroupedHist) = true  # COV_EXCL_LINE
         y = reshape(h.weights, nbins, 1)
     else
         gb = RecipesPipeline._extract_group_attributes(group)
-        labels, idxs = getfield(gb, 1), getfield(gb, 2)
+        labels = getfield(gb, 1)
         ngroups = length(labels)
 
         # compute weights (frequencies) by group using those edges
         y = fill(NaN, nbins, ngroups)
         for i in 1:ngroups
-            groupinds = idxs[i]
-            v_i = filter(x -> !isnan(x), v[:, i])
-            w_i = weights == nothing ? nothing : weights[groupinds]
-            y[:, i] .= PlotsBase._make_hist((v_i,), h.edges; normed, weights = w_i).weights
+            # the weights are split into columns like `v`, so the padding of both is dropped with its `NaN`
+            w_i = weights == nothing ? nothing : weights[:, i]
+            y[:, i] .= PlotsBase._make_hist((v[:, i],), h.edges; normed, weights = w_i).weights
         end
     end
 

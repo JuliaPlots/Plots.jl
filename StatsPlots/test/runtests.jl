@@ -1074,6 +1074,31 @@ end
     end
 end
 
+@testset "groupedhist leaves out NaN and missing with their weights" begin
+    x, w = randn(StableRNG(1), 50), rand(StableRNG(2), 50)
+    # interleaved groups of different sizes
+    g = [i % 3 == 0 ? "a" : "b" for i in 1:50]
+    nans = copy(x)
+    nans[[3, 40]] .= NaN
+    function reference(v, l)
+        k = (g .== l) .& isfinite.(v)
+        return fit(Histogram, v[k], Weights(w[k]), -4:4; closed = :left).weights
+    end
+    heights(pl) = [s[:y] for s in pl[1].series_list]
+    with(:gr) do
+        for bad in (x, nans, replace(nans, NaN => missing))
+            pl = groupedhist(bad; group = g, weights = w, bins = -4:4)
+            shapes = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+            v = coalesce.(bad, NaN)
+            for (s, l) in zip(shapes, ("a", "b"))
+                @test maximum(filter(!isnan, s[:y])) ≈ maximum(reference(v, l))
+            end
+            keep = isfinite.(v)
+            @test isequal(heights(groupedhist(bad; weights = w)), heights(groupedhist(x[keep]; weights = w[keep])))
+        end
+    end
+end
+
 @testset "ea_histogram" begin
     rng = StableRNG(1337)
     a = [randn(rng, 100); randn(rng, 100) .+ 3; randn(rng, 100) ./ 2 .+ 3]
