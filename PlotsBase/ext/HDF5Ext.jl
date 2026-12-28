@@ -20,6 +20,7 @@ using PlotsBase.Fonts
 using PlotsBase.Axes
 
 import Dates
+using LaTeXStrings: LaTeXString
 
 struct HDF5Backend <: PlotsBase.AbstractBackend end
 PlotsBase.@extension_static HDF5Backend hdf5
@@ -95,9 +96,6 @@ const _hdf5_attrs = PlotsBase.merge_with_base_supported(
 )
 const _hdf5_seriestypes = [
     :path,
-    :steppre,
-    :stepmid,
-    :steppost,
     :shape,
     :straightline,
     :scatter,
@@ -142,6 +140,7 @@ if length(HDF5PLOT_MAP_TELEM2STR) < 1
     _telem2str = Dict{String, Type}(
         "NOTHING" => Nothing,
         "SYMBOL" => Symbol,
+        "LATEXSTRING" => LaTeXString,
         "RGBA" => Colorant,  # Write out any Colorant to an #RRGGBBAA string
         "TUPLE" => Tuple,
         "CTUPLE" => CplxTuple,
@@ -255,8 +254,17 @@ for f in (dateformatter, datetimeformatter, timeformatter)
     @eval _read(::Type{typeof($f)}, ds::Dataset) = $f  # COV_EXCL_LINE
 end
 
-_write_typed(grp::Group, name::String, v::Array{T}) where {T <: Number} =
-    (set_value!(grp, name, v); nothing)  # No need to _write_datatype_attr
+function _write_typed(grp::Group, name::String, v::Array{T}) where {T <: Number}
+    # HDF5 has no type for `Real` or a `Union` of numbers
+    set_value!(grp, name, isconcretetype(T) ? v : float.(v))  # No need to _write_datatype_attr
+    return
+end
+
+_write_typed(grp::Group, name::String, v::BitVector) = _write_typed(grp, name, Vector{Bool}(v))
+
+_write_typed(grp::Group, name::String, v::AbstractString) = _write_typed(grp, name, String(v))
+_write_typed(grp::Group, name::String, v::LaTeXString) =
+    _write_datatype_attrs(set_value!(grp, name, String(v)), LaTeXString)
 
 _write_typed(grp::Group, name::String, v::AbstractRange) =
     _write_typed(grp, name, collect(v)) # For now
@@ -343,7 +351,12 @@ end
 function _write_typed(grp::Group, name::String, v::Axis)
     sgrp = HDF5.create_group(grp, name)
     # Ignore: sps::Vector{Subplot}
-    _write_typed(sgrp, "plotattributes", v.plotattributes)
+    attr = v.plotattributes
+    if get(attr, :unit, nothing) ≢ nothing
+        # a unit cannot be written, so the guide is written with it
+        attr = merge(Dict(attr), Dict(:guide => PlotsBase.get_guide(v), :unit => nothing))
+    end
+    _write(sgrp, "plotattributes", attr)
     return _write_datatype_attrs(sgrp, Axis)
 end
 
@@ -398,6 +411,7 @@ function _read(::Type{Nothing}, ds::Dataset)
     return
 end
 _read(::Type{Symbol}, ds::Dataset) = Symbol(HDF5.read(ds))
+_read(::Type{LaTeXString}, ds::Dataset) = LaTeXString(HDF5.read(ds))
 _read(::Type{Colorant}, ds::Dataset) = parse(Colorant, HDF5.read(ds))
 _read(::Type{Tuple}, ds::Dataset) = tuple(HDF5.read(ds)...)
 _read(::Type{Extrema}, ds::Dataset) =
@@ -503,7 +517,7 @@ function _read(grp::Group, sp::Subplot)
         sgrp = HDF5.open_group(listgrp, "$i")
         seriesinfo = _read(KW, sgrp)
 
-        PlotsBase.plot!(sp, seriesinfo[:x], seriesinfo[:y]) # Add data & create data structures
+        PlotsBase.plot!(sp, Float64[], Float64[])  # an empty series, to take the attributes of the written one
         _hdf5_merge!(sp.series_list[end].plotattributes, seriesinfo)
     end
 
@@ -518,17 +532,25 @@ function _read_plot(grp::Group)
     listgrp = HDF5.open_group(grp, "subplots")
     n = _read_length_attrs(Vector, listgrp)
 
+    # the pipeline adds the subplots of `plot_title`, `plot_xlabel` and `plot_ylabel` again
+    sgrps = [HDF5.open_group(listgrp, "$i") for i in 1:n]
+    filter!(sgrps) do sgrp
+        attr = HDF5.open_group(sgrp, "attr")
+        return !haskey(attr, "plot_text") || _read_typed(attr, "plot_text") ≡ nothing
+    end
+
     # Construct new plot, +allocate subplots:
-    plt = PlotsBase.plot(layout = n)
+    plt = PlotsBase.plot(layout = length(sgrps))
     HDF5PLOT_PLOTREF.ref = plt  # Used when reading "layout"
 
     agrp = HDF5.open_group(grp, "attr")
     _hdf5_merge!(plt.attr, _read(KW, agrp))
 
-    for (i, sp) in enumerate(plt.subplots)
-        sgrp = HDF5.open_group(listgrp, "$i")
-        _read(sgrp, sp)
+    for k in (:plot_titleindex, :plot_xlabelindex, :plot_ylabelindex)
+        plt.attr[k] = 0
     end
+
+    foreach(_read, sgrps, plt.subplots)
 
     return plt
 end
@@ -592,7 +614,7 @@ end
 
 PlotsBase.hdf5plot_read(path::AbstractString; name::String = "_unnamed") =
     HDF5.h5open(path, "r") do file
-    return _read_plot(HDF5.open_group(file, h5plotpath("_unnamed")))
+    return _read_plot(HDF5.open_group(file, h5plotpath(name)))
 end
 
 PlotsBase.@precompile_backend HDF5

@@ -1,4 +1,5 @@
 import HDF5
+using LaTeXStrings
 const HDF5Ext = PlotsBase.get_backend_module(:HDF5)[1]
 const HDF5 = HDF5Ext.HDF5
 
@@ -55,6 +56,31 @@ end
     end
     @test round_trip(() -> plot(1:3))[2][:scaling] == (;)
     @test round_trip(() -> plot(1:3; scaling = (fonts = 1.2, lines = 2)))[2][:scaling] == (fonts = 1.2, lines = 2)
+    Z = reshape(1.0:6, 2, 3)
+    for f in (heatmap, contour, surface, wireframe)
+        @test round_trip(() -> f(Z))[2][1][1][:z].surf == Z
+    end
+    pl, pread = round_trip(() -> plot(1:3; title = L"a^2"))
+    @test pread[1][:title] isa LaTeXString && pread[1][:title] == L"a^2"
+    pread = round_trip(() -> scatter(1:3; yerror = 0.5, xerror = 1))[2]
+    @test length(pread.series_list) == 3
+    pl, pread = round_trip(() -> scatter(1:3; markershape = Shape([(0, 0), (1, 0), (0.5, 1.0)])))
+    @test coords(pread[1][1][:markershape]) == coords(pl[1][1][:markershape])
+    pread = round_trip(() -> plot((1:3)u"s", (1:3)u"m"; xlabel = "t"))[2]
+    @test PlotsBase.get_guide(pread[1][:xaxis]) == "t (s)" && PlotsBase.get_guide(pread[1][:yaxis]) == "m"
+    pread = round_trip(() -> heatmap(Z * u"K"))[2]
+    @test pread[1][:colorbar_title] == "K"
+    pread = round_trip(() -> plot(1:3; seriestype = :steppre))[2]
+    @test pread[1][1][:seriestype] ≡ :path && length(pread[1][1][:x]) == 5
+    pread = round_trip(() -> plot(plot(1:3), plot(1:3); plot_title = "both"))[2]
+    PlotsBase.prepare_output(pread)
+    @test length(pread.subplots) == 3 && pread[3][:title] == "both"
+    pl, pread = round_trip(() -> plot(1:3))
+    fname = tempname() * ".hdf5"
+    hdf5()
+    PlotsBase.hdf5plot_write(plot(3:-1:1), fname; name = "other")
+    gr()
+    @test PlotsBase.hdf5plot_read(fname; name = "other")[1][1][:y] == 3:-1:1
     hdf5()
     @test_logs (:warn, r"does not support `display\(\)`") PlotsBase._display(plot(1:3))
     gr()

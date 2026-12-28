@@ -400,6 +400,9 @@
   `.ttf` fonts could be loaded and Japanese text was missing on macOS (#5749)
 - GR backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest or
   largest positive value instead, where the colorbar was linear and a `heatmap` of data with zeros threw
+- HDF5 backend: a file with a `heatmap`, `contour`, `surface` or `wireframe` can be read, where reading it threw
+- HDF5 backend: a plot read back keeps LaTeX strings, the units of its guides, step series, `plot_title` and custom
+  marker shapes, error bars given as integers and floats can be written, and `hdf5plot_read` takes `name`
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
