@@ -43,8 +43,8 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
         diagonal = false,
         upper = nothing,
     )
-    mat = to_corrplot_matrix(cp.args[1])
-    C = cor(mat)
+    mat = coalesce.(to_corrplot_matrix(cp.args[1]), NaN)
+    C = cor_complete(mat)
     @assert typeof(mat) <: AbstractMatrix
     N = size(mat, 2)
     if N > maxvariables
@@ -92,11 +92,11 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
 
     # some defaults
     legend := false
-    foreground_color_border := nothing
+    foreground_color_border --> nothing
     margin --> 1mm
     title_font --> font(11)
     grid --> true
-    ticks := nothing
+    ticks --> nothing
     xformatter := x -> ""
     yformatter := y -> ""
     # a diagonal panel shares its x axis with its column, but keeps its own y axis
@@ -219,7 +219,10 @@ recipetype(::Val{:cornerplot}, args...) = CornerPlot(args)
             panel_types = i < j ? upper : types
             for st in panel_types
                 @series begin
-                    ticks := :auto
+                    # over the `ticks` above, which the letters win over
+                    xticks --> :auto
+                    yticks --> :auto
+                    zticks --> :auto
                     if i == N
                         xformatter := :auto
                         xguide := PlotsBase.Commons._getvalue(labs, j)

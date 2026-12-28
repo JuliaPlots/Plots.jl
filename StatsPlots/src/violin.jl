@@ -7,9 +7,22 @@ function violin_coords(
         y;
         wts = nothing,
         trim::Bool = false,
-        bandwidth = KernelDensity.default_bandwidth(y),
+        bandwidth = nothing,
         kernel = Normal,
     )
+    ok = isfinite.(y)
+    if !all(ok)
+        y = y[ok]
+        if wts ≢ nothing
+            wts = wts[ok]
+        end
+    end
+    if isempty(y)
+        return Float64[], Float64[]
+    end
+    if bandwidth ≡ nothing
+        bandwidth = KernelDensity.default_bandwidth(y)
+    end
     # 200 points over values far apart would be too coarse to show the density of each bunch
     lo, hi = PlotsBase.ignorenan_extrema(y)
     fine = 4(hi - lo) / bandwidth
@@ -62,8 +75,9 @@ get_quantiles(n::Int) = range(0, 1, length = n + 2)[2:(end - 1)]
     bw = plotattributes[:bar_width]
     bw == nothing && (bw = 0.8)
     msc = plotattributes[:markerstrokecolor]
+    groups = points_by_group(x, length(y))
     for (i, glabel) in enumerate(glabels)
-        inds = filter(i -> PlotsBase.Commons._getvalue(x, i) == glabel && isfinite(y[i]), 1:length(y))
+        inds = filter(i -> isfinite(y[i]), group_points(groups, glabel))
         isempty(inds) && continue
         fy = y[inds]
         wts = plotattributes[:weights]

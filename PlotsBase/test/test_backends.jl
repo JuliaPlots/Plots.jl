@@ -623,6 +623,18 @@ end
     end
 end
 
+@testset "GR allocates little for each marker of its own color" begin
+    with(:gr) do
+        draw(pl) = show(devnull, MIME("image/svg+xml"), pl)
+        a, b = map((100, 200)) do n
+            pl = scatter(1:n, 1:n; marker_z = 1:n)
+            draw(pl)
+            @allocations draw(pl)
+        end
+        @test (b - a) / 100 < 40
+    end
+end
+
 @testset "PythonPlot draws no contour line where the data is flat at its minimum" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         # the number of points of the line of each level
@@ -687,7 +699,9 @@ end
         function paths(args...; kw...)
             pl = plot(args...; kw...)
             show(IOBuffer(), MIME("image/png"), pl)
-            return PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+            # a single line, or the paths of a collection
+            lines = PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+            return lines + sum(c -> PythonPlot.pyconvert(Int, c.get_paths().__len__()), pl[1].o.collections; init = 0)
         end
         z = repeat(1:2, inner = 4)
         @test paths(1:8; line_z = z, ls = :dash) == 2
@@ -695,6 +709,21 @@ end
         @test paths(1:8; line_z = z) == 7
         @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
         @test paths(1:8; ls = RecipesBase.cycle([:dash, :dash, :dot, :dot])) == 4
+    end
+end
+
+@testset "PythonPlot draws the segments and shapes of a series as one collection" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); only(pl[1][1][:serieshandle]))
+        segments = drawn(plot(1:8; line_z = 1:8, lw = 1:8))
+        @test length(segments.get_paths()) == 7
+        @test length(segments.get_linewidths()) == 7
+        squares = [Shape([i, i + 1, i + 1, i], [0, 0, 1, 1]) for i in 1:3]
+        @test length(drawn(plot(squares; fill_z = 1:3)).get_paths()) == 3
+        # a collection has one hatch
+        hatched = plot(squares; fill_z = 1:3, fillstyle = :/)
+        show(IOBuffer(), MIME("image/png"), hatched)
+        @test length(hatched[1][1][:serieshandle]) == 6
     end
 end
 
@@ -1634,6 +1663,8 @@ end
         pts = [parse.(Float64, m.captures) for t in eachmatch(r"<path[^>]*#ff0000[^>]*>", svg) for m in eachmatch(r"([\d.]+) ([\d.]+)", t.match)]
         (x0, x1), (y0, y1) = extrema(first.(pts)), extrema(last.(pts))
         @test y1 - y0 > 0.2(x1 - x0)  # slanted as the axis, where a level guide is as high as its letters
+        # only logged with `--depwarn=yes`, as under `Pkg.test`
+        @test_logs show(devnull, MIME("image/png"), plot(1:3, 1:3, 1:3; zguide = "z"))
     end
 end
 
@@ -1912,6 +1943,19 @@ end
     end
 end
 
+@testset "GR allocates little for each shape" begin
+    with(:gr) do
+        shapes(n) = plot([Shape([i, i + 1, i + 1], [0, 0, 1]) for i in 1:n])
+        draw(pl) = show(devnull, MIME("image/svg+xml"), pl)
+        a, b = map((100, 200)) do n
+            pl = shapes(n)
+            draw(pl)
+            @allocations draw(pl)
+        end
+        @test (b - a) / 100 < 100
+    end
+end
+
 @testset "`lighting = false` draws a surface in the colors of its gradient (#4790)" begin
     reds(pl) = (fn = tempname() * ".png"; png(pl, fn); filter(c -> red(c) > 0.5 && green(c) < 0.5, vec(load(fn))))
     flat(x, y, z = (x, y) -> sin(x) * sin(y); kw...) = surface(x, y, z; color = cgrad([:red, :red]), colorbar = false, kw...)
@@ -2139,6 +2183,19 @@ end
     end
 end
 
+@testset "PythonPlot keeps the colorbar labels of a 3d plot inside the figure" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        for title in ("", "value")
+            pl = surface(1:3, 1:3, (x, y) -> -0.25x * y; colorbar_title = title)
+            sprint(show, MIME("image/png"), pl)
+            cb = pl[1].attr[:cbar_handle].ax
+            texts = (cb.get_yticklabels()..., cb.yaxis.label)
+            @test all(t -> extents(t.get_window_extent())[3] ≤ extents(pl.o.bbox)[3], texts)
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)
@@ -2235,6 +2292,18 @@ end
         pl = heatmap(fill(3, 2, 2); colorbar_entry = false)
         heatmap!(pl, [1 2; 3 4] ./ 4; clims = (0, 1))
         @test GRExt.gr_clims(pl[1], pl[1][1]) == (0, 3)  # a flat range is widened
+    end
+end
+
+@testset "GR measures the colorbar tick labels it draws" begin
+    with(:gr) do
+        ext = Base.get_extension(PlotsBase, :GRExt)
+        labels(; kw...) = last(ext.gr_cbar_drawn_ticks(heatmap(rand(2, 2); kw...)[1]))
+        @test labels(clims = (0, 2)) == ["0.00", "0.25", "0.50", "0.75", "1.00", "1.25", "1.50", "1.75", "2.00"]
+        @test labels(clims = (0, 2), colorbar_ticks = 0:1) == ["0", "1"]
+        @test labels(clims = (0, 10)) == string.(0:10)
+        extent(; kw...) = ext.gr_cbar_labels_extent(heatmap(rand(2, 2); clims = (0, 2), kw...)[1])
+        @test extent() > extent(colorbar_ticks = 0:0.5:2)
     end
 end
 

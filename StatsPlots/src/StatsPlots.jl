@@ -6,6 +6,9 @@ using RecipesPipeline
 @reexport using PlotsBase
 import PlotsBase.Commons: mm, KW
 
+# packages reach `StatsPlots.Plots.mm` or `StatsPlots.Plots.Plot`
+const Plots = PlotsBase
+
 using LinearAlgebra: eigen, diagm
 using Dates: DateTime, Period
 using Distributions
@@ -69,6 +72,11 @@ include("covellipse.jl")
 include("errorline.jl")
 include("gantt.jl")
 
+"""
+    dataviewer(table; throttle = 0.1, nbins = 30, nbins_range = 1:100)
+
+A widget to plot the columns of `table` interactively. It only has a method with Interact loaded.
+"""
 function dataviewer end  # InteractExt
 
 end

@@ -1,5 +1,6 @@
 module GraphRecipes
 
+import PlotsBase  # first: loaded after the packages below, its `__init__` compiles again
 using Graphs
 using PlotUtils         # ColorGradient
 using RecipesBase
@@ -14,7 +15,6 @@ using GeometryTypes
 using Interpolations
 
 import NetworkLayout
-import PlotsBase
 import Graphs: rng_from_rng_or_seed
 
 include("utils.jl")

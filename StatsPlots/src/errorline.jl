@@ -59,6 +59,9 @@ errorline(repeat(1:10, 10), vec(y); centertype = median, errortype = iqr)
 """
 errorline
 
+"The mutating version of [`errorline`](@ref)."
+errorline!
+
 # `f` of the values which are not `NaN`, if there are any
 skipping_nan(f) = v -> (w = filter(!isnan, v); isempty(w) ? NaN : f(w))
 
@@ -230,23 +233,31 @@ end
         elseif errorstyle ≡ :stick
             x_offset = diff(extrema(x) |> collect)[1] * stickwidth
             seriestype := :path
-            for (i, xi) in enumerate(x)
+            if errortype ≡ :percentile
+                lower, upper = y_error
+            else
+                lower = upper = y_error
+            end
+            # one series for all the sticks, as a series each takes long with many points,
+            # but dates have no `NaN` to break a line with
+            numbers = eltype(x) <: Real
+            points = collect(enumerate(x))
+            for sticks in (numbers ? [points] : [[point] for point in points])
+                xs, ys = numbers ? Float64[] : eltype(x)[], Float64[]
+                for (i, xi) in sticks
+                    lo, hi = y_central[i] - lower[i], y_central[i] + upper[i]
+                    push!(xs, xi - x_offset, xi + x_offset, xi, xi, xi + x_offset, xi - x_offset)
+                    push!(ys, lo, lo, lo, hi, hi, hi)
+                    if numbers
+                        push!(xs, NaN)
+                        push!(ys, NaN)
+                    end
+                end
                 # Error sticks
                 @series begin
                     primary := false
-                    x :=
-                        [xi - x_offset, xi + x_offset, xi, xi, xi + x_offset, xi - x_offset]
-                    if errortype ≡ :percentile
-                        y := [
-                            repeat([y_central[i] - y_error[1][i]], 3)
-                            repeat([y_central[i] + y_error[2][i]], 3)
-                        ]
-                    else
-                        y := [
-                            repeat([y_central[i] - y_error[i]], 3)
-                            repeat([y_central[i] + y_error[i]], 3)
-                        ]
-                    end
+                    x := xs
+                    y := ys
                     # Set the stick color
                     if secondarycolor ≡ nothing
                         linecolor := :gray60
