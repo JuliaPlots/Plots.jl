@@ -106,6 +106,15 @@ end
 loc(D::Type{T}, x) where {T <: Distribution} = fit(D, x), x
 loc(D, x) = D, x
 
+qqsample(d) = d
+function qqsample(v::AbstractArray)
+    finite = [x for x in skipmissing(v) if isfinite(x)]
+    if isempty(finite)
+        throw(ArgumentError("qqplot needs at least one finite value"))
+    end
+    return finite
+end
+
 """
     qqplot(x, y; kw...)
     qqplot!(x, y; kw...)
@@ -124,7 +133,7 @@ qqplot(Normal, randn(100))
 """
 @userplot QQPlot
 recipetype(::Val{:qqplot}, args...) = QQPlot(args)
-@recipe f(h::QQPlot) = qqbuild(loc(h.args[1], h.args[2])...)
+@recipe f(h::QQPlot) = qqbuild(loc(qqsample(h.args[1]), qqsample(h.args[2]))...)
 
 """
     qqnorm(y; kw...)

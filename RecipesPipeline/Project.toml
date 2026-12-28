@@ -17,6 +17,7 @@ RecipesBase = {path = "../RecipesBase"}
 projects = ["test"]
 
 [compat]
+Dates = "1"
 NaNMath = "1"
 PlotUtils = "2"
 RecipesBase = "1.4"

@@ -232,6 +232,41 @@ end
     pl = scatter(["a", missing, "c"], [1, 2, 3])
     @test pl[1][:xaxis][:discrete_values] == ["a", "c"] && isnan(pl[1][1][:x][2])
 end
+@testset "a group converts only its own rows" begin
+    n = 10^5
+    x, y, g = collect(1.0:n), collect(n:-1.0:1), repeat(1:100, n ÷ 100)
+    pl = scatter(x, y; group = g)
+    @test pl[1][2][:x] == x[2:100:n]
+    @test scatter(y; group = g)[1][2][:x] == 2:100:n
+    # converting all the rows for every group takes 160 MB
+    @test (@allocated scatter(x, y; group = g)) < 60_000_000
+    # a group without rows is left empty
+    pl = scatter(1:3; group = Dict("a" => [1, 2, 3], "b" => Int[]))
+    @test isempty(pl[1][2][:y])
+end
+
+@testset "a series does not update its subplot again" begin
+    M = rand(10, 200)
+    plot(M)
+    # which takes 70 allocations for each series
+    @test (@allocations plot(M)) < 28_000
+    # but for what it brings, here from a series recipe
+    D = PlotsBase.Dates
+    pl = sticks(D.Date(2020):D.Day(1):D.Date(2020, 1, 10), rand(10); yscale = :log10)
+    @test pl[1][:yaxis][:scale] ≡ :log10
+    @test pl[1][:xaxis][:formatter] isa Function
+end
+
+@testset "annotations are cheap to process again" begin
+    pl = plot(1:10)
+    foreach(i -> annotate!(pl, i, 1, "a$i"), 1:200)
+    anns = pl[1][:annotations]
+    plot!(pl)
+    @test pl[1][:annotations] == anns
+    # processing them as new ones takes 40 allocations for each
+    @test (@allocations plot!(pl)) < 5_000
+end
+
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
     x = 1:10
@@ -382,6 +417,31 @@ end
     end
     @test PlotsBase.get_colorbar_ticks(heatmap(fill(NaN, 2, 2))[1]) == (Float64[], String[])
     @test isequal(scatter(1:3; marker_z = [1, missing, 3])[1][1][:marker_z], [1.0, NaN, 3.0])
+end
+
+@testset "pie leaves out slices without a value" begin
+    slices(y) = with(() -> [(s[:x], s[:y]) for s in pie(1:3, y)[1].series_list], :gr)
+    for bad in ([1.0, NaN, 3.0], [1.0, missing, 3.0], [1.0, Inf, 3.0])
+        @test slices(bad) == slices([1.0, 0.0, 3.0])
+    end
+    @test length(slices([NaN, NaN, NaN])) == 3
+end
+
+@testset "markersize of NaN or missing" begin
+    with(:gr) do
+        for s in ([4.0, NaN, 8.0], [4.0, missing, 8.0])
+            @test isequal(scatter(1:3; markersize = s)[1][1][:markersize], [4.0, NaN, 8.0])
+        end
+    end
+end
+
+@testset "smooth of no finite points" begin
+    with(:gr) do
+        for smooth in (true, (x, y) -> identity)
+            pl = scatter([NaN, NaN], [1, 2]; smooth)
+            @test isempty(pl[1][2][:x]) && isempty(pl[1][2][:y])
+        end
+    end
 end
 
 @testset "series annotations of sticks and steps stay at the given points" begin

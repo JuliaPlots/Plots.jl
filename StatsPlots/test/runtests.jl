@@ -266,6 +266,24 @@ end
     end
 end
 
+@testset "errorline takes missing as NaN" begin
+    nans = reshape(float.(1:12), 4, 3)
+    nans[2, 2] = NaN
+    miss = replace(nans, NaN => missing)
+    x = repeat(1:4, 3)
+    ints = replace(nans, NaN => missing)
+    ints = map(v -> ismissing(v) ? v : Int(v), ints)
+    with(:gr) do
+        for (args, nargs) in (
+                ((miss,), (nans,)), ((1:4, miss), (1:4, nans)), ((x, vec(miss)), (x, vec(nans))),
+                ((ints,), (nans,)), ((x, vec(ints)), (x, vec(nans))),
+            )
+            a, b = errorline(args...)[1][1], errorline(nargs...)[1][1]
+            @test isequal(a[:y], b[:y]) && isequal(a[:ribbon], b[:ribbon])
+        end
+    end
+end
+
 @testset "errorline" begin
     @testset "input types" begin
         x = 1:10
@@ -395,6 +413,20 @@ end
     @test show(devnull, pl) isa Nothing
 end
 
+@testset "qqplot leaves out NaN and missing" begin
+    x, y = randn(StableRNG(1), 50), randn(StableRNG(2), 40)
+    bad = Union{Missing, Float64}[x; NaN; missing; Inf]
+    with(:gr) do
+        for (args, kept) in (((bad, y), (x, y)), ((y, bad), (y, x)))
+            a, b = qqplot(args...; qqline = :fit), qqplot(kept...; qqline = :fit)
+            @test all(i -> a[1][i][:x] == b[1][i][:x] && a[1][i][:y] == b[1][i][:y], 1:2)
+        end
+        @test qqnorm(bad)[1][2][:y] == qqnorm(x)[1][2][:y]
+        @test_throws "at least one finite value" qqnorm([NaN])
+        @test_throws "at least one finite value" qqplot(x, Float64[])
+    end
+end
+
 @testset "marginalhist" begin
     rng = StableRNG(1337)
     pl = marginalhist(rand(rng, 100), rand(rng, 100))
@@ -403,6 +435,18 @@ end
     for f in (marginalhist, marginalscatter, marginalkde)
         pl = f(randn(rng, 100), randn(rng, 100); aspect_ratio = 1)
         @test [sp[:aspect_ratio] for sp in pl.subplots] == [:auto, 1, :auto]
+    end
+end
+
+@testset "marginalhist leaves out NaN and missing with their weights" begin
+    x, y, w = randn(StableRNG(1), 50), randn(StableRNG(2), 50), rand(StableRNG(3), 50)
+    bad = Vector{Union{Missing, Float64}}(x)
+    bad[3], bad[7] = NaN, missing
+    keep = setdiff(1:50, [3, 7])
+    with(:gr) do
+        a, b = marginalhist(bad, y; weights = w), marginalhist(x[keep], y[keep]; weights = w[keep])
+        @test all(i -> isequal(a[i][1][:y], b[i][1][:y]), 1:3)
+        @test marginalhist(fill(NaN, 50), y) isa PlotsBase.Plot
     end
 end
 
@@ -729,6 +773,19 @@ end
         pl = ecdfplot(1:100; group = repeat(["A", "B"]; inner = 50))
         @test extrema(pl[1][1][:x]) == (1, 50) && pl[1][1][:y][end] == 1
         @test extrema(pl[1][2][:x]) == (51, 100) && pl[1][2][:y][end] == 1
+    end
+end
+
+@testset "ecdfplot leaves out NaN and missing" begin
+    with(:gr) do
+        for bad in ([2.0, NaN, 1.0], [2.0, missing, 1.0])
+            a, b = ecdfplot(bad)[1][1], ecdfplot([2.0, 1.0])[1][1]
+            @test a[:x] == b[:x] && a[:y] == b[:y]
+        end
+        for none in (Float64[], [NaN])
+            @test isempty(ecdfplot(none)[1][1][:y])
+        end
+        @test_throws "needs data" ecdfplot(Float64[], Normal())
     end
 end
 
@@ -1170,6 +1227,64 @@ end
     end
 end
 
+@testset "groupedhist leaves out NaN and missing with their weights" begin
+    x, w = randn(StableRNG(1), 50), rand(StableRNG(2), 50)
+    # interleaved groups of different sizes
+    g = [i % 3 == 0 ? "a" : "b" for i in 1:50]
+    nans = copy(x)
+    nans[[3, 40]] .= NaN
+    function reference(v, l)
+        k = (g .== l) .& isfinite.(v)
+        return fit(Histogram, v[k], Weights(w[k]), -4:4; closed = :left).weights
+    end
+    heights(pl) = [s[:y] for s in pl[1].series_list]
+    with(:gr) do
+        for bad in (x, nans, replace(nans, NaN => missing))
+            pl = groupedhist(bad; group = g, weights = w, bins = -4:4)
+            shapes = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+            v = coalesce.(bad, NaN)
+            for (s, l) in zip(shapes, ("a", "b"))
+                @test maximum(filter(!isnan, s[:y])) ≈ maximum(reference(v, l))
+            end
+            keep = isfinite.(v)
+            @test isequal(heights(groupedhist(bad; weights = w)), heights(groupedhist(x[keep]; weights = w[keep])))
+        end
+    end
+end
+
+@testset "groupedbar with missing values" begin
+    nans = [1.0 2.0; NaN 3.0; 4.0 5.0]
+    miss = replace(nans, NaN => missing)
+    with(:gr) do
+        a, b = groupedbar(miss; bar_position = :stack), groupedbar(nans; bar_position = :stack)
+        @test all(i -> isequal(a[1][i][:y], b[1][i][:y]), eachindex(a[1].series_list))
+        for y in (nans, miss)
+            pl = groupedbar(y; yscale = :log10)
+            shapes = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+            @test all(s -> minimum(filter(isfinite, s[:y])) == 0.01, shapes)
+        end
+        @test groupedbar(fill(missing, 3, 2); yscale = :log10) isa PlotsBase.Plot
+    end
+end
+
+@testset "boxplot and dotplot of empty groups and missing labels" begin
+    g, y = repeat(["a", "b", "c"], 10), randn(StableRNG(1), 30)
+    nob = findall(!=("b"), g)
+    empty_b = [gi == "b" ? missing : yi for (gi, yi) in zip(g, y)]
+    nolabel = [i == 3 ? missing : gi for (i, gi) in enumerate(g)]
+    keep = setdiff(1:30, 3)
+    with(:gr) do
+        @test sort(dotplot(g, empty_b)[1][1][:y]) == sort(dotplot(g[nob], y[nob])[1][1][:y])
+        @test isempty(dotplot(g, fill(NaN, 30))[1][1][:y])
+        for f in (boxplot, dotplot)
+            @test sort(filter(isfinite, f(nolabel, y)[1][1][:y])) ==
+                sort(filter(isfinite, f(g[keep], y[keep])[1][1][:y]))
+        end
+        nanx = [i == 3 ? NaN : 1.0 + i % 3 for i in 1:30]
+        @test length(dotplot(nanx, y)[1][1][:y]) == 29
+    end
+end
+
 @testset "ea_histogram" begin
     rng = StableRNG(1337)
     a = [randn(rng, 100); randn(rng, 100) .+ 3; randn(rng, 100) ./ 2 .+ 3]
@@ -1179,6 +1294,9 @@ end
 
 @testset "andrewsplot" begin
     @df iris andrewsplot(:Species, cols(1:4), legend = :topleft)
+    # rows with a `missing` label make up a group of their own
+    pl = with(() -> andrewsplot(["a", missing, "a"], [1 2; 3 4; 5 6]), :gr)
+    @test unique(s[:label] for s in pl[1].series_list if s[:label] != "") == ["a", "missing"]
 end
 
 @testset "interaction" begin

@@ -161,8 +161,8 @@ function Commons.axis_limits(
             lmax ≡ :auto || @maxlog_warn "Invalid max $(letter)limit" lmax
         end
     end
-    # a log radius can't reach 0, so from limits down there it starts at the data, as with `:auto` ones
-    if letter ≡ :y && ispolar(axis.sps[1]) && axis[:scale] in _log_scales && amin ≤ 0 < amax
+    # a log axis can't reach 0, so from limits down there it starts at the data, as with `:auto` ones
+    if axis[:scale] in _log_scales && amin ≤ 0 < amax
         amin = 0 < ex.emin < amax ? ex.emin : amax / 10
     end
     if amax ≤ amin && isfinite(amin)
@@ -426,6 +426,10 @@ function round_limits(amin, amax, scale)
     return amin, amax
 end
 
+# date and time limits as the numbers their axis has for them
+date_values(lims::Union{Tuple, AbstractVector}) = map(l -> l isa Dates.TimeType ? Dates.value(l) : l, lims)
+date_values(lims) = lims
+
 # NOTE: cannot use `NTuple` here ↓
 process_limits(lims::Tuple{<:Union{Symbol, Real}, <:Union{Symbol, Real}}, axis) = lims
 process_limits(lims::Symbol, axis) = lims ≡ :auto ? lims : nothing
@@ -531,16 +535,16 @@ function PlotsBase.attr!(axis::Axis, args...; kw...)
     plotattributes = axis.plotattributes
     foreach(arg -> process_axis_arg!(plotattributes, arg), args)
 
-    # then preprocess keyword arguments
-    PlotsBase.Commons.preprocess_attributes!(KW(kw))
+    # then preprocess keyword arguments, only to warn and throw about them
+    isempty(kw) || PlotsBase.Commons.preprocess_attributes!(KW(kw))
 
     # then override for any keywords... only those keywords that already exists in plotattributes
     for (k, v) in kw
         haskey(plotattributes, k) || continue
         if k ≡ :discrete_values
             foreach(x -> PlotsBase.discrete_value!(axis, x), v)  # add these discrete values to the axis
-        elseif k ≡ :lims && isa(v, NTuple{2, Dates.TimeType})
-            plotattributes[k] = (Dates.value(v[1]), Dates.value(v[2]))
+        elseif k ≡ :lims
+            plotattributes[k] = date_values(v)
         elseif k ≡ :guide && v isa AbstractString && isempty(v)
             plotattributes[:unitformat] = :nounit
             plotattributes[k] = v
@@ -668,6 +672,9 @@ function _update_axis(
             (kw[k] = PlotsBase.slice_arg(v, subplot_index))
     end
 
+    if haskey(kw, :lims)
+        kw[:lims] = date_values(kw[:lims])
+    end
     lims = get(kw, :lims, nothing)
     if lims isa _RealLimits && length(lims) == 2 && all(isfinite, lims) && >(lims...)
         kw[:lims] = (lims[2], lims[1])

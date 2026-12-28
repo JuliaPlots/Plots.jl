@@ -802,6 +802,9 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     if series[:markershape] ≢ :none && st ∈ _py_marker_series
         for segment in series_segments(series, :scatter)
             i, rng = segment.attr_index, segment.range
+            if !isfinite(_cycle(series[:markersize], i))
+                continue  # matplotlib fails to draw it
+            end
             args = x[rng], y[rng]
             RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
             shape = _cycle(series[:markershape], i)
@@ -1028,7 +1031,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             push_h
     elseif st ≡ :hexbin
         sekw = series[:extra_kwargs]
-        extrakw[:mincnt] = get(sekw, :mincnt, nothing)
+        # without data matplotlib draws the edges of all the empty cells
+        extrakw[:mincnt] = get(sekw, :mincnt, any(isfinite, x .+ y) ? nothing : 1)
         extrakw[:edgecolors] = get(sekw, :edgecolors, edgecolor)
         ax.hexbin(
             x,
