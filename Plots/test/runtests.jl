@@ -114,7 +114,7 @@ end
     @test current() ≡ pl
     @test sp[:title] == "title"
     @test sp[:xaxis][:guide] == "x" && sp[:yaxis][:guide] == "y"
-    @test xlims(pl) == (0, 5) && ylims(pl) == (-1, 6)
+    @test xlims(pl) == (0, 5) && ylims(pl) == (1, 6)  # a log axis starts at the data
     @test xticks(pl)[1] == ([1, 2], ["a", "b"])
     @test sp[:xaxis][:flip] && !sp[:xaxis][:grid]
     @test sp[:yaxis][:scale] ≡ :log10
