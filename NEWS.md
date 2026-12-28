@@ -286,6 +286,8 @@
   (#6571)
 - `legend = :best` finds its place faster, in 2 ms instead of 110 ms for a line of 10^5 points, where each point
   allocated. Saving such a labeled line with GR as `svg` takes 60 ms instead of 170 ms
+- Categorical axes are faster, 10^5 points in 20 categories are added in 6 ms instead of 30 ms, and 10^5 distinct
+  categories in 0.15 s instead of 1.6 s, where the time grew with the square of their number
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
