@@ -890,6 +890,11 @@ end
     @test PlotsBase.get_ticks(sp, sp[:yaxis])[2] |> first |> endswith(" \$")
 end
 
+@testset "scientific tick labels of a log axis (formatter)" begin
+    labels(formatter) = last(PlotsBase.get_ticks(plot([1, 1.0e5]; yscale = :log10, formatter)[1], :y))
+    @test labels(:scientific) == labels(:engineering) == labels(:auto)
+end
+
 @testset "minor ticks" begin
     # `minorticks = n` asks for `n` minor ticks between two major ticks
     for minorticks in (:auto, :none, nothing, false, true, 0, 1, 2, 3, 4, 5)

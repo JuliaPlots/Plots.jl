@@ -205,7 +205,9 @@ const TICK_LABEL_BACKEND = ScopedValue{Union{Nothing, AbstractBackend}}(nothing)
 
 get_labels(formatter::Symbol, scaled_ticks, scale) =
 if formatter in (:auto, :plain, :scientific, :engineering)
-    map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, formatter))
+    # a log axis writes the exponents as the power of its base, which is scientific already
+    style = scale ∈ _log_scales && formatter ≢ :plain ? :auto : formatter
+    map(labelfunc(scale, something(TICK_LABEL_BACKEND[], backend())), Showoff.showoff(scaled_ticks, style))
 elseif formatter ≡ :si
     map(si_label ∘ scale_inverse_scale_func(scale)[2], scaled_ticks)
 elseif formatter ≡ :latex

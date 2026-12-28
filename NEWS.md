@@ -616,6 +616,8 @@
   labelled `10^{−∞}` or `10^{NaN}`
 - PythonPlot backend: a polar `heatmap` draws the part of each cell within the radial limits, where a cell reaching
   below the lower limit, or beyond the upper one with `yflip = true`, was left out entirely
+- `formatter = :scientific` and `:engineering` label a log axis with powers of its base, as `10^{3}`, where the
+  exponent was written in scientific notation too, as `10^{3.0×10⁰}`
 - PGFPlotsX backend: a `:best` legend goes in the corner away from the data, as with GR, where it went outside the axes
   and pushed a colorbar under the next subplot (#2424)
 - Unitful and DynamicQuantities: `plot!` with `permute = (:x, :y)` converts the data to the units of the axes it goes
