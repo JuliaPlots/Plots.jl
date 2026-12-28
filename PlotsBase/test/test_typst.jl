@@ -22,6 +22,7 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test ext.ty_text("10^{-3}") == "[#\"10\"#super(\"-3\")]"
         # as in the tick labels of a `:ln` axis
         @test ext.ty_text("e^3") == "[#\"e\"#super(\"3\")]"
+        @test ext.ty_text("10^0.25") == "[#\"10\"#super(\"0.25\")]"
         # escapes which Typst does not know would show in the text
         @test ext.ty_string("\0\u200d😀") == "\"\0\u200d😀\""
     end
@@ -62,8 +63,14 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test occursin("dash: (\"dot\", 2.0pt,)", code(plot(1:3; linestyle = :dot)))
         @test occursin("dash: (9.0pt, 9.0pt,)", code(plot(1:3; linestyle = :dash, linewidth = 3)))
         @test occursin("size: 28.0pt", code(plot(1:3; title = "a", titlefontsize = 14, thickness_scaling = 2)))
-        padding(t) = (pl = plot(1:3; xlabel = "x", thickness_scaling = t); PlotsBase.prepare_output(pl); pl[1].minpad[4].value)
+        # of the texts, without the margin
+        function padding(t)
+            pl = plot(1:3; xlabel = "x", thickness_scaling = t)
+            PlotsBase.prepare_output(pl)
+            return (pl[1].minpad[4] - pl[1][:bottom_margin]).value
+        end
         @test padding(2) ≈ 2padding(1)
+        @test padding(0.5) ≈ padding(1) / 2
     end
 
     @testset "heatmap" begin

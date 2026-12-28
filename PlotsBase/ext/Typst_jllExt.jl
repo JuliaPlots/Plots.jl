@@ -199,7 +199,7 @@ end
 function ty_text(s)
     code = map(split(texmath2unicode(string(s)), '\n')) do line
         parts, stop = String[], 1
-        for m in eachmatch(r"(?<=\d|^e)\^(?:\{([^{}]*)\}|([-−]?\d+))", line)
+        for m in eachmatch(r"(?<=\d|^e)\^(?:\{([^{}]*)\}|([-−]?\d+(?:\.\d+)?))", line)
             m.offset > stop && push!(parts, "#" * ty_string(line[stop:prevind(line, m.offset)]))
             push!(parts, "#super($(ty_string(something(m[1], m[2]))))")
             stop = m.offset + ncodeunits(m.match)
@@ -227,7 +227,10 @@ const _ty_dashes = Dict(
 )
 
 function ty_dash(style, width)
-    (lengths = get(_ty_dashes, style, nothing)) ≡ nothing && return "\"solid\""
+    lengths = get(_ty_dashes, style, nothing)
+    if lengths ≡ nothing
+        return "\"solid\""
+    end
     return ty_array(map(l -> l == 0 ? "\"dot\"" : ty_pt(l * max(width, 1)), lengths))
 end
 
@@ -388,7 +391,10 @@ const _ty_hatches = Dict(
 
 function fill_code(sp, series, i, clims)
     color = ty_color(fill_color(sp, series, i, clims))
-    (style = get_fillstyle(series, i)) ≡ nothing && return color
+    style = get_fillstyle(series, i)
+    if style ≡ nothing
+        return color
+    end
     return "hatch($color, ($(get(_ty_hatches, style, _rising)),))"
 end
 
@@ -668,7 +674,9 @@ function add_markers!(io, sp, series, x, y, clims)
 end
 
 function add_annotation!(io, sp, x, y, str, font)
-    (off_log_axis(sp, :x, x) || off_log_axis(sp, :y, y)) && return
+    if off_log_axis(sp, :x, x) || off_log_axis(sp, :y, y)
+        return
+    end
     align = "$(ty_halign(font.halign)) + $(ty_valign(font.valign))"
     return draw_text(io, x, y, align, ty_rotate(ty_text(str, font, get_scaling(sp, :fonts)), font.rotation))
 end
@@ -871,7 +879,7 @@ function axes_padding(sp, side)
         (side ≡ (axis[:mirror] ? (letter ≡ :y ? :right : :top) : (letter ≡ :y ? :left : :bottom))) || return 0.0
         # Lilaq puts the guide of a horizontal axis further out than `guide_padding` reckons
         spare = letter ≡ :x && !isempty(PlotsBase.get_guide(axis)) ? 2.0 : 0.0
-        max(get_thickness_scaling(s), 1) * (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
+        get_thickness_scaling(s) * (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
     end
 end
 
@@ -983,8 +991,12 @@ function add_colorbar!(io, sp, (x, y, w, h))
     end
     middle = (near + far) / 2
     function pointed_ends(low_color, high_color)
-        lower && polygon(((0, near), (-tip / len, middle), (0, far)), "fill: $(ty_color(low_color))")
-        upper && polygon(((1, near), (1 + tip / len, middle), (1, far)), "fill: $(ty_color(high_color))")
+        if lower
+            polygon(((0, near), (-tip / len, middle), (0, far)), "fill: $(ty_color(low_color))")
+        end
+        if upper
+            polygon(((1, near), (1 + tip / len, middle), (1, far)), "fill: $(ty_color(high_color))")
+        end
         return
     end
 
@@ -1021,9 +1033,13 @@ function add_colorbar!(io, sp, (x, y, w, h))
     if stroke != "none"
         if lower || upper
             corners = [(0.0, near)]
-            lower && push!(corners, (-tip / len, middle))
+            if lower
+                push!(corners, (-tip / len, middle))
+            end
             push!(corners, (0, far), (1, far))
-            upper && push!(corners, (1 + tip / len, middle))
+            if upper
+                push!(corners, (1 + tip / len, middle))
+            end
             push!(corners, (1, near))
             polygon(corners, "stroke: $stroke")
         else
@@ -1120,7 +1136,8 @@ end
 function PlotsBase._update_min_padding!(sp::Subplot{TypstBackend})
     invoke(PlotsBase._update_min_padding!, Tuple{Subplot}, sp)
     # which does not know that `thickness_scaling` enlarges the texts
-    sp.minpad = map(p -> max(get_thickness_scaling(sp), 1) * p, sp.minpad)
+    margins = (sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin])
+    sp.minpad = map((p, m) -> m + get_thickness_scaling(sp) * (p - m), sp.minpad, margins)
     add_colorbar_padding!(sp)
     pos = sp[:legend_position]
     (shows_legend(sp) && !(is_2tuple(pos) && pos[2] isa Real) && legend_angle(sp)[2] ≡ :outer) || return sp.minpad
