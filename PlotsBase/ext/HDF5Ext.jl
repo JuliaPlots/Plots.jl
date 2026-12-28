@@ -578,7 +578,7 @@ end
 
 # Interface actually required to use HDF5Backend
 PlotsBase.hdf5plot_write(path::AbstractString; kw...) =
-    PlotsBase.hdf5plot_write(current(), path; kw...)
+    PlotsBase.hdf5plot_write(PlotsBase.current(), path; kw...)
 
 PlotsBase.hdf5plot_write(
     plt::Plot{HDF5Backend},
