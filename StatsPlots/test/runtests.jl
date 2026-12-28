@@ -54,6 +54,17 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
         gpl = with(() -> groupedhist(data; group = grp, bins = 1:0.5:3.5, normalize), :none)
         @test [binwidth * sum(s[:y]) for s in gpl[1].series_list] ≈ totals
     end
+    # a vector is a single group
+    with(:gr) do
+        for kw in ((;), (; bar_position = :stack), (; yscale = :log10))
+            a = groupedbar(["a", "b", "c"], [1, 2, 3]; kw...)[1]
+            b = groupedbar(["a", "b", "c"], reshape([1, 2, 3], :, 1); kw...)[1]
+            @test length(a.series_list) == length(b.series_list)
+            @test isequal(a[1][:x], b[1][:x]) && isequal(a[1][:y], b[1][:y])
+        end
+        @test isequal(groupedbar([1, 2, 3])[1][1][:y], bar([1, 2, 3])[1][1][:y])
+    end
+
     data = [10 12; 1 1; 0.25 0.25]
     gplr = groupedbar(data)
     @test NaNMath.maximum(gplr[1][1][:y]) == 10
