@@ -5,8 +5,8 @@ using FFMPEG
 
 Represents an animation object
 
-Frames can be added to the animation object manually by calling [`frame`](@ref).
-See also [`@animate`](@ref), [`@gif`](@ref).
+Frames can be added to the animation object manually by calling `PlotsBase.frame`.
+See also [`@animate`](@ref) and [`animate`](@ref), which saves it to a file.
 """
 struct Animation
     dir::String
@@ -50,9 +50,6 @@ mutable struct FrameIterator
 end
 FrameIterator(itr; every = 1, kw...) = FrameIterator(itr, every, kw)
 
-"""
-Animate from an iterator which returns the plot args each iteration.
-"""
 function animate(fitr::FrameIterator, fn = giffn(); kw...)
     anim = Animation()
     for (i, plotargs) in enumerate(fitr.itr)
@@ -61,7 +58,7 @@ function animate(fitr::FrameIterator, fn = giffn(); kw...)
             frame(anim)
         end
     end
-    return gif(anim, fn; kw...)
+    return animate(anim, fn; kw...)
 end
 
 # most things will implement this
@@ -93,22 +90,52 @@ struct AnimationFile
 end
 Base.@deprecate_binding AnimatedGif AnimationFile false
 
-file_extension(fn) = Base.Filesystem.splitext(fn)[2][2:end]
+file_extension(fn) = lowercase(Base.Filesystem.splitext(fn)[2][2:end])
+
+const ANIM_EXTENSIONS = ("gif", "mp4", "mov", "webm", "png", "apng")
 
 """
-    gif(animation[, filename]; fps=20, loop=0, variable_palette=false, verbose=false, show_msg=true)
-Creates an animated .gif-file from an `Animation` object. Other formats are made by `mp4`, `mov`, `webm` and `PlotsBase.apng`.
+    animate(animation[, filename]; fps=20, loop=0, variable_palette=false, verbose=false, show_msg=true)
+
+Save an `Animation`, as made by [`@animate`](@ref), in the format given by the extension of `filename`:
+`.gif` (default), `.mp4`, `.mov`, `.webm`, or `.png` and `.apng` for an animated png.
 
 - `fps`: frames per second
 - `loop`: how many times the animation repeats, `0` for ever and `-1` to play it once
-- `variable_palette`: a color palette for each frame rather than one for all, for sharper colors in a larger file
+- `variable_palette`: for a gif, a color palette for each frame rather than one for all, for sharper colors in a
+  larger file
 - `verbose`: print the messages of `ffmpeg`, or its log level as an `Int`
 - `show_msg`: log where the file is saved
+
+Example:
+
+```julia
+anim = @animate for x in 1:10
+    plot(sin, 0, x)
+end
+animate(anim, "movie.mp4"; fps = 15)
+```
+
+`animate(itr[, filename]; every=1, kw...)` makes one frame by `plot(args...; kw...)` for every `every`th `args` of
+the iterator `itr`, and saves them in the same way.
+"""
+function animate(anim::Animation, fn = giffn(anim.dir); kw...)
+    ext = file_extension(fn)
+    ext in ANIM_EXTENSIONS || throw(
+        ArgumentError("`animate` cannot make a '.$ext' file, use one of .$(join(ANIM_EXTENSIONS, ", ."))"),
+    )
+    return build_animation(anim, fn, ext == "gif"; kw...)
+end
+
+"""
+    gif(animation[, filename]; fps=20, loop=0, variable_palette=false, verbose=false, show_msg=true)
+Creates an animated .gif-file from an `Animation` object, with the keywords of [`animate`](@ref), which also makes
+other formats.
 """
 function gif(anim::Animation, fn = giffn(anim.dir); kw...)
-    if (ext = lowercase(file_extension(fn))) != "gif"
-        f = get((mp4 = "mp4", mov = "mov", webm = "webm", png = "PlotsBase.apng", apng = "PlotsBase.apng"), Symbol(ext), nothing)
-        throw(ArgumentError("`gif` makes a .gif file" * (f ≡ nothing ? ", not .$ext" : ", for .$ext use `$f`")))
+    if (ext = file_extension(fn)) != "gif"
+        hint = ext in ANIM_EXTENSIONS ? "for .$ext" : "not .$ext,"
+        throw(ArgumentError("`gif` makes a .gif file, $hint use `animate`"))
     end
     return build_animation(anim, fn; kw...)
 end
@@ -187,7 +214,7 @@ end
 function Base.show(io::IO, ::MIME"text/html", agif::AnimationFile)
     html = if (ext = file_extension(agif.filename)) == "gif"
         "<img src=\"data:image/gif;base64,$(Base64.base64encode(read(agif.filename)))\" />"
-    elseif ext == "apng"
+    elseif ext in ("apng", "png")
         "<img src=\"data:image/png;base64,$(Base64.base64encode(read(agif.filename)))\" />"
     elseif ext in ("mov", "mp4", "webm")
         mimetype = ext == "mov" ? "video/quicktime" : "video/$ext"
@@ -255,7 +282,7 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
     push!(
         block.args, :(
             if $filterexpr
-                PlotsBase.frame($animsym)
+                $PlotsBase.frame($animsym)
             end
         )
     )
@@ -263,9 +290,9 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
 
     # add a final call to `gif(anim)`?
     retval = if type ≡ :gif
-        :(PlotsBase.gif($animsym; $(kw...)))
+        :($PlotsBase.gif($animsym; $(kw...)))
     elseif type ≡ :apng
-        :(PlotsBase.apng($animsym; $(kw...)))
+        :($PlotsBase.apng($animsym; $(kw...)))
     else
         animsym
     end
@@ -273,7 +300,7 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
     # full expression:
     return quote
         $freqassert                       # if filtering, check frequency is an Integer > 0
-        $animsym = PlotsBase.Animation()  # init animation object
+        $animsym = $PlotsBase.Animation()  # init animation object
         let $countersym = 1               # init iteration counter
             $forloop                      # for loop, saving a frame after each iteration
         end
@@ -282,15 +309,16 @@ function _animate(forloop::Expr, args...; type::Symbol = :none)
 end
 
 """
-Builds an `Animation` using one frame per loop iteration, then create an animated GIF.
+Builds an `Animation` using one frame per loop iteration, then create an animated GIF, as `animate` of the result of
+[`@animate`](@ref) does. It is not exported.
 
 Example:
 
 ```
-  p = plot(1)
-  @gif for x=0:0.1:5
+p = plot(1)
+Plots.@gif for x=0:0.1:5
     push!(p, 1, sin(x))
-  end
+end
 ```
 This macro supports additional parameters, that may be added after the main loop body.
 - Add `fps=n` with positive Integer n, to specify the desired frames per second.
@@ -333,14 +361,14 @@ p = plot(1)
 anim = @animate for x=0:0.1:5
     push!(p, 1, sin(x))
 end
-gif(anim)
+animate(anim, "movie.mp4"; fps = 15)
 ```
 Each frame can also be a new plot, which is simpler but slower than updating one:
 ```
 anim = @animate for xmax in 1:5
     plot(sin, 0, xmax)
 end
-gif(anim, fps = 2)
+animate(anim; fps = 2)
 ```
 This macro supports additional parameters, that may be added after the main loop body.
 - Add `every n` with positive Integer n, to take only one frame every nth iteration.
