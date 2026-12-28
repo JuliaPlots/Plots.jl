@@ -405,6 +405,9 @@
   marker shapes, error bars given as integers and floats can be written, and `hdf5plot_read` takes `name`
 - Gaston backend: an apostrophe or a new line in a title, guide, label or annotation is drawn, where gnuplot rejected
   it, and an empty plot can be saved
+- Unitful: `xlims`, `ylims`, `xlims!`, `bins`, `levels`, `bar_width` and `fill_z` take quantities, where they threw or
+  were ignored
+- Unitful: an error bar or ribbon of 1 K on data in °C is 1 °C, where it was -272.15 °C
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
