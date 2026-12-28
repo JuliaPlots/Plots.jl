@@ -1252,21 +1252,27 @@ function _legend_corner_scores(xl, yl, plt, weight = 100)
     )
     for series in plt.series_list
         x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
-        yoffset = firstindex(y) - firstindex(x)
-        for (i, lim) in enumerate(Iterators.product(xl, yl))
-            lim = lim ./ scale
-            for ix in eachindex(x)
-                xi, yi = x[ix], _cycle(y, ix + yoffset)
-                # ignore y points outside quadrant visible quadrant
-                xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
-                xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue
-                yi < yl[1] + quadrants[i][2][1] * (yl[2] - yl[1]) && continue
-                yi > yl[1] + quadrants[i][2][2] * (yl[2] - yl[1]) && continue
-                u[i] += inv(1 + weight * d_point(xi, yi, lim, scale))
-            end
-        end
+        _add_corner_scores!(u, x, y, xl, yl, scale, quadrants, weight)
     end
     return u
+end
+
+# Function barrier: `x` and `y` of a series are untyped, which would dispatch every point dynamically
+function _add_corner_scores!(u, x, y, xl, yl, scale, quadrants, weight)
+    yoffset = firstindex(y) - firstindex(x)
+    for (i, lim) in enumerate(Iterators.product(xl, yl))
+        lim = lim ./ scale
+        for ix in eachindex(x)
+            xi, yi = x[ix], _cycle(y, ix + yoffset)
+            # ignore y points outside quadrant visible quadrant
+            xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
+            xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue
+            yi < yl[1] + quadrants[i][2][1] * (yl[2] - yl[1]) && continue
+            yi > yl[1] + quadrants[i][2][2] * (yl[2] - yl[1]) && continue
+            u[i] += inv(1 + weight * d_point(xi, yi, lim, scale))
+        end
+    end
+    return nothing
 end
 
 function _best_legend_corner(u)

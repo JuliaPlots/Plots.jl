@@ -330,6 +330,10 @@ end
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topleft
     pl = scatter(x, -y)
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
+    # the points are gone through without allocating for each of them
+    sp = plot(1.0:(10^4))[1]
+    PlotsBase._guess_best_legend_position(:best, sp)
+    @test (@allocations PlotsBase._guess_best_legend_position(:best, sp)) < 1000
 end
 
 @testset "dispatch" begin

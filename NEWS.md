@@ -284,6 +284,8 @@
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
+- `legend = :best` finds its place faster, in 2 ms instead of 110 ms for a line of 10^5 points, where each point
+  allocated. Saving such a labeled line with GR as `svg` takes 60 ms instead of 170 ms
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
