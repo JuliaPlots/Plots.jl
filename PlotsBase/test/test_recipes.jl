@@ -244,6 +244,16 @@ end
     @test isempty(pl[1][2][:y])
 end
 
+@testset "annotations are cheap to process again" begin
+    pl = plot(1:10)
+    foreach(i -> annotate!(pl, i, 1, "a$i"), 1:200)
+    anns = pl[1][:annotations]
+    plot!(pl)
+    @test pl[1][:annotations] == anns
+    # processing them as new ones takes 40 allocations for each
+    @test (@allocations plot!(pl)) < 5_000
+end
+
 @testset "error bars with a ribbon or fillrange" begin
     # the error bars do not take the ribbon or fill of their data series, #4457
     x = 1:10

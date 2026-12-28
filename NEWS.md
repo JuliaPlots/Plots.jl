@@ -513,6 +513,8 @@
   of the size of `y`, where they stayed in the order of the columns while the groups were sorted (#5423)
 - PythonPlot backend: `xformatter` given as a function formats the ticks of `xticks = :native`, and `:plain` and
   `:scientific` set how they are written, where they were always written by matplotlib (#1595)
+- `annotate!` in a loop is faster, 0.46 s to 0.11 s for 400 calls, where every call built a font for each
+  annotation added before
 - A plot with a `group` of many values is made faster, 5 s to 0.12 s for `scatter(x, y; group = g)` with 10^6 rows
   in 1000 groups and 0.18 s to 0.03 s in 3 groups, where every group converted all the rows
 - PythonPlot backend: the colorbar spans a plot with a numeric `aspect_ratio`, where it was as long as with
