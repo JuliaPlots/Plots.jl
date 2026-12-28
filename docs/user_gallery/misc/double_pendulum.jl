@@ -95,8 +95,8 @@ anim = @animate for i in eachindex(x2)
     )
     annotate!(-1.25, 0.5, "time= $(rpad(round(sol.t[i]; digits = 2), 4, "0")) s")
 end
-gif(anim, fps = 10)
+animate(anim; fps = 10)
 
 # save cover image  #src
 mkpath("assets")  #src
-gif(anim, "assets/Pendulum.gif", fps = 10)  #src
+animate(anim, "assets/Pendulum.gif"; fps = 10)  #src
