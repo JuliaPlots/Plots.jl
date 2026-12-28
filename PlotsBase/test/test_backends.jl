@@ -2372,10 +2372,10 @@ end
     pl = scatter(1:3; marker_z = 1:3, colorbar_entry = false)
     series = pl[1][1]
     @test PlotsBase.get_markercolor(series, 1) != PlotsBase.get_markercolor(series, 3)
-    for (pkg, be) in ((:PythonPlot, :pythonplot), (:PGFPlotsX, :pgfplotsx))
+    for (pkg, be, mime) in ((:PythonPlot, :pythonplot, "application/pdf"), (:PGFPlotsX, :pgfplotsx, "application/x-tex"))
         haskey(TEST_BACKENDS, pkg) && with(be) do
             pl = scatter(1:3; marker_z = 1:3, colorbar_entry = false)
-            @test !isempty(sprint(show, MIME("application/pdf"), pl))
+            @test !isempty(sprint(show, MIME(mime), pl))
         end
     end
 end
