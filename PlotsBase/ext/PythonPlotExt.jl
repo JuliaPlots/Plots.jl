@@ -976,7 +976,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             push_h
     elseif st ≡ :hexbin
         sekw = series[:extra_kwargs]
-        extrakw[:mincnt] = get(sekw, :mincnt, nothing)
+        # without data matplotlib draws the edges of all the empty cells
+        extrakw[:mincnt] = get(sekw, :mincnt, any(isfinite, x .+ y) ? nothing : 1)
         extrakw[:edgecolors] = get(sekw, :edgecolors, edgecolor)
         ax.hexbin(
             x,
