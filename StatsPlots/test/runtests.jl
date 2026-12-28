@@ -54,6 +54,17 @@ const Widgets = Base.get_extension(StatsPlots, :InteractExt).Widgets
         gpl = with(() -> groupedhist(data; group = grp, bins = 1:0.5:3.5, normalize), :none)
         @test [binwidth * sum(s[:y]) for s in gpl[1].series_list] ≈ totals
     end
+    # a vector is a single group
+    with(:gr) do
+        for kw in ((;), (; bar_position = :stack), (; yscale = :log10))
+            a = groupedbar(["a", "b", "c"], [1, 2, 3]; kw...)[1]
+            b = groupedbar(["a", "b", "c"], reshape([1, 2, 3], :, 1); kw...)[1]
+            @test length(a.series_list) == length(b.series_list)
+            @test isequal(a[1][:x], b[1][:x]) && isequal(a[1][:y], b[1][:y])
+        end
+        @test isequal(groupedbar([1, 2, 3])[1][1][:y], bar([1, 2, 3])[1][1][:y])
+    end
+
     data = [10 12; 1 1; 0.25 0.25]
     gplr = groupedbar(data)
     @test NaNMath.maximum(gplr[1][1][:y]) == 10
@@ -161,6 +172,10 @@ end
     @test StatsPlots.linbin([-1.0, 0.5, 2.0], range(0, 1, length = 3)) == [0, 1, 0]
 end
 
+@testset "`StatsPlots.Plots` is there for packages" begin
+    @test StatsPlots.Plots.mm ≡ PlotsBase.mm && StatsPlots.Plots.Plot ≡ PlotsBase.Plot
+end
+
 @testset "distributions" begin
     @testset "univariate" begin
         pbern = plot(Bernoulli(0.25))
@@ -251,6 +266,24 @@ end
     end
 end
 
+@testset "errorline takes missing as NaN" begin
+    nans = reshape(float.(1:12), 4, 3)
+    nans[2, 2] = NaN
+    miss = replace(nans, NaN => missing)
+    x = repeat(1:4, 3)
+    ints = replace(nans, NaN => missing)
+    ints = map(v -> ismissing(v) ? v : Int(v), ints)
+    with(:gr) do
+        for (args, nargs) in (
+                ((miss,), (nans,)), ((1:4, miss), (1:4, nans)), ((x, vec(miss)), (x, vec(nans))),
+                ((ints,), (nans,)), ((x, vec(ints)), (x, vec(nans))),
+            )
+            a, b = errorline(args...)[1][1], errorline(nargs...)[1][1]
+            @test isequal(a[:y], b[:y]) && isequal(a[:ribbon], b[:ribbon])
+        end
+    end
+end
+
 @testset "errorline" begin
     @testset "input types" begin
         x = 1:10
@@ -290,7 +323,11 @@ end
             @test errorline(y)[1][1][:x] == 1:10
             @test errorline(1:5, y)[1][1][:x] == 1:5  # y transposed to match x
             sticks = errorline(1:10, y; errorstyle = :stick, secondarycolor = :red)[1].series_list
-            @test length(sticks) == 11 && sticks[2][:linecolor] == plot_color(:red)
+            @test length(sticks) == 2 && sticks[1][:linecolor] == plot_color(:red)
+            # one series holds all the sticks, apart by NaN, except with dates
+            @test count(isnan, sticks[1][:x]) == 10
+            dates = Date(2020, 1, 1):Day(1):Date(2020, 4, 10)
+            @test length(errorline(dates, rand(101, 3); errorstyle = :stick)[1].series_list) == 102
             @test length(errorline(1:10, y; errorstyle = :plume, numsecondarylines = 2)[1].series_list) == 3
             @test length(errorline(1:10, cat(y, y; dims = 3); groupcolor = :red)[1].series_list) == 2
             @test_throws "2 colors given for a matrix with 3 groups" errorline(1:10, cat(y, y, y; dims = 3); groupcolor = [:red, :blue])
@@ -376,6 +413,20 @@ end
     @test show(devnull, pl) isa Nothing
 end
 
+@testset "qqplot leaves out NaN and missing" begin
+    x, y = randn(StableRNG(1), 50), randn(StableRNG(2), 40)
+    bad = Union{Missing, Float64}[x; NaN; missing; Inf]
+    with(:gr) do
+        for (args, kept) in (((bad, y), (x, y)), ((y, bad), (y, x)))
+            a, b = qqplot(args...; qqline = :fit), qqplot(kept...; qqline = :fit)
+            @test all(i -> a[1][i][:x] == b[1][i][:x] && a[1][i][:y] == b[1][i][:y], 1:2)
+        end
+        @test qqnorm(bad)[1][2][:y] == qqnorm(x)[1][2][:y]
+        @test_throws "at least one finite value" qqnorm([NaN])
+        @test_throws "at least one finite value" qqplot(x, Float64[])
+    end
+end
+
 @testset "marginalhist" begin
     rng = StableRNG(1337)
     pl = marginalhist(rand(rng, 100), rand(rng, 100))
@@ -385,6 +436,37 @@ end
         pl = f(randn(rng, 100), randn(rng, 100); aspect_ratio = 1)
         @test [sp[:aspect_ratio] for sp in pl.subplots] == [:auto, 1, :auto]
     end
+end
+
+@testset "marginalhist leaves out NaN and missing with their weights" begin
+    x, y, w = randn(StableRNG(1), 50), randn(StableRNG(2), 50), rand(StableRNG(3), 50)
+    bad = Vector{Union{Missing, Float64}}(x)
+    bad[3], bad[7] = NaN, missing
+    keep = setdiff(1:50, [3, 7])
+    with(:gr) do
+        a, b = marginalhist(bad, y; weights = w), marginalhist(x[keep], y[keep]; weights = w[keep])
+        @test all(i -> isequal(a[i][1][:y], b[i][1][:y]), 1:3)
+        @test marginalhist(fill(NaN, 50), y) isa PlotsBase.Plot
+    end
+end
+
+@testset "ticks and border color of the user reach every panel" begin
+    x, red = randn(StableRNG(1), 100), PlotsBase.plot_color(:red)
+    yticks(p) = [sp[:yaxis][:ticks] for sp in p.subplots]
+    border(p) = [sp[:yaxis][:foreground_color_border] for sp in p.subplots]
+    for f in (marginalhist, marginalscatter, marginalkde)
+        @test all(==([0]), yticks(f(x, x; ticks = [0])))
+        # the third panel may be permuted, so only the other two are sure to take `yticks`
+        @test all(==([0]), yticks(f(x, x; yticks = [0]))[1:2])
+        @test nothing in yticks(f(x, x))
+    end
+    @test all(==(red), border(marginalhist(x, x; foreground_color_border = :red)))
+    M = randn(StableRNG(1), 100, 3)
+    for f in (cornerplot, corrplot)
+        @test all(==([0]), yticks(f(M; ticks = [0])))
+        @test all(==(red), border(f(M; foreground_color_border = :red)))
+    end
+    @test Set(yticks(cornerplot(M))) == Set([nothing, :auto])
 end
 
 @testset "given limits are not those of the marginal counts" begin
@@ -398,6 +480,28 @@ end
             # a density keeps to the part in view, so its limits can differ from the default ones
             @test density ? max(last(top), last(right)) < 0.1 : (top, right) == count_lims()
         end
+    end
+end
+
+@testset "`marginalhist` with non-finite values and no colorbar" begin
+    rng = StableRNG(1337)
+    x, y = randn(rng, 100), randn(rng, 100)
+    x[3] = NaN
+    with(:gr) do
+        @test !PlotsBase.hascolorbar(marginalhist(y, y)[2])
+        for x in (x, replace(x, NaN => missing))
+            pl = marginalhist(x, y)
+            @test show(devnull, MIME("image/png"), pl) isa Nothing
+            @test !PlotsBase.hascolorbar(pl[2])
+        end
+        @test PlotsBase.hascolorbar(marginalhist(x, y; colorbar = true)[2])
+    end
+end
+
+@testset "`marginalscatter` keeps the points of the right strip inside it" begin
+    with(:gr) do
+        pl = marginalscatter(1:10, 1:10)
+        @test xlims(pl[3]) == ylims(pl[1]) == (0.95, 1.05)
     end
 end
 
@@ -473,6 +577,23 @@ end
         @test [s[:linecolor] for s in gpl[1].series_list] ==
             [s[:linecolor] for s in gpl[2].series_list]
     end
+    # pairs with a `NaN` or `missing` are left out, with their weights
+    with(:gr) do
+        a = Vector{Union{Missing, Float64}}(x)
+        b = copy(y)
+        a[3], b[7] = missing, NaN
+        keep = setdiff(eachindex(x), [3, 7])
+        w = rand(StableRNG(6), length(x))
+        g = repeat(["a", "b"], 512)
+        for (kw, kept) in (((;), (;)), ((; weights = w), (; weights = w[keep])), ((; group = g), (; group = g[keep])))
+            p, q = marginalkde(a, b; kw...), marginalkde(x[keep], y[keep]; kept...)
+            @test xlims(p[2]) == xlims(q[2]) && ylims(p[2]) == ylims(q[2])
+            for i in 1:3, (s, r) in zip(p[i].series_list, q[i].series_list)
+                @test s[:x] == r[:x] && s[:y] == r[:y]
+            end
+        end
+    end
+
     # github.com/JuliaPlots/Plots.jl/issues/5384
     @test_throws "has only 1 subplot" marginalkde!(plot(), x, y)
     @test marginalkde!(pl, x, y) isa PlotsBase.Plot
@@ -581,6 +702,28 @@ end
         @test violin(y; kernel = Uniform)[1][1][:x] != violin(y)[1][1][:x]
     end
 
+    # `NaN` and `missing` are left out, with their weights
+    with(:gr) do
+        y, w = randn(StableRNG(4), 50), rand(StableRNG(5), 50)
+        bad = Vector{Union{Missing, Float64}}(y)
+        bad[3], bad[7] = NaN, missing
+        keep = setdiff(1:50, [3, 7])
+        for f in (density, cdensity, ea_histogram)
+            @test isequal(f(bad)[1][1][:y], f(y[keep])[1][1][:y])
+        end
+        for f in (density, cdensity)
+            @test f(bad; weights = w)[1][1][:y] == f(y[keep]; weights = w[keep])[1][1][:y]
+        end
+        a, b = density(bad, y; weights = w)[1][1], density(y[keep], y[keep]; weights = w[keep])[1][1]
+        @test a[:x] == b[:x] && a[:z].surf == b[:z].surf
+        @test isempty(density([NaN, NaN])[1][1][:y])
+        @test isempty(cdensity([NaN, NaN])[1][1][:y])
+        @test cornerplot([bad y]; seriestype = :density) isa PlotsBase.Plot
+        # the points are colored by the correlation of the complete rows
+        color(pl) = pl[3][1][:markercolor]
+        @test color(corrplot([bad y])) == color(corrplot([y[keep] y[keep]]))
+    end
+
     # the axis of the samples takes the formatter or unit of their type (#5637)
     days = Date(2020) .+ Day.([0, 1, 1, 2, 5])
     for f in (density, cdensity, ecdfplot, ea_histogram)
@@ -630,6 +773,19 @@ end
         pl = ecdfplot(1:100; group = repeat(["A", "B"]; inner = 50))
         @test extrema(pl[1][1][:x]) == (1, 50) && pl[1][1][:y][end] == 1
         @test extrema(pl[1][2][:x]) == (51, 100) && pl[1][2][:y][end] == 1
+    end
+end
+
+@testset "ecdfplot leaves out NaN and missing" begin
+    with(:gr) do
+        for bad in ([2.0, NaN, 1.0], [2.0, missing, 1.0])
+            a, b = ecdfplot(bad)[1][1], ecdfplot([2.0, 1.0])[1][1]
+            @test a[:x] == b[:x] && a[:y] == b[:y]
+        end
+        for none in (Float64[], [NaN])
+            @test isempty(ecdfplot(none)[1][1][:y])
+        end
+        @test_throws "needs data" ecdfplot(Float64[], Normal())
     end
 end
 
@@ -971,6 +1127,15 @@ end
         end
     end
 
+    # the points of the groups are found in one pass, many groups took seconds
+    with(:gr) do
+        g, y = repeat(1:500, 100), repeat(1.0:100, inner = 500)
+        for f in (boxplot, violin, dotplot)
+            f(g, y)
+            @test (@allocated f(g, y)) < 200_000_000
+        end
+    end
+
     # weighted quartiles and median (#5514)
     with(:gr) do
         y, w = 1.0:10, [ones(9); 10]
@@ -1062,6 +1227,64 @@ end
     end
 end
 
+@testset "groupedhist leaves out NaN and missing with their weights" begin
+    x, w = randn(StableRNG(1), 50), rand(StableRNG(2), 50)
+    # interleaved groups of different sizes
+    g = [i % 3 == 0 ? "a" : "b" for i in 1:50]
+    nans = copy(x)
+    nans[[3, 40]] .= NaN
+    function reference(v, l)
+        k = (g .== l) .& isfinite.(v)
+        return fit(Histogram, v[k], Weights(w[k]), -4:4; closed = :left).weights
+    end
+    heights(pl) = [s[:y] for s in pl[1].series_list]
+    with(:gr) do
+        for bad in (x, nans, replace(nans, NaN => missing))
+            pl = groupedhist(bad; group = g, weights = w, bins = -4:4)
+            shapes = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+            v = coalesce.(bad, NaN)
+            for (s, l) in zip(shapes, ("a", "b"))
+                @test maximum(filter(!isnan, s[:y])) ≈ maximum(reference(v, l))
+            end
+            keep = isfinite.(v)
+            @test isequal(heights(groupedhist(bad; weights = w)), heights(groupedhist(x[keep]; weights = w[keep])))
+        end
+    end
+end
+
+@testset "groupedbar with missing values" begin
+    nans = [1.0 2.0; NaN 3.0; 4.0 5.0]
+    miss = replace(nans, NaN => missing)
+    with(:gr) do
+        a, b = groupedbar(miss; bar_position = :stack), groupedbar(nans; bar_position = :stack)
+        @test all(i -> isequal(a[1][i][:y], b[1][i][:y]), eachindex(a[1].series_list))
+        for y in (nans, miss)
+            pl = groupedbar(y; yscale = :log10)
+            shapes = filter(s -> s[:seriestype] ≡ :shape, pl[1].series_list)
+            @test all(s -> minimum(filter(isfinite, s[:y])) == 0.01, shapes)
+        end
+        @test groupedbar(fill(missing, 3, 2); yscale = :log10) isa PlotsBase.Plot
+    end
+end
+
+@testset "boxplot and dotplot of empty groups and missing labels" begin
+    g, y = repeat(["a", "b", "c"], 10), randn(StableRNG(1), 30)
+    nob = findall(!=("b"), g)
+    empty_b = [gi == "b" ? missing : yi for (gi, yi) in zip(g, y)]
+    nolabel = [i == 3 ? missing : gi for (i, gi) in enumerate(g)]
+    keep = setdiff(1:30, 3)
+    with(:gr) do
+        @test sort(dotplot(g, empty_b)[1][1][:y]) == sort(dotplot(g[nob], y[nob])[1][1][:y])
+        @test isempty(dotplot(g, fill(NaN, 30))[1][1][:y])
+        for f in (boxplot, dotplot)
+            @test sort(filter(isfinite, f(nolabel, y)[1][1][:y])) ==
+                sort(filter(isfinite, f(g[keep], y[keep])[1][1][:y]))
+        end
+        nanx = [i == 3 ? NaN : 1.0 + i % 3 for i in 1:30]
+        @test length(dotplot(nanx, y)[1][1][:y]) == 29
+    end
+end
+
 @testset "ea_histogram" begin
     rng = StableRNG(1337)
     a = [randn(rng, 100); randn(rng, 100) .+ 3; randn(rng, 100) ./ 2 .+ 3]
@@ -1071,6 +1294,9 @@ end
 
 @testset "andrewsplot" begin
     @df iris andrewsplot(:Species, cols(1:4), legend = :topleft)
+    # rows with a `missing` label make up a group of their own
+    pl = with(() -> andrewsplot(["a", missing, "a"], [1 2; 3 4; 5 6]), :gr)
+    @test unique(s[:label] for s in pl[1].series_list if s[:label] != "") == ["a", "missing"]
 end
 
 @testset "interaction" begin

@@ -56,11 +56,13 @@ end
     legend --> :topleft
     sorted = sort(y)
     if refdist === nothing
+        filter!(!isnan, sorted)  # they would sort last and hold the curve below 1
         difference && throw(ArgumentError("`difference = true` needs a distribution, as in `ecdfplot(x, Normal())`"))
     else
         plotattributes[:weights] === nothing ||
             throw(ArgumentError("ecdfplot cannot compare weighted data with a distribution"))
         any(isnan, y) && throw(ArgumentError("ecdfplot cannot compare NaN values with a distribution"))
+        isempty(y) && throw(ArgumentError("ecdfplot needs data to compare with a distribution"))
         N = length(y)
         lo, hi = default_range(refdist, 0.005)
         discrete = refdist isa DiscreteUnivariateDistribution
@@ -107,6 +109,10 @@ end
         seriestype := :path
         x := t
         y := Fn .- p
+    elseif isempty(sorted)
+        seriestype := :steppost
+        x := sorted
+        y := sorted
     else
         seriestype := :steppost
         x := [sorted[1]; sorted]

@@ -384,11 +384,11 @@ function build_layout(args...)
     return build_layout(layout, n, Array{Plot}(undef, 0))
 end
 
-# size of a plain grid of plots which all have an explicit size, `nothing` otherwise
+# size of a plain grid of plots which were all given a size, `nothing` otherwise
 function grid_plots_size(layout, plts)
     layout isa GridLayout || return nothing
     nr, nc = size(layout)
-    all(p -> is_explicit(p.attr, :size) && get(p.attr, :auto_size, nothing) ≡ nothing, plts) || return nothing
+    all(p -> get(p.attr, :size_given, false) && get(p.attr, :auto_size, nothing) ≡ nothing, plts) || return nothing
     all(layout.grid) do l
         l isa EmptyLayout && get(l.attr, :width, :auto) ≡ :auto && get(l.attr, :height, :auto) ≡ :auto &&
             !get(l.attr, :blank, false)

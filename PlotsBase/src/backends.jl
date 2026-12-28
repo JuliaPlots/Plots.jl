@@ -100,6 +100,11 @@ const CURRENT_BACKEND = CurrentBackend(:none)
 "returns a list of supported backends."
 @inline backends() = _supported_backends
 
+"""
+    backend_name()
+
+The name of the current backend, such as `:gr`.
+"""
 @inline backend_name() = CURRENT_BACKEND.name
 @inline backend_package_name(name::Symbol = backend_name()) =
     get(_backend_packages, name, nothing)
@@ -127,7 +132,7 @@ if name ∈ _supported_backends
         backend(backend_type(name))
     else
         pkg_name = backend_package_name(name)
-        @maxlog_warn "`:$name` is not initialized, import it first to trigger the extension --- e.g. `$(pkg_name ≡ nothing ? "" : "import $pkg_name; ")$name()`."
+        @maxlog_warn "`:$name` is not initialized, import it first to trigger the extension --- e.g. `$(pkg_name ≡ nothing ? "" : "import $pkg_name; ")$name()`." _id = Symbol(:not_initialized_, name)
         backend()
     end
 else
@@ -147,8 +152,22 @@ end
 
 # create backend init functions by hand as the corresponding structs do not exist yet
 for be in _supported_backends
+    pkg = _backend_packages[be]
+    how = if pkg ≡ nothing
+        "It needs no package."
+    elseif be ≡ :gr
+        "`using Plots` loads its package, `GR`."
+    else
+        "Its package has to be loaded first, as `import $pkg`."
+    end
+    doc = """
+        $be(; kw...)
+
+    Select the `:$be` backend, and set `kw` as defaults, as `default(; kw...)` does.
+    $how
+    """
     @eval begin
-        function $be(; kw...)
+        @doc $doc function $be(; kw...)
             default(; reset = false, kw...)
             return backend(Symbol($be))
         end
@@ -257,9 +276,9 @@ function warn_on_unsupported_attrs(plt::Plot, plotattributes)
                 Please use `$(Commons._deprecated_attributes[k])` instead.
                 """
             elseif haskey(extra_kwargs, k)
-                @maxlog_warn "Keyword argument $k is neither an attribute nor used by $pkg, so it is ignored."
+                @maxlog_warn "Keyword argument $k is neither an attribute nor used by $(backend_name(pkg)), so it is ignored."
             else
-                @maxlog_warn "Keyword argument $k not supported with $pkg.  Choose from: $(join(supported_attrs(pkg), ", "))"
+                @maxlog_warn "Keyword argument $k not supported with $(backend_name(pkg)).  Choose from: $(join(supported_attrs(pkg), ", "))"
             end
         end
     end
@@ -270,11 +289,11 @@ function warn_on_unsupported(plt::Plot, plotattributes)
     pkg = plt.backend
     get(plotattributes, :warn_on_unsupported, plt[:warn_on_unsupported]) || return
     is_seriestype_supported(pkg, plotattributes[:seriestype]) ||
-        @maxlog_warn "seriestype $(plotattributes[:seriestype]) is unsupported with $pkg. Choose from: $(supported_seriestypes(pkg))"
+        @maxlog_warn "seriestype $(plotattributes[:seriestype]) is unsupported with $(backend_name(pkg)). Choose from: $(supported_seriestypes(pkg))"
     is_style_supported(pkg, plotattributes[:linestyle]) ||
-        @maxlog_warn "linestyle $(plotattributes[:linestyle]) is unsupported with $pkg. Choose from: $(supported_styles(pkg))"
+        @maxlog_warn "linestyle $(plotattributes[:linestyle]) is unsupported with $(backend_name(pkg)). Choose from: $(supported_styles(pkg))"
     is_marker_supported(pkg, plotattributes[:markershape]) ||
-        @maxlog_warn "markershape $(plotattributes[:markershape]) is unsupported with $pkg. Choose from: $(supported_markers(pkg))"
+        @maxlog_warn "markershape $(plotattributes[:markershape]) is unsupported with $(backend_name(pkg)). Choose from: $(supported_markers(pkg))"
     return nothing
 end
 
@@ -286,7 +305,7 @@ function warn_on_unsupported_scales(plt::Plot, plotattributes::AKW)
         v = plotattributes[k]
         if !all(is_scale_supported.(Ref(pkg), v))
             @maxlog_warn """
-            scale $v is unsupported with $pkg.
+            scale $v is unsupported with $(backend_name(pkg)).
             Choose from: $(supported_scales(pkg))
             """
         end

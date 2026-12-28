@@ -116,8 +116,6 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :fillstyle,
         :bins,
         :bar_width,
-        :bar_edges,
-        :bar_position,
         :title,
         :titlelocation,
         :title_font,
@@ -146,6 +144,12 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :gridalpha,
         :gridstyle,
         :gridlinewidth,
+        :foreground_color_minor_grid,
+        :minorgrid,
+        :minorgridalpha,
+        :minorgridlinewidth,
+        :minorgridstyle,
+        :minorticks,
         :border_width,
         :tick_line_width,
         :legend_position,
@@ -194,9 +198,7 @@ const _pythonplot_attrs = PlotsBase.merge_with_base_supported(
         :ribbon,
         :quiver,
         :arrow,
-        :orientation,
         :overwrite_figure,
-        :polar,
         :theta_offset,
         :normalize,
         :weights,
@@ -716,7 +718,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     linestyles = linestyle = _py_linestyle(st, get_linestyle(series))
     edgecolor = edgecolors = _py_color(get_linecolor(series, 1, cbar_scale))
     facecolor = facecolors = _py_color(series[:fillcolor])
-    zorder = series[:series_plotindex]
+    zorder = findfirst(s -> s ≡ series, series_list(sp))  # as ordered by `z_order`
     alpha = get_fillalpha(series)
     label = series[:label]
 
@@ -804,28 +806,53 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
 
     # add markers ?
     if series[:markershape] ≢ :none && st ∈ _py_marker_series
+        # points which share a shape and a stroke style go to one `scatter`, as a call for each is slow.
+        # Not in 3d, where each call has its own depth shading
+        look(i) = _cycle(series[:markershape], i), _cycle(series[:markerstrokestyle], i)
+        groups = Vector{DataSeries.SeriesSegment}[]
         for segment in series_segments(series, :scatter)
-            i, rng = segment.attr_index, segment.range
-            args = x[rng], y[rng]
-            RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
-            shape = _cycle(series[:markershape], i)
+            if !isfinite(_cycle(series[:markersize], segment.attr_index))
+                continue  # matplotlib fails to draw it
+            end
+            if length(segment.range) == 1 && !isempty(groups) && !RecipesPipeline.is3d(sp) &&
+                    length(last(groups)[1].range) == 1 && look(last(groups)[1].attr_index) == look(segment.attr_index)
+                push!(last(groups), segment)
+            else
+                push!(groups, [segment])
+            end
+        end
+        for group in groups
+            i = group[1].attr_index
+            shape, strokestyle = look(i)
             # matplotlib scales its "," marker like any other
             pixel = shape ≡ :pixel
+            size_of(i) = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2
+            markercolor_of(i) = _py_color(get_markercolor(series, i, cbar_scale), get_markeralpha(series, i))
+            strokecolor_of(i) = _py_color(get_markerstrokecolor(series, i), get_markerstrokealpha(series, i))
+            linewidth_of(i) = pixel ? 0 : _py_scale(plt, :lines, get_markerstrokewidth(series, i))
+            rng, s, facecolors, edgecolors, linewidths = if length(group) == 1
+                group[1].range, size_of(i), markercolor_of(i), strokecolor_of(i), linewidth_of(i)
+            else
+                inds = [segment.attr_index for segment in group]
+                (
+                    [first(segment.range) for segment in group],
+                    Float64[size_of(i) for i in inds],
+                    numpy.asarray(stack(markercolor_of, inds; dims = 1)),
+                    numpy.asarray(stack(strokecolor_of, inds; dims = 1)),
+                    Float64[linewidth_of(i) for i in inds],
+                )
+            end
+            args = x[rng], y[rng]
+            RecipesPipeline.is3d(sp) && (args = (args..., z[rng]))
             ax.scatter(
                 args...;
                 zorder = zorder + 0.5,
                 marker = _py_marker(shape),
-                s = pixel ? (72 / DPI)^2 : _py_scale(series, :markers, _cycle(series[:markersize], i)) .^ 2,
-                facecolors = _py_color(
-                    get_markercolor(series, i, cbar_scale),
-                    get_markeralpha(series, i),
-                ),
-                edgecolors = _py_color(
-                    get_markerstrokecolor(series, i),
-                    get_markerstrokealpha(series, i),
-                ),
-                linewidths = pixel ? 0 : _py_scale(plt, :lines, get_markerstrokewidth(series, i)),
-                linestyles = _py_linestyle(st, _cycle(series[:markerstrokestyle], i)),
+                s,
+                facecolors,
+                edgecolors,
+                linewidths,
+                linestyles = _py_linestyle(st, strokestyle),
                 label,
                 extrakw...,
             ) |> push_h
@@ -1032,7 +1059,8 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             push_h
     elseif st ≡ :hexbin
         sekw = series[:extra_kwargs]
-        extrakw[:mincnt] = get(sekw, :mincnt, nothing)
+        # without data matplotlib draws the edges of all the empty cells
+        extrakw[:mincnt] = get(sekw, :mincnt, any(isfinite, x .+ y) ? nothing : 1)
         extrakw[:edgecolors] = get(sekw, :edgecolors, edgecolor)
         ax.hexbin(
             x,
@@ -1691,7 +1719,8 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
             end
 
             # a 3d axis has no sides to put its guide on
-            if axis[:guide_position] ≢ :auto && !RecipesPipeline.is3d(sp)
+            sides = letter ≡ :x ? (:bottom, :top) : (:left, :right)  # `guide_position` is given to both axes
+            if axis[:guide_position] in sides && !RecipesPipeline.is3d(sp)
                 pyaxis.set_label_position(string(axis[:guide_position]))
             end
 
@@ -1808,7 +1837,7 @@ function PlotsBase._before_layout_calcs(plt::Plot{PythonPlotBackend})
                 )
             end
 
-            c = PlotsBase.grid_color(sp, axis[:foreground_color_grid], axis[:minorgridalpha])
+            c = PlotsBase.grid_color(sp, axis[:foreground_color_minor_grid], axis[:minorgridalpha])
             axis[:minorgrid] && pyaxis.grid(
                 true;
                 which = "minor",
@@ -2308,8 +2337,11 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
                 h * height(sp.bbox)
             end
             beside = pyisnone(leg) ? 0mm : _py_cbar_beside(sp, _py_bbox(leg))
+            # how far the tick labels and title would reach out of the subplot
+            cax = sp.attr[:cbar_handle].ax
+            past = right(_py_bbox_axis(cax, :y)) - right(_py_bbox(cax)) + pad - (2width(bb) + 2pad - cb_width)
             cb_bbox = BoundingBox(
-                right(sp.bbox) - 2width(bb) - 2pad - beside,  # x0
+                right(sp.bbox) - 2width(bb) - 2pad - max(beside, past),  # x0
                 top(sp.bbox) + 0.5(height(sp.bbox) - cb_height),  # y0, vertically centered
                 cb_width,  # width
                 cb_height,  # height

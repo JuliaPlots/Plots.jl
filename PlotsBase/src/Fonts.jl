@@ -166,6 +166,11 @@ function scalefontsizes()
     return
 end
 
+"""
+    resetfontsizes()
+
+Reset the font sizes to their initial values, as `scalefontsizes()`.
+"""
 resetfontsizes() = scalefontsizes()
 
 # `fontsize` is the size of the axis guides, with the other fonts in the same proportion to it as by default.

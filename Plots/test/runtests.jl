@@ -114,7 +114,7 @@ end
     @test current() ≡ pl
     @test sp[:title] == "title"
     @test sp[:xaxis][:guide] == "x" && sp[:yaxis][:guide] == "y"
-    @test xlims(pl) == (0, 5) && ylims(pl) == (-1, 6)
+    @test xlims(pl) == (0, 5) && ylims(pl) == (1, 6)  # a log axis starts at the data
     @test xticks(pl)[1] == ([1, 2], ["a", "b"])
     @test sp[:xaxis][:flip] && !sp[:xaxis][:grid]
     @test sp[:yaxis][:scale] ≡ :log10
@@ -182,6 +182,9 @@ end
         Plots.png(pl, joinpath(dir, "b"))
         @test isfile(joinpath(dir, "current.png")) && isfile(joinpath(dir, "b.png"))
     end
+    with(:plotly) do
+        @test_throws "import PlotlyKaleido" show(IOBuffer(), MIME("image/png"), plot(1:2))
+    end
 end
 
 @testset "animations" begin
@@ -200,6 +203,7 @@ end
         Plots.@gif for i in 1:3
             plot(1:i)
         end
+        @test Plots.gif(anim, fn; show_msg = false) isa Plots.AnimatedGif
         @test Plots.gif(anim, fn; show_msg = false).filename == fn
     end
 end
@@ -255,10 +259,19 @@ end
     end
 end
 
+@testset "each backend which is not loaded warns" begin
+    @test_logs (:warn, r"import PGFPlotsX") (:warn, r"import Gaston") match_mode = :any begin
+        PlotsBase.pgfplotsx()
+        PlotsBase.gaston()
+    end
+    @test backend_name() ≡ :gr
+end
+
 @testset "lengths and types are reachable from Plots" begin
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
-    @test :mm ∉ names(Plots)
+    @test Plots.partialcircle(0, 2π, 5) == PlotsBase.Shapes.partialcircle(0, 2π, 5)
+    @test isdisjoint((:mm, :partialcircle, :translate), names(Plots))
 end
 
 @testset "few color names are exported (#3626)" begin
