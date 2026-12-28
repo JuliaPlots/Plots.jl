@@ -1326,6 +1326,13 @@ end
     end
 end
 
+@testset "`foreground_color_title` colors the title" begin
+    titlecolor(; kw...) = RGB(PlotsBase.titlefont(plot(1:3; title = "t", kw...)[1]).color)
+    @test titlecolor(foreground_color_title = :red) == colorant"red"
+    @test titlecolor(foreground_color_title = :red, title_font_color = :green) == colorant"green"
+    @test titlecolor(foreground_color_subplot = :blue) == colorant"blue"
+end
+
 @testset "GR shows step markers in the legend (#4928)" begin
     with(:gr) do
         for st in (:steppre, :stepmid, :steppost)

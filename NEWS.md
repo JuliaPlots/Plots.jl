@@ -499,6 +499,7 @@
 - `twinx`, `twiny` and insets work on a plot with a `plot_title`, where they threw since #6289
 - GR, Plotly and UnicodePlots backends: `contour3d` takes matrices `x` and `y`, as for a sheared grid, where it threw a
   `MethodError` or `ArgumentError`
+- `foreground_color_title` sets the color of the subplot title, where no backend read it
 - `@df` labels the series of a vector of columns with their names in a call without `group`, as with the matrix
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was

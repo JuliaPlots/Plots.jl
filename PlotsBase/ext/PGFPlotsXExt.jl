@@ -44,6 +44,7 @@ const _pgfplotsx_attrs = PlotsBase.merge_with_base_supported(
         :foreground_color_axis,
         :foreground_color_text,
         :foreground_color_border,
+        :foreground_color_title,
         :label,
         :seriescolor,
         :seriesalpha,
