@@ -2136,6 +2136,19 @@ end
     end
 end
 
+@testset "PythonPlot keeps the colorbar labels of a 3d plot inside the figure" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        extents(bbox) = PythonPlot.pyconvert(Vector{Float64}, bbox.extents)
+        for title in ("", "value")
+            pl = surface(1:3, 1:3, (x, y) -> -0.25x * y; colorbar_title = title)
+            sprint(show, MIME("image/png"), pl)
+            cb = pl[1].attr[:cbar_handle].ax
+            texts = (cb.get_yticklabels()..., cb.yaxis.label)
+            @test all(t -> extents(t.get_window_extent())[3] ≤ extents(pl.o.bbox)[3], texts)
+        end
+    end
+end
+
 @testset "PythonPlot colors and frames the panes of a 3d plot (#1930)" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         rgba(c) = PythonPlot.pyconvert(Vector{Float64}, c)

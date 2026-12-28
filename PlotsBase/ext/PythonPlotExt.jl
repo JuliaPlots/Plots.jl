@@ -2249,8 +2249,11 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
                 h * height(sp.bbox)
             end
             beside = pyisnone(leg) ? 0mm : _py_cbar_beside(sp, _py_bbox(leg))
+            # how far the tick labels and title would reach out of the subplot
+            cax = sp.attr[:cbar_handle].ax
+            past = right(_py_bbox_axis(cax, :y)) - right(_py_bbox(cax)) + pad - (2width(bb) + 2pad - cb_width)
             cb_bbox = BoundingBox(
-                right(sp.bbox) - 2width(bb) - 2pad - beside,  # x0
+                right(sp.bbox) - 2width(bb) - 2pad - max(beside, past),  # x0
                 top(sp.bbox) + 0.5(height(sp.bbox) - cb_height),  # y0, vertically centered
                 cb_width,  # width
                 cb_height,  # height

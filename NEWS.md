@@ -483,6 +483,8 @@
   densities at the edges took them too
 - PythonPlot backend: the colorbar of a 3D plot stands clear of an outer legend on the right, as with
   `legend = :outerright`, where the two were drawn over each other
+- PythonPlot backend: the tick labels and the title of the colorbar of a 3D plot stay inside the figure, where the
+  labels lost their last digit and the title was off the figure
 - GR backend: the colorbar title moves beyond large or long colorbar tick labels, where it was drawn over them
 - GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
   their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
