@@ -696,7 +696,9 @@ end
         function paths(args...; kw...)
             pl = plot(args...; kw...)
             show(IOBuffer(), MIME("image/png"), pl)
-            return PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+            # a single line, or the paths of a collection
+            lines = PythonPlot.pyconvert(Int, pl[1].o.get_lines().__len__())
+            return lines + sum(c -> PythonPlot.pyconvert(Int, c.get_paths().__len__()), pl[1].o.collections; init = 0)
         end
         z = repeat(1:2, inner = 4)
         @test paths(1:8; line_z = z, ls = :dash) == 2
@@ -704,6 +706,21 @@ end
         @test paths(1:8; line_z = z) == 7
         @test paths([1, 2, 3, NaN, 5, 6, 7]; line_z = ones(7), ls = :dash) == 2
         @test paths(1:8; ls = [:dash, :dash, :dot, :dot]) == 4
+    end
+end
+
+@testset "PythonPlot draws the segments and shapes of a series as one collection" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        drawn(pl) = (show(IOBuffer(), MIME("image/png"), pl); only(pl[1][1][:serieshandle]))
+        segments = drawn(plot(1:8; line_z = 1:8, lw = 1:8))
+        @test length(segments.get_paths()) == 7
+        @test length(segments.get_linewidths()) == 7
+        squares = [Shape([i, i + 1, i + 1, i], [0, 0, 1, 1]) for i in 1:3]
+        @test length(drawn(plot(squares; fill_z = 1:3)).get_paths()) == 3
+        # a collection has one hatch
+        hatched = plot(squares; fill_z = 1:3, fillstyle = :/)
+        show(IOBuffer(), MIME("image/png"), hatched)
+        @test length(hatched[1][1][:serieshandle]) == 6
     end
 end
 
