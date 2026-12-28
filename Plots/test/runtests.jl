@@ -182,6 +182,9 @@ end
         Plots.png(pl, joinpath(dir, "b"))
         @test isfile(joinpath(dir, "current.png")) && isfile(joinpath(dir, "b.png"))
     end
+    with(:plotly) do
+        @test_throws "import PlotlyKaleido" show(IOBuffer(), MIME("image/png"), plot(1:2))
+    end
 end
 
 @testset "animations" begin
@@ -254,6 +257,14 @@ end
         load_path = join(("@", dir, "@stdlib"), Sys.iswindows() ? ';' : ':')
         @test success(addenv(cmd, "JULIA_LOAD_PATH" => load_path, "PLOTSBASE_DEFAULT_BACKEND" => "gr"))
     end
+end
+
+@testset "each backend which is not loaded warns" begin
+    @test_logs (:warn, r"import PGFPlotsX") (:warn, r"import Gaston") match_mode = :any begin
+        PlotsBase.pgfplotsx()
+        PlotsBase.gaston()
+    end
+    @test backend_name() ≡ :gr
 end
 
 @testset "lengths and types are reachable from Plots" begin

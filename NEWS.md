@@ -309,7 +309,9 @@
   ignored or threw
 - GraphRecipes: `graphplot` leaves the vectors given in `layout_kw` as they are, where it moved their values
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
-  of the internal `_show` (#4440)
+  of the internal `_show`, and `plotly` names `PlotlyKaleido`, which it needs to save images (#4440)
+- each backend selected before its package is loaded warns, as `pgfplotsx()` after `pythonplot()`, where only the
+  first warned and the plot was silently drawn with the previous backend
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
   both were left out
 - Annotations of a polar plot are placed at their angle and radius on GR, PlotlyJS, Plotly and PGFPlotsX, where GR left

@@ -45,10 +45,5 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 VisualRegressionTests = "34922c18-7c2a-561c-bac1-01e79b2c4c92"
 Zlib_jll = "83775a58-1f1d-513f-b197-d71354ab007a"
 
-[sources]
-PlotsBase = {path = ".."}
-RecipesBase = {path = "../../RecipesBase"}
-RecipesPipeline = {path = "../../RecipesPipeline"}
-
 [compat]
 UnicodePlots = "3.8"
