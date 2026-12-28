@@ -525,7 +525,7 @@ isortho(sp::Subplot) = sp[:projection_type] ∈ (:ortho, :orthographic)
 ispersp(sp::Subplot) = sp[:projection_type] ∈ (:persp, :perspective)
 
 # recursively merge kw-dicts, e.g. for merging extra_kwargs / extra_plot_kwargs in plotly)
-recursive_merge(x::AbstractDict...) = merge(recursive_merge, x...)
+recursive_merge(x::AbstractDict...) = mergewith(recursive_merge, x...)
 # if values are not AbstractDicts, take the last definition (as does merge)
 recursive_merge(x...) = x[end]
 
@@ -650,6 +650,30 @@ function _split_plottext!(plotattributes::AKW)
     return plotattributes
 end
 
+_replace_scale_alias(scale) = scale
+_replace_scale_alias(scale::Symbol) = get(Commons._scale_aliases, scale, scale)
+_replace_scale_alias(scales::AbstractArray) = map(_replace_scale_alias, scales)
+
+function RecipesBase.force_attribute!(plotattributes::AbstractDict{Symbol, Any}, k::Symbol, v)
+    plotattributes[k] = v
+    attr = RecipesBase.canonical_key(k)
+    # the magic ones override their lettered attributes in `preprocess_attributes!`, and `link` is the plot's
+    if attr in (:link, :grid, :minorgrid, :showaxis) || !Commons.is_axis_attr_noletter(attr)
+        return v
+    end
+    # a type recipe is for one axis only
+    letter = get(plotattributes, :letter, nothing)
+    for l in (letter ≡ nothing ? (:x, :y, :z) : (letter,))
+        lk = get_attr_symbol(l, attr)
+        if !_is_per_axis(v)
+            plotattributes[lk] = v
+        elseif _for_axis(v, l) ≢ nothing  # split later, into the letters which are not there
+            RecipesPipeline.reset_kw!(plotattributes, lk)
+        end
+    end
+    return v
+end
+
 "Handle all preprocessing of args... break out colors/sizes/etc and replace aliases."
 function Commons.preprocess_attributes!(plotattributes::AKW; recipe = false)
     Commons.replaceAliases!(plotattributes, Commons._keyAliases)
@@ -682,6 +706,12 @@ function Commons.preprocess_attributes!(plotattributes::AKW; recipe = false)
             lk = get_attr_symbol(letter, k)
             haskey(plotattributes, lk) && continue
             (val = _for_axis(v, letter)) ≡ nothing || (plotattributes[lk] = something(val))
+        end
+    end
+
+    for k in (:scale, :xscale, :yscale, :zscale, :colorbar_scale)
+        if haskey(plotattributes, k)
+            plotattributes[k] = _replace_scale_alias(plotattributes[k])
         end
     end
 
@@ -900,7 +930,7 @@ end
 """
 Allows temporary setting of backend and defaults for PlotsBase. Settings apply only for the `do` block.  Example:
 ```
-with(:gr, size=(400,400), type=:histogram) do
+with(:gr, size=(400,400), seriestype=:histogram) do
   plot(rand(10))
   plot(rand(10))
 end
@@ -1252,21 +1282,27 @@ function _legend_corner_scores(xl, yl, plt, weight = 100)
     )
     for series in plt.series_list
         x, y = map(k -> (v = series[k]) isa Surface ? vec(v.surf) : v, (:x, :y))  # matrices of a curvilinear grid
-        yoffset = firstindex(y) - firstindex(x)
-        for (i, lim) in enumerate(Iterators.product(xl, yl))
-            lim = lim ./ scale
-            for ix in eachindex(x)
-                xi, yi = x[ix], _cycle(y, ix + yoffset)
-                # ignore y points outside quadrant visible quadrant
-                xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
-                xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue
-                yi < yl[1] + quadrants[i][2][1] * (yl[2] - yl[1]) && continue
-                yi > yl[1] + quadrants[i][2][2] * (yl[2] - yl[1]) && continue
-                u[i] += inv(1 + weight * d_point(xi, yi, lim, scale))
-            end
-        end
+        _add_corner_scores!(u, x, y, xl, yl, scale, quadrants, weight)
     end
     return u
+end
+
+# Function barrier: `x` and `y` of a series are untyped, which would dispatch every point dynamically
+function _add_corner_scores!(u, x, y, xl, yl, scale, quadrants, weight)
+    yoffset = firstindex(y) - firstindex(x)
+    for (i, lim) in enumerate(Iterators.product(xl, yl))
+        lim = lim ./ scale
+        for ix in eachindex(x)
+            xi, yi = x[ix], _cycle(y, ix + yoffset)
+            # ignore y points outside quadrant visible quadrant
+            xi < xl[1] + quadrants[i][1][1] * (xl[2] - xl[1]) && continue
+            xi > xl[1] + quadrants[i][1][2] * (xl[2] - xl[1]) && continue
+            yi < yl[1] + quadrants[i][2][1] * (yl[2] - yl[1]) && continue
+            yi > yl[1] + quadrants[i][2][2] * (yl[2] - yl[1]) && continue
+            u[i] += inv(1 + weight * d_point(xi, yi, lim, scale))
+        end
+    end
+    return nothing
 end
 
 function _best_legend_corner(u)

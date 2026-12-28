@@ -234,6 +234,24 @@ end
     end
 end  # @testset "@recipe"
 
+struct T11 end
+
+@testset "a forced attribute goes through `force_attribute!`" begin
+    RB.force_attribute!(d::KW, k::Symbol, v) = (k ≡ :forced11 && (d[:other11] = v); d[k] = v)
+
+    RB.@recipe function f(::T11)
+        forced11 := 1
+        plain11 --> 2
+        flagged11 --> 3, :force
+        key = :forced11
+        :($key) := 4  # a computed key is only assigned
+        []
+    end
+
+    d = RB.apply_recipe(KW(), T11())[1].plotattributes
+    @test d == KW(:forced11 => 4, :other11 => 1, :plain11 => 2, :flagged11 => 3)
+end
+
 struct T10 end
 
 @testset "a stored default of a recipe keyword" begin

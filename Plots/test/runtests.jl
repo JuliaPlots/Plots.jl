@@ -203,6 +203,7 @@ end
         Plots.@gif for i in 1:3
             plot(1:i)
         end
+        @test Plots.gif(anim, fn; show_msg = false) isa Plots.AnimatedGif
         @test Plots.gif(anim, fn; show_msg = false).filename == fn
     end
 end
@@ -269,7 +270,8 @@ end
 @testset "lengths and types are reachable from Plots" begin
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
-    @test :mm ∉ names(Plots)
+    @test Plots.partialcircle(0, 2π, 5) == PlotsBase.Shapes.partialcircle(0, 2π, 5)
+    @test isdisjoint((:mm, :partialcircle, :translate), names(Plots))
 end
 
 @testset "few color names are exported (#3626)" begin

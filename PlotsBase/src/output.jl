@@ -179,8 +179,9 @@ const SAVEFIG_OVERWRITE = ScopedValue(Preferences.load_preference(PlotsBase, "sa
     savefig([plot,] filename; overwrite = PlotsBase.SAVEFIG_OVERWRITE[])
 
 Save a Plot (the current plot if `plot` is not passed) to file. The file
-type is inferred from the file extension. All backends support png and pdf
-file types, some also support svg, svgz (gzipped svg), ps, eps, html and tex.
+type is inferred from the file extension, `png` without one. Which of png, pdf, svg,
+svgz (gzipped svg), ps, eps, tex, json, txt and typ can be written depends on the backend,
+and `html` works with all of them but HDF5.
 
 A vector of plots, as `savefig([p1, p2], "plots.pdf")`, is saved as one pdf with a page for each, for the GR backend.
 
@@ -352,6 +353,11 @@ closeall() = closeall(backend())
 Base.show(io::IO, m::MIME"application/prs.juno.plotpane+html", plt::Plot) =
     showjuno(io, MIME("text/html"), plt)
 
+"""
+    inline([plot])
+
+Show a plot in the notebook. It only has a method with IJulia loaded.
+"""
 function inline end  # for IJulia
 
 function hdf5plot_write end
