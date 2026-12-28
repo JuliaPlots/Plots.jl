@@ -241,7 +241,7 @@ _update_plot_object(plt::Plot) = nothing
 # update attr from an input dictionary
 function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
     size_in = haskey(plotattributes_in, :size)
-    size_given = haskey(plotattributes_in, :size) || PlotsBase.is_explicit(plt.attr, :size)
+    size_given = size_in || get(plt.attr, :size_given, false)
     for (k, v) in PlotsBase._plot_defaults
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
@@ -259,8 +259,8 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
         size_in && delete!(plt.attr.explicit, :auto_size)
         plt[:size] = map(topixels, spec)
     end
-    # only a given size is explicit, deleting the fitted one would bring `default(size = :auto)` back
-    size_given || get(plt.attr, :auto_size, nothing) ≢ nothing || delete!(plt.attr.explicit, :size)
+    # the plot keeps its size when the default changes, only a given one sizes a grid of plots
+    plt.attr[:size_given] = size_given
 
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])

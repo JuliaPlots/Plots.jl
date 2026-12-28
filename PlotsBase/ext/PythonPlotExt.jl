@@ -723,22 +723,47 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
     # add lines ?
     if st ∈ _py_line_series && maximum(series[:linewidth]) > 0
         segments = series_segments(series, st; check = true)
-        for (k, segment) in enumerate(DataSeries.join_segments(series, segments, clims, cbar_scale))
-            i, rng = segment.attr_index, segment.range
-            ax.plot(
-                map(arg -> arg[rng], xyargs)...;
-                label = k == 1 ? label : "",
-                color = _py_color(
-                    single_color(get_linecolor(series, clims, i, cbar_scale)),
-                    get_linealpha(series, i),
-                ),
-                linewidth = _py_scale(plt, :lines, get_linewidth(series, i)),
-                linestyle = _py_linestyle(st, get_linestyle(series, i)),
-                solid_capstyle = "butt",
-                dash_capstyle = "butt",
-                drawstyle = _py_stepstyle(st),
+        segments = DataSeries.join_segments(series, segments, clims, cbar_scale)
+        color_of(i) = _py_color(single_color(get_linecolor(series, clims, i, cbar_scale)), get_linealpha(series, i))
+        width_of(i) = _py_scale(plt, :lines, get_linewidth(series, i))
+        style_of(i) = _py_linestyle(st, get_linestyle(series, i))
+        # a `plot` call for each segment is slow. Steps need `plot`, and in 3d a collection is layered by its depth
+        if length(segments) > 1 && DataSeries.has_attribute_segments(series) &&
+                st in (:path, :straightline) && !RecipesPipeline.is3d(sp)
+            inds = [segment.attr_index for segment in segments]
+            paths = map(segments) do segment
+                numpy.asarray(stack(arg -> Float64.(arg[segment.range]), xyargs))
+            end
+            # a `PolyCollection`, as the `:best` legend position does not look at the paths of a `LineCollection`
+            mpl.collections.PolyCollection(
+                PythonCall.pylist(paths);
+                closed = false,
+                label,
+                facecolors = "none",
+                edgecolors = numpy.asarray(stack(color_of, inds; dims = 1)),
+                linewidths = Float64[width_of(i) for i in inds],
+                linestyles = PythonCall.pylist(map(style_of, inds)),
+                capstyle = "butt",
+                joinstyle = "round",  # as `Line2D`
                 zorder,
-            ) |> push_h
+            ) |>
+                ax.add_collection |>
+                push_h
+        else
+            for (k, segment) in enumerate(segments)
+                i, rng = segment.attr_index, segment.range
+                ax.plot(
+                    map(arg -> arg[rng], xyargs)...;
+                    label = k == 1 ? label : "",
+                    color = color_of(i),
+                    linewidth = width_of(i),
+                    linestyle = style_of(i),
+                    solid_capstyle = "butt",
+                    dash_capstyle = "butt",
+                    drawstyle = _py_stepstyle(st),
+                    zorder,
+                ) |> push_h
+            end
         end
 
         if (a = series[:arrow]) ≢ nothing && !RecipesPipeline.is3d(st)  # TODO: handle 3d later
@@ -808,7 +833,35 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         # matplotlib misplaces gouraud triangles on non-affine axes, where the shapes keep their mean color
         linear = !ispolar(series) && sp[:xaxis][:scale] ≡ sp[:yaxis][:scale] ≡ :identity
         corners = linear ? PlotsBase.DataSeries.shape_corners(series) : nothing
-        for segment in series_segments(series, st)
+        segments = series_segments(series, st)
+        # many shapes go to one collection. A collection has one hatch, and gradients go between the outlines
+        if corners ≡ nothing && series[:fillstyle] ≡ nothing && DataSeries.has_attribute_segments(series)
+            shapes = filter(segment -> length(segment.range) > 1, collect(segments))
+            if length(shapes) > 1
+                inds = [segment.attr_index for segment in shapes]
+                paths = map(shapes) do segment
+                    numpy.asarray(Float64[x[segment.range] y[segment.range]])
+                end
+                edgecolor_of(i) = _py_color(get_linecolor(series, clims, i, cbar_scale), get_linealpha(series, i))
+                facecolor_of(i) = _py_color(get_fillcolor(series, clims, i, cbar_scale), get_fillalpha(series, i))
+                mpl.collections.PolyCollection(
+                    PythonCall.pylist(paths);
+                    closed = false,
+                    label,
+                    edgecolors = numpy.asarray(stack(edgecolor_of, inds; dims = 1)),
+                    facecolors = numpy.asarray(stack(facecolor_of, inds; dims = 1)),
+                    linewidths = Float64[_py_scale(plt, :lines, get_linewidth(series, i)) for i in inds],
+                    linestyles = PythonCall.pylist([_py_linestyle(st, get_linestyle(series, i)) for i in inds]),
+                    capstyle = "butt",
+                    joinstyle = "miter",  # as `PathPatch`
+                    zorder,
+                ) |>
+                    ax.add_collection |>
+                    push_h
+                segments = ()
+            end
+        end
+        for segment in segments
             i, rng = segment.attr_index, segment.range
             if length(rng) > 1
                 lc = get_linecolor(series, clims, i, cbar_scale)
@@ -2253,8 +2306,11 @@ function PlotsBase._update_plot_object(plt::Plot{PythonPlotBackend})
                 h * height(sp.bbox)
             end
             beside = pyisnone(leg) ? 0mm : _py_cbar_beside(sp, _py_bbox(leg))
+            # how far the tick labels and title would reach out of the subplot
+            cax = sp.attr[:cbar_handle].ax
+            past = right(_py_bbox_axis(cax, :y)) - right(_py_bbox(cax)) + pad - (2width(bb) + 2pad - cb_width)
             cb_bbox = BoundingBox(
-                right(sp.bbox) - 2width(bb) - 2pad - beside,  # x0
+                right(sp.bbox) - 2width(bb) - 2pad - max(beside, past),  # x0
                 top(sp.bbox) + 0.5(height(sp.bbox) - cb_height),  # y0, vertically centered
                 cb_width,  # width
                 cb_height,  # height

@@ -211,6 +211,11 @@ end
     @test PlotsBase.get_ticks(p1[1], p1[1][:xaxis])[2] == string.('A':'M')
     @test PlotsBase.get_ticks(p2[1], p2[1][:xaxis])[2] == string.('C':3:'Z')
     @test PlotsBase.get_ticks(p3[1], p3[1][:xaxis])[2] == string.('A':'Z')
+    # categories already on the axis are looked up without allocating for each value
+    axis = plot(["a", "b"], [1, 2])[1][:xaxis]
+    x = repeat(["b", "c", "a"], 10^4)
+    @test PlotsBase.discrete_value!(axis, x) == (repeat([1.5, 2.5, 0.5], 10^4), repeat([2, 3, 1], 10^4))
+    @test (@allocations PlotsBase.discrete_value!(axis, x)) < 100
 end
 
 @testset "Number of ticks as a named tuple" begin
@@ -697,6 +702,18 @@ end
             # without an aspect ratio nothing is laid out
             @test xlims(scatter([-1, 1], [-1, 1]; aspect_ratio = :none)) == (-1.06, 1.06)
         end
+    end
+end
+
+@testset "`:log` is `:log10` for every scale" begin
+    with(:gr) do
+        scales(pl) = [pl[1][a][:scale] for a in (:xaxis, :yaxis)]
+        @test_nowarn PlotsBase.prepare_output(plot(1:3; xscale = :log, yscale = :none))
+        @test scales(plot(1:3; xscale = :log)) == [:log10, :identity]
+        @test scales(plot(1:3; scale = :log)) == [:log10, :log10]
+        @test scales(plot(1:3; scale = (x = :log,))) == [:log10, :identity]
+        @test scales(plot([1:3 1:3]; layout = 2, yscale = [:log :none])) == [:identity, :log10]
+        @test heatmap([1 10; 100 1000]; colorbar_scale = :log)[1][:colorbar_scale] ≡ :log10
     end
 end
 

@@ -4,9 +4,9 @@
 ## Unreleased
 
 ### Features
-- `typst()`, a backend which writes [Typst](https://typst.app) code and compiles it to pdf, svg or png, with `import Typst_jll`.
-  It draws lines, scatter plots, shapes, heatmaps, contours and colorbars, not yet polar or 3D plots.
-  `savefig("plot.typ")` saves the code (#6566)
+- `typst()`, a backend which writes [Typst](https://typst.app) code and compiles it to pdf, svg or png, with
+  `import Typst_jll`. It draws lines, scatter plots, shapes, heatmaps, contours and colorbars, with `fillstyle` and
+  `colorbar_extend`, not yet polar or 3D plots. `savefig("plot.typ")` saves the code (#6566)
 - PythonPlot backend: `rasterized = true` draws a series, such as a large surface, as an image in pdf and svg files,
   while the axes, labels and other series stay vector graphics, where the keyword was ignored (#4667)
 - StatsPlots: `errorline` takes long form data, `errorline(x, y)` with a vector `y`, and computes the center and the
@@ -269,6 +269,8 @@
   `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- `colorbar_scale = :log` is `:log10`, as for the axes, where the colorbar stayed linear, and `xscale = :log` no longer
+  warns that it is unsupported
 - Packages reach `partialcircle`, `translate`, `rotate`, `Surface` and others as `Plots.partialcircle` again, and
   `PlotsBase` as `StatsPlots.Plots`, where `pzmap` of ControlSystems and the StatsPlots extension of MCMCChains failed
 - Warnings about unsupported keywords name the backend, as `gr`, where they had `GRExt.GRBackend()`
@@ -284,6 +286,8 @@
   for the labels out of it and the tick labels ran into each other
 - `using Plots` starts with GR when `PLOTSBASE_DEFAULT_BACKEND=gr` and another default backend is stored in the
   preferences, where no backend was loaded
+- A plot keeps the size it was made with, as one made in `with(size = (300, 200))` or before `default(size = ...)`
+  is changed, where it took the default of the moment it was drawn
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - PGFPlotsX backend: the colorbar makes room for the tick labels of a `twinx` axis, where it was drawn over them
@@ -294,6 +298,10 @@
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
+- `legend = :best` finds its place faster, in 2 ms instead of 110 ms for a line of 10^5 points, where each point
+  allocated. Saving such a labeled line with GR as `svg` takes 60 ms instead of 170 ms
+- Categorical axes are faster, 10^5 points in 20 categories are added in 6 ms instead of 30 ms, and 10^5 distinct
+  categories in 0.15 s instead of 1.6 s, where the time grew with the square of their number
 - StatsPlots: `density`, `cdensity`, `ea_histogram`, `marginalkde`, `cornerplot` and `corrplot` leave out `NaN` and
   `missing` values, along with their weights, where they threw or left the points uncolored
 - StatsPlots: `groupedbar` of a vector draws it as a single group, where it threw a `BoundsError`
@@ -485,6 +493,9 @@
   times as in a gif, where it played it `n` times
 - `permute = (:x, :y)` takes the date and time labels to the other axis along with the data, where they stayed on the
   axis the data came from, so that one axis showed day numbers and the other `0001-01-01` (#4381)
+- GR backend: the title of a colorbar keeps clear of the tick labels, which it touched as they were taken as shorter than
+  they are drawn
+- GR backend: the guides of a 3d plot raise no deprecation warning, which was an error with `--depwarn=error`
 - `formatter = :none` and `colorbar_formatter = :none` keep the ticks and leave out their labels on GR, PythonPlot,
   PGFPlotsX and Plotly, categories included, where only GR axes did: a GR colorbar and polar plot threw, as did a
   PythonPlot colorbar, and the others kept the labels. A GR colorbar also draws `:latex` and other math labels as math,
@@ -524,6 +535,8 @@
   densities at the edges took them too
 - PythonPlot backend: the colorbar of a 3D plot stands clear of an outer legend on the right, as with
   `legend = :outerright`, where the two were drawn over each other
+- PythonPlot backend: the tick labels and the title of the colorbar of a 3D plot stay inside the figure, where the
+  labels lost their last digit and the title was off the figure
 - GR backend: the colorbar title moves beyond large or long colorbar tick labels, where it was drawn over them
 - GR, PythonPlot, PGFPlotsX and Plotly draw the grid lines opaque, blended with the background of the subplot, where
   their transparency made PDF files slow or impossible to print. Grids over a transparent background, heatmap, image or
@@ -544,6 +557,9 @@
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
+- PythonPlot draws the segments of a line with a value per point, as with `line_z` or a vector `linewidth`, and shapes
+  with `fill_z` or a vector `fillcolor` as one collection each, where an artist per segment or shape made 10000 points
+  take 8 to 17 s to draw, and 10000 shapes 47 s, where they now take under 0.7 s
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - A `line_z`, `fill_z` or `marker_z` with too few values says so, as ``"`line_z` has 2 values, too few to color
   segment 3"``, where drawing the plot threw a `BoundsError`
@@ -630,12 +646,22 @@
   black
 - GraphRecipes: a node named with a font, as `names = [text("a", :red), "b"]`, is as wide as its text, where it covered
   the other ones
+- `using GraphRecipes` loads about 0.6 s faster, as it loads `PlotsBase` before its other dependencies, after which
+  `PlotsBase` compiled its initialisation again
 - GraphRecipes: `graphplot` widens the limits it sets to take in every named node, where a node with a long name was cut
   off at the edge of the plot (#5333)
 - PythonPlot backend: `heatmap(z; c = :blue)` fills the cells with that color, as the other backends do, where the
   cells took the default gradient
 - GR backend: a polar plot with a log radius places it by its log, where it drew the radius linearly under log labels
 - GraphRecipes: `graphplot` draws the loops of self edges with `curves = false`, where only an arrowhead showed
+- StatsPlots: `boxplot`, `violin` and `dotplot` of many groups are built much faster, as their data is gone through once
+  instead of once per group, and a `dotplot` of many points allocates a tenth of the memory, where with 1000 groups of
+  10^5 points each took 11 s and 6 GB, and now take up to 0.2 s and 80 MB
+- StatsPlots: `errorline` with `errorstyle = :stick` draws the sticks of each line as one series, as with 10^4 values of
+  `x` it took 1.4 s and now takes 40 ms, where each stick was a series of its own
+- `sticks`, `bar`, `quiver` and `plots_heatmap` of many points are built faster, as with 10^5 values `sticks` took
+  340 ms and now takes 4 ms, `bar` 160 ms and now 25 ms, `quiver` 240 ms and now 8 ms, and `spy` of 10^6 entries and
+  a vector of 10^4 shapes allocate less than half and a thirtieth of the memory
 - StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
   per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient.
   With a `group` and no `label` the axes keep the names of the columns, where they took the name of a group and
@@ -679,6 +705,10 @@
   stayed linear (#6171)
 - `Plots.mm`, `Plots.cm`, `Plots.px` and the other lengths are back, as are `using Plots.PlotMeasures` and
   `Plots.Plot`, `Plots.Subplot`, `Plots.Series` and `Plots.Axis`, which were only in `PlotsBase` (#3788)
+- GR backend: a `scatter` with `marker_z`, or a size or color per point, draws faster, 10^5 points to `svg` in about 1 s
+  instead of 1.3 s with 40% less memory, where line colors were set for each point without a line to draw
+- GR backend: many shapes draw faster, 10^4 polygons to `svg` in 0.17 s instead of 0.26 s with half the allocations,
+  where the limits of the axes were looked up again for each shape
 - GR backend: a large `heatmap` draws faster and allocates a quarter of the memory objects, or next to none on an uneven
   grid, where it allocated 4 to 8 times per cell (#357)
 - Gaston backend: a `path3d` with a `fillrange` draws its line, where gnuplot could not fill it and the plot stayed
@@ -709,6 +739,7 @@
   `contour`
 - `legend = false` no longer hides the colorbar: with the default `colorbar = :legend` the colorbar goes where the
   legend is but stays when the legend is hidden, so `colorbar = false` hides it (#2756)
+- `Plots.AnimatedGif` names the type of a saved animation again, where `Plots` did not define it
 - PythonPlot backend: an image of `Gray` pixels is drawn when ColorVectorSpace is loaded, as with Images.jl, where
   matplotlib got an array of colors rather than numbers and threw
 - PGFPlotsX backend: `contour`, `contourf` and `contour3d` leave a hole at the `NaN` values of `z`, where the lines
@@ -947,6 +978,8 @@
   error, and `contourf` draws their lines too, with a warning that GR can't fill them (#4405)
 - Tick labels, and the PGFPlotsX unit of a guide, are made for the backend of their plot, where a plot shown after
   switching to another backend took its labels, such as a literal `10^{−5}` (#6119)
+- Plotly and PlotlyJS backends: the room beside an axis fits its log or scientific tick labels as they are shown, where
+  their superscript markup was counted too and the plot area lost up to a quarter of the width
 - Plotly and PlotlyJS backends: tick labels of a log axis show the exponent as a superscript, where they read `10^-2`
   (#3959)
 - Plotly backend: `:vline` and `:hline` markers take the marker color as on the other backends, also in the legend of a

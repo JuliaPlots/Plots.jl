@@ -22,9 +22,10 @@
 
     points_x, points_y = zeros(0), zeros(0)
 
+    groups = points_by_group(x, length(y))
     for (i, grouplabel) in enumerate(grouplabels)
         # filter y
-        groupy = y[filter(i -> _cycle(x, i) == grouplabel, 1:length(y))]
+        groupy = y[group_points(groups, grouplabel)]
         groupy = filter(isfinite, collect(skipmissing(groupy)))
 
         center = PlotsBase.discrete_value!(plotattributes, :x, grouplabel)[1] + xshift
@@ -78,10 +79,10 @@ function violinoffsets(maxwidth, y)
         maxwidth * widths / PlotsBase.ignorenan_maximum(widths)
 
     function getlocalwidths(widths, centers, y)
-        upperbounds =
-            [violincenters[violincenters .> yval] for yval in y] .|> findmin .|> first
-        lowercenters = findmax.([violincenters[violincenters .≤ yval] for yval in y])
-        lowerbounds, lowerindexes = first.(lowercenters), last.(lowercenters)
+        # the centers are sorted, so those around each value are found by bisection
+        lowerindexes = [searchsortedlast(centers, yval; lt = <) for yval in y]
+        lowerbounds = centers[lowerindexes]
+        upperbounds = centers[lowerindexes .+ 1]
         δs = (y .- lowerbounds) ./ (upperbounds .- lowerbounds)
 
         itp = interpolate(widths, BSpline(Quadratic(Reflect(OnCell()))))

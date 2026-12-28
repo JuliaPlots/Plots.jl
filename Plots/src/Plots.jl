@@ -10,6 +10,9 @@ import PlotsBase.Shapes: partialcircle, from_polar, center, rotate, rotate!, sca
 import PlotsBase: png, svg, svgz, pdf, ps, eps, tex, json, html, txt, apng, mov, webm
 import PlotsBase: gif, mp4, frame, Animation, @gif, @apng
 
+# importing the deprecated binding would warn on loading
+const AnimatedGif = PlotsBase.AnimationFile
+
 module PlotMeasures
     import PlotsBase: mm, cm, inch, pt, px, pct, w, h, BBox, BoundingBox
     export mm, cm, inch, pt, px, pct, w, h, BBox, BoundingBox
