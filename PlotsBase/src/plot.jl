@@ -313,7 +313,13 @@ function plot!(args...; kw...)
 end
 
 # this adds to a specific plot... most plot commands will flow through here
-plot(plt::Plot, args...; kw...) = plot!(deepcopy(plt), PlaceHolder(), args...; kw...)
+function plot(plt::Plot, args...; kw...)
+    if isempty(args)
+        # lays the plot out anew, as with several plots
+        return plot!(deepcopy(plt), PlaceHolder(); kw...)
+    end
+    return plot!(deepcopy(plt), args...; kw...)
+end
 
 function plot!(plt::Plot, args...; kw...)
     @nospecialize
