@@ -40,6 +40,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :colorbar_border_color,
         :colorbar_border_width,
         :colorbar_entry,
+        :colorbar_extend,
         :colorbar_formatter,
         :colorbar_height,
         :colorbar_scale,
@@ -62,6 +63,7 @@ const _typst_attrs = PlotsBase.merge_with_base_supported(
         :fillalpha,
         :fillcolor,
         :fillrange,
+        :fillstyle,
         :flip,
         :foreground_color_axis,
         :foreground_color_border,
@@ -168,6 +170,9 @@ const PREAMBLE = """
 #let circle-mark(size, fill, stroke) = _ => std.place(
   dx: -size, dy: -size, std.circle(radius: size, fill: fill, stroke: stroke),
 )
+#let hatch(paint, lines) = std.tiling(size: (6pt, 6pt), for l in lines {
+  std.place(std.line(start: l.at(0), end: l.at(1), stroke: 0.75pt + paint))
+})
 #let line-mark(lines, size, stroke) = _ => for l in lines {
   std.place(std.line(start: l.at(0).map(v => v * size), end: l.at(1).map(v => v * size), stroke: stroke))
 }
@@ -183,13 +188,17 @@ ty_nums(v) = ty_array(map(ty_num, v))
 
 ty_color(c) = (a = alpha(c)) == 1 ? "rgb(\"#$(hex(color(c), :rrggbb))\")" : "rgb(\"#$(hex(RGBA(c), :rrggbbaa))\")"
 
-ty_string(s) = string('"', escape_string(s), '"')
+# Typst does not know all of the escapes of `escape_string`, and takes any other character as it is
+function ty_string(s)
+    valid = map(c -> isvalid(c) ? c : '\ufffd', s)
+    return string('"', replace(valid, '\\' => "\\\\", '"' => "\\\""), '"')
+end
 
 "the Typst code of a text, where `10^3` or `10^{3}`, as in the labels of log ticks, gets a superscript"
 function ty_text(s)
     code = map(split(texmath2unicode(string(s)), '\n')) do line
         parts, stop = String[], 1
-        for m in eachmatch(r"(?<=\d)\^(?:\{([^{}]*)\}|([-−]?\d+))", line)
+        for m in eachmatch(r"(?<=\d|^e)\^(?:\{([^{}]*)\}|([-−]?\d+(?:\.\d+)?))", line)
             m.offset > stop && push!(parts, "#" * ty_string(line[stop:prevind(line, m.offset)]))
             push!(parts, "#super($(ty_string(something(m[1], m[2]))))")
             stop = m.offset + ncodeunits(m.match)
@@ -208,19 +217,25 @@ ty_font(f::Font, scale) =
 ty_text(s, f::Font, scale) = "text($(ty_font(f, scale)), $(ty_text(s)))"
 ty_rotate(code, angle) = iszero(angle) ? code : "rotate($(-Float64(angle))deg, reflow: true, $code)"
 
+# the lengths of dashes and gaps in pt for lines of a width up to 1, where 0 is a dot
 const _ty_dashes = Dict(
-    :solid => "\"solid\"",
-    :auto => "\"solid\"",
-    :dash => "\"dashed\"",
-    :dot => "\"dotted\"",
-    :dashdot => "\"dash-dotted\"",
-    :dashdotdot => "(3pt, 2pt, 0.7pt, 2pt, 0.7pt, 2pt)",
+    :dash => (3, 3),
+    :dot => (0, 2),
+    :dashdot => (3, 2, 0, 2),
+    :dashdotdot => (3, 2, 0.7, 2, 0.7, 2),
 )
+
+function ty_dash(style, width)
+    lengths = get(_ty_dashes, style, nothing)
+    if lengths ≡ nothing
+        return "\"solid\""
+    end
+    return ty_array(map(l -> l == 0 ? "\"dot\"" : ty_pt(l * max(width, 1)), lengths))
+end
 
 # a line width of 1 is 0.75pt, a pixel at 96 dpi
 ty_stroke(c, width, style = :solid) = if width > 0 && alpha(c) > 0
-    dash = get(_ty_dashes, style, "\"solid\"")
-    "(paint: $(ty_color(c)), thickness: $(ty_pt(0.75width)), dash: $dash)"
+    "(paint: $(ty_color(c)), thickness: $(ty_pt(0.75width)), dash: $(ty_dash(style, width)))"
 else
     "none"
 end
@@ -358,6 +373,29 @@ line_stroke(sp, series, i, clims) = ty_stroke(
 
 fill_color(sp, series, i, clims) =
     plot_color(get_fillcolor(series, clims, i, sp[:colorbar_scale]), get_fillalpha(series, i))
+
+# the lines of a hatched cell, the diagonal ones with the corners which the next cells continue
+const _rising = "((0pt, 6pt), (6pt, 0pt)), ((-1pt, 1pt), (1pt, -1pt)), ((5pt, 7pt), (7pt, 5pt))"
+const _falling = "((0pt, 0pt), (6pt, 6pt)), ((5pt, -1pt), (7pt, 1pt)), ((-1pt, 5pt), (1pt, 7pt))"
+const _across = "((0pt, 3pt), (6pt, 3pt))"
+const _upright = "((3pt, 0pt), (3pt, 6pt))"
+const _ty_hatches = Dict(
+    :/ => _rising,
+    :\ => _falling,
+    :x => "$_rising, $_falling",
+    :- => _across,
+    :| => _upright,
+    :+ => "$_across, $_upright",
+)
+
+function fill_code(sp, series, i, clims)
+    color = ty_color(fill_color(sp, series, i, clims))
+    style = get_fillstyle(series, i)
+    if style ≡ nothing
+        return color
+    end
+    return "hatch($color, ($(get(_ty_hatches, style, _rising)),))"
+end
 
 const _line_marks = Dict(
     :+ => "(((-1, 0), (1, 0)), ((0, -1), (0, 1)))",
@@ -521,7 +559,7 @@ function add_contour_label!(io, sp, lines, str)
     x, y = argmax(line -> length(first(line)), lines)
     mid = cld(length(x), 2)
     font = tickfont(sp[:xaxis])
-    text = ty_text(str, font, get_category_scaling(sp, :fonts))
+    text = ty_text(str, font, get_scaling(sp, :fonts))
     bg = ty_color(plot_color(sp[:background_color_inside]))
     return draw_text(io, x[mid], y[mid], "center + horizon", "box(fill: $bg, inset: 1pt, $text)")
 end
@@ -550,6 +588,16 @@ end
 
 # ---------------------------------------------------------------------------------
 
+# whether a log axis has no place for `v`
+off_log_axis(sp, letter, v) =
+    sp[get_attr_symbol(letter, :axis)][:scale] in PlotsBase.Commons._log_scales && v isa Real && v <= 0
+
+# lines and shapes leave the plot area towards such values, as with Matplotlib
+function on_axis(sp, letter, v)
+    below = first(axis_limits(sp, letter)) / 1000
+    return map(t -> off_log_axis(sp, letter, t) ? below : t, v)
+end
+
 function add_series!(io, sp, series)
     st = series[:seriestype]
     clims = color_limits(sp, series)
@@ -564,13 +612,14 @@ function add_series!(io, sp, series)
     end
     (x ≡ nothing || isempty(x)) && return
 
+    xl, yl = on_axis(sp, :x, x), on_axis(sp, :y, y)
     if st ≡ :shape
         for segment in series_segments(series, st)
             i, rng = segment.attr_index, segment.range
-            draw_polygon(io, x[rng], y[rng], ty_color(fill_color(sp, series, i, clims)), line_stroke(sp, series, i, clims))
+            draw_polygon(io, xl[rng], yl[rng], fill_code(sp, series, i, clims), line_stroke(sp, series, i, clims))
         end
     elseif st in (:path, :straightline)
-        add_path!(io, sp, series, x, y, clims)
+        add_path!(io, sp, series, xl, yl, clims)
     end
     st ≢ :shape && series[:markershape] ≢ :none && add_markers!(io, sp, series, x, y, clims)
     return add_series_annotations!(io, sp, series, x, y)
@@ -587,7 +636,7 @@ function add_path!(io, sp, series, x, y, clims)
             length(rng) > 1 || continue
             # a log axis has no place for a bound of zero
             bound(v) = [clamp(_cycle(v, j), ymin, ymax) for j in rng]
-            draw_band(io, x[rng], bound(lo), bound(hi), ty_color(fill_color(sp, series, i, clims)))
+            draw_band(io, x[rng], bound(lo), bound(hi), fill_code(sp, series, i, clims))
         end
     end
     for segment in PlotsBase.DataSeries.join_segments(series, segments, clims)
@@ -623,10 +672,13 @@ function add_markers!(io, sp, series, x, y, clims)
     return flush()
 end
 
-add_annotation!(io, sp, x, y, str, font) = draw_text(
-    io, x, y, "$(ty_halign(font.halign)) + $(ty_valign(font.valign))",
-    ty_rotate(ty_text(str, font, get_category_scaling(sp, :fonts)), font.rotation),
-)
+function add_annotation!(io, sp, x, y, str, font)
+    if off_log_axis(sp, :x, x) || off_log_axis(sp, :y, y)
+        return
+    end
+    align = "$(ty_halign(font.halign)) + $(ty_valign(font.valign))"
+    return draw_text(io, x, y, align, ty_rotate(ty_text(str, font, get_scaling(sp, :fonts)), font.rotation))
+end
 
 add_series_annotations!(io, sp, series, x, y) =
     for (xi, yi, str, font) in EachAnn(series[:series_annotations], x, y)
@@ -641,7 +693,7 @@ const _bare_frames = :none, :grid, :zerolines
 # what `draw_axis` needs to know of an axis
 function axis_info(sp, letter)
     axis = sp[get_attr_symbol(letter, :axis)]
-    frame, fonts = sp[:framestyle], get_category_scaling(sp, :fonts)
+    frame, fonts = sp[:framestyle], get_scaling(sp, :fonts)
     lims = axis_limits(sp, letter)
     sides = letter ≡ :x ? ("bottom", "top") : ("left", "right")
     ticks = PlotsBase.get_ticks(sp, axis)
@@ -722,11 +774,11 @@ const _key_width = 20  # pt, of the line next to a label
 function legend_key(sp, series)
     clims = color_limits(sp, series)
     st = series[:seriestype]
-    size = sp[:legend_font_size] * get_category_scaling(sp, :fonts)
+    size = sp[:legend_font_size] * get_scaling(sp, :fonts)
     parts = String[]
     if st ≡ :shape || series[:fillrange] ≢ nothing
         stroke = st ≡ :shape ? line_stroke(sp, series, 1, clims) : "none"
-        push!(parts, "std.place(horizon, rect(width: 100%, height: 80%, fill: $(ty_color(fill_color(sp, series, 1, clims))), stroke: $stroke))")
+        push!(parts, "std.place(horizon, rect(width: 100%, height: 80%, fill: $(fill_code(sp, series, 1, clims)), stroke: $stroke))")
     end
     if st ≡ :contour
         level = PlotsBase.Commons.ignorenan_mean(collect(contour_levels(series, clims)))
@@ -754,9 +806,9 @@ end
 function legend_size(sp)
     labels = [string(s[:label]) for s in PlotsBase.legend_series_list(sp)]
     ncols = PlotsBase.legend_ncols(sp, length(labels))
-    size = sp[:legend_font_size] * get_category_scaling(sp, :fonts)
+    size = sp[:legend_font_size] * get_scaling(sp, :fonts)
     title = sp[:legend_title] ≡ nothing ? "" : string(sp[:legend_title])
-    title_size = isempty(title) ? 0 : sp[:legend_title_font_size] * get_category_scaling(sp, :fonts)
+    title_size = isempty(title) ? 0 : sp[:legend_title_font_size] * get_scaling(sp, :fonts)
     w = max(ncols * (_key_width + 10 + 0.55size * maximum(length, labels)), 0.6title_size * length(title)) + 10
     h = cld(length(labels), ncols) * 1.5size + 1.5title_size + 6
     return w * 25.4 / 72, h * 25.4 / 72
@@ -764,7 +816,7 @@ end
 
 function add_legend!(io, sp, (x, y, w, h))
     shows_legend(sp) || return
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     series = PlotsBase.legend_series_list(sp)
     ncols = PlotsBase.legend_ncols(sp, length(series))
     cells = String[]
@@ -826,7 +878,7 @@ function axes_padding(sp, side)
         (side ≡ (axis[:mirror] ? (letter ≡ :y ? :right : :top) : (letter ≡ :y ? :left : :bottom))) || return 0.0
         # Lilaq puts the guide of a horizontal axis further out than `guide_padding` reckons
         spare = letter ≡ :x && !isempty(PlotsBase.get_guide(axis)) ? 2.0 : 0.0
-        (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
+        get_thickness_scaling(s) * (PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)).value + spare
     end
 end
 
@@ -844,7 +896,7 @@ colorbar_title(sp) = (title = sp[:colorbar_title]) isa PlotsBase.PlotText ? (tit
 
 # estimated, since Typst measures the text: the width and height of a label in mm
 function label_size(sp, str, font, angle)
-    size = font.pointsize * get_category_scaling(sp, :fonts) * 25.4 / 72
+    size = font.pointsize * get_scaling(sp, :fonts) * 25.4 / 72
     w = 0.55size * length(replace(str, r"[\^{}$]" => ""))
     s, c = abs.(sincosd(angle))
     return w * c + 1.2size * s, w * s + 1.2size * c
@@ -858,7 +910,7 @@ function colorbar_text_sizes(sp)
     across = horizontal ? last : first
     labels = maximum(t -> across(label_size(sp, last(t), font, font.rotation)), ticks; init = 0.0)
     str, tfont = colorbar_title(sp)
-    title = isempty(str) ? 0.0 : 1.2tfont.pointsize * get_category_scaling(sp, :fonts) * 25.4 / 72
+    title = isempty(str) ? 0.0 : 1.2tfont.pointsize * get_scaling(sp, :fonts) * 25.4 / 72
     return labels, title
 end
 
@@ -898,6 +950,19 @@ function add_colorbar!(io, sp, (x, y, w, h))
     thick = colorbar_thickness(sp, across)
     offset = axes_padding(sp, side) + _cbar_gap
     start = (horizontal ? x : y) + (along - len) / 2
+    colored = Dict{Any, Series}()
+    for s in mapreduce(series_list, vcat, PlotsBase.twins(sp))
+        (style = colorbar_style(s)) ≡ nothing || (colored[style] = s)
+    end
+    lower, upper = Colorbars.colorbar_extends(sp)
+    # the lines of a contour have no end colors to extend
+    if !haskey(colored, Colorbars.cbar_gradient) && !haskey(colored, Colorbars.cbar_fill)
+        lower = upper = false
+    end
+    # the pointed ends take part of the length, the bar between them the rest
+    tip = 0.05len
+    start += (horizontal ? lower : upper) * tip
+    len -= (lower + upper) * tip
     # the side of the bar next to the plot area, and the direction away from it
     near, out = side ≡ :right ? (x + w + offset, 1) : side ≡ :left ? (x - offset, -1) :
         side ≡ :bottom ? (y + h + offset, 1) : (y - offset, -1)
@@ -919,13 +984,25 @@ function add_colorbar!(io, sp, (x, y, w, h))
         return place("line(start: (0mm, 0mm), end: ($(ty_mm(x2 - x1)), $(ty_mm(y2 - y1))), stroke: $stroke)", x1, y1)
     end
 
-    colored = Dict{Any, Series}()
-    for s in mapreduce(series_list, vcat, PlotsBase.twins(sp))
-        (style = colorbar_style(s)) ≡ nothing || (colored[style] = s)
+    function polygon(corners, args)
+        points = ("($(ty_mm(px)), $(ty_mm(py)))" for (px, py) in (point(t, p) for (t, p) in corners))
+        return place("polygon($args, $(join(points, ", ")))", 0, 0)
     end
+    middle = (near + far) / 2
+    function pointed_ends(low_color, high_color)
+        if lower
+            polygon(((0, near), (-tip / len, middle), (0, far)), "fill: $(ty_color(low_color))")
+        end
+        if upper
+            polygon(((1, near), (1 + tip / len, middle), (1, far)), "fill: $(ty_color(high_color))")
+        end
+        return
+    end
+
     println(io)
     if (series = get(colored, Colorbars.cbar_gradient, nothing)) ≢ nothing
         colors = colorbar_gradient(sp, series)
+        pointed_ends(first(colors), last(colors))
         colors = horizontal ? permutedims(colors) : reshape(reverse(colors), :, 1)
         bx, by, bw, bh = box(0, near, 1, far)
         image = ty_image(colors)
@@ -934,7 +1011,9 @@ function add_colorbar!(io, sp, (x, y, w, h))
     if (series = get(colored, Colorbars.cbar_fill, nothing)) ≢ nothing
         edges = band_edges(series, clims)
         t = [color_position(sp, v, clims) for v in edges]
-        for (k, c) in enumerate(band_colors(series, length(edges) - 1))
+        colors = band_colors(series, length(edges) - 1)
+        pointed_ends(first(colors), last(colors))
+        for (k, c) in enumerate(colors)
             # as the bands of the plot, an opaque one goes under the next ones
             to = alpha(c) == 1 ? t[end] : t[k + 1]
             rectangle(box(t[k], near, to, far), "fill: $(ty_color(c))")
@@ -950,12 +1029,27 @@ function add_colorbar!(io, sp, (x, y, w, h))
     border_color, border_width = colorbar_border(sp)
     border_width ≡ :auto && ((border_color, border_width) = (sp[:foreground_color_subplot], 1))
     stroke = ty_stroke(plot_color(border_color), border_width * get_scaling(sp, :lines))
-    stroke == "none" || rectangle(box(0, near, 1, far), "stroke: $stroke")
+    if stroke != "none"
+        if lower || upper
+            corners = [(0.0, near)]
+            if lower
+                push!(corners, (-tip / len, middle))
+            end
+            push!(corners, (0, far), (1, far))
+            if upper
+                push!(corners, (1 + tip / len, middle))
+            end
+            push!(corners, (1, near))
+            polygon(corners, "stroke: $stroke")
+        else
+            rectangle(box(0, near, 1, far), "stroke: $stroke")
+        end
+    end
 
     tick_width = (lw = sp[:colorbar_tick_line_width]) ≡ :auto ? 1 : lw
     tick_stroke = ty_stroke(plot_color(sp[:colorbar_tick_color]), tick_width * get_scaling(sp, :lines))
     font = PlotsBase.colorbartickfont(sp)
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     labels, title = colorbar_text_sizes(sp)
     text_at = far + out * (_cbar_tick + _cbar_space)
     for (t, label) in colorbar_ticks(sp)
@@ -995,7 +1089,7 @@ end
 
 function add_title!(io, sp, (x, _, w, _))
     isempty(sp[:title]) && return
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     bb = PlotsBase.bbox(sp)
     halign = get((left = "left", right = "right"), sp[:titlelocation], "center")
     top = PlotsBase.top(bb).value + sp[:top_margin].value
@@ -1006,7 +1100,7 @@ end
 function add_plot_text!(io, sp)
     bb = PlotsBase.bbox(sp)
     area = map(f -> f(bb).value, (PlotsBase.left, PlotsBase.top, PlotsBase.width, PlotsBase.height))
-    scale = get_category_scaling(sp, :fonts)
+    scale = get_scaling(sp, :fonts)
     isempty(sp[:title]) || ty_place(io, area..., "center + horizon", ty_rotate(ty_text(sp[:title], PlotsBase.titlefont(sp), scale), sp[:title_font_rotation]))
     for (letter, angle) in ((:x, 0), (:y, 90))
         axis = sp[get_attr_symbol(letter, :axis)]
@@ -1040,6 +1134,9 @@ end
 
 function PlotsBase._update_min_padding!(sp::Subplot{TypstBackend})
     invoke(PlotsBase._update_min_padding!, Tuple{Subplot}, sp)
+    # which does not know that `thickness_scaling` enlarges the texts
+    margins = (sp[:left_margin], sp[:top_margin], sp[:right_margin], sp[:bottom_margin])
+    sp.minpad = map((p, m) -> m + get_thickness_scaling(sp) * (p - m), sp.minpad, margins)
     add_colorbar_padding!(sp)
     pos = sp[:legend_position]
     (shows_legend(sp) && !(is_2tuple(pos) && pos[2] isa Real) && legend_angle(sp)[2] ≡ :outer) || return sp.minpad
