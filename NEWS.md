@@ -574,8 +574,8 @@
 - PythonPlot draws the segments of a line with a value per point, as with `line_z` or a vector `linewidth`, and shapes
   with `fill_z` or a vector `fillcolor` as one collection each, where an artist per segment or shape made 10000 points
   take 8 to 17 s to draw, and 10000 shapes 47 s, where they now take under 0.7 s
-- PythonPlot draws step lines with a value per point as one collection too, where 10000 points took 93 s to save as
-  png, and now take 0.35 s
+- PythonPlot draws step lines with a value per point as one collection too, where 10000 points took 3.5 s to save as
+  png, and now take 0.2 s
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - PythonPlot and PGFPlotsX backends: a `scatter` with `marker_z` and `colorbar_entry = false` is colored by its own range,
   where it threw an `InexactError`
