@@ -127,7 +127,7 @@ if name ∈ _supported_backends
         backend(backend_type(name))
     else
         pkg_name = backend_package_name(name)
-        @maxlog_warn "`:$name` is not initialized, import it first to trigger the extension --- e.g. `$(pkg_name ≡ nothing ? "" : "import $pkg_name; ")$name()`."
+        @maxlog_warn "`:$name` is not initialized, import it first to trigger the extension --- e.g. `$(pkg_name ≡ nothing ? "" : "import $pkg_name; ")$name()`." _id = Symbol(:not_initialized_, name)
         backend()
     end
 else

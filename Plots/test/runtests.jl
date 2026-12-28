@@ -258,6 +258,14 @@ end
     end
 end
 
+@testset "each backend which is not loaded warns" begin
+    @test_logs (:warn, r"import PGFPlotsX") (:warn, r"import Gaston") match_mode = :any begin
+        PlotsBase.pgfplotsx()
+        PlotsBase.gaston()
+    end
+    @test backend_name() ≡ :gr
+end
+
 @testset "lengths and types are reachable from Plots" begin
     @test Plots.mm ≡ PlotsBase.mm && Plots.px ≡ Plots.PlotMeasures.px
     @test plot(1:2; size = (7Plots.cm, 4Plots.cm), margin = 5Plots.mm) isa Plots.Plot
