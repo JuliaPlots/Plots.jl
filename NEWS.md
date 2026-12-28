@@ -269,6 +269,9 @@
   `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- Packages reach `partialcircle`, `translate`, `rotate`, `Surface` and others as `Plots.partialcircle` again, and
+  `PlotsBase` as `StatsPlots.Plots`, where `pzmap` of ControlSystems and the StatsPlots extension of MCMCChains failed
+- Warnings about unsupported keywords name the backend, as `gr`, where they had `GRExt.GRBackend()`
 - an axis attribute given with the axis letter, as `ygrid`, wins over the one without, as `grid`, given in the same
   call, where `plot(1:3; grid = false, ygrid = true)` drew no y grid
 - `:=` in a recipe forces an axis attribute given without the axis letter, as `ticks := [1, 2]`, where a `ticks` or
@@ -1372,7 +1375,7 @@
   The series types of recipes are left to read their data their own way, as `boxplot` and `violin` take one category
   for many values
 - `marker_z` takes one value per point: a vector of another length throws an `ArgumentError`, where a longer one was
-  cut and a shorter one threw a `BoundsError` when drawing (#4077)
+  cut and a shorter one threw a `BoundsError` when drawing (#4077). A series with `markershape = :none` takes any
 - StatsPlots: `density(x, y)` of two real vectors draws the contours of their 2D kernel density, where `x` was ignored
   and it drew the density of `y` (#5501). `plot(x, y; seriestype = :density)` still draws the density of `y`
 - `gif` throws an `ArgumentError` for a file name that does not end in `.gif`, pointing to `animate`, where

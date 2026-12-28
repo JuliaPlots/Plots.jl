@@ -6,6 +6,9 @@ using RecipesPipeline
 @reexport using PlotsBase
 import PlotsBase.Commons: _cycle, mm, KW
 
+# packages reach `StatsPlots.Plots.mm` or `StatsPlots.Plots.Plot`
+const Plots = PlotsBase
+
 using LinearAlgebra: eigen, diagm
 using Dates: DateTime, Period
 using Distributions

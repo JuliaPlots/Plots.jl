@@ -161,6 +161,10 @@ end
     @test StatsPlots.linbin([-1.0, 0.5, 2.0], range(0, 1, length = 3)) == [0, 1, 0]
 end
 
+@testset "`StatsPlots.Plots` is there for packages" begin
+    @test StatsPlots.Plots.mm ≡ PlotsBase.mm && StatsPlots.Plots.Plot ≡ PlotsBase.Plot
+end
+
 @testset "distributions" begin
     @testset "univariate" begin
         pbern = plot(Bernoulli(0.25))
