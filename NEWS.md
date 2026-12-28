@@ -282,13 +282,13 @@
 - GR backend: the outer circle of a polar plot stays light gray, where it took the color of a marker or line after a
   plot with many colors, such as one with `marker_z`
 - PGFPlotsX backend: the colorbar makes room for the tick labels of a `twinx` axis, where it was drawn over them
+- PGFPlotsX backend: labels with `ℝ` and other symbols of `amssymb` compile, and characters without a LaTeX command,
+  as Chinese ones, are set in the font of the document, where they were put in math mode
 - GR puts an outer legend beyond the colorbar and its title on the same side of the plot area, as
   `legend = :outerright` with a colorbar, where the legend was drawn over the colorbar
 - GR backend: the first PNG of a session with colored markers, a colorbar, a heatmap or a histogram is drawn in a fraction of
   the time, where only the first gallery example was drawn during precompilation. Precompiling takes slightly longer
   (#6571)
-- PGFPlotsX backend: labels with `ℝ` and other symbols of `amssymb` compile, and characters without a LaTeX command,
-  as Chinese ones, are set in the font of the document, where they were put in math mode
 - Saving in a format the backend cannot write, as `pdf` with UnicodePlots, says so, where it threw a `MethodError`
   of the internal `_show` (#4440)
 - GR backend: polar plots draw their guides, `xlabel` below the circle and `ylabel` left of it as on PythonPlot, where
