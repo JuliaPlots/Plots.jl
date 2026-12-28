@@ -399,26 +399,16 @@ end
     n = length(x)
     # categories become their positions on the axis, as for bar
     eltype(x) <: Number || (x = map(xi -> discrete_value!(plotattributes, :x, xi)[1], x))
-    newx, newy, newz = zeros(3n), zeros(3n), z ≢ nothing ? zeros(3n) : nothing
-    for (i, (xi, yi, zi)) in enumerate(zip(x, y, z ≢ nothing ? z : 1:n))
-        fri = _getattr(plotattributes, :fillrange, i)
-        if fri ≡ nothing
-            sp = plotattributes[:subplot]
-            fri = if sp[:yaxis][:scale] ≡ :identity
-                0.0
-            else
-                NaNMath.min(axis_limits(sp, :y)[1], ignorenan_minimum(y))
-            end
-        end
-        rng = (3i - 2):(3i)
-        newx[rng] = [xi, xi, NaN]
-        if z ≢ nothing
-            newy[rng] = [yi, yi, NaN]
-            newz[rng] = [fri, zi, NaN]
+    if (fr = plotattributes[:fillrange]) ≡ nothing
+        sp = plotattributes[:subplot]
+        fr = if sp[:yaxis][:scale] ≡ :identity
+            0.0
         else
-            newy[rng] = [fri, yi, NaN]
+            NaNMath.min(axis_limits(sp, :y)[1], ignorenan_minimum(y))
         end
     end
+    newx, newy, newz = zeros(3n), zeros(3n), z ≢ nothing ? zeros(3n) : nothing
+    _stick_points!(newx, newy, newz, x, y, z, fr, n)
     x := newx
     y := newy
     if z ≢ nothing
@@ -474,6 +464,54 @@ end
 @deps sticks path scatter
 
 @specialize
+
+# ---------------------------------------------------------------------------
+# loops of the series recipes below, outside `@nospecialize` to be compiled for the types of the data
+
+# three points per stick: its foot, its tip and a `NaN`
+function _stick_points!(newx, newy, newz, x, y, z, fr, n)
+    for (i, (xi, yi, zi)) in enumerate(zip(x, y, z ≢ nothing ? z : 1:n))
+        j = 3i - 2
+        newx[j] = newx[j + 1] = xi
+        newx[j + 2] = newy[j + 2] = NaN
+        if z ≢ nothing
+            newy[j] = newy[j + 1] = yi
+            newz[j], newz[j + 1], newz[j + 2] = _getvalue(fr, i), zi, NaN
+        else
+            newy[j], newy[j + 1] = _getvalue(fr, i), yi
+        end
+    end
+    return
+end
+
+# a closed rectangle per bar
+function _bar_points!(xseg, yseg, procx, procy, hw, fillto, n)
+    for i in 1:n
+        yi = procy[i]
+        center = procx[i]
+        isfinite(center) && isfinite(yi) || continue
+        hwi = _getvalue(hw, i)
+        fi = _getvalue(fillto, i)
+        push!(xseg, center - hwi, center - hwi, center + hwi, center + hwi, center - hwi)
+        push!(yseg, yi, fi, fi, yi, yi)
+    end
+    return
+end
+
+# a rectangle of five points and a `NaN` per cell
+function _heatmap_cells!(x_pts, y_pts, fz, xe, ye, z)
+    m, n = size(z)
+    for i in 1:m, j in 1:n  # i ≡ y, j ≡ x
+        k = (j - 1) * m + i
+        p = 6(k - 1)
+        x_pts[p + 1] = x_pts[p + 4] = x_pts[p + 5] = xe[j]
+        x_pts[p + 2] = x_pts[p + 3] = xe[j + 1]
+        y_pts[p + 1] = y_pts[p + 2] = y_pts[p + 5] = ye[i]
+        y_pts[p + 3] = y_pts[p + 4] = ye[i + 1]
+        fz[k] = z[i, j]
+    end
+    return
+end
 
 # ---------------------------------------------------------------------------
 # bezier curves
@@ -606,16 +644,7 @@ _scale(plotattributes, letter) = get(
     end
 
     xseg, yseg = map(_ -> Segments(), 1:2)
-    valid_i = isfinite.(procx) .& isfinite.(procy)
-    for i in 1:ny
-        valid_i[i] || continue
-        yi = _getvalue(procy, i)
-        center = _getvalue(procx, i)
-        hwi = _getvalue(hw, i)
-        fi = _getvalue(fillto, i)
-        push!(xseg, center - hwi, center - hwi, center + hwi, center + hwi, center - hwi)
-        push!(yseg, yi, fi, fi, yi, yi)
-    end
+    _bar_points!(xseg, yseg, procx, procy, hw, fillto, ny)
 
     # widen limits out a bit
     expand_extrema!(
@@ -652,13 +681,7 @@ end
     m, n = size(z.surf)
     x_pts, y_pts = fill(NaN, 6m * n), fill(NaN, 6m * n)
     fz = zeros(m * n)
-    for i in 1:m, j in 1:n  # i ≡ y, j ≡ x
-        k = (j - 1) * m + i
-        inds = (6(k - 1) + 1):(6k - 1)
-        x_pts[inds] .= [xe[j], xe[j + 1], xe[j + 1], xe[j], xe[j]]
-        y_pts[inds] .= [ye[i], ye[i], ye[i + 1], ye[i + 1], ye[i]]
-        fz[k] = z.surf[i, j]
-    end
+    _heatmap_cells!(x_pts, y_pts, fz, xe, ye, z.surf)
     fill_z := fz
     line_z := fz
     x := x_pts
@@ -1628,6 +1651,26 @@ function quiver_components(plotattributes::AKW)
     return ntuple(k -> getindex.(vs, k), length(letters))
 end
 
+# a `NaN`, the point and the tip of each arrow, `z` and `lz` are `nothing` if there are none
+function _quiver_points!(x, y, z, lz, xorig, yorig, zorig, velocity, line_z, n)
+    for i in 1:n
+        # get the starting position
+        xi = _getvalue(xorig, i)
+        yi = _getvalue(yorig, i)
+        zi = z ≡ nothing ? 0 : _getvalue(zorig, i)
+        v = _quiver_vector(_getvalue(velocity, i), (z ≡ nothing ? (xi, yi) : (xi, yi, zi))...)
+        # add the points
+        push!(x, NaN, xi, xi + v[1], NaN)
+        push!(y, NaN, yi, yi + v[2], NaN)
+        z ≡ nothing || push!(z, NaN, zi, zi + v[3], NaN)
+        if lz ≢ nothing
+            c = _getvalue(line_z, i)
+            push!(lz, NaN, c, c, NaN)
+        end
+    end
+    return
+end
+
 # function apply_series_recipe(plotattributes::AKW, ::Type{Val{:quiver}})
 function quiver_using_arrows(plotattributes::AKW)
     is_explicit(plotattributes, :label) || (plotattributes[:label] = "")
@@ -1640,21 +1683,11 @@ function quiver_using_arrows(plotattributes::AKW)
 
     # for each point, we create an arrow of velocity vi, translated to the x/y coordinates
     x, y = zeros(0), zeros(0)
-    is_3d && (z = zeros(0))
+    z = is_3d ? zeros(0) : nothing
     line_z = get(plotattributes, :line_z, nothing)
     lz = line_z isa AbstractVector ? zeros(0) : nothing
-    for i in 1:max(length(xorig), length(yorig), is_3d ? 0 : length(zorig))
-        # get the starting position
-        xi = _getvalue(xorig, i)
-        yi = _getvalue(yorig, i)
-        zi = is_3d ? _getvalue(zorig, i) : 0
-        v = _quiver_vector(_getvalue(velocity, i), (is_3d ? (xi, yi, zi) : (xi, yi))...)
-        # add the points
-        nanappend!(x, [xi, xi + v[1], NaN])
-        nanappend!(y, [yi, yi + v[2], NaN])
-        is_3d && nanappend!(z, [zi, zi + v[3], NaN])
-        lz ≡ nothing || nanappend!(lz, [_getvalue(line_z, i), _getvalue(line_z, i), NaN])
-    end
+    n = max(length(xorig), length(yorig), is_3d ? 0 : length(zorig))
+    _quiver_points!(x, y, z, lz, xorig, yorig, zorig, velocity, line_z, n)
     plotattributes[:x], plotattributes[:y] = x, y
     lz ≡ nothing || (plotattributes[:line_z] = lz)
     return is_3d && (plotattributes[:z] = z)
@@ -1747,7 +1780,8 @@ end
         end
     end
     x, y = coords(shapes)
-    join(vs) = reduce((a, b) -> vcat(a, NaN, b), vs)
+    # concatenated at once, joining pair by pair copies the points over and over
+    join(vs) = reduce(vcat, [i == 1 ? v : vcat(NaN, v) for (i, v) in enumerate(vs)])
     join(x), join(y)
 end
 
@@ -1928,7 +1962,7 @@ end
     markershape --> :circle
     markersize --> 1
     markerstrokewidth := 0
-    if length(unique(zs)) == 1
+    if !isempty(zs) && allequal(zs)
         seriescolor --> :black
     else
         marker_z := zs

@@ -77,6 +77,11 @@ const PlotOrSubplot = Union{Plot, Subplot}
 struct InputWrapper{T}
     obj::T
 end
+"""
+    protect(obj)
+
+Wrap `obj`, given as an attribute, so that every series gets all of it instead of one of its elements.
+"""
 protect(obj::T) where {T} = InputWrapper{T}(obj)
 Base.isempty(::InputWrapper) = false  # COV_EXCL_LINE
 Commons._getvalue(wrapper::InputWrapper, ::Int) = wrapper.obj
@@ -87,22 +92,30 @@ Commons._getvalue(wrapper::InputWrapper, ::AVec{Int}) = wrapper.obj
 # -------------------------------------------------------
 # push/append for one series
 
+function _series(plt::Plot, i::Integer)
+    if !checkbounds(Bool, plt.series_list, i)
+        n = length(plt.series_list)
+        throw(ArgumentError("no series $i in a plot with $n series, an `Int` given first is the series index"))
+    end
+    return plt.series_list[i]
+end
+
 # the indexed methods take at least one argument, else `push!(plt, 4)` would read the `4` as a
 # series index and push nothing
 Base.push!(plt::Plot, args::Real...) = push!(plt, 1, args...)
 Base.push!(plt::Plot, i::Integer, arg::Real, args::Real...) =
-    push!(plt.series_list[i], arg, args...)
+    push!(_series(plt, i), arg, args...)
 # the un-indexed `append!` also takes at least one argument, else the `Real` and the
 # `AbstractVector` method would both match `append!(plt)` and be ambiguous
 Base.append!(plt::Plot, arg::Real, args::Real...) = append!(plt, 1, arg, args...)
 Base.append!(plt::Plot, i::Integer, arg::Real, args::Real...) =
-    append!(plt.series_list[i], arg, args...)
+    append!(_series(plt, i), arg, args...)
 
 # a collection per coordinate: `append!(plt, ys)` or `append!(plt, xs, ys)`
 Base.append!(plt::Plot, arg::AbstractVector, args::AbstractVector...) =
     append!(plt, 1, arg, args...)
 Base.append!(plt::Plot, i::Integer, arg::AbstractVector, args::AbstractVector...) =
-    append!(plt.series_list[i], arg, args...)
+    append!(_series(plt, i), arg, args...)
 
 # tuples
 Base.push!(plt::Plot, t::Tuple) = push!(plt, 1, t...)
@@ -228,7 +241,7 @@ _update_plot_object(plt::Plot) = nothing
 # update attr from an input dictionary
 function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
     size_in = haskey(plotattributes_in, :size)
-    size_given = haskey(plotattributes_in, :size) || PlotsBase.is_explicit(plt.attr, :size)
+    size_given = size_in || get(plt.attr, :size_given, false)
     for (k, v) in PlotsBase._plot_defaults
         PlotsBase.slice_arg!(plotattributes_in, plt.attr, k, 1, true)
     end
@@ -246,8 +259,8 @@ function _update_plot_attrs(plt::Plot, plotattributes_in::AKW)
         size_in && delete!(plt.attr.explicit, :auto_size)
         plt[:size] = map(topixels, spec)
     end
-    # only a given size is explicit, deleting the fitted one would bring `default(size = :auto)` back
-    size_given || get(plt.attr, :auto_size, nothing) ≢ nothing || delete!(plt.attr.explicit, :size)
+    # the plot keeps its size when the default changes, only a given one sizes a grid of plots
+    plt.attr[:size_given] = size_given
 
     # handle colors
     plt[:background_color] = plot_color(plt.attr[:background_color])

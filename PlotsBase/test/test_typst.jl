@@ -20,6 +20,11 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test ext.ty_text("a \"b\" \\ #c") == "[#\"a \\\"b\\\" \\\\ #c\"]"
         @test ext.ty_text("a\nb") == "[#\"a\"\\ #\"b\"]"
         @test ext.ty_text("10^{-3}") == "[#\"10\"#super(\"-3\")]"
+        # as in the tick labels of a `:ln` axis
+        @test ext.ty_text("e^3") == "[#\"e\"#super(\"3\")]"
+        @test ext.ty_text("10^0.25") == "[#\"10\"#super(\"0.25\")]"
+        # escapes which Typst does not know would show in the text
+        @test ext.ty_string("\0\u200d😀") == "\"\0\u200d😀\""
     end
 
     @testset "numbers and colors" begin
@@ -44,6 +49,28 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         # a bound of zero has no place on a log axis
         @test !occursin("float.nan", code(plot(1:3, [1, 10, 100]; yscale = :log10, fillrange = 0)))
         @test_logs (:warn, r"polar plots are not implemented") match_mode = :any code(plot(0:3, 1:4; projection = :polar))
+    end
+
+    @testset "log axes" begin
+        # values without a place on the axis leave the plot area, instead of breaking the compilation
+        src = code(plot(-2:5, -2:5; yscale = :log10, ylims = (1, 10), annotations = (1, 0, "off")))
+        @test occursin("lq.plot((-2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0,), (0.001, 0.001, 0.001, 1.0,", src)
+        @test !occursin("#\"off\"", src)
+        @test occursin("(2.0, 0.001)", code(plot(Shape([1, 2, 2], [1, 0, 2]); yscale = :log10, ylims = (1, 10))))
+    end
+
+    @testset "dashes and scaled text" begin
+        @test occursin("dash: (\"dot\", 2.0pt,)", code(plot(1:3; linestyle = :dot)))
+        @test occursin("dash: (9.0pt, 9.0pt,)", code(plot(1:3; linestyle = :dash, linewidth = 3)))
+        @test occursin("size: 28.0pt", code(plot(1:3; title = "a", titlefontsize = 14, thickness_scaling = 2)))
+        # of the texts, without the margin
+        function padding(t)
+            pl = plot(1:3; xlabel = "x", thickness_scaling = t)
+            PlotsBase.prepare_output(pl)
+            return (pl[1].minpad[4] - pl[1][:bottom_margin]).value
+        end
+        @test padding(2) ≈ 2padding(1)
+        @test padding(0.5) ≈ padding(1) / 2
     end
 
     @testset "heatmap" begin
@@ -96,6 +123,29 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test count(", rect(width: ", code(contourf(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; levels = [2, 4]))) == 4
     end
 
+    @testset "pointed ends of the colorbar" begin
+        ends(; kw...) = count("#place(top + left, dx: 0.0mm, dy: 0.0mm, polygon(fill: ", code(heatmap(reshape(1:25, 5, 5); kw...)))
+        @test ends() == 0
+        @test ends(clims = (5, 20)) == 2
+        @test ends(clims = (5, 25)) == 1
+        @test ends(colorbar_extend = :max) == 1
+        @test ends(colorbar_extend = :both, colorbar = :bottom) == 2
+        @test occursin("polygon(stroke: ", code(heatmap([1 2; 3 4]; colorbar_extend = :both, colorbar_border_width = 1)))
+        # the lines of a contour have no end colors
+        src = code(contour(1:3, 1:3, [1 2 3; 2 5 2; 3 2 1]; colorbar_extend = :both))
+        @test !occursin("polygon(fill: rgb", src)
+    end
+
+    @testset "fillstyle" begin
+        src = code(plot(1:3; fillrange = 0, fillstyle = :/, label = "a"))
+        # the area and the key of the legend
+        @test count("hatch(rgb(", src) == 2
+        for style in (:\, :|, :-, :+, :x)
+            @test occursin("fill: hatch(rgb(", code(bar(1:3; fillstyle = style)))
+        end
+        @test !occursin("fill: hatch(", code(bar(1:3)))
+    end
+
     @testset "legend" begin
         entries(; kw...) = count("std.place(horizon, line(", code(plot([1:3 2:4]; label = ["a" "b"], kw...)))
         @test entries() == 2
@@ -125,6 +175,8 @@ haskey(TEST_BACKENDS, :Typst_jll) && with(:typst) do
         @test occursin("<svg", sprint(show, MIME("image/svg+xml"), pl))
         typ = savefig(pl, tempname() * ".typ")
         @test read(typ, String) == code(pl)
+        hatched = bar(1:6; fillstyle = [:/, :\, :|, :-, :+, :x])
+        @test startswith(sprint(show, MIME("application/pdf"), hatched), "%PDF")
         annotate!(pl, 2, 2, text("x", 0))
         @test_throws "Typst could not compile" ext.compile(IOBuffer(), pl, "nothing")
     end

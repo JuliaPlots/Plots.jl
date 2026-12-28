@@ -120,6 +120,28 @@
         push!(pl, 4)
         @test y(pl) == [1, 4]
 
+        # pushing `y` alone extends `x` too, and only that of its own series
+        pl = plot(1:3)
+        push!(pl, 7.0)
+        @test pl.series_list[1][:x] == 1:4
+        @test y(pl) == [1, 2, 3, 7]
+
+        x = [1.0, 2.0]
+        pl = plot(x, [x x])
+        push!(pl, 1, 7.0)
+        @test pl.series_list[1][:x] == 1:3
+        @test pl.series_list[2][:x] == 1:2
+
+        @test_throws "no series 4" push!(pl, 4, 7)
+        for args in ((1.0,), (1.0, 2.0))
+            pl = plot3d(1:2, 1:2, 1:2)
+            @test_throws "`x`, `y` and `z`" push!(pl, args...)
+            @test length(pl.series_list[1][:x]) == 2
+        end
+        pl = plot(1:2)
+        @test_throws "got `z` too" push!(pl, 3.0, 3.0, 3.0)
+        @test length(y(pl)) == 2
+
         # `append!` takes a collection per coordinate
         pl = plot([1.0])
         append!(pl, [4, 5, 6])
@@ -330,6 +352,10 @@ end
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topleft
     pl = scatter(x, -y)
     @test PlotsBase._guess_best_legend_position(:best, pl) ≡ :topright
+    # the points are gone through without allocating for each of them
+    sp = plot(1.0:(10^4))[1]
+    PlotsBase._guess_best_legend_position(:best, sp)
+    @test (@allocations PlotsBase._guess_best_legend_position(:best, sp)) < 1000
 end
 
 @testset "dispatch" begin

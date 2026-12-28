@@ -93,6 +93,19 @@ end
     end
 end
 
+@testset "`loop` counts the repeats of an animated png" begin
+    anim = @animate for i in 1:3
+        plot(1:i)
+    end
+    # the second number of the `acTL` chunk is how often the file plays, `0` for ever
+    function plays(loop)
+        bytes = read(animate(anim, tempname() * ".apng"; loop, show_msg = false).filename)
+        i = last(findfirst(b"acTL", bytes))
+        return Int(ntoh(only(reinterpret(UInt32, bytes[(i + 5):(i + 8)]))))
+    end
+    @test plays.([-1, 0, 2]) == [1, 0, 3]
+end
+
 @testset "animate picks the format from the file name (#3626)" begin
     anim = @animate for i in 1:3
         plot(1:i)

@@ -1384,7 +1384,6 @@ _backend_skips = Dict(
         52,
         55,
         60,
-        62,  # fillstyle unsupported
         70,
     ],
 )

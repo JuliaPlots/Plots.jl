@@ -402,6 +402,8 @@ end
     @test_throws "`marker_z` has 4 values for 3 points" scatter(1:3, 4:6; marker_z = 1:4)
     @test_throws "`marker_z` has 2 values for 3 points" scatter(1:3, 4:6; marker_z = 1:2)
     @test scatter(1:3, 4:6; marker_z = 1:3)[1][1][:marker_z] == 1:3
+    # as a recipe sets it for a line next to its markers
+    @test plot(1:3; marker_z = 1:2, markershape = :none)[1][1][:markershape] ≡ :none
     pl = scatter(1:3, [4, 6, 5]; marker_z = 1:3, smooth = true)
     @test pl[1][2][:marker_z] ≡ nothing
     @test pl[1][2][:markershape] ≡ :none

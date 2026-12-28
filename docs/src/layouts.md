@@ -211,7 +211,7 @@ PGFPlotsX and Gaston lay out their axes themselves and draw smaller plot areas t
 
 The size is fitted again each time the plot is shown or saved. A plot with an automatic size counts as one without a
 size when combined with others, so give `size` to the combined plot to fit it too. The frames of an animation must all
-have the same size for `gif`, so give them a `size` in numbers.
+have the same size for `animate`, so give them a `size` in numbers.
 
 Some limits remain: a narrow cell, as in `@layout [a{0.1h}; b]`, makes the whole figure large enough for its minimum,
 the strip of a `plot_title` grows with the height of the figure, and a colorbar can leave blank space next to a subplot
