@@ -677,6 +677,19 @@ end
     end
 end
 
+@testset "ecdfplot leaves out NaN and missing" begin
+    with(:gr) do
+        for bad in ([2.0, NaN, 1.0], [2.0, missing, 1.0])
+            a, b = ecdfplot(bad)[1][1], ecdfplot([2.0, 1.0])[1][1]
+            @test a[:x] == b[:x] && a[:y] == b[:y]
+        end
+        for none in (Float64[], [NaN])
+            @test isempty(ecdfplot(none)[1][1][:y])
+        end
+        @test_throws "needs data" ecdfplot(Float64[], Normal())
+    end
+end
+
 @testset "ecdf against a distribution" begin
     with(:gr) do
         x = rand(StableRNG(1337), 40)

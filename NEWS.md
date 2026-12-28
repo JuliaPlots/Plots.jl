@@ -482,6 +482,8 @@
 - StatsPlots: `dotplot` takes a group without values, and `dotplot` and `boxplot` leave out points with a `missing` label,
   where they threw
 - StatsPlots: `qqplot` and `qqnorm` leave out `NaN`, `Inf` and `missing` values, where they threw
+- StatsPlots: `ecdfplot` leaves out `NaN` and `missing` values, where the curve ended below 1, and draws nothing for no data,
+  where it threw a `BoundsError`
 - StatsPlots: `groupedbar` with a `layout` dodges and stacks the columns or groups of each subplot among themselves,
   where those of all subplots were counted, which left the bars narrow and apart and stacked bars floating (#5429)
 - The angle ticks of a polar plot are labelled in degrees and a full turn once, and `xticks = n` or `(exact = n,)`
