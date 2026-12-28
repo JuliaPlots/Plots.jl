@@ -650,6 +650,10 @@ function _split_plottext!(plotattributes::AKW)
     return plotattributes
 end
 
+_replace_scale_alias(scale) = scale
+_replace_scale_alias(scale::Symbol) = get(Commons._scale_aliases, scale, scale)
+_replace_scale_alias(scales::AbstractArray) = map(_replace_scale_alias, scales)
+
 function RecipesBase.force_attribute!(plotattributes::AbstractDict{Symbol, Any}, k::Symbol, v)
     plotattributes[k] = v
     attr = RecipesBase.canonical_key(k)
@@ -702,6 +706,12 @@ function Commons.preprocess_attributes!(plotattributes::AKW; recipe = false)
             lk = get_attr_symbol(letter, k)
             haskey(plotattributes, lk) && continue
             (val = _for_axis(v, letter)) ≡ nothing || (plotattributes[lk] = something(val))
+        end
+    end
+
+    for k in (:scale, :xscale, :yscale, :zscale, :colorbar_scale)
+        if haskey(plotattributes, k)
+            plotattributes[k] = _replace_scale_alias(plotattributes[k])
         end
     end
 
