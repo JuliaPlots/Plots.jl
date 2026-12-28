@@ -192,6 +192,29 @@ end
         @test length(p[1][:annotations]) == 2
     end
 
+    @testset "legend" begin
+        A = [0 1 1; 1 0 1; 1 1 0]
+        for method in (:stress, :chorddiagram)
+            pl = graphplot(
+                A; method, legend = true, label = ["a" "b" "c"], names = ["x", "y", "z"],
+                edgelabel = Dict((1, 2) => "e"), edge_label_box = method ≡ :stress,
+            )
+            entries = filter(s -> s[:primary] && !isempty(s[:label]), pl.series_list)
+            @test getindex.(entries, :label) == ["a", "b", "c"]
+            @test all(s -> s[:markershape] ≡ :none, entries)
+        end
+    end
+
+    @testset "chord diagram of three nodes is drawn whole" begin
+        pl = graphplot([0 1 1; 1 0 1; 1 1 0]; method = :chorddiagram)
+        for lims in (xlims(pl), ylims(pl))
+            @test lims[1] < -1.05 && lims[2] > 1.05
+        end
+        # arcs of 96° with a gap in between
+        arcs = filter(s -> s[:seriestype] ≡ :shape, pl.series_list)
+        @test all(s -> hypot(s[:x][1] - s[:x][15], s[:y][1] - s[:y][15]) ≈ 2.1sind(48), arcs)
+    end
+
     @testset "straight self edges are loops" begin
         for nodeshape in (:circle, :rect)
             pl = graphplot([1 1; 0 0]; curves = false, nodeshape, self_edge_size = 0.5)

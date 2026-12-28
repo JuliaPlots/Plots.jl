@@ -968,12 +968,17 @@ more details.
         edges_list = map(v -> [v[(stop - len + 1):stop] for (stop, len) in zip(stops, edge_npoints)], edges_list[1:2])
     end
 
-    # widen the limits set above where they would cut a named node, a chord diagram draws none
+    # widen the limits set above where they would cut a named node or the ring of a chord diagram
     for (d, key) in enumerate((:xlims, :ylims))
         (user_lims[d] || !haskey(plotattributes, key)) && continue
-        (isempty(names) || isempty(node_vec_vec_xy) || method ≡ :chorddiagram) && continue
+        a, b = if method ≡ :chorddiagram
+            -1.05, 1.05
+        elseif isempty(names) || isempty(node_vec_vec_xy)
+            continue
+        else
+            ignorenan_extrema([point[d] for node in node_vec_vec_xy for point in node])
+        end
         lo, hi = plotattributes[key]
-        a, b = ignorenan_extrema([point[d] for node in node_vec_vec_xy for point in node])
         pad = 0.01 * (hi - lo)
         plotattributes[key] = (a < lo ? a - pad : lo, b > hi ? b + pad : hi)
     end
@@ -1030,6 +1035,7 @@ more details.
                 @series begin
                     seriestype := :shape
 
+                    label := ""
                     colorbar_entry --> false
                     fillcolor --> get(plotattributes, :background_color, :white)
                     linewidth --> 0
@@ -1072,6 +1078,9 @@ more details.
     nodestrokecolor = format_nodeproperty(nodestrokecolor, n_edges, index)
     nodestrokestyle =
         format_nodeproperty(nodestrokestyle, n_edges, index, fill_value = :solid)
+    if haskey(plotattributes, :label)
+        label := format_nodeproperty(plotattributes[:label], n_edges, index, fill_value = "")
+    end
 
     if method ≡ :chorddiagram
         seriestype := :scatter
@@ -1083,6 +1092,7 @@ more details.
         end
         @series begin
             seriestype := :shape
+            markershape := :none
             N = length(x)
             angles = Vector{Float64}(undef, N)
             for i in 1:N
@@ -1092,11 +1102,12 @@ more details.
                     2pi - acos(x[i])
                 end
             end
-            δ = 0.4 * (angles[2] - angles[1])
+            δ = 0.8π / N  # the nodes are spaced evenly
             vec_vec_xy = [arcshape(Θ - δ, Θ + δ) for Θ in angles]  # Shape
             [[xy[1] for xy in vec_xy] for vec_xy in vec_vec_xy],
                 [[xy[2] for xy in vec_xy] for vec_xy in vec_vec_xy]
         end
+        label := ""  # these only carry the names
     else
         if is3d
             seriestype := :scatter3d
@@ -1113,8 +1124,7 @@ more details.
                 fill_z --> node_z
                 fillalpha := nodealpha
                 fillcolor := nodecolor
-                markersize := 0
-                markeralpha := 0
+                markershape := :none
                 linewidth := nodestrokewidth
                 linealpha := nodestrokealpha
                 linecolor := nodestrokecolor
@@ -1137,6 +1147,7 @@ more details.
                 # end
             end
 
+            label := ""  # the points below only carry the names and edge labels
             if isempty(names)
                 seriestype := :scatter
 
