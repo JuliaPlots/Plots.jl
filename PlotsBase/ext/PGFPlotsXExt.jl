@@ -520,7 +520,9 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             axis_w, axis_h = sp_w - (rpad + lpad), sp_h - (tpad + bpad)
             # pgfplots fails on a narrow axis, which the room of a legend, here or in another subplot, can leave
             any(s -> rightpad(s) > 0mm, plt.subplots) && (axis_w = max(axis_w, 30mm))
-            PlotsBase.isdatainset(sp) && ((dx, dy, axis_w, axis_h) = pgfx_data_inset_box(sp))
+            # a twin of an inset takes the box of the inset, as its own padding isn't measured
+            base = PlotsBase.istwin(sp) ? sp.parent : sp
+            base ∈ plt.inset_subplots && ((dx, dy, axis_w, axis_h) = pgfx_inset_box(base))
             if ispolar(sp) && sp_w > 0mm && sp_h > 0mm
                 # a circle in the middle of the plot area
                 side = min(axis_w, axis_h)
@@ -556,10 +558,7 @@ function (pgfx_plot::PGFPlotsXPlot)(plt::Plot{PGFPlotsXBackend})
             )
             sp_w > 0mm && push!(axis_opt, "width" => string(axis_w))
             sp_h > 0mm && push!(axis_opt, "height" => string(axis_h))
-            # an axis with nothing around it fills the size, where pgfplots refuses to estimate room for labels in a small one
-            # as must one with an inset in data coordinates, its twins and the inset itself, for them to line up
-            exact = PlotsBase.isdatainset(sp) || any(s -> PlotsBase.isdatainset(s) && s.parent ∈ PlotsBase.twins(sp), plt.inset_subplots)
-            (exact || pgfx_bare_axis(sp)) && push!(axis_opt, "scale only axis" => nothing)
+            pgfx_exact_axis(sp) && push!(axis_opt, "scale only axis" => nothing)
             if (order = sp[:legend_order]) ≡ :reversed
                 push!(axis_opt, "reverse legend" => nothing)
             elseif order isa AVec
@@ -1825,17 +1824,34 @@ function pgfx_sanitize_string(s::AbstractString)
     end |> join |> LaTeXString
 end
 
-# the axis of an inset in data coordinates, within that of its parent, which the margins make
-# smaller than the plot area
-function pgfx_data_inset_box(sp)
-    p, r = sp.parent, PlotsBase.inset_rect(sp)
-    pa = plotarea(p)
-    w = width(pa) - p[:left_margin] - p[:right_margin]
-    h = height(pa) - p[:top_margin] - p[:bottom_margin]
-    return (
-        left(pa) + p[:left_margin] + left(r).value * w, top(pa) + p[:top_margin] + top(r).value * h,
-        width(r).value * w, height(r).value * h,
-    )
+# whether the width and height of an axis are those of its box, where pgfplots takes the room for the labels out of them.
+# So it is for an inset, for an axis with nothing around it, as pgfplots refuses a small one, and for the parent of an
+# inset in data coordinates, for them to line up
+function pgfx_exact_axis(sp)
+    insets = sp.plt.inset_subplots
+    if (PlotsBase.istwin(sp) ? sp.parent : sp) ∈ insets
+        return true
+    end
+    return pgfx_bare_axis(sp) || any(s -> PlotsBase.isdatainset(s) && s.parent ∈ PlotsBase.twins(sp), insets)
+end
+
+# the box of the axis of an inset, within that of its parent, which is smaller than the plot area of the parent
+function pgfx_inset_box(sp)
+    p, r = sp.parent, plotarea(sp)
+    x, y, w, h = left(r), top(r), width(r), height(r)
+    if p isa Subplot
+        pa = plotarea(p)
+        pw = width(pa) - p[:left_margin] - p[:right_margin]
+        ph = height(pa) - p[:top_margin] - p[:bottom_margin]
+        if !pgfx_exact_axis(p)
+            pw -= 45pt  # what pgfplots takes out for the labels
+            ph -= 45pt
+        end
+        x = left(pa) + p[:left_margin] + (x - left(pa)) / width(pa) * pw
+        y = top(pa) + p[:top_margin] + (y - top(pa)) / height(pa) * ph
+        w, h = w / width(pa) * pw, h / height(pa) * ph
+    end
+    return x, y, w, h
 end
 
 function pgfx_sanitize_plot!(plt)

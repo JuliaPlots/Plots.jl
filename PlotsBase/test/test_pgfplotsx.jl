@@ -247,6 +247,18 @@ with(:pgfplotsx) do
         end
     end
 
+    @testset "Insets have the size of their box" begin
+        pl = plot(1:3; size = (600, 400))
+        plot!(pl, 1:3; inset = (1, bbox(0.5, 0.1, 0.4, 0.3)), subplot = 2)
+        PlotsBase.prepare_output(pl)
+        parent, inset = get_pgf_axes(pl)
+        @test haskey(inset.options, "scale only axis")
+        @test !haskey(parent.options, "scale only axis")
+        len(x) = parse(Float64, chop(x; tail = 2))
+        # 40% of the axis of its parent, which has 45pt less than its width
+        @test len(inset["width"]) ≈ 0.4 * (len(parent["width"]) - 45 * 25.4 / 72)
+    end
+
     @testset "Surface with NaN" begin
         opts = only(filter(c -> c isa PGFPlotsX.Plot, first(get_pgf_axes(surface([1 NaN; 3 4]))).contents)).options
         @test opts["unbounded coords"] == "jump"
