@@ -1228,6 +1228,8 @@
   collection per coordinate, as in `append!(pl, xs, ys)` (#4825)
 - Log scale minor ticks are no longer duplicated, and no longer drawn on top of major ticks, when the
   major ticks are more than one decade apart (#5789)
+- `hspan` and `vspan` with an infinite bound, as in `hspan([3, Inf])`, reach to the edge of the plot area, where nothing
+  was drawn (#6636)
 - `hline`, `vline`, `hspan`, `vspan` and their `!` forms accept a single position, so `hline(0.73)` no
   longer errors and `vline(100)` draws one line instead of a hundred empty series (#2129).
   This is handled in the pipeline, so it also covers `plot(0.73; seriestype = :vline)` and a recipe
