@@ -404,7 +404,7 @@ function _decimate_indices(x, y, inds, edges, xok, yok)
         while a ≤ lastindex(chunk)
             gap = isgap(chunk[a])
             b = something(findnext(i -> isgap(i) != gap, chunk, a), lastindex(chunk) + 1) - 1
-            picks = [a, b]
+            picks = Int[a, b]
             for (v, ok) in ((x, xok), (y, yok))
                 valid = filter(k -> ok(v[chunk[k]]), a:b)
                 isempty(valid) && continue
@@ -494,7 +494,8 @@ function _plot_setup(plt::Plot, plotattributes::AKW, kw_list::Vector{KW})
             plt.attr[:layout] = (n, map(x -> x isa Colon ? -1 : x, l)...)
         end
         # create the layout and subplots from the inputs
-        plt.layout, plt.subplots, plt.spmap = build_layout(plt.attr)
+        layout, subplots, spmap = build_layout(plt.attr)
+        plt.layout, plt.subplots, plt.spmap = layout, subplots::Vector{Subplot}, spmap
         for (idx, sp) in enumerate(plt.subplots)
             sp.plt = plt
             sp.attr[:subplot_index] = idx

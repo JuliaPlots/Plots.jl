@@ -3120,7 +3120,7 @@ end
 function gr_clip_polygon(x, y, sp, (scales, ((xlo, xhi), (ylo, yhi))) = gr_clip_limits(sp))
     scaled(v, s, lo) = s ∉ _log_scales ? v : v > 0 ? RecipesPipeline.scale_func(s)(v) : lo - 1
     xs, ys = scaled.(x, scales[1], xlo), scaled.(y, scales[2], ylo)
-    all(xi -> xlo ≤ xi ≤ xhi, xs) && all(yi -> ylo ≤ yi ≤ yhi, ys) && return x, y
+    all(xlo ≤ xi ≤ xhi for xi in xs) && all(ylo ≤ yi ≤ yhi for yi in ys) && return x, y
     pts = collect(zip(float.(xs), float.(ys)))
     for (k, lim, keep) in ((1, xlo, ≥), (1, xhi, ≤), (2, ylo, ≥), (2, yhi, ≤))
         clipped = empty(pts)
@@ -3358,12 +3358,12 @@ function gr_needs_cells(sp, x, y, z; ascending = true)
     ndims(z) == 2 || return false
     all(v -> ascending ? issorted(v; lt = <=) : !allequal(v), (x, y)) || return true
     return any(l -> sp[Symbol(l, :axis)][:scale] ≢ :identity, (:x, :y, :z)) &&
-        !(all(isfinite, x) && all(isfinite, y) && all(isfinite, z))
+        !all(isfinite(v) for a in (x, y, z) for v in a)
 end
 
 function gr_draw_surface_cells(series, x, y, z, clims)
     fillgrad, fillalpha = _as_gradient(series[:fillcolor]), get_fillalpha(series)
-    any(isfinite, z) || return nothing
+    any(isfinite(v) for v in z) || return nothing
     if x isa AbstractVector
         x, y = repeat(x, 1, length(y)), repeat(permutedims(y), length(x), 1)
     end
@@ -3372,8 +3372,8 @@ function gr_draw_surface_cells(series, x, y, z, clims)
     w ≡ nothing || faces || size(w) == size(z) || (w = nothing)
     corners(i, j) = CartesianIndex.([i, i + 1, i + 1, i], [j, j, j + 1, j + 1])
     cells = filter(
-        c -> all(isfinite, x[c]) && all(isfinite, y[c]) && all(isfinite, z[c]) &&
-            (w ≡ nothing || all(isfinite, w[faces ? c[1:1] : c])),
+        c -> all(isfinite(x[k]) && isfinite(y[k]) && isfinite(z[k]) for k in c) &&
+            (w ≡ nothing || all(isfinite(w[k]) for k in (faces ? c[1:1] : c))),
         [corners(i, j) for i in 1:(size(z, 1) - 1) for j in 1:(size(z, 2) - 1)],
     )
     cns = mapreduce(c -> [4; LinearIndices(z)[c]], vcat, cells; init = Int[])

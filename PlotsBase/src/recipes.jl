@@ -235,7 +235,7 @@ function make_steps(x::AbstractArray, st, even)
             newx[idx - 1] = x[st ≡ :pre ? xindex : xindex - 1]
         end
     end
-    even && (newx[end] = x[end])
+    even && (newx[2n] = x[xstartindex - 1 + n])
     return newx
 end
 make_steps(t::Tuple, st, even) = Tuple(make_steps(ti, st, even) for ti in t)

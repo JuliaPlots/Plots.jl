@@ -711,6 +711,8 @@
 - `sticks`, `bar`, `quiver` and `plots_heatmap` of many points are built faster, as with 10^5 values `sticks` took
   340 ms and now takes 4 ms, `bar` 160 ms and now 25 ms, `quiver` 240 ms and now 8 ms, and `spy` of 10^6 entries and
   a vector of 10^4 shapes allocate less than half and a thirtieth of the memory
+- The first plot is faster with other packages loaded, 2.3 s to 1.4 s with StaticArrays, 1.8 s to 0.9 s with OffsetArrays
+  and 2.7 s to 2.1 s with DataFrames, as less precompiled code is thrown away (#6571)
 - StatsPlots: `corrplot` and `cornerplot` color the points by group when given a `group`, and by a vector with one color
   per row passed as `markercolor`, where they colored them by the correlation, or turned the vector into a gradient.
   With a `group` and no `label` the axes keep the names of the columns, where they took the name of a group and

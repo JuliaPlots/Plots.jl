@@ -312,7 +312,7 @@ end
 # -------------------------------------------------------
 struct SeriesSegment
     # indexes of this segment in series data vectors
-    range::UnitRange
+    range::UnitRange{Int}
     # index into vector-valued attributes corresponding to this segment
     attr_index::Int
 end
