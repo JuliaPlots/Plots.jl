@@ -3564,9 +3564,10 @@ end
 
 # draw each of `plts` as a page of one file
 function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
-    filepath = tempname() * "." * fmt
+    in_memory = fmt in ("pdf", "png", "svg")  # GKS writes the others to a file only
+    filepath = in_memory ? "!mem.$fmt" : tempname() * "." * fmt
     # workaround  windows bug github.com/JuliaLang/julia/issues/46989
-    touch(filepath)
+    in_memory || touch(filepath)
     try
         withenv("GKS_ENCODING" => "utf8") do
             # ensure that the canvas' workstation viewport ist set
@@ -3584,9 +3585,9 @@ function gr_print(io::IO, fmt::String, plts, dpi_factor = 1)
                 GR.endprint()
             end
         end
-        write(io, read(filepath, String))
+        write(io, in_memory ? GR.inqwsmemory() : read(filepath))
     finally
-        rm(filepath)
+        in_memory ? GR.freewsmemory() : rm(filepath)
     end
     return nothing
 end
