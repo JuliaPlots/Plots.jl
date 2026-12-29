@@ -1129,8 +1129,8 @@ end
         end
     end
 
-    x := _bin_centers(edge_x, _scale(plotattributes, :x))
-    y := _bin_centers(edge_y, _scale(plotattributes, :y))
+    x := edge_x
+    y := edge_y
     z := Surface(permutedims(float_weights))
     seriestype := :heatmap
     ()

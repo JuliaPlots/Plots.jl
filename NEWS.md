@@ -952,6 +952,8 @@
   value, gets a span for pgfplots, where the LaTeX run failed
 - PGFPlotsX backend: a marker drawn as lines only, as `:x`, `:+`, `:vline` or `:hline`, takes the marker color as on
   the other backends, where it was drawn in the stroke color, black by default
+- `histogram2d` with uneven `bins` draws its cells between the given edges, where their sides moved to the middles
+  between the centers of the bins (#6633)
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
   `InexactError`
 - Gaston backend: a png is drawn by gnuplot's `pngcairo` terminal, which draws dashed lines, the transparency of
