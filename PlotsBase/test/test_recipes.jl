@@ -851,19 +851,6 @@ end
     @test sum(PlotsBase._make_hist(([1, NaN, 2, 3],), 3; weights = ones(4)).weights) == 3
 end
 
-@testset "areaplot with gaps (#6635)" begin
-    sp = areaplot(1:3, [2 1.5; NaN 2; 2.5 3])[1]
-    @test isequal(sp[1][:y], [2, NaN, 2.5])
-    @test sp[2][:y] == [3.5, 2, 5.5] && sp[2][:fillrange] == [2, 0, 2.5]
-    @test areaplot(1:2, [1 missing; 1 2])[1][1][:y] == [1, 1]
-end
-
-@testset "a fill down to zero on a log axis (#6635)" begin
-    lims, sp = (0.5, 9.0), plot(1:3; yscale = :log10)[1]
-    @test PlotsBase.fill_edge(sp, :y, lims).([0, -1, -Inf, 2, Inf]) == [0.5, 0.5, 0.5, 2, 9]
-    @test PlotsBase.fill_edge(plot(1:3)[1], :y, lims).([0, -Inf, Inf]) == [0, 0.5, 9]
-end
-
 @testset "Bars on log axes" begin
     bottom(pl) = minimum(filter(isfinite, pl[1][1][:y]))
     @test bottom(bar([1.5, 1.51]; yscale = :log10)) == 1
@@ -1075,6 +1062,19 @@ end
     @test all(>(0), pos(s, :x) for s in plot(1:3, 1:3, 1:3; xerror = 1:3, xscale = :log10).series_list)
     @test all(>(0), pos(s, :y) for s in plot(1:3, 1:3, 1:3; yerror = 1:3, yscale = :log10).series_list)
     @test all(>(0), pos(s, :z) for s in plot(1:3, 1:3, 1:3; zerror = 1:3, zscale = :log10).series_list)
+end
+
+@testset "areaplot with gaps (#6635)" begin
+    sp = areaplot(1:3, [2 1.5; NaN 2; 2.5 3])[1]
+    @test isequal(sp[1][:y], [2, NaN, 2.5])
+    @test sp[2][:y] == [3.5, 2, 5.5] && sp[2][:fillrange] == [2, 0, 2.5]
+    @test areaplot(1:2, [1 missing; 1 2])[1][1][:y] == [1, 1]
+end
+
+@testset "a fill down to zero on a log axis (#6635)" begin
+    lims, sp = (0.5, 9.0), plot(1:3; yscale = :log10)[1]
+    @test PlotsBase.fill_edge(sp, :y, lims).([0, -1, -Inf, 2, Inf]) == [0.5, 0.5, 0.5, 2, 9]
+    @test PlotsBase.fill_edge(plot(1:3)[1], :y, lims).([0, -Inf, Inf]) == [0, 0.5, 9]
 end
 
 @testset "error bars with markerstrokecolor = :auto take the color of the line" begin
