@@ -864,6 +864,48 @@ function pgfx_add_series!(axis, series_opt, series, series_func, opt)
     return pgfx_add_legend!(push!(axis, series_opt), series, opt)
 end
 
+# whether the segments of a `line_z` line differ in nothing but their color, which a `mesh` plot can draw
+function pgfx_meshable(series, opt)
+    z, cg = opt[:line_z], opt[:linecolor]
+    if series[:seriestype] ∉ (:path, :path3d) || !(z isa AbstractVector) || !hascolorbar(series)
+        return false
+    end
+    if opt[:markershape] ≢ :none || opt[:arrow] isa Arrow || opt[:fillrange] ≢ nothing || !(opt[:label] isa AbstractString)
+        return false
+    end
+    if opt[:linestyle] ≢ :solid || opt[:linewidth] isa AbstractArray || opt[:linealpha] isa AbstractArray
+        return false
+    end
+    if !(cg isa PlotUtils.ContinuousColorGradient) || (opt[:linealpha] ≡ nothing && any(c -> alpha(c) < 1, PlotUtils.color_list(cg)))
+        return false
+    end
+    sp = series[:subplot]
+    cmin, cmax = get_clims(sp)
+    # the mesh takes its colors from the colormap of the axis, which is that of the first series with a colorbar
+    axis_cg = get_colorgradient(first(Iterators.filter(hascolorbar, series_list(sp))))
+    return sp[:colorbar_scale] ∉ _log_scales && -Inf < cmin < cmax < Inf && all(isfinite, z) &&
+        length(z) ≥ length(opt[:y]) - 1 && pgfx_colormap(cg) == pgfx_colormap(axis_cg)
+end
+
+function pgfx_add_line_mesh!(axis, series_opt, series_func, opt, args, start)
+    rng = start:length(opt[:y])
+    columns = [l => arg[rng] for (l, arg) in zip((:x, :y, :z), args)]
+    # a segment takes the color of its first point, the last point starts none
+    meta = opt[:line_z][min.(rng, lastindex(opt[:line_z]))]
+    mesh_opt = merge(
+        series_opt,
+        pgfx_linestyle(opt),
+        Options(
+            "mesh" => nothing,
+            "shader" => "flat corner",
+            "point meta" => "\\thisrow{meta}",
+            "unbounded coords" => "jump",
+            "forget plot" => nothing,
+        ),
+    )
+    return push!(axis, series_func(mesh_opt, Table([columns; :meta => meta])))
+end
+
 function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, opt)
     # treat segments
     segments = collect(series_segments(series, series[:seriestype]; check = true))
@@ -874,7 +916,9 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
     end
     # once for all segments, as polar angles and shapes are converted as a whole
     args = isempty(segments) ? () : pgfx_series_arguments(series, opt)
-    for (k, segment) in enumerate(segments)
+    # one `\addplot` per segment takes latex quadratic time, the first one is kept for the legend
+    mesh = length(segments) > 2 && pgfx_meshable(series, opt)
+    for (k, segment) in enumerate(mesh ? segments[1:1] : segments)
         i, rng = segment.attr_index, segment.range
         segment_opt = pgfx_linestyle(opt, i)
         series[:seriestype] ≡ :shape && (segment_opt = merge(segment_opt, pgfx_fillstyle(opt, i)))
@@ -957,6 +1001,7 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         push!(axis, series_func(merge(series_opt, segment_opt), coordinates))
         pgfx_add_legend!(axis, series, opt, k)
     end  # for segments
+    mesh && pgfx_add_line_mesh!(axis, series_opt, series_func, opt, args, first(segments[2].range))
 
     # get that last marker, which the segments of a line stop short of
     if !isnothing(opt[:y]) && !any(isnan, opt[:y]) && opt[:markershape] isa AVec && length(segments) < length(opt[:y])
