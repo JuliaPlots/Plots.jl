@@ -940,6 +940,8 @@
   their `x` and `y`
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
+- On a log axis a fill down to zero, as of `areaplot` or `fillrange = 0`, reaches the bottom of the plot area, where GR
+  filled upwards, and a `NaN` in one layer of an `areaplot` keeps the layers above it (#6635)
 - GR backend: a `fillrange` of `Inf` fills up to the top of the plot area, as `-Inf` fills down to its bottom,
   where it drew nothing (#4075)
 - Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw

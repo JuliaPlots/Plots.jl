@@ -3033,10 +3033,11 @@ function gr_draw_segments(series, x, y, z, fillrange, clims, fillx = nothing)
             # one polygon for each run where the fill is finite, else the gaps get joined across
             xlo, xhi = fillx ≡ nothing ? (_cycle(x, rng), _cycle(x, rng)) : (_cycle(fillx[1], rng), _cycle(fillx[2], rng))
             # an infinite fill goes to the edge of the plot area, where GR leaves out an infinite top
-            ymin, ymax = gr_y_axislims(series[:subplot])
-            edge(v) = isinf(v) && !ispolar(series) ? (v > 0 ? ymax : ymin) : v
+            sp = series[:subplot]
+            edge = ispolar(sp) ? identity : PlotsBase.fill_edge(sp, :y, gr_y_axislims(sp))
             lo, hi = edge.(_cycle(fr_from, rng)), edge.(_cycle(fr_to, rng))
             for r in DataSeries.iter_segments(xlo, xhi, lo, hi)
+                length(r) > 1 || continue  # a lone point has no area
                 GR.fillarea(vcat(xlo[r], reverse(xhi[r])), vcat(lo[r], reverse(hi[r])))
             end
         end

@@ -2044,12 +2044,14 @@ end
 @userplot AreaPlot
 
 @recipe function f(a::AreaPlot; seriestype = :line)  # COV_EXCL_LINE
-    data = cumsum(a.args[end], dims = 2)
+    y = a.args[end]
+    # a gap in one layer adds nothing to the layers above it
+    data = cumsum(map(v -> ismissing(v) ? 0 : isnan(v) ? zero(v) : v, y), dims = 2)
     x = length(a.args) == 1 ? (axes(data, 1)) : a.args[1]
     for i in axes(data, 2)
         @series begin
             fillrange := i > 1 ? data[:, i - 1] : 0
-            x, data[:, i]
+            x, data[:, i] .+ 0 .* y[:, i]  # `NaN` where the layer has a gap
         end
     end
 end
