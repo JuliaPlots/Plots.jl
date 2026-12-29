@@ -851,6 +851,13 @@ end
     @test sum(PlotsBase._make_hist(([1, NaN, 2, 3],), 3; weights = ones(4)).weights) == 3
 end
 
+@testset "histogram2d keeps uneven bin edges (#6633)" begin
+    xe, ye = [1.0, 1.5, 3.0, 5.0], [1.0, 2.0, 4.5, 6.0]
+    sp = histogram2d([1.2, 2, 4], [1.5, 3, 5]; bins = (xe, ye))[1]
+    @test sp[1][:x] == xe && sp[1][:y] == ye
+    @test PlotsBase.xlims(sp) == (1, 5) && PlotsBase.ylims(sp) == (1, 6)
+end
+
 @testset "Bars on log axes" begin
     bottom(pl) = minimum(filter(isfinite, pl[1][1][:y]))
     @test bottom(bar([1.5, 1.51]; yscale = :log10)) == 1
