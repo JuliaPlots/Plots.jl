@@ -30,8 +30,8 @@ jobs:
       GKS_WSTYPE: nul
       MPLBACKEND: agg
       PYTHONWARNINGS: ignore
-      # reference images compared beside the GR ones, in one job only since rendering takes time
-      PLOTSBASE_REFERENCE_BACKENDS: ${{ matrix.os == 'ubuntu-latest' && matrix.version == '1' && 'pythonplot' || '' }}
+      # reference images (full in one job only since rendering takes time)
+      PLOTSBASE_REFERENCE_BACKENDS: ${{ matrix.os == 'ubuntu-latest' && matrix.version == '1' && 'gr,pythonplot' || 'gr' }}
     name: julia ${{ matrix.version }} - ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     runs-on: ${{ matrix.os }}

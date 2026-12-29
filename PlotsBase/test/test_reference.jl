@@ -7,14 +7,15 @@ else
     "1e-1"
 end
 
+const REFERENCE_BACKENDS = let val = get(ENV, "PLOTSBASE_REFERENCE_BACKENDS", "gr,pythonplot")
+    Symbol.(split(val, ','; keepempty = false))
+end
+
 const TESTS_MODULE = Module(:PlotsBaseTestModule)
 const PLOTSBASE_IMG_TOL =
     parse(Float64, get(ENV, "PLOTSBASE_IMG_TOL", is_ci() ? ci_tol() : "1e-5"))
 
 Base.eval(TESTS_MODULE, :(using Random, StableRNGs, PlotsBase))
-
-# compared in addition to GR, set by one CI job only since rendering takes time
-const REFERENCE_BACKENDS = Symbol.(split(get(ENV, "PLOTSBASE_REFERENCE_BACKENDS", ""), ",", keepempty = false))
 
 assets_path(args...) = normpath(@__DIR__, "..", "..", "assets", "PlotsBase", args...)
 
@@ -132,7 +133,7 @@ with(:pgfplotsx) do
 end
 =#
 
-@testset "$pkg - reference images" for pkg in [:gr; REFERENCE_BACKENDS]
+@testset "$pkg - reference images" for pkg in REFERENCE_BACKENDS
     with(pkg) do
         # NOTE: use `ENV["VISUAL_REGRESSION_TESTS_AUTO"] = true;` to automatically replace reference images
         @test backend() == PlotsBase.backend_instance(pkg)
