@@ -46,8 +46,8 @@ jobs:
         exclude:  # in a pull request these need the `windows` or `macOS` label
           - version: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'windows') && 'min-minor' || 'none' }}
             os: windows-latest
-          - version: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'macOS') && 'min-minor' || 'none' }}
-            os: macos-latest
+          - version: ${{ github.event_name != 'workflow_dispatch' && !contains(github.event.pull_request.labels.*.name, 'macOS') && 'min-minor' || 'none' }}
+            os: macos-latest  # 2026.12 : temporarily exclude `macOS` `min-minor` bc of 'Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.'
         include: ${{ fromJSON(
           (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'pre release'))
           && '[{"os":"ubuntu-latest", "experimental":true, "version":"pre"}]' || '[]'
