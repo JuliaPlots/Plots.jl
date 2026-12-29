@@ -491,11 +491,11 @@ for letter in ("x", "y", "z")
         """
         $(Symbol(letter, :lims!))(lims::Tuple; kw...) =
             plot!(; $(Symbol(letter, :lims)) = lims, kw...)
-        $(Symbol(letter, :lims!))(xmin::Real, xmax::Real; kw...) =
+        $(Symbol(letter, :lims!))(xmin::Number, xmax::Number; kw...) =
             plot!(; $(Symbol(letter, :lims)) = (xmin, xmax), kw...)
-        $(Symbol(letter, :lims!))(plt::PlotOrSubplot, lims::Tuple{<:Real, <:Real}; kw...) =
+        $(Symbol(letter, :lims!))(plt::PlotOrSubplot, lims::Tuple{<:Number, <:Number}; kw...) =
             plot!(plt; $(Symbol(letter, :lims)) = lims, kw...)
-        $(Symbol(letter, :lims!))(plt::PlotOrSubplot, xmin::Real, xmax::Real; kw...) =
+        $(Symbol(letter, :lims!))(plt::PlotOrSubplot, xmin::Number, xmax::Number; kw...) =
             plot!(plt; $(Symbol(letter, :lims)) = (xmin, xmax), kw...)
         export $(Symbol(letter, :lims!))
 

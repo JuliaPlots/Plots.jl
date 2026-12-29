@@ -403,6 +403,32 @@ end
     @test yguide(pl) == "s"
 end
 
+@testset "limits, bins, levels and widths at quantities" begin
+    x, y = (1:8)u"s", (1:8)u"m"
+    pl = plot(x, y; ylims = (0u"m", :auto), xlims = [0u"s", 10u"s"])
+    @test ylims(pl)[1] == 0 && xlims(pl) == (0, 10)
+    xlims!(pl, 0u"s", 0.25u"minute")
+    ylims!(pl, (0u"m", 0.02u"km"))
+    @test all(xlims(pl) .≈ (0, 15)) && all(ylims(pl) .≈ (0, 20))
+    @test isequal(bar(x, y; bar_width = 500u"ms")[1][1][:x], bar(1:8, 1:8; bar_width = 0.5)[1][1][:x])
+    @test isequal(histogram(y; bins = [0u"m", 500u"cm", 10u"m"])[1][1][:x], histogram(1:8; bins = [0, 5, 10])[1][1][:x])
+    pl = histogram2d(y, x; bins = ((0:2:10)u"m", (0:5:10)u"s"))
+    @test pl[1][1][:x] == 1:2:9 && pl[1][1][:y] == 2.5:5:7.5
+    z = [i + j for i in 1:3, j in 1:4]u"K"
+    @test contour(z; levels = [3u"K", 5u"K"])[1][1][:levels] == [3, 5]
+    pl = plot(x, y; fillrange = 0, fill_z = y)
+    @test pl[1][1][:fill_z] == 1:8
+end
+
+@testset "errors and ribbons in affine units are differences" begin
+    y = [1, 2, 3]u"°C"
+    @test scatter(1:3, y; yerror = 2u"K")[1][1][:yerror] == 2
+    @test scatter(1:3, y; yerror = 2u"°C")[1][1][:yerror] == 2
+    @test all(plot(1:3, y; ribbon = (1u"K", 1.8u"°F"))[1][1][:fillrange][2] .≈ (2:4))
+    @test scatter(1:3, (1:3)u"K"; yerror = 1u"°C")[1][1][:yerror] == 1
+    @test plot(1:3, (1:3)u"m"; ribbon = v -> 50u"cm")[1][1][:fillrange][1] == 0.5:2.5
+end
+
 @testset "Ribbon" begin
     x = (1:10) * u"mm"
     y = rand(10) * u"s"
