@@ -381,6 +381,16 @@ end
     end
 end
 
+@testset "GR fills down to zero on a log axis (#6635)" begin
+    with(:gr) do
+        function fill(fr)
+            pl = plot(1:3, [2, 3, 4]; fillrange = fr, yscale = :log10, ylims = (0.5, 9), fillcolor = :red, legend = false)
+            return match(r"<path[^>]*d=\"([^\"]*)\"[^>]*fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl))[1]
+        end
+        @test fill(0) == fill(0.5) != fill(9)
+    end
+end
+
 @testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
     with(:gr) do
         function fill(fr)
