@@ -729,12 +729,18 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
         color_of(i) = _py_color(single_color(get_linecolor(series, clims, i, cbar_scale)), get_linealpha(series, i))
         width_of(i) = _py_scale(plt, :lines, get_linewidth(series, i))
         style_of(i) = _py_linestyle(st, get_linestyle(series, i))
-        # a `plot` call for each segment is slow. Steps need `plot`, and in 3d a collection is layered by its depth
-        if length(segments) > 1 && DataSeries.has_attribute_segments(series) &&
-                st in (:path, :straightline) && !RecipesPipeline.is3d(sp)
+        # a `plot` call for each segment is slow. In 3d a collection is layered by its depth, hence `plot` there
+        if length(segments) > 1 && DataSeries.has_attribute_segments(series) && !RecipesPipeline.is3d(sp)
             inds = [segment.attr_index for segment in segments]
+            drawstyle = _py_stepstyle(st)
             paths = map(segments) do segment
-                numpy.asarray(stack(arg -> Float64.(arg[segment.range]), xyargs))
+                points = map(arg -> Float64.(arg[segment.range]), xyargs)
+                if drawstyle == "default"
+                    numpy.asarray(stack(points))
+                else
+                    # the corners, which `plot` would add for its `drawstyle`
+                    mpl.cbook.STEP_LOOKUP_MAP[drawstyle](points...).T
+                end
             end
             # a `PolyCollection`, as the `:best` legend position does not look at the paths of a `LineCollection`
             mpl.collections.PolyCollection(

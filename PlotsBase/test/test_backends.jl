@@ -745,6 +745,11 @@ end
         segments = drawn(plot(1:8; line_z = 1:8, lw = 1:8))
         @test length(segments.get_paths()) == 7
         @test length(segments.get_linewidths()) == 7
+        for (st, corners) in ((:steppre, 3), (:stepmid, 4), (:steppost, 3))
+            steps = drawn(plot(1:8; seriestype = st, line_z = 1:8))
+            @test length(steps.get_paths()) == 7
+            @test all(path -> length(path.vertices) == corners, steps.get_paths())
+        end
         squares = [Shape([i, i + 1, i + 1, i], [0, 0, 1, 1]) for i in 1:3]
         @test length(drawn(plot(squares; fill_z = 1:3)).get_paths()) == 3
         # a collection has one hatch
