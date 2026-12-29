@@ -657,6 +657,14 @@ _scale(plotattributes, letter) = get(
         seriestype := :shape
         series_annotations := nothing
         primary := true
+        # a bar without a position or height is left out, and its color with it
+        drawn = findall(i -> isfinite(procx[i]) && isfinite(procy[i]), 1:ny)
+        if length(drawn) < ny
+            for attr in (_segmenting_vector_attributes..., :line_z, :fill_z)
+                v = plotattributes[attr]
+                v isa AVec && (plotattributes[attr] = _cycle(v, drawn))
+            end
+        end
         x := xseg.pts
         y := yseg.pts
         ()
