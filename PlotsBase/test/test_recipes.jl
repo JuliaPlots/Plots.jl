@@ -1064,6 +1064,15 @@ end
     @test x == [1.0e-3, 1.0e-3, 1, 1, 10, 10] && y == [0, 1, 1, 2, 2, 0]
 end
 
+@testset "bars after a gap keep their colors (#6634)" begin
+    y = [3, NaN, 4.5, Inf, 2.5]
+    @test bar(1:5, y; fill_z = 1:5)[1][1][:fill_z] == [1, 3, 5]
+    colors(c) = bar(1:5, y; fillcolor = c)[1][1][:fillcolor]
+    @test colors([:red, :green, :blue, :orange, :black]) == plot_color.([:red, :blue, :black])
+    @test colors([:red, :green]) == plot_color.([:red, :red, :red])
+    @test bar(1:3; fill_z = 1:3)[1][1][:fill_z] == 1:3
+end
+
 @testset "error bars in 3d stay positive on log axes" begin
     pos(s, k) = minimum(filter(!isnan, s[k]))
     @test all(>(0), pos(s, :x) for s in plot(1:3, 1:3, 1:3; xerror = 1:3, xscale = :log10).series_list)
