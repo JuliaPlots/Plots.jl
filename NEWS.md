@@ -582,6 +582,12 @@
   `[:a :b]`, so that `@df t corrplot([:a, :b])` names its panels, where they were unnamed
 - StatsPlots: `boxplot(...; primary = false)` takes the color of the series before it and no legend entry, where it was
   a primary series anyway (#5302)
+- More than 50 ticks, as with `xticks = 10000`, are placed at round steps, or evenly with `(exact = n,)`, which writes
+  `plot(1:10; xticks = 10000)` to svg on GR in 1 s, where it did not return after a minute
+- Ticks of the same limits are computed once per output, which writes a 10x10 `link = :all` layout to html on Plotly
+  in 0.07 s, where every subplot computed them again and it took 0.09 s
+- A `fill_z` with a value for each corner of many shapes is averaged once per output, which writes 10^4 shapes to svg
+  on GR in 0.15 s, where the data was read again for every shape and it took 1.1 s
 - Plotly and PythonPlot backends draw the series in the order set by `z_order`, as `z_order = :back`, where they kept
   the order in which the series were added
 - PythonPlot draws the segments of a line with a value per point, as with `line_z` or a vector `linewidth`, and shapes

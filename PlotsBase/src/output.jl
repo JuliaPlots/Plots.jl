@@ -37,9 +37,11 @@ function pdf(plts::AbstractVector{<:Plot}, fn)
     isempty(plts) && throw(ArgumentError("no plots to save"))
     allequal(backend_name(plt.backend) for plt in plts) ||
         throw(ArgumentError("the plots of one pdf must share their backend"))
-    foreach(prepare_output, plts)
     io = IOBuffer()
-    Base.invokelatest(_show_pages, io, first(plts).backend, plts)
+    with_output_cache() do
+        foreach(prepare_output, plts)
+        Base.invokelatest(_show_pages, io, first(plts).backend, plts)
+    end
     fn = addExtension(fn, "pdf")
     write(fn, take!(io))
     return fn
@@ -240,8 +242,10 @@ _wait_window(plt::Plot) =
     @warn "`gui(; wait = true)` cannot wait for the window of the $(backend_name(plt.backend)) backend to close"
 
 function Base.display(::PlotsDisplay, plt::Plot)
-    prepare_output(plt)
-    return _display(plt)
+    return with_output_cache() do
+        prepare_output(plt)
+        _display(plt)
+    end
 end
 
 _do_plot_show(plt, showval::Bool) = showval && gui(plt)
@@ -323,21 +327,23 @@ for mime in (
         "text/html",
     )
     @eval function Base.show(io::IO, m::MIME{Symbol($mime)}, plt::Plot)
-        if haskey(io, :juno_plotsize)
-            showjuno(io, m, plt)
-        else
-            if !hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)})
-                hint = ""
-                if plt.backend isa NoneBackend
-                    hint = ", activate one first, e.g. `import GR; gr()`"
-                elseif plt.backend isa PlotlyBackend &&
-                        $mime in ("application/pdf", "image/eps", "image/png", "image/svg+xml")
-                    hint = ", `import PlotlyKaleido` to save images"
+        with_output_cache() do
+            if haskey(io, :juno_plotsize)
+                showjuno(io, m, plt)
+            else
+                if !hasmethod(_show, Tuple{typeof(io), typeof(m), typeof(plt)})
+                    hint = ""
+                    if plt.backend isa NoneBackend
+                        hint = ", activate one first, e.g. `import GR; gr()`"
+                    elseif plt.backend isa PlotlyBackend &&
+                            $mime in ("application/pdf", "image/eps", "image/png", "image/svg+xml")
+                        hint = ", `import PlotlyKaleido` to save images"
+                    end
+                    throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`$hint"))
                 end
-                throw(ArgumentError("the $(backend_name(plt.backend)) backend cannot write `$m`$hint"))
+                prepare_output(plt)
+                Base.invokelatest(_show, io, m, plt)
             end
-            prepare_output(plt)
-            Base.invokelatest(_show, io, m, plt)
         end
         return nothing
     end

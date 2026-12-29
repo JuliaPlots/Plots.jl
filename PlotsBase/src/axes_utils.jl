@@ -86,7 +86,7 @@ function optimal_ticks_and_labels(ticks, alims, scale, formatter, widen = false;
         a = max(abs(lo), abs(hi))
         m = 0 < a < 1.0e-10 ? exp10(floor(log10(a))) : 1.0
         t = if counts ≡ nothing
-            optimize_ticks(
+            Ticks.optimize_ticks(
                 lo / m,
                 hi / m;
                 k_min = scale ∈ _log_scales ? 2 : 4, # minimum number of ticks

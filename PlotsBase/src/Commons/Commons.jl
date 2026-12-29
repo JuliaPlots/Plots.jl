@@ -39,6 +39,7 @@ export anynan,
     ignorenan_minimum
 export istuple, isvector, ismatrix, isscalar, is_2tuple
 export default, wraptuple, merge_with_base_supported
+export with_output_cache, output_cached
 
 export px, pct, plotarea, plotarea!, reset_defaults
 export width, height, leftpad, toppad, bottompad, rightpad
@@ -60,6 +61,7 @@ import Measures:
 import PlotUtils: PlotUtils, ColorPalette, plot_color, isdark, ColorGradient
 import PlotsBase: PlotsBase, RecipesPipeline, cgrad
 
+using Base.ScopedValues: ScopedValue, with
 using ..Colors: Colorant, @colorant_str
 using ..ColorTypes: alpha
 using ..RecipesBase
@@ -111,6 +113,24 @@ const _max_log = Ref(1)
 
 macro maxlog_warn(exs...)
     return :(@warn $(exs...) maxlog = $(_max_log[])) |> esc
+end
+
+# results which hold while one output is drawn, as the data does not change meanwhile
+const OUTPUT_CACHE = ScopedValue{Union{Nothing, IdDict{Any, Any}}}(nothing)
+
+function with_output_cache(f)
+    if OUTPUT_CACHE[] ≡ nothing
+        return with(f, OUTPUT_CACHE => IdDict{Any, Any}())
+    end
+    return f()
+end
+
+function output_cached(f, key)
+    cache = OUTPUT_CACHE[]
+    if cache ≡ nothing
+        return f()
+    end
+    return get!(f, cache, key)
 end
 
 # docs.julialang.org/en/v1/manual/methods/#Empty-generic-functions

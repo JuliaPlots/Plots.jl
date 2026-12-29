@@ -4,16 +4,28 @@ export _has_ticks, _transform_ticks, get_minor_ticks, optimize_int_ticks
 export no_minor_intervals, num_minor_intervals, ticks_type
 
 using Base.CoreLogging: NullLogger, with_logger
-using PlotUtils: optimize_ticks
+using PlotUtils: PlotUtils
 using ..Commons
 using ..Dates
 
 const DEFAULT_MINOR_TICKS = Ref(4)  # 4 ticks -> 5 intervals
+# the time `optimize_ticks` takes grows steeply with the number of ticks asked for
+const MAX_OPTIMIZED_TICKS = 50
+
+# `PlotUtils.optimize_ticks`, run once per output for the same arguments, as linked subplots share their ticks
+function optimize_ticks(smin, smax; kw...)
+    ticks, viewmin, viewmax = output_cached((smin, smax, values(kw))) do
+        PlotUtils.optimize_ticks(smin, smax; kw...)
+    end
+    return copy(ticks), viewmin, viewmax
+end
 
 # `(ticks, viewmin, viewmax)`: round ticks within `smin, smax` if `n` of them fit there. Else, with `widen`, they only fit
 # the wider span `viewmin, viewmax`, which `axis_limits` expands the limits to, and without it fewer are kept within
 function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
-    if n > 1
+    if n > MAX_OPTIMIZED_TICKS
+        return round_step_ticks(smin, smax, n, scale), smin, smax
+    elseif n > 1
         # `k_min = n` would warn when there are no `n` such ticks, so the weight puts their number before anything else
         ticks, = optimize_ticks(smin, smax; k_min = 2, k_max = max(n, 3), k_ideal = n, granularity_weight = 1.0e6, scale)
         hit = length(ticks) == n && (scale ∉ _log_scales || all(isinteger, ticks))
@@ -23,6 +35,22 @@ function optimize_int_ticks(smin, smax, n::Int; scale = :identity, widen = true)
     end
     ticks, = optimize_ticks(smin, smax; scale)
     return (n < 1 ? empty(ticks) : [argmin(t -> abs(t - (smin + smax) / 2), ticks)]), smin, smax
+end
+
+# at most `n` multiples of 1, 2 or 5 times a power of 10 within `smin, smax`
+function round_step_ticks(smin, smax, n, scale)
+    raw = (smax - smin) / (n - 1)
+    # whole powers of the base on a log axis, if there are two of them
+    if scale ∈ _log_scales && smax - smin ≥ 2
+        raw = max(raw, 1)
+    end
+    if !(isfinite(raw) && raw > 0)
+        return [smin, smax]
+    end
+    magnitude = exp10(floor(log10(raw)))
+    step = magnitude * first(m for m in (1, 2, 5, 10) if m * magnitude ≥ raw)
+    multiples = ceil(smin / step - 1.0e-6):floor(smax / step + 1.0e-6)
+    return round.(multiples .* step; digits = max(0, -floor(Int, log10(step))))
 end
 
 # splits `ticks = (steady = true, ...)` into the ticks without `steady`, `:auto` if nothing else is given, and its value
@@ -55,7 +83,10 @@ function optimize_counted_ticks(smin, smax, lo, ideal, hi; scale = :identity, st
     # a log axis with a limit at 0 has no span to place ticks in
     isfinite(smin) && isfinite(smax) || return ideal == 0 ? Float64[] : [smin, smax]
     ideal < 2 && return first(optimize_int_ticks(smin, smax, ideal; scale))
-    lo = max(lo, 2)
+    if ideal > MAX_OPTIMIZED_TICKS
+        return collect(range(smin, smax, ideal))
+    end
+    lo, hi = max(lo, 2), min(hi, 2MAX_OPTIMIZED_TICKS)
     # without such ticks, `optimize_ticks` warns and returns others
     ticks, = with_logger(NullLogger()) do
         optimize_ticks(smin, smax; k_min = lo, k_max = hi, k_ideal = ideal, scale, steady_step)
