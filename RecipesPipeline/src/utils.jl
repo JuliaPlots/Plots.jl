@@ -201,6 +201,17 @@ takes_positions(plotattributes::AbstractDict) =
     takes_positions(get(plotattributes, :seriestype, :path))
 
 """
+    keeps_infinite(::Type{Val{:myseriestype}})
+
+Returns `true` if an infinite value of `myseriestype` reaches to the edge of the plot area
+rather than being a gap in its data.
+"""
+keeps_infinite(st) = false  # COV_EXCL_LINE
+keeps_infinite(st::Symbol) = keeps_infinite(Val{st})
+keeps_infinite(plotattributes::AbstractDict) =
+    keeps_infinite(get(plotattributes, :seriestype, :path))
+
+"""
     treats_y_as_x(::Type{Val{:myseriestype}})
 
 Returns `true` if `myseriestype` reads its data from the `y` argument but draws it against

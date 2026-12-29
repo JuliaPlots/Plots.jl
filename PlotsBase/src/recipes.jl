@@ -163,6 +163,11 @@ for st in (:hline, :vline, :hspan, :vspan)
     @eval RecipesPipeline.takes_positions(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 
+# `[3, Inf]` spans everything above 3
+for st in (:hspan, :vspan)
+    @eval RecipesPipeline.keeps_infinite(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
+end
+
 # these read their data from `y` but draw it against the x axis
 for st in (:vline, :vspan, :histogram, :barhist, :stephist, :scatterhist)
     @eval RecipesPipeline.treats_y_as_x(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE

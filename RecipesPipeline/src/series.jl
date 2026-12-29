@@ -30,6 +30,10 @@ _prepare_series_data(s::Surface) = s  # non-numeric Surface, such as an image
 _prepare_series_data(v::Volume) =
     Volume(_prepare_series_data(v.v), v.x_extents, v.y_extents, v.z_extents)
 
+_prepare_series_data(x, plotattributes) = _prepare_series_data(x)
+_prepare_series_data(a::AbstractArray{<:MaybeNumber}, plotattributes) =
+    keeps_infinite(plotattributes) ? map(x -> ismissing(x) ? NaN : float(x), a) : _prepare_series_data(a)
+
 _nan_missing(v) = v
 _nan_missing(::Missing) = NaN
 _nan_missing(v::AbstractArray{<:Union{Missing, Number}}) = Missing <: eltype(v) ? _prepare_series_data(v) : v
@@ -54,7 +58,7 @@ else
 end
 
 # vector of data points is a single series
-_series_data_vector(v::AVec{<:DataPoint}, plotattributes) = [_prepare_series_data(v)]
+_series_data_vector(v::AVec{<:DataPoint}, plotattributes) = [_prepare_series_data(v, plotattributes)]
 
 # list of things (maybe other vectors, functions, or something else)
 function _series_data_vector(v::AVec, plotattributes)
@@ -72,7 +76,7 @@ function _series_data_vector(v::AMat{<:DataPoint}, plotattributes)
     return if is3d(plotattributes)
         [_prepare_series_data(Surface(v))]
     else
-        _one_based([_prepare_series_data(view(v, :, i)) for i in axes(v, 2)])
+        _one_based([_prepare_series_data(view(v, :, i), plotattributes) for i in axes(v, 2)])
     end
 end
 
