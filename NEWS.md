@@ -433,6 +433,19 @@
   `.ttf` fonts could be loaded and Japanese text was missing on macOS (#5749)
 - GR backend: a log `colorbar_scale` with a color limit of 0 or below, given or from the data, takes the smallest or
   largest positive value instead, where the colorbar was linear and a `heatmap` of data with zeros threw
+- HDF5 backend: a file with a `heatmap`, `contour`, `surface` or `wireframe` whose `x` and `y` differ in length can be
+  read, where reading it threw
+- HDF5 backend: a plot read back keeps LaTeX strings, the units of its guides, step, `hexbin` and `contour3d` series,
+  `plot_title`, `link` and a `layout` given as rows and columns, custom marker shapes and error bars given as integers
+  and floats can be written, `hdf5plot_read` takes `name`, and no keyword warns as unsupported
+- Gaston backend: an apostrophe or a new line in a title, guide, label or annotation is drawn, where gnuplot rejected
+  it, an empty plot, `plot_title`, `plot_xlabel` and `plot_ylabel` are drawn, and the first two together no longer throw
+- Unitful: `xlims!`, `bins`, `levels`, `bar_width`, a vector as `fill_z`, and limits given as a vector or with `:auto`
+  take quantities, where they threw or were ignored
+- Unitful: an error bar or ribbon of 1 K on data in °C is 1 °C, where it was -272.15 °C
+- DynamicQuantities: `us"km"` data converts to an axis in `us"m"`, and annotations, a tuple as `ribbon` and limits with
+  `:auto` take quantities, where they threw or were ignored
+- `yerror` and `xerror` vectors work with `group` and `facet`, where they threw a `BoundsError`
 - PGFPlotsX backend: `yflip = true` on a polar plot puts the upper radial limit at the center, where it mirrored the angles
 - PythonPlot backend: `@gif`, `@animate` and `frame` close the figure they saved, where IJulia also showed the last
   frame as a still image above the animation (#1786)
@@ -576,6 +589,8 @@
   take 8 to 17 s to draw, and 10000 shapes 47 s, where they now take under 0.7 s
 - PythonPlot draws step lines with a value per point as one collection too, where 10000 points took 3.5 s to save as
   png, and now take 0.2 s
+- PGFPlotsX draws a solid line with `line_z` as one `mesh` plot, where an `\addplot` per segment made 1000 points take
+  28 s to save as pdf, and now take 14 s
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - PythonPlot and PGFPlotsX backends: a `scatter` with `marker_z` and `colorbar_entry = false` is colored by its own range,
   where it threw an `InexactError`

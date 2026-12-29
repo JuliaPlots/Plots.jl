@@ -149,9 +149,14 @@ function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
 
     for sp in plt.subplots
         sp ≡ nothing && continue
+        # gnuplot draws nothing without a curve, not even the title, so it gets transparent points
+        if isempty(sp.o.plots)
+            points = ntuple(_ -> [0.0, 1.0], sp.o.is3d ? 3 : 2)
+            push!(sp.o.plots, Gaston.Plot(points..., "w points lc rgbcolor '#ff000000' notitle"))
+        end
         for ann in sp[:annotations]
             x, y, val = locate_annotation(sp, ann...)
-            sp.o.settings *= "; set label '$(val.str)' at $x,$y $(gaston_font(val.font; scale = PlotsBase.get_category_scaling(sp, :fonts)))"
+            sp.o.settings *= "; set label $(gaston_string(val.str)) at $x,$y $(gaston_font(val.font; scale = PlotsBase.get_category_scaling(sp, :fonts)))"
         end
         if _debug[]
             sp.o.settings = replace(sp.o.settings, "; " => "\n")
@@ -344,8 +349,12 @@ function gaston_multiplot_pos_size(layout, parent_xy_wh)
             # previous position (origin)
             prev_r = r > 1 ? dat[r - 1, c] : nothing
             prev_c = c > 1 ? dat[r, c - 1] : nothing
-            prev_r isa Array && (prev_r = prev_r[end, end])
-            prev_c isa Array && (prev_c = prev_c[end, end])
+            while prev_r isa Array
+                prev_r = prev_r[end, end]
+            end
+            while prev_c isa Array
+                prev_c = prev_c[end, end]
+            end
             x = prev_c ≢ nothing ? prev_c[1] + prev_c[3] : parent_xy_wh[1]
             y = prev_r ≢ nothing ? prev_r[2] + prev_r[4] : parent_xy_wh[2]
             dat[r, c] = if l isa GridLayout
@@ -471,7 +480,7 @@ function gaston_seriesconf!(
     gsp = sp.o
     st = series[:seriestype]
     add_to_legend &= should_add_to_legend(series)
-    curveconf = add_to_legend ? "title '$(series[:label])' " : "notitle "
+    curveconf = add_to_legend ? "title $(gaston_string(series[:label])) " : "notitle "
     extra_curves = String[]
 
     clims = get_clims(sp, series)
@@ -582,6 +591,14 @@ function gaston_parse_axes_attrs(
 
     polar = ispolar(sp) && dims == 2  # cannot splot in polar coordinates
 
+    # the cell of a `plot_title` or label is too small for margins, so its text is a label in the middle
+    if PlotsBase.is_plot_text(sp)
+        fnt = gaston_font(titlefont(sp); scale = PlotsBase.get_category_scaling(sp, :fonts))
+        push!(settings, "unset border", "unset tics", "unset key", "unset colorbox", "set margins 0, 0, 0, 0")
+        push!(settings, "set label $(gaston_string(sp[:title])) at graph 0.5, 0.5 $fnt")
+        return join(settings, "; ")
+    end
+
     fs = sp[:framestyle]
     for letter in (:x, :y, :z)
         (letter ≡ :z && dims == 2) && continue
@@ -603,7 +620,7 @@ function gaston_parse_axes_attrs(
         end
         push!(
             settings,
-            "set $(letter)$(I)label '$(PlotsBase.get_guide(axis))' $(gaston_font(guide_font; scale = PlotsBase.get_category_scaling(sp, :fonts)))",
+            "set $(letter)$(I)label $(gaston_string(PlotsBase.get_guide(axis))) $(gaston_font(guide_font; scale = PlotsBase.get_category_scaling(sp, :fonts)))",
         )
 
         logscale, base = if (scale = axis[:scale]) ≡ :log10
@@ -752,7 +769,7 @@ function gaston_parse_axes_attrs(
     if sp[:title] |> !isempty
         # NOTE: `set title` is hard centered, cannot use `sp[:titlelocation]`
         # on `set label` takes `right`, `center` or `left` justification
-        push!(settings, "set title '$(sp[:title])' $(gaston_font(titlefont(sp); scale = PlotsBase.get_category_scaling(sp, :fonts)))")
+        push!(settings, "set title $(gaston_string(sp[:title])) $(gaston_font(titlefont(sp); scale = PlotsBase.get_category_scaling(sp, :fonts)))")
     end
 
     if polar
@@ -760,7 +777,7 @@ function gaston_parse_axes_attrs(
         tmin, tmax = axis_limits(sp, :x, false, false)
         rmin, rmax = axis_limits(sp, :y, false, false)
         rticks = get_ticks(sp, :y)
-        gaston_ticks = ["'$l' $t" for (t, l) in zip(rticks...)]
+        gaston_ticks = ["$(gaston_string(l)) $t" for (t, l) in zip(rticks...)]
         push!(
             settings,
             "set rtics ( $(join(gaston_ticks, ", ")) ) $(gaston_font(tickfont(sp[:yaxis]); scale = PlotsBase.get_category_scaling(sp, :fonts)))",
@@ -803,7 +820,7 @@ function gaston_set_ticks!(settings, ticks, letter, I, maj_min, add)
     elseif ttype ≡ :ticks_and_labels
         tics = gaston_fix_ticks_overflow(first(ticks))
         labs = last(ticks)
-        map(i -> "'$(gaston_enclose_tick_string(get(labs, i, "")))' $(tics[i])", eachindex(tics))
+        map(i -> "$(gaston_string(gaston_enclose_tick_string(get(labs, i, "")))) $(tics[i])", eachindex(tics))
     else
         @error "Gaston: invalid input for $(maj_min)$(letter)ticks: $ticks ($ttype)"
         nothing
@@ -846,7 +863,7 @@ function gaston_set_legend!(settings, sp, any_label)
             weight = legendtitlefont(sp).weight
             own = weight ≡ terminal.weight ? "" :
                 gaston_font(font(terminal; weight); rot = false, align = false, color = false)
-            push!(settings, "set key title '$(sp[:legend_title])' $own")
+            push!(settings, "set key title $(gaston_string(sp[:legend_title])) $own")
         end
     else
         push!(settings, "set key off")
@@ -871,6 +888,9 @@ end
 
 # the scale of the palette, linear unless the whole range has a log
 gaston_cb_scale(sp, (lo, hi)) = sp[:colorbar_scale] ∈ _log_scales && 0 < lo < hi ? sp[:colorbar_scale] : :identity
+
+# only single quotes take a string literally, and they cannot hold a newline
+gaston_string(s) = join(("'$(replace(l, "'" => "''"))'" for l in split(string(s), '\n')), " . \"\\n\" . ")
 
 gaston_halign(k) = (left = :left, hcenter = :center, right = :right)[k]
 

@@ -37,6 +37,7 @@ Main recipe
     if axisletter ≡ :z && get(plotattributes, :seriestype, :nothing) ∈ clims_types
         u = resolve_unit!(plotattributes, :z, _unit(eltype(x)))
         ustripattribute!(plotattributes, :clims, u)
+        ustripattribute!(plotattributes, :levels, u)
         append_cbar_unit_if_needed!(plotattributes, u)
     end
     fixaxis!(plotattributes, x, axisletter)
@@ -62,18 +63,27 @@ function fixaxis!(attr, x, axisletter)
     err = Symbol(axisletter, :error)       # xerror, yerror, zerror
     u = resolve_unit!(attr, axisletter, _unit(eltype(x)))
     # fix the attributes: labels, lims, ticks, marker/line stuff, etc.
-    ustripattribute!(attr, err, u)
-    if axisletter ≡ :y
-        ustripattribute!(attr, :ribbon, u)
+    ustripdifference!(attr, err, u)
+    if axisletter ≡ :x
+        ustripdifference!(attr, :bar_width, u)
+    elseif axisletter ≡ :y
+        ustripdifference!(attr, :ribbon, u)
         ustripattribute!(attr, :fillrange, u)
     end
     i = findfirst(==(axisletter), (:x, :y, :z))
     if (q = get(attr, :quiver, nothing)) isa Tuple && i ≤ length(q) && eltype(q[i]) <: Quantity
-        attr[:quiver] = Base.setindex(q, _ustrip.(u, q[i]), i)
+        attr[:quiver] = Base.setindex(q, _ustrip_difference.(u, q[i]), i)
+    end
+    # a tuple has the bins of x and of y, otherwise the first axis of the data takes them
+    if (bins = get(attr, :bins, nothing)) isa Tuple && i ≤ 2 && eltype(bins[i]) <: Quantity
+        attr[:bins] = Base.setindex(bins, _ustrip.(u, bins[i]), i)
+    elseif bins isa AbstractArray
+        ustripattribute!(attr, :bins, u)
     end
     fixaspectratio!(attr, u, axisletter)
     fixseriescolor!(attr, :marker_z)
     fixseriescolor!(attr, :line_z)
+    fixseriescolor!(attr, :fill_z)
     fixmarkersize!(attr)
     return _ustrip.(u, x)  # strip the unit
 end
@@ -82,6 +92,7 @@ end
 @recipe function f(x::AVec, y::AVec, z::AMat{T}) where {T <: Quantity}  # COV_EXCL_LINE
     u = resolve_unit!(plotattributes, :z, _unit(eltype(z)))
     ustripattribute!(plotattributes, :clims, u)
+    ustripattribute!(plotattributes, :levels, u)
     z = fixaxis!(plotattributes, z, :z)
     append_cbar_unit_if_needed!(plotattributes, u)
     x, y, z
@@ -225,6 +236,21 @@ function ustripattribute!(attr, key, u)
     return u
 end
 
+# errors, ribbons, arrows and bar widths are differences, so 1 K of them is 1 °C and not -272.15 °C
+function ustripdifference!(attr, key, u)
+    haskey(attr, key) || return nothing
+    strip_values(v) = eltype(v) <: Quantity ? _ustrip_difference.(u, v) : v
+    v = attr[key]
+    attr[key] = if v isa Tuple
+        map(strip_values, v)
+    elseif v isa Function
+        x -> strip_values(v(x))
+    else
+        strip_values(v)
+    end
+    return nothing
+end
+
 #=======================================
 Label string containing unit information
 Used only for colorbars, etc., which don't
@@ -333,16 +359,23 @@ end
 
 PlotsBase._transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Quantity} =
     _ustrip.(getaxisunit(axis), ticks)
-PlotsBase.Axes.process_limits(lims::AbstractArray{T}, axis) where {T <: Quantity} =
-    _ustrip.(getaxisunit(axis), lims)
-PlotsBase.Axes.process_limits(lims::Tuple{S, T}, axis) where {S <: Quantity, T <: Quantity} =
-    _ustrip.(getaxisunit(axis), lims)
+PlotsBase.Axes.process_limits(lims::AbstractVector{<:Quantity}, axis) =
+    length(lims) == 2 ? PlotsBase.Axes.process_limits(Tuple(lims), axis) : nothing
+PlotsBase.Axes.process_limits(
+    lims::Union{Tuple{Quantity, Union{Quantity, Symbol}}, Tuple{Symbol, Quantity}},
+    axis,
+) = map(l -> l isa Symbol ? l : _ustrip(getaxisunit(axis), l), lims)
 
 PlotsBase.DataSeries.coordinate_value(axis::Axis, x::Quantity) = _ustrip(getaxisunit(axis), x)
 
 function _ustrip(u, x)
     u isa MixedUnits && return ustrip(uconvert(u, x))
     return ustrip(u, x)
+end
+
+function _ustrip_difference(u, x)
+    u isa MixedUnits && return _ustrip(u, x)
+    return ustrip(Unitful.absoluteunit(u), ustrip(x) * Unitful.absoluteunit(unit(x)))
 end
 
 function _unit(x)
