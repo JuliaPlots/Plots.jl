@@ -247,6 +247,7 @@ end
     # a group without rows is left empty
     pl = scatter(1:3; group = Dict("a" => [1, 2, 3], "b" => Int[]))
     @test isempty(pl[1][2][:y])
+    @test_throws "`group` has more values than `y`, which has 3" scatter(1:3; group = [1, 1, 2, 2])
 end
 
 @testset "a series does not update its subplot again" begin

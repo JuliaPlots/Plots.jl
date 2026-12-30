@@ -185,8 +185,6 @@ else
 end
 Base.getindex(plt::Plot, i::Union{Vector{<:Integer}, Integer}) = plt.subplots[i]
 Base.getindex(plt::Plot, r::Integer, c::Integer) = plt.layout[r, c]
-Base.setindex!(plt::Plot, xy::NTuple{2}, i::Integer) = (setxy!(plt, xy, i); plt)
-Base.setindex!(plt::Plot, xyz::Tuple{3}, i::Integer) = (setxyz!(plt, xyz, i); plt)
 Base.setindex!(plt::Plot, v, k::Symbol) = (plt.attr[k] = v)
 Base.iterate(plt::Plot, i = 1) = iterate(data_subplots(plt), i)
 # the subplots that hold data, not the ones that display a plot title or label

@@ -82,6 +82,14 @@ function check_coordinates(series::Series, n)
     return nothing
 end
 
+# else the coordinates differ in length and drawing fails
+function check_lengths(coords...)
+    ns = map(v -> v isa AbstractVector ? length(v) : 1, coords)
+    allequal(ns) ||
+        throw(ArgumentError("the coordinates to add have different lengths: $(join(ns, ", ", " and "))"))
+    return nothing
+end
+
 function extend_series!(series::Series, yi)
     check_coordinates(series, 1)
     y = extend_series_data!(series, yi, :y)
@@ -93,11 +101,13 @@ end
 
 function extend_series!(series::Series, xi, yi)
     check_coordinates(series, 2)
+    check_lengths(xi, yi)
     return extend_series_data!(series, xi, :x), extend_series_data!(series, yi, :y)
 end
 
 function extend_series!(series::Series, xi, yi, zi)
     check_coordinates(series, 3)
+    check_lengths(xi, yi, zi)
     return (
         extend_series_data!(series, xi, :x),
         extend_series_data!(series, yi, :y),
