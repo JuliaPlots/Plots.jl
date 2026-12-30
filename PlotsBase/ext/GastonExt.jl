@@ -130,6 +130,7 @@ function PlotsBase._create_backend_figure(plt::Plot{GastonBackend})
 end
 
 function PlotsBase._before_layout_calcs(plt::Plot{GastonBackend})
+    empty!(plt.o.axes)  # the subplots of an earlier output
     # initialize all the subplots first
     # twins go first, each with the whole of its own cell
     foreach(sp -> gaston_init_subplot!(plt, sp), filter(PlotsBase.istwin, unique(plt.inset_subplots)))
@@ -223,7 +224,7 @@ for (mime, term) in (
         "image/png" => "pngcairo",
         "image/svg+xml" => "svg",
         "text/latex" => "tikz",
-        "application/x-tex" => "cairolatex",
+        "application/x-tex" => "tikz",  # `cairolatex` puts the drawing in a second file
         "text/plain" => "dumb",
     )
     @eval function PlotsBase._show(io::IO, ::MIME{Symbol($mime)}, plt::Plot{GastonBackend})
@@ -233,8 +234,13 @@ for (mime, term) in (
             Gaston.producefigure(plt.o; filename, term = "$term $(gaston_saveopts(plt, term))")
             while !isfile(filename)
             end  # avoid race condition with read in next line
-            write(io, read(filename))
+            output = read(filename)
             rm(filename; force = true)
+            isempty(output) && error(
+                "gnuplot wrote no `$term` output, `JULIA_GNUPLOT_EXE` can be set to a gnuplot built with that terminal"
+            )
+            # `tikz` takes the font family for LaTeX code, and would write its name in front of each label
+            write(io, term == "tikz" ? replace(String(output), r"font=\{[^\\{}]+" => "font={") : output)
         end
         return nothing
     end
@@ -254,7 +260,7 @@ function gaston_saveopts(plt::Plot{GastonBackend}, term)
     saveopts = [
         if raster
             "size $(round(Int, scaling * w)),$(round(Int, scaling * h))"
-        elseif term in ("pdfcairo", "epscairo", "postscript")
+        elseif term in ("pdfcairo", "epscairo", "postscript", "tikz")
             "size $(w / 72)in,$(h / 72)in"
         else
             "size $w,$h"
