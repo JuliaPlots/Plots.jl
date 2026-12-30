@@ -537,6 +537,7 @@
 - StatsPlots: `dotplot` takes a group without values, and `dotplot` and `boxplot` leave out points with a `missing` label,
   where they threw
 - StatsPlots: `qqplot` and `qqnorm` leave out `NaN`, `Inf` and `missing` values, where they threw
+- StatsPlots: `ecdfplot` of a vector uses its `weights`, which it ignored
 - StatsPlots: `ecdfplot` leaves out `NaN` and `missing` values, where the curve ended below 1, and draws nothing for no data,
   where it threw a `BoundsError`
 - StatsPlots: `andrewsplot` draws the rows with a `missing` label as a group of their own, where it threw

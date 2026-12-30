@@ -789,6 +789,18 @@ end
     end
 end
 
+@testset "ecdfplot with weights" begin
+    with(:gr) do
+        y, w = [3.0, 1.0, 2.0], [8, 1, 1]
+        steps(series) = series[:y][1:2:end]  # each step has two points
+        @test steps(ecdfplot(y; weights = w)[1][1]) ≈ [0, 0.1, 0.2, 1]
+        # left out with their weights
+        @test steps(ecdfplot([3.0, NaN, 1.0, 2.0]; weights = [8, 5, 1, 1])[1][1]) ≈ [0, 0.1, 0.2, 1]
+        pl = ecdfplot([y; y]; weights = [w; 1; 1; 1], group = repeat(["A", "B"]; inner = 3))
+        @test steps(pl[1][1]) ≈ [0, 0.1, 0.2, 1] && steps(pl[1][2]) ≈ [0, 1 / 3, 2 / 3, 1]
+    end
+end
+
 @testset "ecdf against a distribution" begin
     with(:gr) do
         x = rand(StableRNG(1337), 40)
