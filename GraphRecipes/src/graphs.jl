@@ -256,7 +256,7 @@ names = []
 fit_names = true  # size each node to fit its name, else all nodes have size `nodesize`
 fontsize = 7
 nodeshape = :hexagon
-nodesize = 0.1
+nodesize = 0.1  # one value or one per node, in 3d a marker size with the default 5
 node_z = nothing
 nodecolor = 1
 nodestrokealpha = 1
@@ -307,7 +307,7 @@ more details.
         fit_names = true,
         fontsize = 7,
         nodeshape = :hexagon,
-        nodesize = 0.1,
+        nodesize = nothing,
         node_z = nothing,
         nodecolor = 1,
         nodestrokealpha = 1,
@@ -360,6 +360,13 @@ more details.
     if node_z isa AbstractArray
         node_z = collect(node_z)
     end
+    dim = something(dim, isnothing(z) ? 2 : 3)
+    @assert dim in (2, 3)
+    is3d = dim == 3
+    if isnothing(nodesize)
+        nodesize = is3d ? 5 : 0.1
+    end
+    size_of_node(i) = nodesize isa AbstractArray ? nodesize[mod1(i, length(nodesize))] : nodesize
     # The above process will remove all marker properties from the plotattributes
     # dictionary. To ensure consistency between markers and nodes, we replace all marker
     # properties with the corresponding node property.
@@ -404,9 +411,6 @@ more details.
         plotattributes[:markershape] = :circle
     end
 
-    dim = something(dim, isnothing(z) ? 2 : 3)
-    @assert dim in (2, 3)
-    is3d = dim == 3
     adj_mat = get_adjacency_matrix(g.args...)
     nr, nc = size(adj_mat)  # number of nodes == number of rows
     @assert nr == nc
@@ -510,7 +514,7 @@ more details.
             node_weight =
                 isnothing(node_weights) ? 1 :
                 (10 + 100node_weights[i] / sum(node_weights)) / 50
-            node_size = nodesize isa AbstractArray ? nodesize[mod1(i, length(nodesize))] : nodesize
+            node_size = size_of_node(i)
             xextent, yextent = if isempty(names) || !fit_names
                 [
                     x[i] .+ [-0.5node_size * node_weight, 0.5node_size * node_weight],
@@ -1073,7 +1077,6 @@ more details.
 
     # Make sure that the node properties are row vectors.
     nodeshape = format_nodeproperty(nodeshape, n_edges, index)
-    nodesize = format_nodeproperty(nodesize, n_edges, index)
     nodecolor = format_nodeproperty(nodecolor, n_edges, index)
     node_z = format_nodeproperty(node_z, n_edges, index)
     nodestrokealpha = format_nodeproperty(nodestrokealpha, n_edges, index)
@@ -1120,7 +1123,7 @@ more details.
             linealpha := 0
             markercolor := nodecolor
             series_annotations --> map(name_string, names)
-            markersize --> (10 .+ (100 .* node_weights) ./ sum(node_weights))
+            markersize := [size_of_node(i) * node_weights[i] / mean(node_weights) for i in eachindex(x)]
         else
             @series begin
                 seriestype := :shape

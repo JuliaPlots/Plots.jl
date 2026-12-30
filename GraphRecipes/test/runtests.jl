@@ -408,6 +408,16 @@ end
         @test widths(; fit_names = false, nodesize = [0.1 0.2 0.3]) ≈ [1, 2, 3] .* w
     end
 
+    @testset "size of 3d nodes" begin
+        sizes(; kw...) = graphplot([0 1 1; 1 0 1; 1 1 0]; dim = 3, kw...)[1].series_list[end][:markersize]
+        @test all(==(5), sizes())
+        @test all(==(8), sizes(; nodesize = 8))
+        @test vec(sizes(; nodesize = [2, 3, 4])) == [2, 3, 4]
+        @test vec(sizes(; node_weights = 1:3)) == [2.5, 5, 7.5]
+        z = [1, 2, 3]
+        @test all(==(5), graphplot([0 1 1; 1 0 1; 1 1 0]; x = z, y = z, z)[1].series_list[end][:markersize])
+    end
+
     @testset "tree layout of a graph with a cycle" begin
         # the edges against the tree loop around, with more points than the others
         g = [0 1 1 0; 0 0 1 1; 0 0 0 1; 1 0 0 0]

@@ -877,6 +877,8 @@
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes a `nodesize` per node, as `nodesize = [0.1, 0.2, 0.3]`, where it threw a `MethodError`
+- GraphRecipes: `graphplot` in 3d draws nodes at a `nodesize` of 5 by default, scaled by `node_weights`, where they were
+  too small to see and the weights were ignored
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
 - `legend_markersize = :series` keeps the marker size of each series in its legend key, on GR and PythonPlot, so series
   that differ only by their marker size can be told apart in the legend (#2655)
