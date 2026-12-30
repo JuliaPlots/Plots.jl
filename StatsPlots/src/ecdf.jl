@@ -25,6 +25,8 @@ Given a distribution `d`, also draw its CDF and the band in which the ECDF of a 
 lies. The band is pointwise: at each point it holds with the probability `band`, so the whole curve of such a sample
 leaves it more often than that. Weighted data is not supported then.
 
+Without one, `weights` gives the weight of each value.
+
 # Keyword arguments, with a distribution
 - `difference = false`: plot the ECDF minus the CDF of `d`
 - `band = 0.95`: probability of the band, or `false` for none
@@ -54,12 +56,14 @@ end
 
 @recipe function f(::Type{Val{:ecdf}}, x, y, z; refdist = nothing, difference = false, band = 0.95)
     legend --> :topleft
-    sorted = sort(y)
+    wts = plotattributes[:weights]
+    order = sortperm(y)
+    refdist === nothing && filter!(i -> !isnan(y[i]), order)  # they would sort last and hold the curve below 1
+    sorted = y[order]
     if refdist === nothing
-        filter!(!isnan, sorted)  # they would sort last and hold the curve below 1
         difference && throw(ArgumentError("`difference = true` needs a distribution, as in `ecdfplot(x, Normal())`"))
     else
-        plotattributes[:weights] === nothing ||
+        wts === nothing ||
             throw(ArgumentError("ecdfplot cannot compare weighted data with a distribution"))
         any(isnan, y) && throw(ArgumentError("ecdfplot cannot compare NaN values with a distribution"))
         isempty(y) && throw(ArgumentError("ecdfplot needs data to compare with a distribution"))
@@ -116,7 +120,7 @@ end
     else
         seriestype := :steppost
         x := [sorted[1]; sorted]
-        y := range(0, 1; length = length(sorted) + 1)
+        y := wts === nothing ? range(0, 1; length = length(sorted) + 1) : [0; cumsum(wts[order]) ./ sum(wts[order])]
     end
     ()
 end
