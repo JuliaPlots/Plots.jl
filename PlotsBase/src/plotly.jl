@@ -362,24 +362,35 @@ function plotly_own_domain(sp::Subplot)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)
     x_domain = [pcts[1], pcts[1] + pcts[3]]
     y_domain = [pcts[2], pcts[2] + pcts[4]]
-    if any(hascolorbar, PlotsBase.twins(sp))
-        subplot_width = pcts[3]
-        colorbar_fractional_size = 0.25
-        colorbar_width = subplot_width * colorbar_fractional_size
-        x_domain[2] = x_domain[2] - colorbar_width
+    for s in filter(hascolorbar, PlotsBase.twins(sp))
+        if (side = plotly_colorbar_side(s)) in (:left, :right)
+            domain, room = x_domain, 0.25pcts[3]
+        else
+            # the height of the bar with its padding, tick labels and title
+            needed = (isempty(s[:colorbar_title]) ? 70 : 85) / figh
+            domain, room = y_domain, clamp(needed, 0.25pcts[4], 0.5pcts[4])
+        end
+        if side in (:left, :bottom)
+            domain[1] += room
+        else
+            domain[2] -= room
+        end
     end
     return x_domain, y_domain
 end
 
-# the room a y axis on the right of the plot area takes there, the subplot's own or a twin's
-function plotly_right_axis_width(sp::Subplot)
+plotly_colorbar_side(sp) = (side = sp[:colorbar]) in (:left, :top, :bottom) ? side : :right
+
+# the room the axis on a side of the plot area takes there, the subplot's own or a twin's
+function plotly_axis_width(sp::Subplot, side)
     (RecipesPipeline.is3d(sp) || ispolar(sp)) && return 0.0
+    letter, i = side in (:left, :right) ? (:yaxis, 1) : (:xaxis, 2)
     width = maximum(PlotsBase.twins(sp)) do s
-        axis = s[:yaxis]
-        axis[:mirror] && axis[:showaxis] || return 0mm
+        axis = s[letter]
+        axis[:mirror] == (side in (:right, :top)) && axis[:showaxis] || return 0mm
         return PlotsBase.tick_padding(s, axis) + PlotsBase.guide_padding(axis)
     end
-    return width / px / sp.plt[:size][1]
+    return width / px / sp.plt[:size][i]
 end
 
 function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
@@ -408,13 +419,14 @@ function plotly_axis(axis, sp, anchor = nothing, domain = nothing)
     # or what is beside a y guide: a plot label, a subplot, a colorbar or an outer legend, also of the subplot to its left
     beside(s, side) = (legend = plotly_outer_legend(s)) ≢ nothing && first(legend) ≡ side
     main = PlotsBase.istwin(sp) ? sp.parent : sp
+    colorbar_at(side) = any(s -> hascolorbar(s) && plotly_colorbar_side(s) ≡ side, PlotsBase.twins(sp))
     crowded = if letter ≡ :x
         true
     elseif axis[:mirror]
-        beside(main, :right) || any(hascolorbar, PlotsBase.twins(sp)) ||
+        beside(main, :right) || colorbar_at(:right) ||
             any(s -> left(bbox(s)) + width(bbox(s)) / 2 > right(bbox(main)), sp.plt.subplots)
     else
-        beside(main, :left) || !isempty(sp.plt[:plot_ylabel]) || any(s -> beside(s, :right), sp.plt.subplots)
+        beside(main, :left) || colorbar_at(:left) || !isempty(sp.plt[:plot_ylabel]) || any(s -> beside(s, :right), sp.plt.subplots)
     end
     if crowded && !RecipesPipeline.is3d(sp) && !isempty(ax[:title])
         ax[:title] = KW(:text => ax[:title], :standoff => 2)
@@ -1328,12 +1340,25 @@ function plotly_colorbar(sp::Subplot, scale::Symbol = :identity)
             :text => sp[:colorbar_title],
             :font => plotly_font(colorbartitlefont(sp); scale = fonts),
         ),
-        :y => Statistics.mean(y_domain),
-        :len => diff(y_domain)[1],
-        :x => x_domain[2] + plotly_right_axis_width(sp),
         :tickfont => plotly_font(colorbartickfont(sp); scale = fonts),
         :tickangle => -sp[:colorbar_tick_font_rotation],
     )
+
+    side = plotly_colorbar_side(sp)
+    horizontal = side in (:top, :bottom)
+    along, across = horizontal ? (x_domain, y_domain) : (y_domain, x_domain)
+    room = plotly_axis_width(sp, side)
+    position = side in (:left, :bottom) ? across[1] - room : across[2] + room
+    plot_attribute[:len] = diff(along)[1]
+    if horizontal
+        plot_attribute[:orientation] = "h"
+        plot_attribute[:title][:side] = "top"
+        plot_attribute[:x], plot_attribute[:y] = Statistics.mean(along), position
+        plot_attribute[:yanchor] = side ≡ :top ? "bottom" : "top"
+    else
+        plot_attribute[:x], plot_attribute[:y] = position, Statistics.mean(along)
+        side ≡ :left && (plot_attribute[:xanchor] = "right")
+    end
 
     # tick marks
     tick_color, tick_width = colorbar_tick_line(sp)
@@ -1345,10 +1370,12 @@ function plotly_colorbar(sp::Subplot, scale::Symbol = :identity)
     end
 
     # bar size, given as a fraction of the plot area
-    (h = sp[:colorbar_height]) ≡ :auto || (plot_attribute[:len] *= h)
-    if (w = sp[:colorbar_width]) ≢ :auto
+    len, thickness = sp[:colorbar_height], sp[:colorbar_width]
+    horizontal && ((len, thickness) = (thickness, len))
+    len ≡ :auto || (plot_attribute[:len] *= len)
+    if thickness ≢ :auto
         plot_attribute[:thicknessmode] = "fraction"
-        plot_attribute[:thickness] = w * diff(x_domain)[1]
+        plot_attribute[:thickness] = thickness * diff(across)[1]
     end
 
     # border around the bar
