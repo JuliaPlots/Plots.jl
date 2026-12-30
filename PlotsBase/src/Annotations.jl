@@ -13,6 +13,7 @@ export SeriesAnnotations,
 import ..PlotsBase: Series, Subplot, PlotOrSubplot, is3d, discrete_value!, plot!
 
 using ..Commons
+using ..DataSeries: coordinate_value
 using ..Shapes
 using ..Dates
 using ..Fonts
@@ -292,8 +293,10 @@ locate_annotation(sp::Subplot, rel::Tuple, label::PlotText) = (
     label,
 )
 
-locate_annotation(sp::Subplot, x, y, label::PlotText) = (x, y, label)
-locate_annotation(sp::Subplot, x, y, z, label::PlotText) = (x, y, z, label)
+locate_annotation(sp::Subplot, x, y, label::PlotText) =
+    (coordinate_value(sp[:xaxis], x), coordinate_value(sp[:yaxis], y), label)
+locate_annotation(sp::Subplot, x, y, z, label::PlotText) =
+    (coordinate_value(sp[:xaxis], x), coordinate_value(sp[:yaxis], y), coordinate_value(sp[:zaxis], z), label)
 locate_annotation(sp::Subplot, pos::Symbol, label::PlotText) =
     locate_annotation(sp, position_multiplier[pos], label)
 

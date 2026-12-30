@@ -86,6 +86,9 @@ function RecipesPipeline.process_userrecipe!(plt::Plot, kw_list, kw)
     return nothing
 end
 
+# for the extensions with units
+strip_color_unit!(kw, key, v) = nothing
+
 function _preprocess_userrecipe(kw::AKW)
     Commons._add_markershape(kw)
 
@@ -120,6 +123,7 @@ function _preprocess_userrecipe(kw::AKW)
             map(kw[:line_z], kw[:x], kw[:y], kw[:z])
     end
 
+    foreach(key -> strip_color_unit!(kw, key, get(kw, key, nothing)), (:marker_z, :line_z, :fill_z))
     _grid_long_data!(kw)
     return nothing
 end
