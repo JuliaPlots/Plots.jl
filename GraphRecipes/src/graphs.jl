@@ -1123,7 +1123,8 @@ more details.
             linealpha := 0
             markercolor := nodecolor
             series_annotations --> map(name_string, names)
-            markersize := [size_of_node(i) * node_weights[i] / mean(node_weights) for i in eachindex(x)]
+            relative_sizes = 10 .+ 100 .* node_weights ./ sum(node_weights)  # as in 2d
+            markersize := [size_of_node(i) * relative_sizes[i] / mean(relative_sizes) for i in eachindex(x)]
         else
             @series begin
                 seriestype := :shape
