@@ -582,6 +582,16 @@ end
     @test plt[1][1][:x] == -5:5
 end
 
+@testset "spy of zeros" begin
+    pl = spy(zeros(2, 5))
+    @test isempty(pl[1][1][:y])
+    (xmin, xmax), (ymin, ymax) = xlims(pl), ylims(pl)
+    @test xmin ≤ 1 && xmax ≥ 5 && ymin ≤ 1 && 2 ≤ ymax < 5
+    with(:gr) do
+        @test show(devnull, MIME("image/png"), spy(zeros(2, 5))) ≡ nothing
+    end
+end
+
 @testset "image axes" begin
     img = rand(RGB, 4, 6)
     # x and y are the pixel centers, as in `plot(img)`
