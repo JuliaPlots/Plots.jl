@@ -121,6 +121,8 @@ scatter(1:4, [1:2; 1:2])   # 2.0
 | `@gif`, `frame`, `Animation`                    | `@animate`, or `Plots.@gif` etc.                   |
 | `wrap(x)`                                       | `protect(x)`                                       |
 | `P"time (s)"`                                   | `"time (s)"` and `unitformat = :nounit`            |
+| `Plots.is3d`, `Plots.GridLayout`, ...           | `Plots.PlotsBase.is3d` etc.                        |
+| `Plots.P2`, `Plots.P3`                          | `NTuple{2, Float64}`, `NTuple{3, Float64}`         |
 
 `RGB`, `RGBA`, `colorant"..."`, `cgrad`, `palette`, `plot_color` and `Shape` are still exported.
 
@@ -172,6 +174,8 @@ savefig(p, "a.png")                  # 2.0
 - A vector of shapes is one series, with one color and one legend entry. Pass a row of shapes, as
   `plot(permutedims(shapes))`, for one series per shape.
 - Series of a `twinx` or `twiny` subplot continue the color cycle instead of starting with the first color again.
+- `margin` is the whole border of a subplot and its default is `3mm`, where GR added 2mm to the default of `1mm`. Add
+  `2mm` to a margin of your own to keep the layout.
 - With GR, pdf files have the `size` asked for at 100 pixels to the inch, so a default figure is 432 by 288 points
   instead of 600 by 400. Check the figure widths in your LaTeX documents.
 
