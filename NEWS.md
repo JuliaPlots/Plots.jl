@@ -1038,6 +1038,10 @@
   and `plot` of a `Graph` draws each edge once, as `graphplot` does, where it drew every edge twice
 - GR and PythonPlot backends: a png has the pixel size given by `size` and `dpi`, where rounding could make it up to
   2 pixels smaller (#2303)
+- Gaston backend: saving or showing a plot again no longer draws everything on top of the earlier drawing, which made
+  each file larger than the last and transparent colors darker
+- Gaston backend: `savefig("plot.tex")` writes a TikZ picture at the size of the plot, where the file was empty, and
+  says so when the gnuplot in use has no `tikz` terminal
 - Gaston backend: `colorbar_ticks` sets the ticks of the colorbar, which it ignored (#4658)
 - Gaston backend: a png takes the `dpi` as on GR, where the text and lines grew on a canvas of the same size, and a
   pdf or eps file is `size` points, as on GR, where it was `size` inches, as is the plot on a PostScript page. The

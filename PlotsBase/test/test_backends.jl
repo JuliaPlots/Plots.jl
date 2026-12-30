@@ -2911,6 +2911,33 @@ end
     end
 end
 
+@testset "Gaston draws a plot once in each output" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        pl = plot(plot(1:3), plot(1:4))
+        svg() = sprint(show, MIME("image/svg+xml"), pl)
+        n = count("<path", svg())
+        @test count("<path", svg()) == n
+        @test length(pl.o.axes) == 2
+    end
+end
+
+@testset "Gaston writes LaTeX files" begin
+    haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
+        fn = tempname() * ".tex"
+        pl = plot(1:3; size = (720, 360))
+        gnuplot = PlotsBase.get_backend_module(:Gaston)[1].Gaston.config.exec
+        terminals = read(`$gnuplot -e "set print '-'; print GPVAL_TERMINALS"`, String)
+        if occursin("tikz", terminals)  # not every gnuplot has it
+            savefig(pl, fn)
+            tex = read(fn, String)
+            @test occursin("rectangle (25.400,12.700)", tex)  # 10in × 5in
+            @test !occursin("sans-serif", tex)
+        else
+            @test_throws "JULIA_GNUPLOT_EXE" savefig(pl, fn)
+        end
+    end
+end
+
 @testset "Gaston takes colorbar_ticks (#4658)" begin
     haskey(TEST_BACKENDS, :Gaston) && with(:gaston) do
         settings(pl) = (PlotsBase.prepare_output(pl); first(pl.o.axes).settings)
