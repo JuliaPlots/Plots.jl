@@ -2,10 +2,16 @@ struct PlotsDisplay <: AbstractDisplay end
 
 default_output_format(plt::Plot) = "png"  # COV_EXCL_LINE
 
-function png(plt::Plot, fn)
-    fn = addExtension(fn, "png")
-    open(io -> show(io, MIME("image/png"), plt), fn, "w")
+# drawn in memory first, so that a plot which cannot be drawn leaves an existing file as it was
+function _write_file(draw, fn)
+    io = IOBuffer()
+    draw(io)
+    write(fn, take!(io))
     return fn
+end
+
+function png(plt::Plot, fn)
+    return _write_file(io -> show(io, MIME("image/png"), plt), addExtension(fn, "png"))
 end
 png(fn) = png(current(), fn)
 
@@ -13,9 +19,7 @@ png(plt::Plot, io::IO) = show(io, MIME("image/png"), plt)
 png(io::IO) = png(current(), io)
 
 function svg(plt::Plot, fn)
-    fn = addExtension(fn, "svg")
-    open(io -> show(io, MIME("image/svg+xml"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("image/svg+xml"), plt), addExtension(fn, "svg"))
 end
 
 svg(fn) = svg(current(), fn)
@@ -24,9 +28,7 @@ svg(plt::Plot, io::IO) = show(io, MIME("image/svg+xml"), plt)
 svg(io::IO) = svg(current(), io)
 
 function pdf(plt::Plot, fn)
-    fn = addExtension(fn, "pdf")
-    open(io -> show(io, MIME("application/pdf"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("application/pdf"), plt), addExtension(fn, "pdf"))
 end
 pdf(fn) = pdf(current(), fn)
 
@@ -51,9 +53,7 @@ _show_pages(io::IO, backend::AbstractBackend, plts) =
     throw(ArgumentError("the $(backend_name(backend)) backend cannot save several plots in one pdf, use `gr()`"))
 
 function ps(plt::Plot, fn)
-    fn = addExtension(fn, "ps")
-    open(io -> show(io, MIME("application/postscript"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("application/postscript"), plt), addExtension(fn, "ps"))
 end
 ps(fn) = ps(current(), fn)
 
@@ -61,9 +61,7 @@ ps(plt::Plot, io::IO) = show(io, MIME("application/postscript"), plt)
 ps(io::IO) = ps(current(), io)
 
 function eps(plt::Plot, fn)
-    fn = addExtension(fn, "eps")
-    open(io -> show(io, MIME("image/eps"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("image/eps"), plt), addExtension(fn, "eps"))
 end
 eps(fn) = eps(current(), fn)
 
@@ -71,9 +69,7 @@ eps(plt::Plot, io::IO) = show(io, MIME("image/eps"), plt)
 eps(io::IO) = eps(current(), io)
 
 function tex(plt::Plot, fn)
-    fn = addExtension(fn, "tex")
-    open(io -> show(io, MIME("application/x-tex"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("application/x-tex"), plt), addExtension(fn, "tex"))
 end
 tex(fn) = tex(current(), fn)
 
@@ -81,9 +77,7 @@ tex(plt::Plot, io::IO) = show(io, MIME("application/x-tex"), plt)
 tex(io::IO) = tex(current(), io)
 
 function typ(plt::Plot, fn)
-    fn = addExtension(fn, "typ")
-    open(io -> show(io, MIME("text/vnd.typst"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("text/vnd.typst"), plt), addExtension(fn, "typ"))
 end
 typ(fn) = typ(current(), fn)
 
@@ -91,9 +85,7 @@ typ(plt::Plot, io::IO) = show(io, MIME("text/vnd.typst"), plt)
 typ(io::IO) = typ(current(), io)
 
 function json(plt::Plot, fn)
-    fn = addExtension(fn, "json")
-    open(io -> show(io, MIME("application/vnd.plotly.v1+json"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(io, MIME("application/vnd.plotly.v1+json"), plt), addExtension(fn, "json"))
 end
 json(fn) = json(current(), fn)
 
@@ -101,13 +93,11 @@ json(plt::Plot, io::IO) = show(io, MIME("application/vnd.plotly.v1+json"), plt)
 json(io::IO) = json(current(), io)
 
 function html(plt::Plot, fn)
-    fn = addExtension(fn, "html")
-    open(fn, "w") do io
+    return _write_file(addExtension(fn, "html")) do io
         # without it a browser guesses the encoding of the file, and can get unicode wrong
         println(io, "<meta charset=\"utf-8\">")
         show(io, MIME("text/html"), plt)
     end
-    return fn
 end
 html(fn) = html(current(), fn)
 
@@ -115,9 +105,7 @@ html(plt::Plot, io::IO) = show(io, MIME("text/html"), plt)
 html(io::IO) = html(current(), io)
 
 function txt(plt::Plot, fn; color::Bool = true)
-    fn = addExtension(fn, "txt")
-    open(io -> show(IOContext(io, :color => color), MIME("text/plain"), plt), fn, "w")
-    return fn
+    return _write_file(io -> show(IOContext(io, :color => color), MIME("text/plain"), plt), addExtension(fn, "txt"))
 end
 function svgz(plt::Plot, fn)
     fn = addExtension(fn, "svgz")

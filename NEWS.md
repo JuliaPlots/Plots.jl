@@ -265,6 +265,8 @@
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise
 - An inset in data coordinates, of `plot!` or of `lens!`, takes dates, categories and quantities as its axes do, as
   `inset = (1, (x = (Date(2020, 1, 2), Date(2020, 1, 5)), y = (6, 9)))`, where these threw (#2359)
+- `savefig` of a plot that cannot be drawn leaves the file as it was, where it emptied an existing file or left an empty
+  one behind
 - `using PlotsBase` and `using Plots` load faster, as `Pkg` is only loaded when `set_default_backend!` or
   `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
