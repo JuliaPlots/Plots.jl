@@ -1219,6 +1219,7 @@
 - GR backend: the tick labels of a colorbar with automatic ticks take `colorbar_tick_font_size` and the rest of the
   colorbar tick font, where they took the font of the axis ticks, so larger axis tick labels pushed them off the plot
   (#4413)
+- GR backend: `colorbar_tick_font_rotation` rotates the tick labels of the colorbar, where it was ignored
 - `arrow` takes a row with one per series: `arrow = [true false]` draws an arrow on the first series
   alone, where the row used to be skipped with a warning and both series got one
 - A vector of vectors whose element type does not say so, such as `Any[y1, y2]`, goes through the
