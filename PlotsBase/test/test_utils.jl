@@ -155,6 +155,11 @@
         append!(pl, [7, 8], [4, 5])
         @test pl.series_list[1][:x] == [1, 7, 8]
         @test y(pl) == [1, 4, 5]
+        # nothing is added when the lengths differ
+        @test_throws "different lengths: 2 and 1" append!(pl, [7, 8], [4])
+        @test pl.series_list[1][:x] == [1, 7, 8]
+        pl = plot3d(1:2, 1:2, 1:2)
+        @test_throws "different lengths: 2, 2 and 3" append!(pl, [3, 4], [3, 4], [3, 4, 5])
 
         # a second series is still reachable by index
         pl = plot([[1.0], [2.0]])

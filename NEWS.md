@@ -260,6 +260,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `append!` of coordinates with different lengths, and a `group` longer than the data, throw an error that says so, where
+  the plot failed to draw or a `BoundsError` was thrown
 - the warnings of the examples run during precompilation, as with PGFPlotsX, are only shown when `JULIA_DEBUG` is set (#6564)
 - PythonPlot backend: a `contour` with a number of levels draws no line at the minimum of the data, where a 2D
   `density(x, y)` showed triangles and lines in the empty corners, traced through its rounding noise

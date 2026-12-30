@@ -46,12 +46,18 @@ function _extract_group_attributes(idxmap::Dict{T, V}, args...) where {T, V <: A
     return GroupBy(group_labels, group_indices)
 end
 
+check_group_rows(v, idxfilter, name) = nothing
+check_group_rows(v::AVec, idxfilter::AVec{Int}, name) = checkbounds(Bool, v, idxfilter) ||
+    throw(ArgumentError("`group` has more values than `$name`, which has $(length(v))"))
+
 filter_data(v::AVec, idxfilter::AVec{Int}) = v[idxfilter]
 filter_data(v, idxfilter) = v
 
 function filter_data!(plotattributes::AKW, idxfilter)
     for s in (:x, :y, :z, :xerror, :yerror, :zerror)
-        plotattributes[s] = filter_data(get(plotattributes, s, nothing), idxfilter)
+        v = get(plotattributes, s, nothing)
+        check_group_rows(v, idxfilter, s)
+        plotattributes[s] = filter_data(v, idxfilter)
     end
     return
 end

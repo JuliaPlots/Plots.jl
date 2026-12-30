@@ -166,6 +166,7 @@ _prepare_rows(v, idx) = _prepare_series_data(v[idx])
 
     idx = get(plotattributes, :idxfilter, nothing)
     xs, ys, zs = if idx ≢ nothing && y ≢ nothing && all(_is_data_column, (x, y, z))
+        foreach((v, s) -> check_group_rows(v, idx, s), (x, y, z), (:x, :y, :z))
         # take the rows of the group first, else every group converts all the rows
         columns = (x ≡ nothing ? axes(y, 1) : x, y, z)
         _filter_input_data!(plotattributes)
