@@ -279,6 +279,34 @@ Sys.isunix() && with(:plotly) do
         @test cb[:outlinecolor] == PlotsBase.rgba_string(PlotsBase.plot_color(:red))
         @test cb[:tickfont][:color] == PlotsBase.rgba_string(PlotsBase.plot_color(:blue))
 
+        # `colorbar` picks the side, which takes the room from the plot area there
+        for (side, h, xanchor, yanchor) in (
+                (:right, false, "left", "middle"), (:left, false, "right", "middle"),
+                (:top, true, "center", "bottom"), (:bottom, true, "center", "top"),
+            )
+            pl = heatmap(rand(10, 10); colorbar = side, colorbar_width = 0.5, colorbar_title = "z")
+            cb = cbar(pl)
+            xd, yd = PlotsBase.Plotly.plotly_domain(pl[1])
+            @test get(cb, :orientation, "v") == (h ? "h" : "v")
+            @test get(cb, :xanchor, h ? "center" : "left") == xanchor
+            @test get(cb, :yanchor, "middle") == yanchor
+            side ≡ :right && @test cb[:x] ≥ xd[2]
+            side ≡ :left && @test cb[:x] < xd[1]
+            side ≡ :top && @test cb[:y] ≥ yd[2]
+            side ≡ :bottom && @test cb[:y] < yd[1]
+            # the width of a horizontal colorbar is its length
+            h ? (@test cb[:len] ≈ 0.5(xd[2] - xd[1])) : (@test cb[:thickness] ≈ 0.5(xd[2] - xd[1]))
+        end
+
+        # the colorbars of twins on the same side take the room once
+        pl = scatter(1:3; marker_z = 1:3)
+        PlotsBase.prepare_output(pl)
+        own = PlotsBase.Plotly.plotly_domain(pl[1])[1][2]
+        scatter!(twinx(pl), 3:-1:1; marker_z = 1:3)
+        PlotsBase.prepare_output(pl)
+        @test count(PlotsBase.hascolorbar, pl.subplots) == 2
+        @test PlotsBase.Plotly.plotly_domain(pl[1])[1][2] > own - 0.15
+
         # setting the border color alone is enough to request a border
         @test cbar(heatmap(rand(10, 10); colorbar_border_color = :red))[:outlinewidth] == 1
 
