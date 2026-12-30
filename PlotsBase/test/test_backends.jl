@@ -1229,6 +1229,18 @@ end
     end
 end
 
+@testset "PythonPlot draws numbers in the font of the ticks" begin
+    haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
+        png_data(; kw...) = sprint(show, MIME("image/png"), plot(1:2; kw...))
+        @test png_data(tick_font_family = "monospace") != png_data()
+        pl = plot(1:2; xticks = ([1, 2], ["\$a\$", "b"]))
+        PlotsBase.prepare_output(pl)
+        labels(axis) = [string(l.get_text()) for l in axis.get_ticklabels()]
+        @test labels(pl[1].o.xaxis) == ["\$a\$", "b"]
+        @test all(startswith("\$\\mathdefault{"), labels(pl[1].o.yaxis))
+    end
+end
+
 @testset "GR takes a font family with the extension of its file (#5749)" begin
     with(:gr) do
         font = joinpath(GR.GRPreferences.grdir[], "fonts", "DejaVuSans.ttf")
@@ -1264,6 +1276,7 @@ haskey(TEST_BACKENDS, :PythonPlot) && @testset "bold tick labels on PythonPlot (
         show(devnull, MIME("image/png"), pl)
         label = first(pl[1].o.get_xticklabels())
         @test occursin("mathbf", string(label.get_text())) && string(label.get_fontweight()) == "bold"
+        @test !occursin("mathdefault", string(label.get_text()))
         pl = plot(1:2; fontweight = :bold, label = "l", legendtitle = "lt", annotations = [(1, 1, "a")])
         show(devnull, MIME("image/png"), pl)
         weight(t) = string(t.get_fontweight())
@@ -3637,7 +3650,7 @@ end
 @testset "PythonPlot shows the exponent of a log tick as a superscript" begin
     haskey(TEST_BACKENDS, :PythonPlot) && with(:pythonplot) do
         pl = plot(10 .^ (0:2); yscale = :log10)
-        @test PlotsBase.get_ticks(pl[1], :y)[2] == ["\$10^{$e}\$" for e in 0:2]
+        @test PlotsBase.get_ticks(pl[1], :y)[2] == ["\$\\mathdefault{10^{$e}}\$" for e in 0:2]
     end
 end
 
