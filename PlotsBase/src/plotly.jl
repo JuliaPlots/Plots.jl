@@ -362,7 +362,7 @@ function plotly_own_domain(sp::Subplot)
     pcts = plotly_apply_aspect_ratio(sp, sp.plotarea, pcts)
     x_domain = [pcts[1], pcts[1] + pcts[3]]
     y_domain = [pcts[2], pcts[2] + pcts[4]]
-    for s in filter(hascolorbar, PlotsBase.twins(sp))
+    for s in unique(plotly_colorbar_side, filter(hascolorbar, PlotsBase.twins(sp)))
         if (side = plotly_colorbar_side(s)) in (:left, :right)
             domain, room = x_domain, 0.25pcts[3]
         else

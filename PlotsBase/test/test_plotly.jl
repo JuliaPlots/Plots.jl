@@ -298,6 +298,15 @@ Sys.isunix() && with(:plotly) do
             h ? (@test cb[:len] ≈ 0.5(xd[2] - xd[1])) : (@test cb[:thickness] ≈ 0.5(xd[2] - xd[1]))
         end
 
+        # the colorbars of twins on the same side take the room once
+        pl = scatter(1:3; marker_z = 1:3)
+        PlotsBase.prepare_output(pl)
+        own = PlotsBase.Plotly.plotly_domain(pl[1])[1][2]
+        scatter!(twinx(pl), 3:-1:1; marker_z = 1:3)
+        PlotsBase.prepare_output(pl)
+        @test count(PlotsBase.hascolorbar, pl.subplots) == 2
+        @test PlotsBase.Plotly.plotly_domain(pl[1])[1][2] > own - 0.15
+
         # setting the border color alone is enough to request a border
         @test cbar(heatmap(rand(10, 10); colorbar_border_color = :red))[:outlinewidth] == 1
 
