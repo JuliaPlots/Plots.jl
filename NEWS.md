@@ -389,6 +389,7 @@
 - GR backend: `svg` and `pdf` output is faster for plots with many markers or many subplots, where the colors and
   sizes were set again for each marker and the ticks of each axis, the unused z axis too, were computed three times
   as often as needed (#6571)
+- GR backend: `pdf`, `png` and `svg` output is made in memory, without a temporary file, and needs GR 0.73.31 (#3513)
 - PGFPlotsX backend: a polar plot is a circle in the middle of its plot area, where it was an ellipse filling it
 - PythonPlot backend: `contourf` and `contour3d` draw a single level given as `levels = [2]`, where matplotlib threw
 - PythonPlot backend: `contour3d` draws with `fill = true`, of a constant `z` and with `levels` outside the data, where
@@ -941,6 +942,8 @@
   their `x` and `y`
 - PGFPlotsX backend: a `^` in a string, as in `xlabel = "m^2"`, is printed, where the LaTeX run failed
 - GR backend: a surface with a single `fillcolor` is drawn in it, where it threw an error
+- On a log axis a fill down to zero, as of `areaplot` or `fillrange = 0`, reaches the bottom of the plot area, where GR
+  filled upwards, and a `NaN` in one layer of an `areaplot` keeps the layers above it (#6635)
 - GR backend: a `fillrange` of `Inf` fills up to the top of the plot area, as `-Inf` fills down to its bottom,
   where it drew nothing (#4075)
 - Plotly backend: a `Shape` marker, which plotly cannot draw, falls back to a circle after its warning, where it threw
@@ -953,6 +956,8 @@
   value, gets a span for pgfplots, where the LaTeX run failed
 - PGFPlotsX backend: a marker drawn as lines only, as `:x`, `:+`, `:vline` or `:hline`, takes the marker color as on
   the other backends, where it was drawn in the stroke color, black by default
+- `histogram2d` with uneven `bins` draws its cells between the given edges, where their sides moved to the middles
+  between the centers of the bins (#6633)
 - `histogram2d` of one point, or with one of its variables constant, is drawn, where the automatic binning threw an
   `InexactError`
 - Gaston backend: a png is drawn by gnuplot's `pngcairo` terminal, which draws dashed lines, the transparency of
@@ -1096,6 +1101,8 @@
 - An error bar takes the values of its data point from a vector attribute such as `linecolor` or `seriesalpha`,
   where it took them from the wrong points, giving all error bars one color or swapping their alphas. Its bar and
   caps take `markerstrokecolor`, or `linecolor` when that is not set, where `linecolor` won for the bar only (#5097)
+- `bar` with a `NaN` keeps the colors of the bars after it, as given by `fill_z` or a vector of colors, where each took
+  the color of the bar before it (#6634)
 - Error bars no longer take the `ribbon` or `fillrange` of their data series, which filled them as shapes against
   the ribbon and corrupted the plot (#4457)
 - GR backend: a `surface` takes its colors from `clims`, where they followed the z axis and only the colorbar took them
@@ -1229,6 +1236,8 @@
   collection per coordinate, as in `append!(pl, xs, ys)` (#4825)
 - Log scale minor ticks are no longer duplicated, and no longer drawn on top of major ticks, when the
   major ticks are more than one decade apart (#5789)
+- `hspan` and `vspan` with an infinite bound, as in `hspan([3, Inf])`, reach to the edge of the plot area, where nothing
+  was drawn (#6636)
 - `hline`, `vline`, `hspan`, `vspan` and their `!` forms accept a single position, so `hline(0.73)` no
   longer errors and `vline(100)` draws one line instead of a hundred empty series (#2129).
   This is handled in the pipeline, so it also covers `plot(0.73; seriestype = :vline)` and a recipe

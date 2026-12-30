@@ -212,6 +212,13 @@ end
     @test any(isnan, ys) && all(y -> isnan(y) || y ≥ 0, ys)
 end
 
+@testset "keeps_infinite" begin
+    RecipesPipeline.keeps_infinite(::Type{Val{:unbounded}}) = true
+    data(v, st) = only(RecipesPipeline._series_data_vector(v, Dict{Symbol, Any}(:seriestype => st)))
+    @test isequal(data([1, missing, Inf], :unbounded), [1, NaN, Inf])
+    @test isequal(data([1, missing, Inf], :path), [1, NaN, NaN])
+end
+
 @testset "takes_positions" begin
     import RecipesPipeline: _series_data_vector
 

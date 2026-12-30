@@ -942,8 +942,8 @@ function pgfx_add_series!(::Val{:path}, axis, series_opt, series, series_func, o
         # add fillrange
         if (sf = opt[:fillrange]) ≢ nothing && !isfilledcontour(series)
             # an infinite fillrange goes to the edge of the plot area, where pgfplots leaves its points out
-            lo, hi = axis_limits(series[:subplot], RecipesPipeline.is3d(series) ? :z : :y)
-            edge(v) = isinf(v) && !ispolar(series) ? (v > 0 ? hi : lo) : v
+            sp, letter = series[:subplot], RecipesPipeline.is3d(series) ? :z : :y
+            edge = ispolar(series) ? identity : PlotsBase.fill_edge(sp, letter, axis_limits(sp, letter))
             if sf isa Number || sf isa AVec
                 pgfx_fillrange_series!(axis, series, series_func, i, edge.(_cycle(sf, rng)), rng)
             elseif sf isa Tuple

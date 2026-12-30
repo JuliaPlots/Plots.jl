@@ -1227,8 +1227,7 @@ function _py_add_series(plt::Plot{PythonPlotBackend}, series::Series)
             f, dim1, dim2 = :fill_between, x[rng], y[rng]
             n = length(dim1)
             # an infinite fill goes to the edge of the plot area, where matplotlib leaves it out
-            ymin, ymax = axis_limits(sp, :y)
-            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
+            edge = PlotsBase.fill_edge(sp, :y, axis_limits(sp, :y))
             args = if typeof(fillrange) <: Union{Real, AVec}
                 dim1, edge.(_cycle(fillrange, rng)), dim2
             elseif is_2tuple(fillrange)

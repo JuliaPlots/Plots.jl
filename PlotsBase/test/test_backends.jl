@@ -381,6 +381,16 @@ end
     end
 end
 
+@testset "GR fills down to zero on a log axis (#6635)" begin
+    with(:gr) do
+        function fill(fr)
+            pl = plot(1:3, [2, 3, 4]; fillrange = fr, yscale = :log10, ylims = (0.5, 9), fillcolor = :red, legend = false)
+            return match(r"<path[^>]*d=\"([^\"]*)\"[^>]*fill=\"#ff0000\"", sprint(show, MIME("image/svg+xml"), pl))[1]
+        end
+        @test fill(0) == fill(0.5) != fill(9)
+    end
+end
+
 @testset "GR fills an infinite fillrange to the edge of the plot area (#4075)" begin
     with(:gr) do
         function fill(fr)
@@ -3876,6 +3886,19 @@ end
         @test PythonPlot.pyconvert(String, pl[1].o.title.get_text()) == "\$a_1\$\n\$b\$"
         label = only(pl[1].o.get_legend().get_texts()).get_text()
         @test PythonPlot.pyconvert(String, label) == "\$c\$\n\$d\$"
+    end
+end
+
+@testset "GR writes figures without a temporary file (#3513)" begin
+    with(:gr) do
+        mktempdir() do dir
+            missing_dir = joinpath(dir, "missing")
+            withenv("TMPDIR" => missing_dir, "TMP" => missing_dir, "TEMP" => missing_dir) do
+                for (mime, head) in ("image/png" => "\x89PNG", "image/svg+xml" => "<?xml", "application/pdf" => "%PDF")
+                    @test startswith(String(repr(MIME(mime), plot(1:3))), head)
+                end
+            end
+        end
     end
 end
 

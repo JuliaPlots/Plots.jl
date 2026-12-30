@@ -541,6 +541,12 @@ function make_fillrange_side(y::AVec, rib)
     return frs
 end
 
+# where a fill ends: at the edge of the plot area for an infinite bound, and for one ≤ 0 on a log axis
+function fill_edge(sp, letter, (lo, hi))
+    islog = sp[get_attr_symbol(letter, :axis)][:scale] in _log_scales
+    return v -> v == Inf ? hi : v == -Inf || (islog && v ≤ 0) ? lo : v
+end
+
 # turn a ribbon into a fillrange
 function make_fillrange_from_ribbon(kw::AKW)
     y, rib = kw[:y], kw[:ribbon]

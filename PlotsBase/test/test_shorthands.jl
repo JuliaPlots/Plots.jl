@@ -220,3 +220,16 @@ end
     stem!(pl, 1:3)
     @test isequal(series(pl)[2:end], series(sticks(1:3)))
 end
+
+@testset "spans with an infinite bound (#6636)" begin
+    spans = ((hspan, :y), (vspan, :x))
+    for (f, letter) in spans, v in ([3, Inf], [-Inf, 3], Any[3, Inf], [3 1; Inf 2])
+        sp = f(v; xlims = (0, 10), ylims = (0, 10))[1]
+        @test sp[1][letter] |> x -> any(isinf, x) && !isnan(x[1])
+        x, y = PlotsBase.shape_data(sp[1])
+        lo, hi = PlotsBase.ignorenan_extrema(letter ≡ :y ? y : x)
+        @test v[1] == -Inf ? lo ≤ 0 && hi == 3 : lo == 3 && hi ≥ 10
+    end
+    @test isequal(plot([1, Inf, 3])[1][1][:y], [1, NaN, 3])
+    @test PlotsBase.ylims(hspan!(plot(1:5), [2, Inf])) == PlotsBase.ylims(plot(1:5))
+end

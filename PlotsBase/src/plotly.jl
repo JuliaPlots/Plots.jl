@@ -1589,8 +1589,7 @@ function plotly_series_segments(series::Series, plotattributes_base::KW, x, y, z
             plotattributes_out_fillrange[:mode] = "lines"
             delete!(plotattributes_out_fillrange, :marker)
             # an infinite fillrange goes to the edge of the plot area
-            ymin, ymax = axis_limits(sp, :y)
-            edge(v) = isinf(v) ? (v > 0 ? ymax : ymin) : v
+            edge = PlotsBase.fill_edge(sp, :y, axis_limits(sp, :y))
             if !isa(fr, Tuple)
                 plotattributes_out_fillrange[:y] = edge.(_cycle(fr, rng))
                 plotattributes_out_fillrange[:hoverinfo] = "skip"

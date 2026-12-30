@@ -393,8 +393,7 @@ function gaston_add_series(plt::Plot{GastonBackend}, series::Series)
     st = series[:seriestype]
     if !gsp.is3d && z ≡ nothing
         # gnuplot leaves out an infinite bound, which fills up to the edge of the plot area
-        ymin, ymax = axis_limits(sp, :y)
-        edge(v) = v isa Real && isinf(v) ? (v > 0 ? ymax : ymin) : v
+        edge = PlotsBase.fill_edge(sp, :y, axis_limits(sp, :y))
         for (n, seg) in enumerate(series_segments(series, st; check = true))
             i, rng = seg.attr_index, seg.range
             # a filled path takes the two bounds of its fill after the data, as `gaston_seriesconf!` reads them

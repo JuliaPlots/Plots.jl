@@ -163,6 +163,11 @@ for st in (:hline, :vline, :hspan, :vspan)
     @eval RecipesPipeline.takes_positions(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
 end
 
+# `[3, Inf]` spans everything above 3
+for st in (:hspan, :vspan)
+    @eval RecipesPipeline.keeps_infinite(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
+end
+
 # these read their data from `y` but draw it against the x axis
 for st in (:vline, :vspan, :histogram, :barhist, :stephist, :scatterhist)
     @eval RecipesPipeline.treats_y_as_x(::Type{Val{Symbol($(string(st)))}}) = true  # COV_EXCL_LINE
@@ -657,6 +662,14 @@ _scale(plotattributes, letter) = get(
         seriestype := :shape
         series_annotations := nothing
         primary := true
+        # a bar without a position or height is left out, and its color with it
+        drawn = findall(i -> isfinite(procx[i]) && isfinite(procy[i]), 1:ny)
+        if length(drawn) < ny
+            for attr in (_segmenting_vector_attributes..., :line_z, :fill_z)
+                v = plotattributes[attr]
+                v isa AVec && (plotattributes[attr] = _cycle(v, drawn))
+            end
+        end
         x := xseg.pts
         y := yseg.pts
         ()
@@ -1129,8 +1142,8 @@ end
         end
     end
 
-    x := _bin_centers(edge_x, _scale(plotattributes, :x))
-    y := _bin_centers(edge_y, _scale(plotattributes, :y))
+    x := edge_x
+    y := edge_y
     z := Surface(permutedims(float_weights))
     seriestype := :heatmap
     ()
@@ -2039,12 +2052,14 @@ end
 @userplot AreaPlot
 
 @recipe function f(a::AreaPlot; seriestype = :line)  # COV_EXCL_LINE
-    data = cumsum(a.args[end], dims = 2)
+    y = a.args[end]
+    # a gap in one layer adds nothing to the layers above it
+    data = cumsum(map(v -> ismissing(v) ? 0 : isnan(v) ? zero(v) : v, y), dims = 2)
     x = length(a.args) == 1 ? (axes(data, 1)) : a.args[1]
     for i in axes(data, 2)
         @series begin
             fillrange := i > 1 ? data[:, i - 1] : 0
-            x, data[:, i]
+            x, data[:, i] .+ 0 .* y[:, i]  # `NaN` where the layer has a gap
         end
     end
 end
