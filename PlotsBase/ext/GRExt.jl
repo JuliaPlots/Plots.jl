@@ -1202,7 +1202,7 @@ function gr_cbar_labels_extent(sp)
     ticks = gr_cbar_drawn_ticks(sp)  # may throw, which would leave a saved state behind
     GR.savestate()
     gr_set_font(colorbartickfont(sp), sp)
-    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(ticks, 0))
+    l = (gr_cbar_horizontal(sp) ? last : first)(gr_get_ticks_size(ticks, sp[:colorbar_tick_font_rotation]))
     GR.restorestate()
     return 0.01 + l
 end
@@ -1345,7 +1345,8 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
         (zscale = sp[:colorbar_scale]) ∈ _log_scales &&
             GR.setscale((horizontal ? gr_x_log_scales : gr_y_log_scales)[zscale])
 
-        if gr_cbar_native_ticks(sp)
+        rot, native = sp[:colorbar_tick_font_rotation], gr_cbar_native_ticks(sp)
+        if native && iszero(rot)
             # Preserve GR's native auto-tick appearance for the default path: `GR.axes` labels
             # the ticks itself, which is why a custom `colorbar_formatter` needs the path below.
             z_tick = gr_cbar_native_step(clims)
@@ -1359,14 +1360,15 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
             end
             GR.restorestate()
         else
-            ticks_vals, ticks_labels = gr_colorbar_ticks(sp)
+            ticks_vals, ticks_labels = gr_cbar_drawn_ticks(sp)
             if !isempty(ticks_vals)
                 ticks = [GR.GRTick(cv, 1) for cv in ticks_vals]
                 # `GR.drawaxis` draws the dollars of math text and fails on its commands
                 mathtext = any(l -> occursin('\\', l) || occursin(r"\$[^\$]+\$", l), ticks_labels) ||
                     (colorbartickfont(sp).weight ≡ :bold && any(gr_lacks_glyph, ticks_labels))  # `gr_text` keeps them
+                by_hand = mathtext || !iszero(rot)  # and it doesn't rotate the labels
                 tick_labels = [
-                    GR.GRTickLabel(cv, mathtext ? "" : string(dv), 0) for
+                    GR.GRTickLabel(cv, by_hand ? "" : string(dv), 0) for
                         (cv, dv) in zip(ticks_vals, ticks_labels)
                 ]
 
@@ -1382,7 +1384,7 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
                         ticks = ticks,
                         tick_size = gr_colorbar_tick_size[],
                         tick_labels = tick_labels,
-                        draw_axis_line = 0,
+                        draw_axis_line = Int(native),  # as `GR.axes` does
                     )
                 else
                     GR.axis(
@@ -1394,21 +1396,22 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
                         ticks = ticks,
                         tick_size = gr_colorbar_tick_size[],
                         tick_labels = tick_labels,
-                        draw_axis_line = 0,
+                        draw_axis_line = Int(native),  # as `GR.axes` does
                     )
                 end
                 GR.drawaxis(axis)  # the axis carries its own `X` / `Y` spec
-                if mathtext
-                    outward = axis.label_orientation > 0
-                    GR.settextalign(
-                        horizontal ? GR.TEXT_HALIGN_CENTER :
-                            outward ? GR.TEXT_HALIGN_LEFT : GR.TEXT_HALIGN_RIGHT,
-                        !horizontal ? GR.TEXT_VALIGN_HALF :
-                            outward ? GR.TEXT_VALIGN_BOTTOM : GR.TEXT_VALIGN_TOP,
-                    )
+                if by_hand
+                    outward = sign(axis.label_orientation)
+                    GR.settextalign(GR.TEXT_HALIGN_CENTER, GR.TEXT_VALIGN_HALF)
                     for (cv, dv) in zip(ticks_vals, ticks_labels)
-                        x, y = reverse_if((axis.label_position, cv), horizontal)
-                        gr_text(GR.wctondc(x, y)..., dv)
+                        x, y = GR.wctondc(reverse_if((axis.label_position, cv), horizontal)...)
+                        w, h = gr_text_size(dv, rot)
+                        if horizontal
+                            y += outward * h / 2
+                        else
+                            x += outward * w / 2
+                        end
+                        gr_text(x, y, dv)
                     end
                 end
                 GR.restorestate()

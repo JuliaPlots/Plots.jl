@@ -2457,6 +2457,12 @@ end
         # with a light colormap, only the tick labels are dark on the right of the plot
         label_rows(dark) = count(i -> any(view(dark, i, 480:size(dark, 2))), axes(dark, 1))
         @test label_rows(img(colorbar_tick_font_size = 12)) > label_rows(img())
+        # turned by 90 degrees, the labels are narrower
+        @test labels_end(img(colorbar_tick_font_rotation = 90)) < labels_end(img())
+        extent(rot) = Base.get_extension(PlotsBase, :GRExt).gr_cbar_labels_extent(
+            heatmap(rand(2, 2); clims = (0, 1000), colorbar_tick_font_rotation = rot)[1]
+        )
+        @test extent(90) < extent(0)
     end
 end
 
