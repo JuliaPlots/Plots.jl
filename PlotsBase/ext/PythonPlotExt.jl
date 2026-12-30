@@ -397,8 +397,9 @@ end
 get_locator_and_formatter(vals::AVec) =
     mpl.ticker.FixedLocator(eachindex(vals)), mpl.ticker.FixedFormatter(vals)
 
+# `mathdefault` takes the font of the text, where a formula has the math font
 PlotsBase.labelfunc(scale::Symbol, backend::PythonPlotBackend) =
-    PythonPlot.LaTeXStrings.latexstring ∘ PlotsBase.labelfunc_tex(scale)
+    (s -> PythonPlot.LaTeXStrings.latexstring("\\mathdefault{", s, "}")) ∘ PlotsBase.labelfunc_tex(scale)
 
 _py_mask_nans(z) = PythonPlot.pycall(numpy.ma.masked_invalid, z)
 
@@ -1297,7 +1298,7 @@ function _py_native_formatter(axis::Axis)
 end
 
 # mathtext, which the tick labels are, takes no weight from the font
-_py_bold_math(s) = replace(string(s), r"^\$((?:[^\$\\]|\\.)*)\$$" => s"$\\mathbf{\1}$")  # a single formula only
+_py_bold_math(s) = replace(replace(string(s), "\\mathdefault{" => "{"), r"^\$((?:[^\$\\]|\\.)*)\$$" => s"$\\mathbf{\1}$")  # a single formula only
 
 # only a bold weight is passed, so that the one of the rcParams holds otherwise
 _py_weight(w) = w ≡ :bold ? (; fontweight = "bold") : (;)

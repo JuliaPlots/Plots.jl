@@ -879,6 +879,8 @@
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)
+- PythonPlot backend: the numbers on the axes and the colorbar use `tick_font_family` and `colorbar_tick_font_family`,
+  which only applied to labels given as text
 - `legend_markersize = :series` keeps the marker size of each series in its legend key, on GR and PythonPlot, so series
   that differ only by their marker size can be told apart in the legend (#2655)
 - GR and PythonPlot backends: a matrix `alpha` applies to a `heatmap` with `interpolate = true`, shaded between the
