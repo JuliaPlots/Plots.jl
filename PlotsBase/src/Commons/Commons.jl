@@ -242,8 +242,8 @@ _cycle(v::AVec, indices::AVec{Int}) = map(i -> _cycle(v, i), indices)
 _cycle(v::AMat, indices::AVec{Int}) = map(i -> _cycle(v, i), indices)
 _cycle(v, indices::AVec{Int}) = fill(v, length(indices))
 
-_cycle(cl::PlotUtils.AbstractColorList, idx::Int) = cl[mod1(idx, end)]
-_cycle(cl::PlotUtils.AbstractColorList, idx::AVec{Int}) = cl[mod1.(idx, end)]
+_cycle(cl::PlotUtils.AbstractColorList, idx::Int) = cl[mod1(idx, length(cl))]
+_cycle(cl::PlotUtils.AbstractColorList, idx::AVec{Int}) = cl[mod1.(idx, length(cl))]
 
 _as_gradient(grad) = grad
 _as_gradient(v::AbstractVector{<:Colorant}) = cgrad(v)

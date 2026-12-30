@@ -676,7 +676,7 @@ function _update_axis(
         kw[:lims] = date_values(kw[:lims])
     end
     lims = get(kw, :lims, nothing)
-    if lims isa _RealLimits && length(lims) == 2 && all(isfinite, lims) && >(lims...)
+    if lims isa _RealLimits && length(lims) == 2 && isfinite(lims[1]) && isfinite(lims[2]) && lims[1] > lims[2]
         kw[:lims] = (lims[2], lims[1])
         kw[:flip] = true
     end

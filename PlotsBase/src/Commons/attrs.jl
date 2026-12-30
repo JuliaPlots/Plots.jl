@@ -998,7 +998,7 @@ function process_grid_attr!(plotattributes::AKW, arg, letter)
         plotattributes[get_attr_symbol(letter, :grid)] = hasgrid(arg, letter)
 
         # a row switches it per subplot, where the numbers below would read `true` as a width
-    elseif arg isa AbstractMatrix && all(a -> a in _all_grid_attrs || a isa Bool, arg)
+    elseif arg isa AbstractMatrix && all(a in _all_grid_attrs || a isa Bool for a in arg)
         plotattributes[get_attr_symbol(letter, :grid)] = map(a -> hasgrid(a, letter), arg)
 
     elseif all_styles(arg)
@@ -1039,7 +1039,7 @@ function process_minor_grid_attr!(plotattributes::AKW, arg, letter)
         plotattributes[get_attr_symbol(letter, :minorgrid)] = hasgrid(arg, letter)
 
         # a row switches it per subplot, where the numbers below would read `true` as a width
-    elseif arg isa AbstractMatrix && all(a -> a in _all_grid_attrs || a isa Bool, arg)
+    elseif arg isa AbstractMatrix && all(a in _all_grid_attrs || a isa Bool for a in arg)
         plotattributes[get_attr_symbol(letter, :minorgrid)] = map(a -> hasgrid(a, letter), arg)
 
     elseif all_styles(arg)

@@ -470,7 +470,8 @@ end
 "the corners of the cells of a heatmap on a curvilinear grid, from their centers"
 function heatmap_corners(v::AMat, scale::Symbol = :identity)
     f, invf = scale_inverse_scale_func(scale)
-    return invf.(mapslices(_cell_edges, mapslices(_cell_edges, f.(v); dims = 2); dims = 1))
+    rows = reduce(hcat, map(_cell_edges, eachrow(f.(v))))
+    return invf.(reduce(hcat, map(_cell_edges, eachrow(rows))))
 end
 
 # a matrix gives the centers of the cells, the size of `z`, or their corners, one more along both sides
@@ -549,7 +550,7 @@ end
 # turn a ribbon into a fillrange
 function make_fillrange_from_ribbon(kw::AKW)
     y, rib = kw[:y], kw[:ribbon]
-    rib = rib isa AVec && length(rib) == 2 && all(r -> r isa AVec, rib) ? Tuple(rib) : wraptuple(rib)
+    rib = rib isa AVec && length(rib) == 2 && all(r isa AVec for r in rib) ? Tuple(rib) : wraptuple(rib)
     rib1, rib2 = -first(rib), last(rib)
     # kw[:ribbon] = nothing
     kw[:fillrange] = make_fillrange_side(y, rib1), make_fillrange_side(y, rib2)
@@ -642,12 +643,12 @@ function _split_plottext!(plotattributes::AKW)
                 getfield(v.font, p) == getfield(dflt, p) && continue
                 get!(plotattributes, _font_attr(k, p), getfield(v.font, p))
             end
-        elseif v isa AbstractArray && any(x -> x isa PlotText || _is_text_value(x), v)
+        elseif v isa AbstractArray && any(x isa PlotText || _is_text_value(x) for x in v)
             # not `map`, which keeps a `CategoricalArray` categorical
             plotattributes[k] = [x isa PlotText ? x.str : _is_text_value(x) ? string(x) : x for x in v]
             for p in _font_fields
                 sets(x) = x isa PlotText && getfield(x.font, p) != getfield(dflt, p)
-                any(sets, v) || continue
+                any(sets(x) for x in v) || continue
                 vals = map(x -> sets(x) ? getfield(x.font, p) : default(_font_attr(k, p)), v)
                 get!(plotattributes, _font_attr(k, p), vals)
             end

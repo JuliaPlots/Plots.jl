@@ -258,7 +258,7 @@ function PlotsBase.expand_extrema!(sp::Subplot, plotattributes::AKW)
             expand_extrema!(sp[:yaxis], data.y_extents)
             expand_extrema!(sp[:zaxis], data.z_extents)
         elseif eltype(data) <: Number ||
-                (isa(data, RecipesPipeline.Surface) && all(di -> isa(di, Number), data.surf))
+                (isa(data, RecipesPipeline.Surface) && all(di isa Number for di in data.surf))
             if !(eltype(data) <: Number)
                 # huh... must have been a mis-typed surface? lets swap it out
                 data = plotattributes[letter] = RecipesPipeline.Surface(Matrix{Float64}(data.surf))
