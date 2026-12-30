@@ -763,6 +763,15 @@ end
 plotly_legend_name(sp::Subplot) =
     (i = (PlotsBase.istwin(sp) ? sp.parent : sp)[:subplot_index]) == 1 ? "legend" : "legend$i"
 
+plotly_legend_labels(sp::Subplot) =
+    [string(s[:label]) for t in PlotsBase.twins(sp) for s in PlotsBase.series_list(t) if should_add_to_legend(s)]
+
+# plotly has no number of columns, only a legend in one row or in one column
+function plotly_legend_in_row(sp::Subplot)
+    n = length(plotly_legend_labels(sp))
+    return n > 1 && PlotsBase.legend_ncols(sp, n) == n
+end
+
 # the side of an outer legend, and the room in pixels it takes there
 function plotly_outer_legend(sp::Subplot)
     sp ∈ sp.plt.inset_subplots && return nothing
@@ -772,7 +781,7 @@ function plotly_outer_legend(sp::Subplot)
     lsp = group[i]
     leg = PlotsBase.legend_angle(lsp[:legend_position])
     leg isa Tuple{Real, Symbol} && leg[2] ≡ :outer || return nothing
-    labels = [string(s[:label]) for g in group for s in PlotsBase.series_list(g) if should_add_to_legend(s)]
+    labels = plotly_legend_labels(sp)
     isempty(labels) && return nothing
     c, s = cosd(leg[1]), sind(leg[1])
     side = abs(c) > 0.1 ? (c < 0 ? :left : :right) : (s > 0 ? :top : :bottom)
@@ -780,10 +789,13 @@ function plotly_outer_legend(sp::Subplot)
     title = lsp[:legend_title] ≡ nothing ? "" : string(lsp[:legend_title])
     scale = get_category_scaling(lsp, :fonts)
     size, title_size = (plotly_font(f; scale)[:size] for f in (legendfont(lsp), legendtitlefont(lsp)))
+    in_row = plotly_legend_in_row(lsp)
+    row_width = sum(l -> 45 + 0.55size * length(l), labels) + 0.55title_size * length(title)
     room = if side in (:left, :right)
-        55 + 0.55 * max(size * maximum(length, labels), title_size * length(title) - 40)
+        in_row ? row_width : 55 + 0.55 * max(size * maximum(length, labels), title_size * length(title) - 40)
     else
-        25 + length(labels) * max(19, 1.3size + 3) + (isempty(title) ? 0 : 1.3title_size + 3)
+        rows = in_row ? ceil(row_width / sp.plt[:size][1]) : length(labels)  # a long row wraps
+        25 + rows * max(19, 1.3size + 3) + (isempty(title) || in_row ? 0 : 1.3title_size + 3)
     end
     return side, min(room, sp.plt[:size][side in (:left, :right) ? 1 : 2] / 2)
 end
@@ -831,6 +843,7 @@ function plotly_add_legend!(plotattributes_out::KW, sp::Subplot)
         :bgcolor => rgba_string(sp[:legend_background_color]),
         :bordercolor => rgba_string(sp[:legend_foreground_color]),
         :borderwidth => get_category_scaling(sp, :lines),
+        :orientation => plotly_legend_in_row(sp) ? "h" : "v",
         :traceorder => "normal",
         :xanchor => legend_position.xanchor,
         :yanchor => legend_position.yanchor,
