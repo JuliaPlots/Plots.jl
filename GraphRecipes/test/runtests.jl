@@ -404,6 +404,8 @@ end
         w = widths(; fit_names = false)
         @test all(≈(first(w)), w)
         @test widths(; fit_names = false, nodesize = 0.2) ≈ 2w
+        @test widths(; fit_names = false, nodesize = [0.1, 0.2, 0.3]) ≈ [1, 2, 3] .* w
+        @test widths(; fit_names = false, nodesize = [0.1 0.2 0.3]) ≈ [1, 2, 3] .* w
     end
 
     @testset "tree layout of a graph with a cycle" begin

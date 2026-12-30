@@ -510,10 +510,11 @@ more details.
             node_weight =
                 isnothing(node_weights) ? 1 :
                 (10 + 100node_weights[i] / sum(node_weights)) / 50
+            node_size = nodesize isa AbstractArray ? nodesize[mod1(i, length(nodesize))] : nodesize
             xextent, yextent = if isempty(names) || !fit_names
                 [
-                    x[i] .+ [-0.5nodesize * node_weight, 0.5nodesize * node_weight],
-                    y[i] .+ [-0.5nodesize * node_weight, 0.5nodesize * node_weight],
+                    x[i] .+ [-0.5node_size * node_weight, 0.5node_size * node_weight],
+                    y[i] .+ [-0.5node_size * node_weight, 0.5node_size * node_weight],
                 ]
             else
                 annotation_extent(
@@ -528,7 +529,7 @@ more details.
                                 i % length(names),
                             ),
                         ],
-                        fontsize * nodesize * node_weight,
+                        fontsize * node_size * node_weight,
                     ),
                 )
             end
