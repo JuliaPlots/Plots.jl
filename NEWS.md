@@ -601,6 +601,7 @@
   png, and now take 0.2 s
 - PGFPlotsX draws a solid line with `line_z` as one `mesh` plot, where an `\addplot` per segment made 1000 points take
   28 s to save as pdf, and now take 14 s
+- `spy` of a matrix with only zeros draws empty axes of its size, where it threw
 - `spy` keeps a given `aspect_ratio`, as `:none` to fill the plot area, where it forced it to 1 (#1407)
 - PythonPlot and PGFPlotsX backends: a `scatter` with `marker_z` and `colorbar_entry = false` is colored by its own range,
   where it threw an `InexactError`

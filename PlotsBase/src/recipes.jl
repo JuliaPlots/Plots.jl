@@ -1961,14 +1961,15 @@ end
     # a given `aspect_ratio` is on the subplot by now, not among the series attributes
     plotattributes[:subplot][:aspect_ratio] ≡ :auto && (plotattributes[:aspect_ratio] = 1)
     rs, cs, zs = PlotsBase.find_nnz(z.surf)
-    xlims := ignorenan_extrema(cs)
-    ylims := ignorenan_extrema(rs)
+    # without entries the limits are those of the whole matrix
+    xlims := ignorenan_extrema(isempty(cs) ? axes(z.surf, 2) : cs)
+    ylims := ignorenan_extrema(isempty(rs) ? axes(z.surf, 1) : rs)
     limits_modifiers --> :widen
 
     markershape --> :circle
     markersize --> 1
     markerstrokewidth := 0
-    if !isempty(zs) && allequal(zs)
+    if allequal(zs)
         seriescolor --> :black
     else
         marker_z := zs
