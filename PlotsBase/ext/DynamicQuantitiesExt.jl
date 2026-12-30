@@ -1,7 +1,7 @@
 module DynamicQuantitiesExt
 
 import DynamicQuantities: UnionAbstractQuantity, AbstractDimensions, Quantity, dimension, uexpand, ustrip
-import PlotsBase: PlotsBase, @recipe, AVec, PlotText, Subplot
+import PlotsBase: PlotsBase, @recipe, AVec, Axis
 using LaTeXStrings: latexstring
 
 __init__() = PlotsBase.register_extension(@__MODULE__)
@@ -56,8 +56,7 @@ PlotsBase.Axes.process_limits(
     axis,
 ) = map(l -> l isa Symbol ? l : strip_axis(axis, l), lims)
 
-PlotsBase.locate_annotation(sp::Subplot, x::UnionAbstractQuantity, y::UnionAbstractQuantity, label::PlotText) =
-    (strip_axis(sp[:xaxis], x), strip_axis(sp[:yaxis], y), label)
+PlotsBase.DataSeries.coordinate_value(axis::Axis, x::UnionAbstractQuantity) = strip_axis(axis, x)
 
 @recipe f(f::Function, x::T) where {T <: AVec{<:UnionAbstractQuantity}} = x, f.(x)
 @recipe f(x::T, f::Function) where {T <: AVec{<:UnionAbstractQuantity}} = x, f.(x)

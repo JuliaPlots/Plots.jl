@@ -273,6 +273,8 @@
   `diagnostics` need it, where it was always loaded
 - PGFPlotsX defines the colormap of each axis among its options, so figures can share one preamble, where each needed
   a `plots1` colormap of its own there (#2741)
+- `marker_z`, `line_z` and `fill_z` take quantities when the axes have no unit, and an annotation takes a quantity for
+  only one of its coordinates, as `(1, 1.5u"m", "a")`, where these threw
 - `colorbar_scale = :log` is `:log10`, as for the axes, where the colorbar stayed linear, and `xscale = :log` no longer
   warns that it is unsupported
 - Packages reach `partialcircle`, `translate`, `rotate`, `Surface` and others as `Plots.partialcircle` again, and

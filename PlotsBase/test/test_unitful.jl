@@ -560,6 +560,22 @@ if Sys.islinux() && Sys.which("pdflatex") ≢ nothing
     end
 end
 
+@testset "colors with a unit on axes without one" begin
+    pl = scatter(1:3, 1:3; marker_z = [1, 2, 3]u"m", clims = (0u"m", 400u"cm"), colorbar_title = "h")
+    @test pl[1][1][:marker_z] == 1:3 && pl[1][:clims] == (0, 4)
+    @test pl[1][:colorbar_title] == "h (m)"
+    scatter!(pl, 1:3, 2:4; marker_z = [100, 200, 300]u"cm")
+    @test pl[1][2][:marker_z] == 1:3
+    @test plot(1:3; line_z = [1, 2, 3]u"m")[1][1][:line_z] == 1:3
+    @test unique(s[:fill_z] for s in bar([1 2]; fill_z = [1 2]u"m")[1].series_list) == [1, 2]
+    @test scatter(1:3, 1:3; marker_z = (x, y) -> x * u"m")[1][1][:marker_z] == 1:3
+end
+
+@testset "annotations with one coordinate a quantity" begin
+    pl = plot([1, 2]u"m", [1, 2]; annotations = (150u"cm", 1.5, "a"))
+    @test PlotsBase.locate_annotation(pl[1], only(pl[1][:annotations])...)[1:2] == (1.5, 1.5)
+end
+
 @testset "annotations at quantities, in 2d and 3d" begin
     pl = plot([1, 2]u"m", [1, 2]u"s"; annotations = (1.5u"m", 1.5u"s", "a"))
     @test PlotsBase.locate_annotation(pl[1], only(pl[1][:annotations])...)[1:2] == (1.5, 1.5)

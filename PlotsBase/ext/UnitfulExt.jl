@@ -17,7 +17,7 @@ import Unitful:
     Level,
     Gain,
     uconvert
-import PlotsBase: PlotsBase, @recipe, PlotText, Subplot, AVec, AMat, Axis
+import PlotsBase: PlotsBase, @recipe, AVec, AMat, Axis
 using Latexify: latexify
 using LaTeXStrings
 import PlotsBase.Axes: format_unit_label
@@ -210,6 +210,9 @@ function fixseriescolor!(attr, key)
     # u will be NoUnits and we don't want to append unit again
     return u == NoUnits || append_cbar_unit_if_needed!(attr, u)
 end
+# the values left with a unit are those of data without one, which no recipe above takes
+PlotsBase.strip_color_unit!(attr, key, ::AbstractArray{<:Union{Missing, Quantity}}) = fixseriescolor!(attr, key)
+
 fixmarkersize!(attr) = ustripattribute!(attr, :markersize)
 
 # strip unit from attribute[key]
@@ -319,42 +322,6 @@ getaxisunit(u) = u
 getaxisunit(label::UnitfulString) = label.unit
 getaxisunit(a::Axis) = getaxisunit(a[:unit])
 
-#==============
-Fix annotations
-===============#
-function PlotsBase.locate_annotation(
-        sp::Subplot,
-        x::MissingOrQuantity,
-        y::MissingOrQuantity,
-        label::PlotText,
-    )
-    xunit = getaxisunit(sp.attr[:xaxis])
-    yunit = getaxisunit(sp.attr[:yaxis])
-    return (_ustrip(xunit, x), _ustrip(yunit, y), label)
-end
-function PlotsBase.locate_annotation(
-        sp::Subplot,
-        x::MissingOrQuantity,
-        y::MissingOrQuantity,
-        z::MissingOrQuantity,
-        label::PlotText,
-    )
-    xunit = getaxisunit(sp.attr[:xaxis])
-    yunit = getaxisunit(sp.attr[:yaxis])
-    zunit = getaxisunit(sp.attr[:zaxis])
-    return (_ustrip(xunit, x), _ustrip(yunit, y), _ustrip(zunit, z), label)
-end
-function PlotsBase.locate_annotation(
-        sp::Subplot,
-        rel::NTuple{N, <:MissingOrQuantity},
-        label,
-    ) where {N}
-    units = getaxisunit(sp.attr[:xaxis]),
-        getaxisunit(sp.attr[:yaxis]),
-        getaxisunit(sp.attr[:zaxis])
-    return PlotsBase.locate_annotation(sp, _ustrip.(zip(units, rel)), label)
-end
-
 # ticks and limits
 
 PlotsBase._transform_ticks(ticks::AbstractArray{T}, axis) where {T <: Quantity} =
@@ -366,7 +333,7 @@ PlotsBase.Axes.process_limits(
     axis,
 ) = map(l -> l isa Symbol ? l : _ustrip(getaxisunit(axis), l), lims)
 
-PlotsBase.DataSeries.coordinate_value(axis::Axis, x::Quantity) = _ustrip(getaxisunit(axis), x)
+PlotsBase.DataSeries.coordinate_value(axis::Axis, x::Union{Quantity, LogScaled}) = _ustrip(getaxisunit(axis), x)
 
 function _ustrip(u, x)
     u isa MixedUnits && return ustrip(uconvert(u, x))
