@@ -882,6 +882,8 @@
 - `permute = (:x, :y)` transposes a matrix `z`, along with the colors of an image, the `fill_z` of a surface and the
   matrix `alpha` of a heatmap, where only `x` and `y` were swapped, so that the cells stayed in place and a matrix that
   is not square threw an `ArgumentError`
+- Plotly backends: `legend_column = -1` puts the legend in one row, where it was ignored. Other numbers of columns still
+  draw one column, as plotly has no such option
 - PythonPlot backend: the lines of a `contour` of one color, as `color = :black`, are drawn in that color, where they
   took the default matplotlib colormap
 - GraphRecipes: `graphplot` takes `fit_names = false` to draw every node at `nodesize` whatever its name (#5287)

@@ -109,6 +109,17 @@ Sys.isunix() && with(:plotly) do
         @test top - bottom > 0.4
     end
 
+    @testset "Legend in one row" begin
+        layout(; kw...) = (pl = plot(rand(3, 4); label = ["a" "b" "c" "d"], kw...); PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        @test layout()[:legend][:orientation] == "v"
+        @test layout(legend_column = -1)[:legend][:orientation] == "h"
+        @test layout(legend_column = 4)[:legend][:orientation] == "h"
+        @test layout(legend_column = 2)[:legend][:orientation] == "v"
+        # the row takes less room below the plot than the column
+        bottom(c) = layout(legend = :outerbottom, legend_column = c)[:yaxis][:domain][1]
+        @test bottom(-1) < bottom(1) - 50 / 400
+    end
+
     @testset "Guides, colorbars and outer legends keep clear of each other" begin
         layout(pl) = (PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
         # a y guide stays by its tick labels, away from the plot y label
