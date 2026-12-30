@@ -239,6 +239,23 @@ end
     @test with(() -> savefig(pl, fn; overwrite = true), PlotsBase.SAVEFIG_OVERWRITE => false) == fn
 end
 
+@testset "a failed save leaves the file as it was" begin
+    with(:gr) do
+        pl = plot(1:3)
+        for ext in ("svg", "html")
+            fn = savefig(pl, tempname() * ".$ext")
+            content = read(fn)
+            bad = plot(1:3)
+            bad[1][1][:y] = ["a", "b", "c"]
+            @test_throws MethodError savefig(bad, fn)
+            @test read(fn) == content
+            new = tempname() * ".$ext"
+            @test_throws MethodError savefig(bad, new)
+            @test !isfile(new)
+        end
+    end
+end
+
 @testset "several plots as pages of one pdf (#2908)" begin
     with(:gr) do
         pls = [plot(1:2), plot(1:3, size = (300, 500))]
