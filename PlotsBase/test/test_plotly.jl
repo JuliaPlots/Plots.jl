@@ -110,7 +110,7 @@ Sys.isunix() && with(:plotly) do
     end
 
     @testset "Legend in one row" begin
-        layout(; kw...) = (pl = plot(rand(3, 4); kw...); PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
+        layout(; kw...) = (pl = plot(rand(3, 4); label = ["a" "b" "c" "d"], kw...); PlotsBase.prepare_output(pl); PlotsBase.plotly_layout(pl))
         @test layout()[:legend][:orientation] == "v"
         @test layout(legend_column = -1)[:legend][:orientation] == "h"
         @test layout(legend_column = 4)[:legend][:orientation] == "h"
