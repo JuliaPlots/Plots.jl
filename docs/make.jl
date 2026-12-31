@@ -31,7 +31,7 @@ const WRK_DIR = joinpath(@__DIR__, "work" * suffix)
 const BLD_DIR = joinpath(@__DIR__, "build" * suffix)
 const SRC_DIR = joinpath(@__DIR__, "src")
 const GEN_DIR = joinpath(WRK_DIR, "generated")
-const BRANCH = ("master", "v2")[2]  # transition to v2
+const BRANCH = ("v1", "v2")[2]  # transition to v2
 const ASSETS = "assets"
 
 const ATTRIBUTE_SEARCH = Dict{String, Any}()  # search terms of each attribute table
