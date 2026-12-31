@@ -2,7 +2,7 @@ name: format
 
 on:
   push:
-    branches: ['release-', 'master']
+    branches: ['release-', 'v1']
     tags:
       - '*'
   pull_request:

@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [v1]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
