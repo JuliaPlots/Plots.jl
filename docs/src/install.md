@@ -8,7 +8,7 @@ import Pkg
 Pkg.add("Plots")
 
 # if you want the latest features:
-Pkg.pkg"add Plots#master"
+Pkg.pkg"add Plots#v1"
 ```
 
 The GR [backend](@ref backends) is included by default, but you can install additional plotting packages if you need a different backend.

@@ -172,7 +172,7 @@ Model new backends on `Plots/src/backends/template.jl`. Implement the callbacks 
 
 - Make every effort to minimize external dependencies and exports.  Requiring new dependencies is the most likely way to make your PR "unmergeable".
 - Be careful adding method signatures on existing methods with Base types (Array, etc) as you may override key functionality.  This is especially true with recipes.  Consider wrapping inputs in a new type (like in "user recipes").
-- Terse code is ok, as is verbose code.  What's important is understanding and context.  Will someone reading your code know what you mean?  If not, consider writing comments to describe your reason for the design, or describe the hack you just implemented in clear prose.  Sometimes [it's ok that your comments are longer than your code](https://github.com/JuliaPlots/Plots.jl/blob/master/src/pipeline.jl#L62-L67).
+- Terse code is ok, as is verbose code.  What's important is understanding and context.  Will someone reading your code know what you mean?  If not, consider writing comments to describe your reason for the design, or describe the hack you just implemented in clear prose.  Sometimes [it's ok that your comments are longer than your code](https://github.com/JuliaPlots/Plots.jl/blob/v1.0.0/src/pipeline.jl#L58-L62).
 - Pick your project for yourself, but write code for others.  It should be generic and useful beyond your needs, and you should **never break functionality** because you can't figure out how to implement something well.  Spend more time on it... there's always a better way.
 
 ---
@@ -186,8 +186,8 @@ Many people have trouble with Git.  More have trouble with Github.  I think much
 Here are some guidelines for the development workflow (Note: Even if you've made 20 PRs to Plots in the past, please read this as it may be different than past guidelines):
 
 - **Commit to a branch that belongs to you.**  Typically that means you should give your branches names that are unique to you, and that might include information on the feature you're developing.  For example, I might choose to `git checkout -b tb-fonts` when starting work on fonts.
-- **Open a PR against master.**  `master` is the "bleeding edge".  (Note: I used to recommend PRing to `dev`)
-- **Only merge others changes when absolutely necessary.** You should prefer to use `git rebase origin/master` instead of `git merge origin/master`.  A rebase replays your recent commits on top of the most recent `master`, avoiding complicated and messy merge commits and generally avoiding confusion.  If you follow the first rule, then you likely won't get yourself in trouble.  Rebase horror stories generally result when many people are working on the same branch.  I find [this resource](https://git-scm.com/book/en/v2/Git-Branching-Rebasing) is great for understanding the important parts of `git rebase`.
+- **Open a PR against `v1`** for fixes to Plots v1 only.  Anything else goes to `v2`, the default branch.
+- **Only merge others changes when absolutely necessary.** You should prefer to use `git rebase origin/v1` instead of `git merge origin/v1`.  A rebase replays your recent commits on top of the most recent `v1`, avoiding complicated and messy merge commits and generally avoiding confusion.  If you follow the first rule, then you likely won't get yourself in trouble.  Rebase horror stories generally result when many people are working on the same branch.  I find [this resource](https://git-scm.com/book/en/v2/Git-Branching-Rebasing) is great for understanding the important parts of `git rebase`.
 
 ---
 
@@ -216,26 +216,26 @@ If you're just starting work on a new feature:
 
 ```
 git fetch origin
-git checkout master
-git merge --ff-only origin/master
+git checkout v1
+git merge --ff-only origin/v1
 git checkout -b user123-myfeature
 git push -u forked user123-myfeature
 ```
 
-The first three lines are meant to ensure you start from the main repo's master branch.  The `--ff-only` flag ensures you will only "fast forward" to newer commits, and avoids creating a new merge commit when you didn't mean to.  The `git checkout` line both creates a new branch (the `-b`) pointing to the current commit and makes that branch current.  The `git push` line adds this branch to your Github fork, and sets up the local branch to "track" (`-u`) the remote branch for subsequent `git push` and `git pull` calls.
+The first three lines are meant to ensure you start from the main repo's v1 branch.  The `--ff-only` flag ensures you will only "fast forward" to newer commits, and avoids creating a new merge commit when you didn't mean to.  The `git checkout` line both creates a new branch (the `-b`) pointing to the current commit and makes that branch current.  The `git push` line adds this branch to your Github fork, and sets up the local branch to "track" (`-u`) the remote branch for subsequent `git push` and `git pull` calls.
 
 #### or... Reuse an old branch
 
-If you have an ongoing development branch (say, `user123-dev`) which you'd prefer to use (and which has previously been merged into master!) then you can get that up to date with:
+If you have an ongoing development branch (say, `user123-dev`) which you'd prefer to use (and which has previously been merged into v1!) then you can get that up to date with:
 
 ```
 git fetch origin
 git checkout user123-dev
-git merge --ff-only origin/master
+git merge --ff-only origin/v1
 git push forked user123-dev
 ```
 
-We update our local copy of origin, checkout the dev branch, then attempt to "fast-forward" to the current master.  If successful, we push the branch back to our forked repo.
+We update our local copy of origin, checkout the dev branch, then attempt to "fast-forward" to the current v1.  If successful, we push the branch back to our forked repo.
 
 #### Write code, and format
 
@@ -262,20 +262,20 @@ The first line is optional, and is used when adding new files to the repo.  The 
 
 You're almost there!  Browse to your fork (https://github.com/user123/Plots.jl).  Most likely there will be a section just above the code that asks if you'd like to create a PR from the `user123-dev` branch.  If not, you can click the "New pull request" button.
 
-Make sure the "base" branch is JuliaPlots `master` and the "compare" branch is `user123-dev`.  Add an informative title and description, and link to relevant issues or discussions, then click "Create pull request".  You may get some questions about it, and possibly suggestions of how to fix it to be "merge-ready".  Then hopefully it gets merged... thanks for the contribution!!
+Make sure the "base" branch is JuliaPlots `v1` and the "compare" branch is `user123-dev`.  Add an informative title and description, and link to relevant issues or discussions, then click "Create pull request".  You may get some questions about it, and possibly suggestions of how to fix it to be "merge-ready".  Then hopefully it gets merged... thanks for the contribution!!
 
 #### Cleanup
 
-After all of this, you will likely want to go back to using `master` (or possibly using a tagged release, once your feature is tagged).  To clean up:
+After all of this, you will likely want to go back to using `v1` (or possibly using a tagged release, once your feature is tagged).  To clean up:
 
 ```
 git fetch origin
-git checkout master
-git merge --ff-only origin/master
+git checkout v1
+git merge --ff-only origin/v1
 git branch -d user123-dev
 ```
 
-This catches your local master branch up to the remote master branch, then deletes the dev branch.  If you want to return to tagged releases, run `Pkg.free("Plots")` from the Julia REPL.
+This catches your local v1 branch up to the remote v1 branch, then deletes the dev branch.  If you want to return to tagged releases, run `Pkg.free("Plots")` from the Julia REPL.
 
 ---
 
