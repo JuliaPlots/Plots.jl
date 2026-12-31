@@ -4,7 +4,7 @@
 <!-- please add a self contained example code that illustrates the changes made and include the resulting output prior and after the change -->
 
 ## Attribution
-- [ ] I am listed in the appropriate version of `.zenodo.json` for [PRs against v2](https://github.com/JuliaPlots/Plots.jl/blob/v2/.zenodo.json) or [PRs against master](https://github.com/JuliaPlots/Plots.jl/blob/master/.zenodo.json) (see https://github.com/JuliaPlots/Plots.jl/issues/3503)
+- [ ] I am listed in the appropriate version of `.zenodo.json` for [PRs against v2](https://github.com/JuliaPlots/Plots.jl/blob/v2/.zenodo.json) or [PRs against v1](https://github.com/JuliaPlots/Plots.jl/blob/v1/.zenodo.json) (see https://github.com/JuliaPlots/Plots.jl/issues/3503)
 
 ## Things to consider
 - [ ] Does it work on log scales?
