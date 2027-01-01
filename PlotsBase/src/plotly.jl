@@ -1081,6 +1081,9 @@ function plotly_volume(series::Series, plotattributes_out::KW)
     return [merge(plotattributes_out, series[:extra_kwargs])]
 end
 
+# plotly.js replaces equal color limits by the range of the data
+plotly_clims((lo, hi)) = lo == hi ? (lo - 0.5, hi + 0.5) : (lo, hi)
+
 # get a dictionary representing the series params (plotattributes is the Plots-dict, plotattributes_out is the Plotly-dict)
 function plotly_series(plt::Plot, series::Series)
     sp = series[:subplot]
@@ -1133,7 +1136,7 @@ function plotly_series(plt::Plot, series::Series)
         plotly_colorbar(sp, st ≡ :heatmap ? sp[:colorbar_scale] : :identity)
 
     if PlotsBase.is_2tuple(clims) && all(!isnan, clims)
-        plotattributes_out[:zmin], plotattributes_out[:zmax] = clims
+        plotattributes_out[:zmin], plotattributes_out[:zmax] = plotly_clims(clims)
     end
 
     # set the "type"
@@ -1149,7 +1152,7 @@ function plotly_series(plt::Plot, series::Series)
             z_log, loglims = plotly_z_log_scaled(scale, z, clims)
             plotattributes_out[:z] = z_log
             all(isfinite, loglims) &&
-                ((plotattributes_out[:zmin], plotattributes_out[:zmax]) = loglims)
+                ((plotattributes_out[:zmin], plotattributes_out[:zmax]) = plotly_clims(loglims))
             if series[:hover] ≡ nothing  # keep the original values in the hover label
                 plotattributes_out[:text] = z
                 plotattributes_out[:hovertemplate] =
@@ -1223,7 +1226,7 @@ function plotly_series(plt::Plot, series::Series)
             plotattributes_out[:opacity] = series[:fillalpha]
             if series[:fill_z] ≢ nothing
                 plotattributes_out[:surfacecolor] = handle_surface(series[:fill_z])
-                all(isfinite, clims) && ((plotattributes_out[:cmin], plotattributes_out[:cmax]) = clims)
+                all(isfinite, clims) && ((plotattributes_out[:cmin], plotattributes_out[:cmax]) = plotly_clims(clims))
             end
             plotattributes_out[:showscale] = hascolorbar(sp)
         end
@@ -1276,7 +1279,7 @@ function plotly_series(plt::Plot, series::Series)
             # a value for each triangle or vertex
             plotattributes_out[:intensity] = fill_z
             plotattributes_out[:intensitymode] = PlotsBase.mesh3d_by_vertex(series, nfaces) ? "vertex" : "cell"
-            plotattributes_out[:cmin], plotattributes_out[:cmax] = clims
+            plotattributes_out[:cmin], plotattributes_out[:cmax] = plotly_clims(clims)
         elseif series[:fillcolor] isa AVec && face ≢ nothing
             plotattributes_out[:facecolor] = map(m -> rgba_string(plot_color(get_fillcolor(series, m), get_fillalpha(series, m))), face)
         else

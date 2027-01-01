@@ -2602,7 +2602,7 @@ end
 @testset "GR draws the colorbar of a narrow range" begin
     with(:gr) do
         nimages(z) = count("<image", sprint(show, MIME("image/svg+xml"), heatmap(z)))
-        @test nimages([1 1 + 1.0e-9]) == nimages([1 2]) > 0
+        @test nimages([1 1 + 1.0e-11]) == nimages([1 2]) > 0
     end
 end
 

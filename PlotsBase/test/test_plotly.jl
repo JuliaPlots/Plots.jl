@@ -767,6 +767,13 @@ Sys.isunix() && with(:plotly) do
         @test all(s -> s[:mode] == "lines", PlotsBase.plotly_series(plot(1:3; xerror = 0.3, errorbar_capsize = 0)))
     end
 
+    @testset "Color limits of equal values" begin
+        for z in (fill(2, 2, 2), [2 nextfloat(2.0)])
+            d = PlotsBase.plotly_series(heatmap(z))[1]
+            @test d[:zmin] ≈ 1.5 && d[:zmax] ≈ 2.5
+        end
+    end
+
     @testset "Heatmap given the edges of its cells" begin
         s = only(PlotsBase.plotly_series(heatmap(0:3, 0:2, rand(2, 3))))
         @test s[:x] == 0:3 && s[:y] == 0:2
