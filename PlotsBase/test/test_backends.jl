@@ -2599,6 +2599,13 @@ end
     end
 end
 
+@testset "GR draws the colorbar of a narrow range" begin
+    with(:gr) do
+        nimages(z) = count("<image", sprint(show, MIME("image/svg+xml"), heatmap(z)))
+        @test nimages([1 1 + 1.0e-11]) == nimages([1 2]) > 0
+    end
+end
+
 @testset "GR colors a surface on a log z axis by the scale of its colorbar" begin
     with(:gr) do
         GRExt = Base.get_extension(PlotsBase, :GRExt)

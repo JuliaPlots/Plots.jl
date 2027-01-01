@@ -51,7 +51,7 @@ function update_clims(sp::Subplot, op = process_clims(sp[:clims]))::Tuple{Float6
             update_clims(series)  # a series left out of the colorbar keeps its own range
         end
     end
-    return sp[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
+    return sp[:clims_calculated] = _finish_clims(zmin, zmax)
 end
 
 function update_clims(
@@ -65,7 +65,7 @@ function update_clims(
     else
         update_clims(series)
     end
-    return sp[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
+    return sp[:clims_calculated] = _finish_clims(zmin, zmax)
 end
 
 """
@@ -90,7 +90,7 @@ function update_clims(series::Series, op = Commons.ignorenan_extrema)::Tuple{Flo
     if series[:fill_z] ≢ nothing
         zmin, zmax = update_clims(zmin, zmax, series[:fill_z], op)
     end
-    return series[:clims_calculated] = zmin ≤ zmax ? (zmin, zmax) : (NaN, NaN)
+    return series[:clims_calculated] = _finish_clims(zmin, zmax)
 end
 
 # whether `backend` colors a surface over a grid of size `zsize` by a `fill_z` of size `wsize`, instead of by `z`
@@ -109,6 +109,13 @@ update_clims(zmin, zmax, vals::Any, op)::Tuple{Float64, Float64} =
 update_clims(zmin, zmax, ::Nothing, ::Any)::Tuple{Float64, Float64} = zmin, zmax
 
 _update_clims(zmin, zmax, emin, emax) = NaNMath.min(zmin, emin), NaNMath.max(zmax, emax)
+
+# values which only differ by rounding errors count as a single value
+function _finish_clims(zmin, zmax)
+    zmin ≤ zmax || return NaN, NaN
+    z = abs(zmin) > abs(zmax) ? zmin : zmax
+    return isfinite(z) && zmax - zmin ≤ 64eps(z) ? (z, z) : (zmin, zmax)
+end
 
 @enum ColorbarStyle cbar_gradient cbar_fill cbar_lines
 

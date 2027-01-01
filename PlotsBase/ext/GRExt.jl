@@ -1288,20 +1288,23 @@ function gr_draw_colorbar(cbar::GRColorbar, sp::Subplot, vp::GRViewport)
     lower | upper && GR.setviewport(vp_body.xmin, vp_body.xmax, vp_body.ymin, vp_body.ymax)
     overlap = 1px / gr_unit(sp)
     GR.setscale(0)
-    horizontal ? GR.setwindow(z_min, z_max, x_min, x_max) : GR.setwindow(x_min, x_max, z_min, z_max)
     if !isempty(cbar.gradients)
         series = cbar.gradients
         gr_set_gradient(_cbar_unique(get_colorgradient.(series), "color"))
         gr_set_transparency(_cbar_unique(gr_colorbar_alpha.(series), "alpha"))
+        # from 0 to 1, as GKS draws no cells when the limits are close to each other
         if horizontal
-            GR.cellarray(z_min, z_max, x_min, x_max, 256, 1, 1_000:1_255)
+            GR.setwindow(0, 1, x_min, x_max)
+            GR.cellarray(0, 1, x_min, x_max, 256, 1, 1_000:1_255)
         else
-            GR.cellarray(x_min, x_max, z_max, z_min, 1, 256, 1_000:1_255)
+            GR.setwindow(x_min, x_max, 0, 1)
+            GR.cellarray(x_min, x_max, 1, 0, 1, 256, 1_000:1_255)
         end
         gr_fill_cbar_end(low_end, 1_000, overlap)
         gr_fill_cbar_end(high_end, 1_255, overlap)
     end
 
+    horizontal ? GR.setwindow(z_min, z_max, x_min, x_max) : GR.setwindow(x_min, x_max, z_min, z_max)
     if !isempty(cbar.fills)
         series = cbar.fills
         GR.setfillintstyle(GR.INTSTYLE_SOLID)

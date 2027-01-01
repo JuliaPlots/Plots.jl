@@ -260,6 +260,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Values which only differ by rounding errors, as of a normalized `histogram2d`, take a single color, where they were
+  spread over the whole colormap. GR draws the colorbar of a narrow range, as `1` to `1 + 1e-11`, where it was left
+  empty (#6657)
 - `seriestype = :curves` draws constant data as a flat line, where rounding errors turned it into a zigzag, and takes
   68 or more points, where it threw an `OverflowError` (#6656)
 - `append!` of coordinates with different lengths, and a `group` longer than the data, throw an error that says so, where
