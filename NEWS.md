@@ -260,6 +260,8 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- `seriestype = :curves` draws constant data as a flat line, where rounding errors turned it into a zigzag, and takes
+  68 or more points, where it threw an `OverflowError` (#6656)
 - `append!` of coordinates with different lengths, and a `group` longer than the data, throw an error that says so, where
   the plot failed to draw or a `BoundsError` was thrown
 - the warnings of the examples run during precompilation, as with PGFPlotsX, are only shown when `JULIA_DEBUG` is set (#6564)
