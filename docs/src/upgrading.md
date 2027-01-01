@@ -89,7 +89,7 @@ scatter(1:4, 1:2)          # 1.x: y was repeated
 scatter(1:4, [1:2; 1:2])   # 2.0
 ```
 
-## Nothing starts over on its own
+## Explicit cycling
 
 A vector shorter than the points, or a row shorter than the series or subplots, used to start over. Now it throws, wrap
 it in `cycle` to get the old plot:
