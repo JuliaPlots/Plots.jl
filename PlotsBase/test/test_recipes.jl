@@ -726,6 +726,14 @@ with(:gr) do
         @test plot(x, y; seriestype = :curves, line_z = 2)[1][1][:line_z] == 2
     end
 
+    @testset "curves through constant or many points" begin
+        pl = plot(1:8, fill(4.5, 8); seriestype = :curves)
+        @test all(==(4.5), filter(!isnan, pl[1][1][:y]))
+        @test ylims(pl) == ylims(plot(1:8, fill(4.5, 8)))
+        y = filter(!isnan, plot(1:70, sin.(1:70); seriestype = :curves)[1][1][:y])
+        @test y[1] == sin(1) && y[end] ≈ sin(70) && all(abs.(y) .≤ 1)
+    end
+
     @testset "sticks and curves in 3d" begin
         s = plot(1:2, 1:2, [3, 4]; seriestype = :sticks)[1][1]
         @test s[:seriestype] ≡ :path3d && isequal(s[:z], [0, 3, NaN, 0, 4, NaN])
