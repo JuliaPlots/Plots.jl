@@ -57,7 +57,7 @@ This example plots the four series with different labels, marker shapes, and mar
 
 `x`, `y`, `z` and `marker_z` need one value per point, and `line_z` and `fill_z` take one per point, segment or shape,
 so never more than one per point. Style attributes, as `markersize`, `linewidth` or `markercolor`, need one value per
-point too, or one for all of them. A shorter list only starts over as `cycle(v)`.
+point too, or one for all of them. Use `cycle(v)` to cycle through a shorter list.
 
 The following example illustrates how Plots.jl handles: an array of matrices, an array of arrays of arrays and an array of tuples of arrays.
 ```@example input_data
