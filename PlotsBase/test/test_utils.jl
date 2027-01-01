@@ -35,6 +35,11 @@
     heatmap!(pl, [1 2; 3 4] ./ 4; clims = (0, 1))
     @test PlotsBase.get_clims(pl[1], pl[1][1]) == (11, 14)
     @test PlotsBase.get_clims(pl[1], pl[1][2]) == (0, 1)
+    # values which only differ by rounding errors take a single color
+    for z in (0.3, -0.3)
+        @test allequal(PlotsBase.get_clims(heatmap([z prevfloat(z); nextfloat(z) NaN])[1]))
+    end
+    @test PlotsBase.get_clims(heatmap([1 1 + 1.0e-12])[1]) == (1, 1 + 1.0e-12)
 
     @test (==)(
         PlotsBase.texmath2unicode(

@@ -260,6 +260,9 @@
   colorbar standing for it (#4187)
 
 ### Fixed
+- Values which only differ by rounding errors, as of a normalized `histogram2d`, take a single color, where they were
+  spread over the whole colormap. GR draws the colorbar of a narrow range, as `1` to `1 + 1e-9`, where it was left
+  empty (#6657)
 - `append!` of coordinates with different lengths, and a `group` longer than the data, throw an error that says so, where
   the plot failed to draw or a `BoundsError` was thrown
 - the warnings of the examples run during precompilation, as with PGFPlotsX, are only shown when `JULIA_DEBUG` is set (#6564)
