@@ -1667,7 +1667,7 @@ end
 
 @testset "a row does not start over in grouped and helper series" begin
     y = [1 2 3; 4 5 6]
-    cycled = Plots.PlotsBase.cycle([:red :blue])
+    cycled = Plots.cycle([:red :blue])
     red, blue = PlotsBase.plot_color(:red), PlotsBase.plot_color(:blue)
     colors(pl) = [s[:fillcolor] for s in pl.series_list if s[:primary]]
     @test_throws ArgumentError groupedbar(y; color = [:red :blue])

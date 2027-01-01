@@ -26,7 +26,7 @@ In most cases, passing a (`n` × `m`) matrix of values (numbers, etc) will creat
 The flexibility and power of this can be illustrated by the following piece of code:
 ```@example input_data
 using Plots
-using Plots.PlotsBase: cycle
+using Plots: cycle
 
 # 10 data points in 4 series
 xs = range(0, 2π, length = 10)
