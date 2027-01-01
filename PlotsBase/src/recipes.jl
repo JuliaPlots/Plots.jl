@@ -521,14 +521,13 @@ end
 # ---------------------------------------------------------------------------
 # bezier curves
 
-# get the value of the curve point at position t
+# get the value of the curve point at position t, with de Casteljau's algorithm: exact for constant points
 function bezier_value(pts::AVec, t::Real)
-    val = 0.0
-    n = length(pts) - 1
-    for (i, p) in enumerate(pts)
-        val += p * binomial(n, i - 1) * (1 - t)^(n - i + 1) * t^(i - 1)
+    vals = float.(pts)
+    for n in (length(vals) - 1):-1:1, i in 1:n
+        vals[i] += t * (vals[i + 1] - vals[i])
     end
-    return val
+    return first(vals)
 end
 
 @nospecialize
