@@ -1277,7 +1277,7 @@ const _examples = PlotExample[
     ),
     PlotExample( # 68
         "Colorbar styling",
-        "The frame drawn around a colorbar is styled with `colorbar_border_color` and `colorbar_border_width`, its tick marks with `colorbar_tick_color` and `colorbar_tick_line_width`, and its size with `colorbar_width` and `colorbar_height`, both given as a fraction of the plot area. Setting only a color is enough to request the styled element, and each attribute defaults to `:auto`, which keeps the backend default.",
+        "The frame drawn around a colorbar is styled with `colorbar_border_color` and `colorbar_border_width`, its tick marks with `colorbar_tick_color` and `colorbar_tick_line_width`, and its size with `colorbar_width` and `colorbar_height`, both given as a fraction of the plot area. Its ends are pointed when values lie beyond `clims`, or as set by `colorbar_extend`. Setting only a color is enough to request the styled element, and each attribute defaults to `:auto`, which keeps the backend default.",
         quote
             cbar_heatmap(; kw...) = heatmap(rand(10, 10); ticks = :none, kw...)
             plot(
@@ -1287,8 +1287,10 @@ const _examples = PlotExample[
                 cbar_heatmap(title = "tick width", colorbar_tick_line_width = 3),
                 cbar_heatmap(title = "bar width", colorbar_width = 0.2),
                 cbar_heatmap(title = "bar height", colorbar_height = 0.5),
-                layout = (2, 3),
-                size = (1_200, 700),
+                cbar_heatmap(title = "values beyond clims", clims = (0.2, 0.8)),
+                cbar_heatmap(title = "pointed upper end", colorbar_extend = :max),
+                layout = (2, 4),
+                size = (1_600, 700),
             )
         end,
     ),
