@@ -1,6 +1,9 @@
-using Pkg
-Pkg.status(; outdated = true, mode = Pkg.PKGMODE_MANIFEST)
-
+get!(ENV, "MPLBACKEND", "agg")
+get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
+if Sys.islinux()
+    get!(ENV, "PYTHONWARNINGS", "ignore")  # get rid of `<sys>:0: UserWarning: No data for colormapping provided via 'c'. Parameters 'vmin', 'vmax' will be ignored`
+    get!(ENV, "FONTCONFIG_PATH", "/etc/fonts")  # get rid of `Fontconfig warning: "[...]/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'`
+end
 const TEST_PACKAGES = let val = get(
         ENV,
         "PLOTSBASE_TEST_PACKAGES",
@@ -10,8 +13,8 @@ const TEST_PACKAGES = let val = get(
 end
 const TEST_BACKENDS = NamedTuple(p => Symbol(lowercase(chopsuffix(string(p), "_jll"))) for p in TEST_PACKAGES)
 
-get!(ENV, "MPLBACKEND", "agg")
-get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
+using Pkg
+Pkg.status(; outdated = true, mode = Pkg.PKGMODE_MANIFEST)
 
 using PlotsBase
 
