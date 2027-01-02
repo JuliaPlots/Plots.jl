@@ -1,5 +1,6 @@
-using Pkg
-Pkg.status(; outdated = true, mode = Pkg.PKGMODE_MANIFEST)
+get!(ENV, "MPLBACKEND", "agg")
+get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
+Sys.islinux() && get!(ENV, "FONTCONFIG_PATH", "/etc/fonts")  # get rid of Fontconfig warning: "[...]/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'
 
 const TEST_PACKAGES = let val = get(
         ENV,
@@ -10,8 +11,8 @@ const TEST_PACKAGES = let val = get(
 end
 const TEST_BACKENDS = NamedTuple(p => Symbol(lowercase(chopsuffix(string(p), "_jll"))) for p in TEST_PACKAGES)
 
-get!(ENV, "MPLBACKEND", "agg")
-get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
+using Pkg
+Pkg.status(; outdated = true, mode = Pkg.PKGMODE_MANIFEST)
 
 using PlotsBase
 
