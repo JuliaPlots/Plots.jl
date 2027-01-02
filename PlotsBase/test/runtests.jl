@@ -1,7 +1,9 @@
 get!(ENV, "MPLBACKEND", "agg")
 get!(ENV, "PLOTSBASE_PLOTLYJS_UNSAFE_ELECTRON", "true")
-Sys.islinux() && get!(ENV, "FONTCONFIG_PATH", "/etc/fonts")  # get rid of Fontconfig warning: "[...]/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'
-
+if Sys.islinux()
+    get!(ENV, "PYTHONWARNINGS", "ignore")  # get rid of `<sys>:0: UserWarning: No data for colormapping provided via 'c'. Parameters 'vmin', 'vmax' will be ignored`
+    get!(ENV, "FONTCONFIG_PATH", "/etc/fonts")  # get rid of `Fontconfig warning: "[...]/fonts/conf.d/48-guessfamily.conf", line 19: invalid attribute 'xsi:nil'`
+end
 const TEST_PACKAGES = let val = get(
         ENV,
         "PLOTSBASE_TEST_PACKAGES",
